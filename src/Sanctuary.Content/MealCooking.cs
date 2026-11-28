@@ -51,9 +51,8 @@ public static class MealCooking
     private static bool Ready(PlayerMobile owner, Skillet tool) => MaterialProcessing.ToolValid(owner, tool)
         && ClassProfessions.Active(owner, SkillName.Cooking) && CraftFacilities.Allows(owner, SkillName.Cooking);
     internal static int Quantity(MealRecipe r, int group) => group == r.Ingredients.Length ? r.Chips : r.Ingredients[group].Amount;
-    public static MealRequest Quote(PlayerMobile owner, Skillet tool, MealRecipe row)
+    internal static List<MealInput> CollectInputs(PlayerMobile owner, MealRecipe row)
     {
-        if (Array.IndexOf(Meals.Recipes, row) < 0 || !RareRecipes.Allowed(owner, RareRecipes.Meal(row)) || !Ready(owner, tool) || !owner.CanBeginAction<CraftSystem>() || owner.Skills.Cooking.Base < row.Skill) { return null; }
         var inputs = new List<MealInput>();
         for (int group = 0; group <= row.Ingredients.Length; group++)
         {
@@ -68,6 +67,14 @@ public static class MealCooking
             }
             if (remaining > 0) { return null; }
         }
+        return inputs;
+    }
+
+    public static MealRequest Quote(PlayerMobile owner, Skillet tool, MealRecipe row)
+    {
+        if (Array.IndexOf(Meals.Recipes, row) < 0 || !RareRecipes.Allowed(owner, RareRecipes.Meal(row)) || !Ready(owner, tool) || !owner.CanBeginAction<CraftSystem>() || owner.Skills.Cooking.Base < row.Skill) { return null; }
+        var inputs = CollectInputs(owner, row);
+        if (inputs == null) { return null; }
         var recipe = new CraftItem(typeof(PreparedMeal), "Prepared meals", row.Name); recipe.AddSkill(SkillName.Cooking, row.Skill, row.Skill + 50);
         double chance = recipe.GetSuccessChance(owner, null, DefCooking.CraftSystem, false, out bool skills);
         if (!skills || chance <= 0) { return null; }

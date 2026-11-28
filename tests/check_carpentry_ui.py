@@ -26,23 +26,22 @@ def exercise(window, click, capture):
 
     click(538, 101)
     command('setup')
-    click(130, 322)
+    click(130, 182)
     capture('t31-carpentry-parts.png')
-    click(425, 120)  # Stations.
+    click(65, 228)  # Stations.
     capture('t31-carpentry-stations.png')
-    click(485, 430)  # Next station page.
+    click(421, 308)
     capture('t31-carpentry-stations-page2.png')
-    click(250, 90)  # Seating.
-    click(75, 285)  # Wooden chair, fourth row.
+    click(65, 148)  # Seating.
+    click(529, 168)  # Wooden chair.
     command('quoted')
     capture('t31-carpentry-confirm.png')
-    click(600, 55)
+    click(65, 435)
     command('cancelled')
-    click(130, 322)
-    click(250, 90)
-    click(75, 285)
-    click(75, 450)
+    click(130, 182)
+    click(269, 168)
     time.sleep(4)
+    click(65, 448)
     command('crafted')
     capture('t31-keg-menu.png')
     click(115, 205)  # Pour target.

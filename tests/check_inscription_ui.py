@@ -28,18 +28,21 @@ def exercise(window, click, capture):
     def key(k):
         subprocess.run(['xdotool','key','--window',window,k],check=True);time.sleep(.3)
 
-    click(335,367);command('setup');click(130,322)
+    click(335,367);command('setup');click(130,182)
     capture('t34-inscription-book.png')
-    click(75,195);command('quoted');capture('t34-tome-confirm.png')
-    click(600,55);command('cancelled');click(130,322);click(75,195);click(75,455)
-    time.sleep(4);capture('t34-after-craft.png');command('crafted');capture('t34-tome-inventory.png');time.sleep(1.2)
+    click(529,128);command('quoted');capture('t34-tome-confirm.png')
+    click(65,455);command('cancelled');click(130,182);click(269,128)
+    time.sleep(4);capture('t34-after-craft.png');click(65,448);command('crafted');capture('t34-tome-inventory.png');time.sleep(1.2)
     mouse(126,138);capture('t34-tome-target.png');command('target');key('Escape');command('cancel-target');time.sleep(1.2)
     mouse(126,138);capture('t34-tome-target.png');command('target');click(176,145);command('identified')
-    click(458,439);click(207,133);command('loaded');command('field');time.sleep(.6)
+    click(598,102)  # Close the character sheet so it does not cover the belt.
+    click(493,412);click(207,133);command('loaded');command('field');time.sleep(.6)
     key('1');state=command('portal');capture('t34-field-portal.png')
     # World feet at (310,250); target the center of the portal sprite.
     x=310+(state['dx']-state['dy'])*22
     y=250+(state['dx']+state['dy'])*22-state['dz']*4-45
     mouse(x,y,1,True);capture('t34-portal-entry-click.png');command('town');capture('t34-town-portal.png')
-    time.sleep(1.2);mouse(310,180,1,True);capture('t34-portal-return-click.png');command('final');capture('t34-portal-return.png')
+    time.sleep(1.2)
+    click(133,419)  # Dismiss Geoffrey's first-arrival dialogue in Britain.
+    mouse(310,180,1,True);capture('t34-portal-return-click.png');command('final');capture('t34-portal-return.png')
     print('Actual Inscription quote/cancel/native craft, tome right-click/cancel/identify, belt portal, town and return passed.',flush=True)

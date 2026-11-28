@@ -42,6 +42,26 @@
   },
   {
     "Roles": [
+      "Tailor"
+    ],
+    "Type": "Dyes",
+    "Price": 8,
+    "SellPrice": 4,
+    "Kind": null,
+    "Tier": 0
+  },
+  {
+    "Roles": [
+      "Tailor"
+    ],
+    "Type": "DyeTub",
+    "Price": 8,
+    "SellPrice": 4,
+    "Kind": null,
+    "Tier": 0
+  },
+  {
+    "Roles": [
       "Bowyer"
     ],
     "Type": "FletcherTools",

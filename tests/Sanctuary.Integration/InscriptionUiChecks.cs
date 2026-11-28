@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using Server;
+using Server.Engines.Craft;
 using Server.Accounting;
 using Server.Gumps;
 using Server.Items;
@@ -32,8 +33,8 @@ public static class InscriptionUiChecks
             _p.MoveToWorld(new Point3D(5650,1100,0),Map.Trammel); CraftFacilities.Register(new(SkillName.Inscribe,"Trammel",5651,1100,0,0xB4A));
             _pen=new ScribesPen(20); _p.Backpack.DropItem(_pen); _p.Backpack.DropItem(new Leather()); _p.Backpack.DropItem(new BlankScroll(3)); _p.Backpack.DropItem(new BlackPearl(3)); _pen.OnDoubleClick(_p);
         });
-        Register("quoted",()=>Require(_p.FindGump<InscriptionGump>()!=null && _pen.UsesRemaining==20,"Recipe quote missing"));
-        Register("cancelled",()=> { Require(_p.FindGump<InscriptionGump>()==null && _pen.UsesRemaining==20 && _p.Backpack.GetAmount(typeof(BlackPearl))==3,"Cancel consumed materials"); _pen.OnDoubleClick(_p); });
+        Register("quoted",()=>Require(_p.FindGump<CraftGumpItem>()!=null && _pen.UsesRemaining==20,"Recipe quote missing"));
+        Register("cancelled",()=> { Require(_p.FindGump<CraftGumpItem>()==null && _pen.UsesRemaining==20 && _p.Backpack.GetAmount(typeof(BlackPearl))==3,"Cancel consumed materials"); _pen.OnDoubleClick(_p); });
         Register("crafted",()=>
         {
             _tome=_p.Backpack.Items.OfType<IdentifyTome>().Single(); Require(_tome.Charges is >=3 and <=5 && _tome.PlayerConstructed && _pen.UsesRemaining==19,"Native tome craft wrong");

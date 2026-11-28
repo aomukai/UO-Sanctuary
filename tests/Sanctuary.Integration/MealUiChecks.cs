@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using Server;
+using Server.Engines.Craft;
 using Server.Accounting;
 using Server.Gumps;
 using Server.Items;
@@ -36,7 +37,7 @@ public static class MealUiChecks
             _capacity = _p.MaxWeight; _tool = new Skillet(20); _p.Backpack.DropItem(_tool);
             MealChecks.Inputs(_p, Meals.Find("porter-flatbread")); _flour = _p.Backpack.Items.OfType<SackFlour>().Single(); _tool.OnDoubleClick(_p);
         });
-        Register("quoted", () => Require(_p.FindGump<MealGump>() != null, "Meal confirmation missing"));
+        Register("quoted", () => Require(_p.FindGump<CraftGumpItem>() != null, "Meal confirmation missing"));
         Register("cancelled", () =>
         {
             Require(_tool.UsesRemaining == 20 && _flour.Quantity == 20 && _p.Backpack.GetAmount(typeof(WoodenChips)) == 5, "Cancel consumed food/fuel");

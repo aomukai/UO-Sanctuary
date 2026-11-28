@@ -29,18 +29,24 @@ public static class FortificationCrafting
     private static readonly Dictionary<CraftItem, FortificationCraftRequest> _starting = new();
     internal static bool Ready(PlayerMobile owner, MortarPestle tool) => MaterialProcessing.ToolValid(owner, tool)
         && ClassProfessions.Active(owner, SkillName.Alchemy) && CraftFacilities.Allows(owner, SkillName.Alchemy);
-    internal static FortificationCraftRequest Quote(PlayerMobile owner, MortarPestle tool)
+    internal static List<AlchemyInput> CollectInputs(PlayerMobile owner, int cost)
     {
-        var rules = Fortification.Settings;
-        if (!Ready(owner, tool) || !owner.CanBeginAction<CraftSystem>() || owner.Skills.Alchemy.Base < rules.RequiredSkill) { return null; }
-        var inputs = new List<AlchemyInput>(); int remaining = rules.ChitinCost;
+        var inputs = new List<AlchemyInput>(); int remaining = cost;
         foreach (var item in owner.Backpack.FindItemsByType<Chitin>(true))
         {
             if (!RuneCrafting.Accessible(owner, item)) { continue; }
             int take = Math.Min(remaining, item.Amount); inputs.Add(new(item, take, 0)); remaining -= take;
             if (remaining == 0) { break; }
         }
-        if (remaining != 0) { return null; }
+        return remaining == 0 ? inputs : null;
+    }
+
+    internal static FortificationCraftRequest Quote(PlayerMobile owner, MortarPestle tool)
+    {
+        var rules = Fortification.Settings;
+        if (!Ready(owner, tool) || !owner.CanBeginAction<CraftSystem>() || owner.Skills.Alchemy.Base < rules.RequiredSkill) { return null; }
+        var inputs = CollectInputs(owner, rules.ChitinCost);
+        if (inputs == null) { return null; }
         var recipe = new CraftItem(typeof(FortifyingPowder), "Alchemy materials", "powder of fortifying");
         recipe.AddSkill(SkillName.Alchemy, rules.RequiredSkill, rules.RequiredSkill + 50);
         double chance = recipe.GetSuccessChance(owner, null, DefAlchemy.CraftSystem, false, out bool skills);

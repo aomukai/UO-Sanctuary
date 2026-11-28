@@ -102,35 +102,36 @@ public static class EquipmentCrafting
     public static bool Craftable(Type type) => _outputs.Contains(type);
     public static void Configure()
     {
+        WorkshopRecipes.Configure();
         TradeSkillHooks.MinimumChance = (from, system, recipe) => ClassProfessions.Affected(from) && recipe.ItemType == typeof(TreasureSkeletonKey)
             && recipe.Skills.Count == 1 && recipe.Skills[0].SkillToMake == SkillName.Tinkering && recipe.Skills[0].MinSkill == 120 ? 1.0
             : ClassProfessions.Affected(from) && recipe.ItemType == typeof(WorldChestKey) ? 0.20
             : ClassProfessions.Affected(from) && recipe.ItemType == typeof(SocketGem) ? 1.0
             : ClassProfessions.Affected(from) && recipe.ItemType == typeof(SurveyMap) ? Math.Max(.01, system.GetChanceAtMin(recipe))
-            : ClassProfessions.Affected(from) && _selections.TryGetValue(recipe, out var selection) && selection.Row.RequiredSkill == 120
+            : ClassProfessions.Affected(from) && (SelectedRow(recipe) ?? WorkshopRecipes.EquipmentRow(recipe))?.RequiredSkill == 120
             ? Math.Max(.01, system.GetChanceAtMin(recipe)) : null;
         TradeSkillHooks.RecipeSelected = (from, system, recipe, tool) =>
         {
-            if (ClassProfessions.Affected(from) && (CarpentryCrafting.IsOutput(recipe.ItemType) || recipe.ItemType == typeof(PotionKeg))
-                && !CarpentryCrafting.Bound(from, recipe))
+            if (!ClassProfessions.Affected(from)) { return true; }
+            if (system.CraftItems.Contains(recipe) && !WorkshopRecipes.AllowsStock(recipe) && !ReferenceEquals(recipe, Identification.Recipe))
+            { from.SendMessage("This recipe is unavailable in Sanctuary."); return false; }
+            if ((CarpentryCrafting.IsOutput(recipe.ItemType) || recipe.ItemType == typeof(PotionKeg)) && !CarpentryCrafting.Bound(from, recipe))
             { from.SendMessage("Use the Carpentry book for furniture and potion kegs."); return false; }
-            if (ClassProfessions.Affected(from))
+            foreach (var resource in recipe.Resources)
             {
-                foreach (var resource in recipe.Resources)
-                {
-                    if (SocketGems.Legacy(resource.ItemType))
-                    { from.SendMessage("Legacy gems are decorative and cannot be consumed by crafting."); return false; }
-                }
+                if (SocketGems.Legacy(resource.ItemType))
+                { from.SendMessage("Legacy gems are decorative and cannot be consumed by crafting."); return false; }
             }
-            if (!ClassProfessions.Affected(from) || !IsOutput(recipe.ItemType) && !JewelleryCrafting.IsOutput(recipe.ItemType)) { return true; }
+            if (!IsOutput(recipe.ItemType) && !JewelleryCrafting.IsOutput(recipe.ItemType)) { return true; }
             if (_selections.TryGetValue(recipe, out var selection) && selection.Row.Skill == system.MainSkill) { return true; }
-            if (JewelleryCrafting.IsOutput(recipe.ItemType)) { from.SendMessage("Use Craft white jewellery on tinkers tools."); }
-            else if (Craftable(recipe.ItemType)) { from.SendMessage("Use Craft white equipment on the appropriate profession tool for this item."); }
+            if (Craftable(recipe.ItemType) || JewelleryCrafting.IsOutput(recipe.ItemType))
+            { from.SendMessage("Choose this item from Recipes on its profession tool."); }
             else { from.SendMessage("This item has no ordinary equipment recipe in the current recipe book."); }
             return false;
         };
     }
     public static bool IsOutput(Type type) => EquipmentBalance.TryGet(type, out var gear) && ManagedSlot(gear.Slot);
+    internal static EquipmentRecipe SelectedRow(CraftItem recipe) => _selections.GetValueOrDefault(recipe)?.Row;
     public static bool Supports(BaseTool tool) => tool is SmithHammer or FletcherTools or SewingKit;
     public static int EquipFloor(GearTier tier) => tier switch { GearTier.Exceptional => 60, GearTier.Elite => 80, _ => 0 };
     public static int ItemLevel(GearTier tier) => tier switch { GearTier.Exceptional => 70, GearTier.Elite => 99, _ => 35 };
@@ -177,7 +178,7 @@ public static class EquipmentCrafting
         BaseIngot ingot => ingot.Resource, Board board => board.Resource, BaseLeather leather => leather.Resource,
         _ => CraftResource.None
     };
-    private static double MaterialSkill(CraftSystem system, CraftResource resource)
+    internal static double MaterialSkill(CraftSystem system, CraftResource resource)
     {
         double required = 0;
         if (CraftResources.GetInfo(resource) is { } info)
@@ -201,18 +202,24 @@ public static class EquipmentCrafting
     {
         if (!MaterialProcessing.ToolValid(ticket.Owner, ticket.Tool) || !_selections.TryGetValue(ticket.Recipe, out var selection) || selection.Row.Skill != ticket.System.MainSkill
             || ticket.Hue < 0 || ticket.Material != null || !RareRecipes.Allowed(ticket.Owner, RareRecipes.Equipment(selection.Row))) { return null; }
+        var groups = CollectInputs(ticket.Owner, selection.Row, selection.Material, ticket.Hue);
+        return groups == null ? null : new(selection.Row, selection.Resource, groups, ticket.Tool.Parent, ticket.Tool.UsesRemaining);
+    }
+
+    internal static List<Group> CollectInputs(Mobile owner, EquipmentRecipe row, Type material, int hue)
+    {
         var groups = new List<Group>();
-        for (int i = 0; i < selection.Row.Ingredients.Length; i++)
+        for (int i = 0; i < row.Ingredients.Length; i++)
         {
-            var ingredient = selection.Row.Ingredients[i];
-            Type type = i == 0 ? selection.Material : Resolve(ingredient.Type);
+            var ingredient = row.Ingredients[i];
+            Type type = i == 0 ? material : Resolve(ingredient.Type);
+            var resource = CraftResources.GetFromType(type);
             int needed = ingredient.Amount;
             var inputs = new List<Input>();
-            foreach (var item in ticket.Owner.Backpack.FindItemsByType<Item>(true))
+            foreach (var item in owner.Backpack.FindItemsByType<Item>(true))
             {
-                if (item.GetType() != type || !MaterialProcessing.Accessible(ticket.Owner, item)
-                    || i == 0 && (item.Hue != ticket.Hue || Resource(item) != selection.Resource)
-                    || i > 0 && Resource(item) != CraftResources.GetFromType(type)) { continue; }
+                if (item.GetType() != type || !MaterialProcessing.Accessible(owner, item)
+                    || Resource(item) != resource || i == 0 && item.Hue != hue) { continue; }
                 int take = Math.Min(needed, item.Amount);
                 inputs.Add(new(item, item.Parent, item.Amount, item.Hue, item.Origin, item.Weight, Resource(item), take));
                 needed -= take;
@@ -221,7 +228,7 @@ public static class EquipmentCrafting
             if (needed != 0) { return null; }
             groups.Add(new(type, ingredient.Amount, inputs));
         }
-        return new(selection.Row, selection.Resource, groups, ticket.Tool.Parent, ticket.Tool.UsesRemaining);
+        return groups;
     }
     internal static bool Complete(CraftTransactions.Request ticket, Random random)
     {

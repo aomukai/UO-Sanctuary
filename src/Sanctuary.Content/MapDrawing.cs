@@ -38,15 +38,21 @@ public static class MapDrawing
     { if (_sessions.GetValueOrDefault(q.Owner.Serial) == q.Session) { _sessions.Remove(q.Owner.Serial); } }
     private static bool Ready(PlayerMobile owner, MapmakersPen tool) => MaterialProcessing.ToolValid(owner, tool)
         && ClassProfessions.Active(owner, SkillName.Cartography) && CraftFacilities.Allows(owner, SkillName.Cartography);
-    public static SurveyRequest Quote(PlayerMobile owner, MapmakersPen tool, SurveyRecipe row)
+    internal static List<CarpentryInput> CollectInputs(PlayerMobile owner)
     {
-        if (Array.IndexOf(MapSurveys.Recipes, row) < 0 || !Ready(owner, tool) || !owner.CanBeginAction<CraftSystem>() || owner.Skills.Cartography.Base < row.Skill) { return null; }
         var inputs = new List<CarpentryInput>();
         foreach (var item in owner.Backpack.FindItemsByType<BlankMap>(true))
         {
             if (item.GetType() == typeof(BlankMap) && CarpentryCrafting.Component(owner, item)) { inputs.Add(new(item, 1, 0)); break; }
         }
-        if (inputs.Count == 0) { return null; }
+        return inputs.Count == 0 ? null : inputs;
+    }
+
+    public static SurveyRequest Quote(PlayerMobile owner, MapmakersPen tool, SurveyRecipe row)
+    {
+        if (Array.IndexOf(MapSurveys.Recipes, row) < 0 || !Ready(owner, tool) || !owner.CanBeginAction<CraftSystem>() || owner.Skills.Cartography.Base < row.Skill) { return null; }
+        var inputs = CollectInputs(owner);
+        if (inputs == null) { return null; }
         var recipe = new CraftItem(typeof(SurveyMap), "Consumable maps", row.Name); recipe.AddSkill(SkillName.Cartography, row.Skill, row.Maximum);
         double chance = recipe.GetSuccessChance(owner, null, DefCartography.CraftSystem, false, out bool skills);
         if (!skills || chance <= 0) { return null; }

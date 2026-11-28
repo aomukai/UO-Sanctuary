@@ -28,6 +28,7 @@ public static class ProfessionChecks
     {
         Register("profession-check", Setup);
         Register("profession-reload-check", Reload);
+        Register("profession-practice-check", PracticeAllCrafts);
     }
     private static void Register(string command, Action check) => ConsoleInputHandler.RegisterCommand(command,
         "Disposable profession selection/training check", _ => Core.LoopContext.Post(() =>
@@ -223,6 +224,26 @@ public static class ProfessionChecks
         input.Delete();
         Require(!ProfessionPractice.Attempt(player, tool, 0, out _), "Missing inputs permitted practice");
         tool.Delete();
+    }
+
+    private static void PracticeAllCrafts()
+    {
+        for (int i = 0; i < _tools.Length; i++)
+        {
+            var player = Player($"Practice{i}");
+            try
+            {
+                var tool = _tools[i]();
+                player.Backpack.DropItem(tool);
+                Require(ClassProfessions.Profiles.Confirm(player, tool.CraftSystem.MainSkill),
+                    "Could not select the fixture’s craft");
+                Practice(player, tool, i);
+            }
+            finally
+            {
+                player.Delete();
+            }
+        }
     }
     private static void BypassesAndExceptions()
     {
