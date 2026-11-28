@@ -115,6 +115,21 @@ public static class ScriptedDialogue
         var full = Packet(15, PortraitProtocol.WorldDiscoveries, stackalloc byte[15]);
         full.Write((ulong)flags);
         player.NetState?.Send(full.Span);
+        MerydwenQuest.SendJournal(player);
+        SendJournalOrder(player);
+    }
+
+    internal static void SendJournalOrder(PlayerMobile player)
+    {
+        if (player.NetState is not { } connection)
+            return;
+        var order = ClassCreation.Profiles.DiscoveryOrder(player.Serial);
+        int length = 8 + order.Count;
+        var writer = Packet(length, PortraitProtocol.JournalOrder, stackalloc byte[length]);
+        writer.Write((byte)GrindQuest.Stage(player));
+        foreach (byte bit in order)
+            writer.Write(bit);
+        connection.Send(writer.Span);
     }
 
     internal static void RecordDiscovery(PlayerMobile player, StoryDiscoveries flag)
@@ -419,7 +434,7 @@ public static class ScriptedDialogue
         return true;
     }
 
-    private static SpanWriter Packet(int length, byte kind, Span<byte> buffer)
+    internal static SpanWriter Packet(int length, byte kind, Span<byte> buffer)
     {
         var writer = new SpanWriter(buffer);
         writer.Write((byte)0xBF);

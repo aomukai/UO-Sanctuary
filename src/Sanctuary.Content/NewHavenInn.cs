@@ -22,6 +22,8 @@ public static class NewHavenInn
                 return false;
             if (viewer is PlayerMobile coveViewer && !CoveWorld.MobileVisible(coveViewer, target))
                 return false;
+            if (viewer is PlayerMobile merydwenViewer && !MerydwenQuest.VisibleTo(merydwenViewer, target))
+                return false;
             if (viewer is PlayerMobile ghostViewer && target is HedgeHouseGhost ghost && !ghost.VisibleTo(ghostViewer))
                 return false;
             if (target is Celeste celeste)

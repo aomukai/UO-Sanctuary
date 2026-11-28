@@ -1,0 +1,102 @@
+--- a/src/ClassicUO.Client/Game/GameObjects/PlayerMobile.cs
++++ b/src/ClassicUO.Client/Game/GameObjects/PlayerMobile.cs
+@@ -20,6 +20,7 @@
+         internal ushort SanctuaryAppearanceTemplate { get; set; }
+         internal bool SanctuaryNpcInteraction { get; set; }
+         internal StoryDiscoveries SanctuaryDiscoveries { get; set; }
++        internal MerydwenJournalState MerydwenJourney { get; set; }
+         internal uint SanctuaryStoryCompanion { get; set; }
+         internal bool SanctuaryStoryStateReceived { get; set; }
+         private readonly Dictionary<BuffIconType, BuffIcon> _buffIcons = new Dictionary<BuffIconType, BuffIcon>();
+--- a/src/ClassicUO.Client/Game/AvatarDialogueClient.cs
++++ b/src/ClassicUO.Client/Game/AvatarDialogueClient.cs
+@@ -113,6 +113,18 @@
+             world.Player.SanctuaryDiscoveries = (StoryDiscoveries)(((ulong)world.Player.SanctuaryDiscoveries & ~0xFFUL)
+                 | reader.ReadUInt8());
+             UIManager.GetGump<SanctuaryJournalGump>()?.RefreshDiscoveries();
++            return;
++        }
++        if (kind == PortraitProtocol.MerydwenJournal && reader.Remaining == 10)
++        {
++            var stage = (MerydwenStage)reader.ReadUInt8();
++            bool paid = reader.ReadUInt8() != 0;
++            ulong due = reader.ReadUInt64BE();
++            if (Enum.IsDefined(stage) && due <= (ulong)DateTimeOffset.MaxValue.ToUnixTimeSeconds())
++            {
++                world.Player.MerydwenJourney = new MerydwenJournalState(stage, paid, (long)due);
++                UIManager.GetGump<SanctuaryJournalGump>()?.RefreshDiscoveries();
++            }
+             return;
+         }
+         if (kind == PortraitProtocol.WorldDiscoveries && reader.Remaining is 2 or 4 or 8)
+--- a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryJournalGump.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryJournalGump.cs
+@@ -115,6 +115,7 @@
+     private readonly Label _empty;
+     private readonly ScrollArea _discoveries;
+     private StoryDiscoveries _displayedDiscoveries;
++    private MerydwenJournalState _displayedJourney;
+     private static readonly (StoryDiscoveries Flag, string Title, string Entry)[] _entries =
+     [
+         (StoryDiscoveries.UnexpectedSummons, "An Unexpected Summons",
+@@ -237,23 +238,53 @@
+         var visible = _category.Text == "All discoveries"
+             ? (World.Player?.SanctuaryDiscoveries ?? StoryDiscoveries.None) & ~StoryDiscoveries.CelesteRescued
+             : StoryDiscoveries.None;
+-        _empty.IsVisible = visible == StoryDiscoveries.None;
++        var journey = _category.Text == "All discoveries" ? World.Player?.MerydwenJourney ?? default : default;
++        _empty.IsVisible = visible == StoryDiscoveries.None && journey.Stage == MerydwenStage.None;
+         _discoveries.IsVisible = !_empty.IsVisible;
+-        if (visible == _displayedDiscoveries)
++        if (visible == _displayedDiscoveries && journey == _displayedJourney)
+             return;
+ 
+         _displayedDiscoveries = visible;
++        _displayedJourney = journey;
+         _discoveries.Clear();
+         int y = 0;
++        if (journey.Stage != MerydwenStage.None)
++            AddEntry("Merydwen’s Account", MerydwenEntry(journey), ref y);
+         foreach (var (flag, title, entry) in _entries)
+         {
+             if ((visible & flag) == 0)
+                 continue;
+-            var heading = _discoveries.Add(new Label(title, true, 0x0386, 224, font: 0) { Y = y });
+-            y += Math.Max(28, heading.Height + 5);
+-            var body = _discoveries.Add(new Label(entry, true, 0x0386, 224, font: 1) { Y = y });
+-            y += body.Height + 22;
+-        }
++            AddEntry(title, entry, ref y);
++        }
++    }
++
++    private void AddEntry(string title, string entry, ref int y)
++    {
++        var heading = _discoveries.Add(new Label(title, true, 0x0386, 224, font: 0) { Y = y });
++        y += Math.Max(28, heading.Height + 5);
++        var body = _discoveries.Add(new Label(entry, true, 0x0386, 224, font: 1) { Y = y });
++        y += body.Height + 22;
++    }
++
++    private static string MerydwenEntry(MerydwenJournalState journey)
++    {
++        string entry = journey.Stage switch
++        {
++            MerydwenStage.Invitation => "Merydwen has something she wants to tell me.",
++            MerydwenStage.Broker => "Derane sold his damaged ship and vanished with the crew’s shares. Merydwen knows where it was berthed. I should bring her to the shipbroker on the docks in Buccaneer’s Den.",
++            MerydwenStage.Passage => "The broker says Derane sold the ship cheap and asked for a vessel bound for Nujel’m. Captain Mara Vale can take us there from the docks for 5,000 gold.",
++            MerydwenStage.Tavern => "Merydwen wants to ask about Edgar ‘Deceiver’ Derane at the eastern tavern in Nujel’m.",
++            MerydwenStage.Waiting => "Silas Venn agreed to ask around for 250 gold. He’ll be back at the tavern on "
++                + DateTimeOffset.FromUnixTimeSeconds(journey.SilasReturnsUnix).ToLocalTime().ToString("g") + " (local time).",
++            MerydwenStage.Witness => "Silas sent us to Ovummutt, a gargoyle who lives in the slave pens near 3665, 1074 in northern Nujel’m.",
++            MerydwenStage.Decision => "Ovummutt told us where Derane lives. Merydwen wants to speak to him. I should ask her what she has in mind.",
++            MerydwenStage.Deferred => "I asked Merydwen to wait. I can tell her when I’m ready to go to Derane’s house.",
++            MerydwenStage.Confront => "I agreed to go with Merydwen. Derane’s house is near 3779, 1135 on the north-eastern edge of Nujel’m.",
++            MerydwenStage.Complete => "Derane returned what he owed Merydwen. She called him a stranger and walked away.",
++            MerydwenStage.Abandoned => "Merydwen went to deal with Derane alone. She has left my company for good.",
++            _ => ""
++        };
++        return journey.PassagePaid ? entry + "\n\nCaptain Mara Vale’s fare is paid. We can make the crossing in either direction whenever we need to." : entry;
+     }
+ 
+     private void AddIndexTargets()

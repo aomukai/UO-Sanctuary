@@ -116,6 +116,45 @@ internal static class CompanionChatContext
 
     internal static Context Build(PlayerMobile player, Mobile speaker)
     {
+        if (BuildCharacter(player, speaker) is not { } context)
+            return null;
+        string storyId = context.Character switch
+        {
+            CompanionChatCharacter.Merydwen when context.Tier > 0 => StoryJournal.Merydwen,
+            CompanionChatCharacter.Grind => StoryJournal.Grind,
+            CompanionChatCharacter.Celeste when context.Tier > 0 => StoryJournal.Celeste,
+            _ => null
+        };
+        if (storyId == null)
+            return context;
+
+        var profiles = ClassCreation.Profiles;
+        var topic = System.Linq.Enumerable.First(StoryJournal.Contents, topic => topic.Id == storyId);
+        var chapter = StoryJournal.Read(topic, profiles.Discoveries(player.Serial), profiles.DiscoveryOrder(player.Serial),
+            MerydwenQuest.Journal(player), GrindQuest.Stage(player), DateTimeOffset.UtcNow);
+        if (chapter.Entries.Count == 0)
+            return context;
+
+        var facts = new StringBuilder(context.Facts);
+        facts.Append("\nShared journal events, recorded by the Avatar. Use them as background and preserve who witnessed what:");
+        int remaining = CompanionChatProtocol.MaxFactsBytes - Encoding.UTF8.GetByteCount(facts.ToString());
+        var events = new Stack<string>();
+        for (int i = chapter.Entries.Count - 1; i >= 0; i--)
+        {
+            var entry = chapter.Entries[i];
+            string line = $"\n[{storyId}/{entry.Id}] {entry.Title}. {entry.Body}";
+            remaining -= Encoding.UTF8.GetByteCount(line);
+            if (remaining < 0)
+                break;
+            events.Push(line);
+        }
+        foreach (string entry in events)
+            facts.Append(entry);
+        return context with { Facts = facts.ToString() };
+    }
+
+    private static Context BuildCharacter(PlayerMobile player, Mobile speaker)
+    {
         var profiles = ClassCreation.Profiles;
         var known = profiles.Discoveries(player.Serial);
         bool hired = speaker is BaseCreature companion && MercenaryCare.IsCompanion(player, companion);
@@ -130,9 +169,23 @@ internal static class CompanionChatContext
                         ? "You travel with the Avatar. Geoffrey trained you to take the first blow on your shield. Keep your childhood private."
                         : "You are a recruit. You barely know the Avatar. Geoffrey advises you to meet people's eyes.");
             case Merydwen when speaker is not Nightwind:
-                return new(CompanionChatCharacter.Merydwen, hired ? (byte)1 : (byte)0, hired
-                    ? "The Avatar hired you. Trade familiar banter about archery and life on the road. You still keep your reasons for leaving bigger crews private."
-                    : "You are looking for paid work. You would rather keep your boots dry. You barely know the Avatar and keep your past private.");
+                var voyage = MerydwenQuest.Stage(player);
+                return new(CompanionChatCharacter.Merydwen, !hired ? (byte)0 : voyage switch
+                {
+                    MerydwenStage.Complete => (byte)3,
+                    >= MerydwenStage.Broker and < MerydwenStage.Complete => (byte)2,
+                    _ => (byte)1
+                }, !hired
+                    ? "You are looking for paid work. You would rather keep your boots dry. You barely know the Avatar and keep your past private."
+                    : voyage switch
+                    {
+                        MerydwenStage.Complete =>
+                            "Edgar Derane is your father. He returned a bag that belonged to you, and you called him a stranger. The Avatar saw you settle the account. Keep the contents of the bag private until they appear in the shared journal. Speak warmly and keep your appetite for adventure.",
+                        >= MerydwenStage.Broker and < MerydwenStage.Complete =>
+                            "You told the Avatar that Edgar Derane sold your damaged ship and disappeared with the surviving crew's shares. You trust the Avatar to help find him. Keep the rest of your past private while you follow the trail.",
+                        _ =>
+                            "The Avatar hired you. Trade familiar banter about archery and life on the road. You still keep your reasons for leaving bigger crews private."
+                    });
             case Celeste:
                 if (hired && (known & StoryDiscoveries.CelestePast) != 0)
                     return new(CompanionChatCharacter.Celeste, 2,

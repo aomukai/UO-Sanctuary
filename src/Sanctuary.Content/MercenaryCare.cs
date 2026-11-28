@@ -254,6 +254,8 @@ public static class MercenaryCare
             celeste.RecordLevelCap(profile.Level);
         else if (state.Active && actor is GrindHrodisson grind)
             grind.RecordLevelCap(profile.Level);
+        else if (state.Active && actor is Merydwen and not Nightwind)
+            MerydwenQuest.RecordLevelCap(owner, profile.Level);
         CompanionBuild.Apply(actor, build.CombatClass, profile.Level, joining);
         if (state.Level != profile.Level)
             States[actor.Serial] = state with { Level = profile.Level };
@@ -377,6 +379,8 @@ public static class MercenaryCare
                 MountTravel.SyncCompanion(owner);
                 UpdateCompanionRetreat(owner, mercenary);
                 TryDrink(mercenary, now);
+                if (mercenary is Merydwen and not Nightwind)
+                    MerydwenQuest.Observe(owner);
             }
         }
     }

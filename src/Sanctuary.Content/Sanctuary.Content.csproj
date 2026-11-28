@@ -12,6 +12,7 @@
     <EmbeddedResource Include="../../art/world/lazarus-mausoleum/chancel.json" LogicalName="Sanctuary.Mausoleum.Chancel" />
     <Compile Include="../../shared/DiabloClass.cs" Link="DiabloClass.cs" />
     <Compile Include="../../shared/PortraitProtocol.cs" Link="PortraitProtocol.cs" />
+    <Compile Include="../../shared/StoryJournal.cs" Link="StoryJournal.cs" />
     <Compile Include="../../shared/DespiseLighting.cs" Link="DespiseLighting.cs" />
     <Compile Include="../../shared/CampGraphics.cs" Link="CampGraphics.cs" />
     <Compile Include="../../shared/DaggerVillageLayout.cs" />

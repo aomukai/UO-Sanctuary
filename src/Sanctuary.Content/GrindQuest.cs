@@ -10,12 +10,6 @@ using Server.Network;
 
 namespace Sanctuary;
 
-internal enum GrindStage : byte
-{
-    None, JailAccess, Met, Charges, Writ, CellOpen, Recruited, Searching, TotemFound, ReturnToDestard,
-    Witness, ThingAccess, Complete, Abandoned
-}
-
 internal static partial class GrindQuest
 {
     private static QuestProfiles _profiles;
@@ -44,6 +38,7 @@ internal static partial class GrindQuest
         if (Stage(player) != expected)
             return false;
         _profiles.Progress[player.Serial] = next;
+        ScriptedDialogue.SendJournalOrder(player);
         return true;
     }
 

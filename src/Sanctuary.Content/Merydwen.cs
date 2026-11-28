@@ -112,7 +112,8 @@ public partial class Merydwen : ConversationNpc, IClassCompanion
     internal static Merydwen Hire(PlayerMobile owner, out byte response)
     {
         response = 3;
-        if (MercenaryCare.HasActiveCompanion(owner) || MercenaryCare.HasContract<Merydwen>(owner))
+        if (MerydwenQuest.Stage(owner) == MerydwenStage.Abandoned
+            || MercenaryCare.HasActiveCompanion(owner) || MercenaryCare.HasContract<Merydwen>(owner))
             return null;
 
         response = 5;
@@ -159,6 +160,27 @@ public partial class Merydwen : ConversationNpc, IClassCompanion
     private bool OwnedBy(Mobile from) => from is PlayerMobile owner && Recruited && MercenaryCare.IsCompanion(owner, this);
     internal override bool CanTalkTo(PlayerMobile player) =>
         Recruited ? OwnedBy(player) && !IsDeadPet : BritainStory.MobileVisible(player, this);
+
+    internal override void BeginConversation(PlayerMobile player)
+    {
+        if (!OwnedBy(player) || this is Nightwind || MerydwenQuest.Stage(player) == MerydwenStage.None)
+        {
+            base.BeginConversation(player);
+            return;
+        }
+        if (MerydwenQuest.Stage(player) is MerydwenStage.Invitation or MerydwenStage.Complete)
+        {
+            MerydwenQuest.OpenCompanion(player, this);
+            return;
+        }
+        OpenCompany(player);
+    }
+
+    internal void OpenCompany(PlayerMobile player)
+    {
+        var business = new ScriptedDialogue.Reply("Our business", 0, (owner, _) => MerydwenQuest.OpenCompanion(owner, this));
+        ScriptedDialogue.Show(player, this, _company.Select(node => node with { Replies = [.. node.Replies, business] }).ToArray());
+    }
 
     private bool CanHandleGear(Mobile from) => OwnedBy(from) && from.Alive && Alive && !IsDeadPet
         && from.Map == Map && from.InRange(this, PortraitProtocol.NpcInteractionRange)

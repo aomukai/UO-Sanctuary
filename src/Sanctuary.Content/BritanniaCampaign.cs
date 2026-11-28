@@ -200,7 +200,7 @@ public static class BritanniaCampaign
         if (mobile is Iolo { Recruited: false } && mobile.Map == Map.Trammel
             && mobile.InRange(NewHavenInn.IoloSeat, 2) && TownsEmpty(viewer))
             return true;
-        if (!TownsEmpty(viewer) || mobile is Geoffrey or BlackthornBridgeGuard || mobile.Map != Map.Trammel
+        if (!TownsEmpty(viewer) || mobile is Geoffrey or BlackthornBridgeGuard or MerydwenStoryNpc or NujelmResident || mobile.Map != Map.Trammel
             || mobile is not BaseCreature { Controlled: false, Summoned: false } npc
             || npc is Iolo { Recruited: true } or Merydwen { Recruited: true } or Wolfgang { Recruited: true })
             return true;
