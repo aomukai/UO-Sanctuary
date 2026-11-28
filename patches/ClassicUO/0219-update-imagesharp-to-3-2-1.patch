@@ -1,0 +1,15 @@
+--- a/src/ClassicUO.Utility/ClassicUO.Utility.csproj
++++ b/src/ClassicUO.Utility/ClassicUO.Utility.csproj
+@@ -6,7 +6,11 @@
+ 
+   <ItemGroup>
+     <ProjectReference Include="..\..\external\FNA\FNA.Core.csproj" />
+-    <PackageReference Include="SixLabors.ImageSharp" Version="3.1.11" />
++    <PackageReference Include="SixLabors.ImageSharp" Version="3.2.1" />
+   </ItemGroup>
+ 
++  <PropertyGroup>
++    <SixLaborsLicenseFile Condition="'$(SixLaborsLicenseFile)' == '' And Exists('$(MSBuildThisFileDirectory)../../../../sixlabors.lic')">$(MSBuildThisFileDirectory)../../../../sixlabors.lic</SixLaborsLicenseFile>
++  </PropertyGroup>
++
+ </Project>
