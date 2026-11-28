@@ -1,0 +1,13 @@
+diff --git a/Projects/Server/Main.cs b/Projects/Server/Main.cs
+--- a/Projects/Server/Main.cs
++++ b/Projects/Server/Main.cs
+@@ -585,7 +585,8 @@
+         Console.CancelKeyPress += Console_CancelKeyPressed;
+ 
+-        Headless = Console.IsInputRedirected;
++        Headless = Console.IsInputRedirected
++            && Environment.GetEnvironmentVariable("SANCTUARY_LAUNCHER_MANAGED") != "1";
+         if (Headless)
+         {
+             logger.Information("Headless mode detected (stdin is not a TTY); interactive console input is disabled.");
+         }

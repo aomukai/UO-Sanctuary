@@ -38,15 +38,17 @@ Sanctuary is a solo-developed **PvE development build**. New Haven is playable a
 
 ## Running locally
 
-The development installation uses **ClassicUO**, **ModernUO** and separately installed UO client data. Once the installation and local account are configured, open the Linux desktop launcher:
+On Windows, extract Sanctuary and double-click **start.bat**. On Linux, open the desktop launcher:
 
 ```bash
 ./dev launcher
 ```
 
-Click **Play** to open ClassicUO. If the server is stopped, the launcher first installs the latest built content and data and starts it. Closing ClassicUO or the launcher leaves the server running. Click **Save & Shut Down** to save the world and stop the local server, including after reopening the launcher. The Linux launcher uses X11 or XWayland, Tkinter, and Python Xlib (`python3-tk` and `python3-xlib` on Ubuntu). Logs go to `.local/logs/launcher-server.log` and `.local/logs/launcher-client.log`.
+On first launch, choose a folder and select **Download and install**. Sanctuary downloads the original game files, builds its patched client and server, and checks the installation. **Play** starts your own world with a game login handled automatically. In **Settings**, choose **Join friends** to use the address they give you, or **Host for friends** to open your world to guest connections and get a public address you can copy. Guests outside your network may need the host to forward the game port and allow it through the firewall.
 
-To run the server from a terminal, including for first-time owner account setup, use:
+**AI settings** lets you optionally connect a service and try writing your own dialogue with Grind. Ordinary dialogue and companion stories are available either way. [Launcher configuration and practice](docs/local-development.md#launcher-configuration-and-ai-practice)
+
+Developers running the launcher from a checkout need X11 or XWayland, Tkinter, and Python Xlib (`python3-tk` and `python3-xlib` on Ubuntu). The installation folder contains the launcher logs. To run the development installation's server from a terminal, use:
 
 ```bash
 ./dev doctor

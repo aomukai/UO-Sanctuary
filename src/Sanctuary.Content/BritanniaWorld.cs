@@ -39,6 +39,7 @@ public static class BritanniaWorld
             _logger.Information("Britannia scenery: installed {Props} decorations, {Doors} additional doors and {Signs} signs", props, doors, signs);
         }
 
+        JhelomTeleporter.Install(map);
         int residents = GraveyardPopulation.InstallSpawners(Residents(data, map));
         _logger.Information("Britannia town life: installed {Count} civilian and vendor spawners", residents);
     }

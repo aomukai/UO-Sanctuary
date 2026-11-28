@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local Linux development commands. Requires Python 3.10+, Git, and Bash."""
+"""Local Sanctuary installation and development commands."""
 
 import argparse
 import ctypes
@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -17,15 +18,22 @@ import urllib.request
 ROOT = Path(__file__).resolve().parent
 LOCAL = ROOT / ".local"
 SDK_VERSION = json.loads((ROOT / "global.json").read_text())["sdk"]["version"]
-DOTNET = ROOT / ".tools/dotnet/dotnet"
+WINDOWS = os.name == "nt"
+DOTNET = ROOT / ".tools/dotnet" / ("dotnet.exe" if WINDOWS else "dotnet")
+SUBPROCESS_WINDOW = {"creationflags": subprocess.CREATE_NO_WINDOW} if WINDOWS else {}
 SERVER_SOURCE = ROOT / "upstream/ModernUO"
 CLIENT_SOURCE = ROOT / "upstream/ClassicUO"
 SERVER = LOCAL / "server"
 CLIENT = LOCAL / "client"
+UPSTREAM_PINS = (
+    (SERVER_SOURCE, "https://github.com/modernuo/ModernUO.git", "eff9de028136b11e544fd81375d1e0e710e22dd6"),
+    (CLIENT_SOURCE, "https://github.com/ClassicUO/ClassicUO.git", "ee79d7ebc1cc0e53ff84fe6cae17d389e2737f93"),
+)
 
 
 def command_environment(extra_env=None):
     env = os.environ.copy()
+    env.pop("OPENROUTER_API_KEY", None)
     env["DOTNET_ROOT"] = str(DOTNET.parent)
     env["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1"
     env["DOTNET_NOLOGO"] = "1"
@@ -35,7 +43,7 @@ def command_environment(extra_env=None):
 
 def run(args, cwd=ROOT, extra_env=None, **kwargs):
     return subprocess.run([str(arg) for arg in args], cwd=cwd,
-                          env=command_environment(extra_env), check=True, **kwargs)
+                          env=command_environment(extra_env), check=True, **SUBPROCESS_WINDOW, **kwargs)
 
 
 def require_sdk():
@@ -46,14 +54,42 @@ def require_sdk():
         raise ValueError(f"Expected SDK {SDK_VERSION}, found {actual}. Run ./dev setup.")
 
 
+def ensure_git():
+    if not WINDOWS or shutil.which("git"):
+        return
+    run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+         ROOT / "tools/start_windows.ps1", "-InstallGit"])
+    os.environ["PATH"] = str(ROOT / ".tools/mingit/cmd") + os.pathsep + os.environ.get("PATH", "")
+
+
 def setup():
-    run(["git", "submodule", "update", "--init", "--recursive", "--depth", "1"])
+    ensure_git()
+    if (ROOT / ".git").exists():
+        run(["git", "submodule", "update", "--init", "--recursive", "--depth", "1"])
+    else:
+        # A player can start from a source archive that has no Git metadata.
+        for folder, repository, pin in UPSTREAM_PINS:
+            if not (folder / ".git").exists():
+                folder.mkdir(parents=True, exist_ok=True)
+                run(["git", "init"], cwd=folder)
+            head = subprocess.run(["git", "rev-parse", "--verify", "HEAD"], cwd=folder, capture_output=True,
+                                  text=True, **SUBPROCESS_WINDOW).stdout.strip()
+            if not head:
+                run(["git", "fetch", "--depth", "1", repository, pin], cwd=folder)
+                run(["git", "checkout", "--detach", pin], cwd=folder)
+            elif head != pin:
+                raise ValueError("Sanctuary found an incompatible game component. Use a fresh launcher folder.")
+            run(["git", "submodule", "update", "--init", "--recursive", "--depth", "1"], cwd=folder)
     if not DOTNET.is_file():
-        installer = ROOT / ".tools/dotnet-install.sh"
+        script = "dotnet-install.ps1" if WINDOWS else "dotnet-install.sh"
+        installer = ROOT / ".tools" / script
         installer.parent.mkdir(parents=True, exist_ok=True)
-        urllib.request.urlretrieve("https://dot.net/v1/dotnet-install.sh", installer)
-        run(["bash", installer, "--version", SDK_VERSION,
-             "--install-dir", DOTNET.parent, "--no-path"])
+        urllib.request.urlretrieve(f"https://dot.net/v1/{script}", installer)
+        if WINDOWS:
+            run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", installer,
+                 "-Version", SDK_VERSION, "-InstallDir", DOTNET.parent, "-Architecture", "x64", "-NoPath"])
+        else:
+            run(["bash", installer, "--version", SDK_VERSION, "--install-dir", DOTNET.parent, "--no-path"])
     require_sdk()
     apply_server_patches()
     apply_client_patches()
@@ -74,7 +110,7 @@ def apply_patches(name, source):
         return
     paths = set()
     for patch in patches:
-        records = subprocess.check_output(["git", "apply", "--numstat", "-z", str(patch)])
+        records = subprocess.check_output(["git", "apply", "--numstat", "-z", str(patch)], **SUBPROCESS_WINDOW)
         paths.update(Path(os.fsdecode(record.split(b"\t", 2)[2]))
                      for record in records.split(b"\0") if record)
 
@@ -91,7 +127,7 @@ def apply_patches(name, source):
             steps += [(patch, False) for patch in patches]
             for patch, reverse in steps:
                 arguments = ["git", "apply", *(["--reverse"] if reverse else []), str(patch)]
-                result = subprocess.run(arguments, cwd=folder, capture_output=True)
+                result = subprocess.run(arguments, cwd=folder, capture_output=True, **SUBPROCESS_WINDOW)
                 if result.returncode != 0:
                     valid = False
                     break
@@ -125,7 +161,7 @@ def build(target):
             apply_server_patches()
         source, project, properties = projects[name]
         logfile = logs / f"{name}-build.log"
-        print(f"Building {name}; log: {logfile.relative_to(ROOT)}", flush=True)
+        print(f"Building {name}; log: {logfile}", flush=True)
         with logfile.open("w") as output:
             try:
                 run([DOTNET, "build", project, "-c", "Debug", "--nologo", *properties],
@@ -145,6 +181,15 @@ def build(target):
 
 
 def require_stopped(name):
+    if WINDOWS:
+        from tools.launcher_config import LauncherConfig
+        from tools.windows_runtime import process_from_file
+
+        state = (SERVER / ".launcher-control/status.json" if name == "server" else
+                 LauncherConfig.directory(LOCAL) / "client/process.json")
+        if process_from_file(state) is not None:
+            raise ValueError("Close the running game before installing or launching another copy.")
+        return
     folder, assembly = (SERVER, "ModernUO.dll") if name == "server" else (CLIENT, "cuo.dll")
     apphost = Path(assembly).stem
     for entry in Path("/proc").iterdir():
@@ -196,14 +241,14 @@ def validate_data(path):
         raise ValueError("Missing Classic Client data: " + "; ".join(missing))
 
 
-def configure(args):
+def configure(args, *, missing_only=False):
     data = Path(args.data).expanduser().resolve()
     validate_data(data)
     if not re.fullmatch(r"\d+\.\d+\.\d+\.\d+", args.client_version):
         raise ValueError("Use the installed UO data version, e.g. four numeric components; do not guess it.")
     files = [SERVER / "Configuration/modernuo.json", SERVER / "Configuration/expansion.json",
              CLIENT / "settings.json"]
-    if any(path.exists() for path in files):
+    if not missing_only and any(path.exists() for path in files):
         raise ValueError("Local configuration already exists. Edit it directly; configure never overwrites it.")
     expansions = json.loads((SERVER_SOURCE / "Distribution/Data/expansions.json").read_text())
     expansion = next(entry for entry in expansions if entry["Id"] == {"AOS": 5, "SA": 8}[args.expansion])
@@ -215,7 +260,7 @@ def configure(args):
         "settings": {
             "serverListing.serverName": "Sanctuary Local",
             "serverListing.address": "127.0.0.1", "serverListing.autoDetect": "False",
-            "world.savePath": "Saves", "autosave.enabled": "True",
+            "world.savePath": "Saves", "autosave.enabled": "True", "pathfinding.prebakeMaps": "False",
             "accountHandler.enableAutoAccountCreation": "False",
         },
     }, expansion, {
@@ -224,12 +269,86 @@ def configure(args):
         "autologin": False, "reconnect": False, "lang": "ENU",
     }]
     for path, content in zip(files, configs):
+        if missing_only and path.exists():
+            continue
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("x") as output:
             json.dump(content, output, indent=2)
             output.write("\n")
     print(f"Configured loopback-only play, Britannia maps, provisional {args.expansion} era.")
     print("Run ./dev server, create your owner account at its console, then ./dev client in another terminal.")
+
+
+def use_install_directory(folder):
+    global LOCAL, SERVER, CLIENT
+    LOCAL = folder
+    SERVER = folder / "server"
+    CLIENT = folder / "client"
+
+
+def installation_ready():
+    if not all(path.is_file() for path in (
+        DOTNET, SERVER / "ModernUO.dll", SERVER / "Assemblies/Sanctuary.Content.dll",
+        SERVER / "Configuration/modernuo.json", SERVER / "Configuration/expansion.json",
+        CLIENT / "cuo.dll", CLIENT / "settings.json",
+    )):
+        return False
+    try:
+        settings = json.loads((CLIENT / "settings.json").read_text())
+        validate_data(Path(settings["ultimaonlinedirectory"]))
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    return True
+
+
+def classic_client_version(binary):
+    # VS_FIXEDFILEINFO in the publisher's PE version resource. The file is never executed.
+    resource = b"\xbd\x04\xef\xfe\x00\x00\x01\x00"
+    raw = binary.read_bytes()
+    pos = raw.find(resource)
+    if not raw.startswith(b"MZ") or pos < 0 or pos + 16 > len(raw):
+        raise ValueError("The downloaded Classic Client version could not be identified.")
+    high, low = struct.unpack_from("<II", raw, pos + len(resource))
+    return f"{high >> 16}.{high & 65535}.{low >> 16}.{low & 65535}"
+
+
+def install_for_launcher(folder, progress):
+    use_install_directory(folder)
+    progress("Downloading game files…")
+    ensure_git()
+    data = LOCAL / "uo-data"
+    existing_client = CLIENT / "settings.json"
+    existing_server = SERVER / "Configuration/modernuo.json"
+    if existing_client.is_file():
+        existing = json.loads(existing_client.read_text())
+        data = Path(existing["ultimaonlinedirectory"])
+    else:
+        if not (data / ".verified-download").is_file():
+            logs = LOCAL / "logs"
+            logs.mkdir(parents=True, exist_ok=True)
+            if not any(LOCAL.glob(".uo-download-*")) and not os.environ.get("SANCTUARY_ASSET_SCRATCH") and (
+                shutil.disk_usage(LOCAL).free < 5 * 1024**3
+            ):
+                raise ValueError("There is not enough space for the download. Free up 5 GB or choose another folder.")
+            try:
+                with (logs / "installation.log").open("ab") as output:
+                    run([sys.executable, ROOT / "tools/install_game_data.py", "--destination", data],
+                        stdout=output, stderr=subprocess.STDOUT)
+            except subprocess.CalledProcessError as error:
+                raise ValueError("Download interrupted. Choose Try again to resume.") from error
+            (data / ".verified-download").touch()
+    validate_data(data)
+    version = existing.get("clientversion") if existing_client.is_file() else classic_client_version(data / "client.exe")
+
+    progress("Installing Sanctuary…")
+    setup()
+    build("all")
+    if not (existing_client.is_file() and existing_server.is_file() and
+            (SERVER / "Configuration/expansion.json").is_file()):
+        configure(argparse.Namespace(data=str(data), client_version=version, expansion="SA"), missing_only=True)
+    progress("Checking everything is ready…")
+    if not installation_ready():
+        raise ValueError("The installation is incomplete. Choose Try again to finish setup.")
 
 
 def prepare_launch(name, installed=False):
@@ -242,7 +361,7 @@ def prepare_launch(name, installed=False):
         settings = json.loads(config.read_text())
         data = Path(settings["dataDirectories"][0] if name == "server" else settings["ultimaonlinedirectory"])
     except (ValueError, KeyError, IndexError, TypeError) as error:
-        raise ValueError(f"Invalid UO data configuration in {config.relative_to(ROOT)}.") from error
+        raise ValueError(f"Could not read the game data location from {config.name}.") from error
     validate_data(data)
     folder, assembly = (SERVER, "ModernUO.dll") if name == "server" else (CLIENT, "cuo.dll")
     if not (folder / assembly).exists():
@@ -251,7 +370,7 @@ def prepare_launch(name, installed=False):
         stage_content()
     arguments = [] if name == "server" else ["-settings", str(config)]
     extra_env = {}
-    if name == "client":
+    if name == "client" and not WINDOWS:
         paths = [str(folder)]
         if os.environ.get("LD_LIBRARY_PATH"):
             paths.append(os.environ["LD_LIBRARY_PATH"])
@@ -261,7 +380,26 @@ def prepare_launch(name, installed=False):
 
 def launch(name, installed=False):
     argv, folder, extra_env = prepare_launch(name, installed)
-    run(argv, cwd=folder, extra_env=extra_env)
+    if name != "client":
+        run(argv, cwd=folder, extra_env=extra_env)
+        return
+
+    from tools.launcher_config import LauncherConfig
+    from tools.companion_live import launch_environment
+    if not (LauncherConfig.directory(LOCAL) / "launcher.json").exists():
+        run(argv, cwd=folder, extra_env=extra_env)
+        return
+    config = LauncherConfig(LOCAL)
+    for mode in ("local", "remote"):
+        config.collect_client(mode)
+    mode = config.read()["game"]["destination"]
+    if mode == "host":
+        mode = "local"
+    argv = config.client_command(argv, mode)
+    try:
+        run(argv, cwd=folder, extra_env={**extra_env, **launch_environment(config)})
+    finally:
+        config.collect_client(mode)
 
 
 def doctor():
@@ -336,14 +474,36 @@ def main():
         elif args.command in ("server", "client"):
             launch(args.command, installed=getattr(args, "installed", False))
         elif args.command == "launcher":
+            from tools.launcher_config import LauncherConfig, read_json, write_private_json
             from tools.local_launcher import run_launcher
 
-            run_launcher(LOCAL, prepare_launch, command_environment)
+            if WINDOWS:
+                app_data = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData/Local") / "Sanctuary"
+                location = app_data / "installation.json"
+                default_location = app_data / "Game"
+            else:
+                location = LauncherConfig.directory(LOCAL) / "installation.json"
+                default_location = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "Sanctuary"
+            try:
+                folder = Path(read_json(location)["directory"])
+            except FileNotFoundError:
+                folder = LOCAL if installation_ready() else default_location
+            use_install_directory(folder)
+
+            def install(folder, progress):
+                write_private_json(location, {"directory": str(folder)})
+                install_for_launcher(folder, progress)
+
+            run_launcher(folder, prepare_launch, command_environment, install_game=install,
+                         game_installed=installation_ready(), launcher_lock=location.with_name("launcher.lock"))
         else:
             return doctor()
         return 0
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
-        print(f"Error: {error}", file=sys.stderr)
+        if WINDOWS and sys.stderr is None:
+            ctypes.windll.user32.MessageBoxW(0, str(error), "Sanctuary", 0x10)
+        else:
+            print(f"Error: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
         return 130

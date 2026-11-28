@@ -1,0 +1,50 @@
+--- a/Projects/UOContent/Items/Misc/Corpses/CorpsePackets.cs
++++ b/Projects/UOContent/Items/Misc/Corpses/CorpsePackets.cs
+@@ -29,18 +29,19 @@
+         }
+ 
+         var list = beheld.EquipItems;
++        var equipmentCount = list?.Count ?? 0;
+ 
+-        var maxLength = 8 + (list.Count + 2) * 5;
++        var maxLength = 8 + (equipmentCount + 2) * 5;
+         var writer = new SpanWriter(stackalloc byte[maxLength]);
+         writer.Write((byte)0x89);
+         writer.Seek(2, SeekOrigin.Current);
+         writer.Write(beheld.Serial);
+ 
+-        for (var i = 0; i < list.Count; ++i)
++        for (var i = 0; i < equipmentCount; ++i)
+         {
+             var item = list[i];
+ 
+-            if (!item.Deleted && beholder.CanSee(item) && item.Parent == beheld)
++            if (item is { Deleted: false } && item.Parent == beheld && beholder.CanSee(item))
+             {
+                 writer.Write((byte)(item.Layer + 1));
+                 writer.Write(item.Serial);
+@@ -76,8 +77,9 @@
+         }
+ 
+         var list = beheld.EquipItems;
++        var equipmentCount = list?.Count ?? 0;
+ 
+-        var count = list.Count;
++        var count = equipmentCount;
+         if (beheld.HairItemId > 0)
+         {
+             count++;
+@@ -94,11 +96,11 @@
+         writer.Seek(4, SeekOrigin.Current); // Length and Count
+ 
+         var written = 0;
+-        for (var i = 0; i < list.Count; ++i)
++        for (var i = 0; i < equipmentCount; ++i)
+         {
+             var child = list[i];
+ 
+-            if (!child.Deleted && child.Parent == beheld && beholder.CanSee(child))
++            if (child is { Deleted: false } && child.Parent == beheld && beholder.CanSee(child))
+             {
+                 writer.Write(child.Serial);
+                 writer.Write((ushort)child.ItemID);

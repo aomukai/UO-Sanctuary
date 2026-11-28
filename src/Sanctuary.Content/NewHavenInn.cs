@@ -26,6 +26,8 @@ public static class NewHavenInn
                 return false;
             if (target is Celeste celeste)
                 return celeste.VisibleTo(viewer);
+            if (target is GrindHrodisson grind)
+                return grind.VisibleTo(viewer);
             if (target is not Iolo { Recruited: false } || viewer is not PlayerMobile player)
                 return BritainStory.MobileVisible(viewer, target);
             var profiles = ClassCreation.Profiles;

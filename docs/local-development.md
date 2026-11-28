@@ -21,7 +21,15 @@ Keep native ModernUO and ClassicUO changes in the tracked [patch stacks](../patc
 
 ## Authored dialogue and reading
 
-Choose **English**, **Deutsch**, or **日本語** in the launcher before starting the client. The launcher writes `lang` in the ClassicUO settings file. In game, **Options → Sound** controls speech playback and its volume independently of effects and music.
+Choose **English**, **Deutsch**, or **日本語** in the launcher before starting the client. The launcher passes this language to ClassicUO when it opens the game. In game, **Options → Sound** controls speech playback and its volume independently of effects and music.
+
+### Launcher configuration and AI practice
+
+The launcher keeps its personal profile in `$XDG_CONFIG_HOME/sanctuary/<installation-id>/launcher.json`, using `~/.config` when `XDG_CONFIG_HOME` is unset. It imports any login ClassicUO previously saved and keeps local and remote connections separate. **Connection and login** saves the remote address and game credentials inside the private profile. Use **Show password** there to look up a saved password. All play modes open character selection, or character creation for a new account. If the connection fails, the launcher displays the reason and opens Settings.
+
+In **AI settings**, connect OpenRouter with a connection key or choose **Ollama** after installing a model on your computer. OpenRouter can also read a key file containing `OPENROUTER_API_KEY` or use that environment variable when no key or file is set. Choose a model and scene, then type a message to Grind. **Evaluate model** runs two standard memory tests and shows their pass or fail results. **Memory from your conversation** is a separate preview. The launcher reuses completed tests, and a new exchange marks the conversation preview for an update. **Save** keeps your choices and closes the window. Online practice can incur model charges.
+
+Pass both checks, enable **In-game conversations**, and save before starting the client. Online play needs a saved connection key or key file. In normal dialogue with Wolfgang, Merydwen, Celeste, Grind, Iolo, or Lord British, choose **Let's talk**. An online service receives what you type and the character and setting context. Completed conversations and their memories stay in the private launcher profile, scoped to your character, world, and speaker. Authored dialogue remains the way to advance quests and change companion arrangements.
 
 Use stable semantic IDs in new scripts. For portrait dialogue, supply a `LineId` and `SpeakerId` on each `ScriptedDialogue.Node`. Use a `TextId` on replies for translation. The Avatar’s choices are silent. For overhead NPC lines, use `AuthoredWriting.Bark` with a line ID and speaker ID.
 

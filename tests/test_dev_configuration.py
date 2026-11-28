@@ -2,6 +2,8 @@ import argparse
 import importlib.machinery
 import importlib.util
 import json
+import struct
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
@@ -71,6 +73,35 @@ class LocalConfigurationTests(unittest.TestCase):
             dev.configure(self.args)
         self.assertEqual(existing.read_text(), '{"custom": true}')
         self.assertFalse(self.server.exists())
+
+    def test_launcher_install_resumes_and_configures_the_downloaded_client_version(self):
+        data = self.root / "uo-data"
+        data.mkdir()
+        for name in ("tiledata.mul", "map0LegacyMUL.uop", "artLegacyMUL.uop"):
+            (data / name).touch()
+        (data / "client.exe").write_bytes(b"MZ" + struct.pack("<4I", 0xFEEF04BD, 0x10000, 0x70000, 0x750001))
+        stages = []
+
+        def build(_):
+            (self.server / "Assemblies").mkdir(parents=True)
+            (self.server / "Assemblies/Sanctuary.Content.dll").touch()
+            (self.server / "ModernUO.dll").touch()
+            self.client.mkdir()
+            (self.client / "cuo.dll").touch()
+
+        sdk = self.root / "dotnet"
+        sdk.touch()
+        with patch.multiple(dev, LOCAL=self.root, DOTNET=sdk), patch.object(dev, "setup"), \
+                patch.object(dev, "build", side_effect=build), patch.object(
+                    dev, "run", side_effect=[subprocess.CalledProcessError(1, "download"), None]) as download:
+            with self.assertRaisesRegex(ValueError, "Try again to resume"):
+                dev.install_for_launcher(self.root, stages.append)
+            self.assertTrue((data / "client.exe").is_file())
+            dev.install_for_launcher(self.root, stages.append)
+            self.assertEqual(download.call_count, 2)
+            self.assertTrue(dev.installation_ready())
+        self.assertEqual(json.loads((self.client / "settings.json").read_text())["clientversion"], "7.0.117.1")
+        self.assertEqual(stages[-2:], ["Installing Sanctuary…", "Checking everything is ready…"])
 
 
 if __name__ == "__main__":

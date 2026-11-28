@@ -25,6 +25,8 @@ public partial class DeceitEncounter : EncounterCreature
     private const int Black = 0x0455;
     private const int SupportRange = 8;
     private const int SkeletonLimit = 5;
+    private const int ResurrectionArea = 18;
+    private static readonly List<ResurrectionLockout> _resurrectionLockouts = [];
     private static readonly string[] _freedLines =
     [
         "Where… what have I done?", "Their voices… they’re gone!",
@@ -284,6 +286,23 @@ public partial class DeceitEncounter : EncounterCreature
     private static DeceitAllySnapshot FallenAlly(Corpse corpse) =>
         CorpseSkillRules.Profiles.Find(corpse)?.DeceitAlly;
 
+    public override bool CanRaise(Corpse corpse)
+    {
+        if (!base.CanRaise(corpse) || ReturningHome || !EliteCombat.Enemy(this, Combatant, 12)
+            || _resurrectionLockouts.Any(lockout => lockout.Contains(Map, corpse.Location)))
+        {
+            return false;
+        }
+
+        foreach (var ally in Map.GetMobilesInRange<DeceitEncounter>(corpse.Location, ResurrectionArea))
+        {
+            if (ally is { Alive: true, Deleted: false, Raised: true } && Math.Abs(ally.Z - corpse.Z) < 16)
+                return false;
+        }
+
+        return true;
+    }
+
     protected override bool CanRaiseKind(Corpse corpse) => Role == DeceitRole.DevoutFollower && !Raised
         && FallenAlly(corpse) is { } ally && FindSpecies(ally.Species) is { } species
         && ally.Level >= species.MinimumLevel && ally.Level <= species.MaximumLevel && ally.RaceIndex is >= 0 and <= 2;
@@ -298,8 +317,47 @@ public partial class DeceitEncounter : EncounterCreature
     }
 
     protected override bool RaisedBodyAwardsRewards => false;
-    protected override int RaiseCooldownMs => 10000;
     protected override int RaiseAnimation => EncounterCastAnimation;
+
+    protected override void OnRaiseSucceeded(GraveyardUndead raised)
+    {
+        var lockout = new ResurrectionLockout(raised.Map, raised.Location);
+        _resurrectionLockouts.Add(lockout);
+        lockout.Start();
+    }
+
+    private sealed class ResurrectionLockout(Map map, Point3D origin)
+    {
+        private long _lastCombat = Core.TickCount;
+        private TimerExecutionToken _timer;
+
+        internal bool Contains(Map facet, Point3D location) => facet == map
+            && Utility.InRange(origin, location, ResurrectionArea) && Math.Abs(origin.Z - location.Z) < 16;
+
+        internal void Start() => Timer.StartTimer(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1), Check, out _timer);
+
+        private void Check()
+        {
+            long now = Core.TickCount;
+            foreach (var ally in map.GetMobilesInRange<DeceitEncounter>(origin, ResurrectionArea))
+            {
+                if (ally is { Alive: true, Deleted: false, Controlled: false, Summoned: false, ReturningHome: false }
+                    && ally.Combatant is { Alive: true, Deleted: false } enemy && enemy.Map == map
+                    && Contains(map, ally.Location))
+                {
+                    _lastCombat = now;
+                    return;
+                }
+            }
+
+            // Let short losses of combat targets pass without reopening the fight's resurrection.
+            if (now - _lastCombat >= LeashedMeleeAI.ChaseTimeoutMs)
+            {
+                _timer.Cancel();
+                _resurrectionLockouts.Remove(this);
+            }
+        }
+    }
 
     private void SummonSkeleton(Mobile target)
     {

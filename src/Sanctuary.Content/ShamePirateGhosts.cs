@@ -11,6 +11,7 @@ namespace Sanctuary;
 [SerializationGenerator(0)]
 public partial class ShameCaptainGhost : ConversationNpc
 {
+    private const int CastawaySpectralHue = 0x47F;
     [SerializableField(0)] private bool _fleet;
 
     private static readonly ScriptedDialogue.Node[] _castaway =
@@ -44,10 +45,17 @@ public partial class ShameCaptainGhost : ConversationNpc
         Blessed = true;
         CantWalk = true;
         ShameEncounter.Dress(this, fleet ? ShameRole.FleetCaptain : ShameRole.BoneCaptain);
+        if (!fleet)
+            SolidHueOverride = CastawaySpectralHue;
     }
 
     [AfterDeserialization]
-    private void RestoreCostume() => ShameEncounter.RestoreGhostCostumeAfterLoad(this);
+    private void RestoreCostume()
+    {
+        ShameEncounter.RestoreGhostCostumeAfterLoad(this);
+        if (!Fleet)
+            SolidHueOverride = CastawaySpectralHue;
+    }
 
     public override void SendAppearanceTo(NetState state) =>
         SkeletonAppearancePackets.Send(state, Serial, SkeletonAppearance.ShameGhost);
@@ -65,6 +73,8 @@ public partial class ShameCaptainGhost : ConversationNpc
 [SerializationGenerator(0)]
 public partial class ShamePlunder : MetalGoldenChest
 {
+    public override bool IsDecoContainer => false;
+
     internal ShamePlunder()
     {
         Name = "the fleet captain’s plunder";

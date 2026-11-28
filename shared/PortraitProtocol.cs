@@ -112,7 +112,13 @@ public enum NpcPortrait : ushort
     FireIslandSkipper,
     DaggerIsleSkipper,
     Sten,
-    Ketil
+    Ketil,
+    GrindHrodisson,
+    TrinsicJailer,
+    TrinsicGuardCaptain,
+    KegKeeper,
+    Herkja,
+    Asbjorn
 }
 
 public static class DespiseClue
@@ -162,6 +168,24 @@ public static class AuthoredTextProtocol
     }
 
     private static bool LetterOrDigit(char c) => c is >= 'a' and <= 'z' or >= '0' and <= '9';
+}
+
+public enum CompanionChatCharacter : byte
+{
+    None, Wolfgang, Merydwen, Celeste, Grind, Iolo, LordBritish
+}
+
+public static class CompanionChatProtocol
+{
+    public const byte Context = 15;
+    public const int MaxFactsBytes = 4096, MaxLocationBytes = 768;
+}
+
+public static class StatusEffectProtocol
+{
+    public const byte Snapshot = 16;
+    public const int RequestLength = 12, MaxEntries = 60;
+    public const byte Harmful = 1, OnTarget = 2;
 }
 
 public static class PortraitProtocol

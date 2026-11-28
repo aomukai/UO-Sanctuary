@@ -188,12 +188,23 @@ public static class BattleOrders
     internal static void ApplyEncounter(EncounterCreature supplier, Mobile recipient, int rank, DateTime at) =>
         Apply(supplier, recipient, rank, at, new SkillValues(SkillMechanics.For(CombatAbility.BattleOrders), _ => rank, _ => 0, 1));
 
-    private static void Apply(Mobile supplier, Mobile recipient, int rank, DateTime at, SkillValues values)
+    internal static void KeepCompanionSupply(GrindHrodisson supplier, Mobile recipient, SkillValues values, DateTime at)
+    {
+        int percent = (int)values.Eval("aurastatcalc1");
+        var prior = State(recipient);
+        if (prior != null && prior.UntilUtc > at && (prior.Percent > percent
+            || prior.Percent == percent && prior.UntilUtc > at.AddSeconds(1.5)))
+            return;
+        Apply(supplier, recipient, values.Rank, at, values, milliseconds: 2500);
+    }
+
+    private static void Apply(Mobile supplier, Mobile recipient, int rank, DateTime at, SkillValues values, int? milliseconds = null)
     {
         if(!Alive(recipient)){return;}
         var before=Capture(recipient);
         uint creator=_states.TryGetValue(recipient.Serial.Value,out var prior)?prior.Creator:supplier.Serial.Value;
-        _states[recipient.Serial.Value]=new(recipient.Serial.Value,creator,supplier.Serial.Value,rank,(int)values.Eval("aurastatcalc1"),at.AddMilliseconds(values.Eval("auralencalc")*40));
+        _states[recipient.Serial.Value]=new(recipient.Serial.Value,creator,supplier.Serial.Value,rank,(int)values.Eval("aurastatcalc1"),
+            at.AddMilliseconds(milliseconds ?? values.Eval("auralencalc") * 40));
         Change(recipient,before);
         BarbarianWardVisuals.Apply(supplier, recipient, CombatAbility.BattleOrders, _states[recipient.Serial.Value].UntilUtc, prior?.UntilUtc ?? default, at);
     }

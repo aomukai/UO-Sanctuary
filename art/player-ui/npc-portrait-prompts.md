@@ -17,6 +17,19 @@ sheet by updating `TrainerPortraitSheets` in `PortraitProtocol.cs`.
 
 ## Portrait audit
 
+### Grind Hrodisson and his personal quest
+
+Built-in ImageGen painted six standalone portraits separately. The shared prompt requested a square full-bleed original medieval fantasy dialogue painting in tactile late-1990s oil and gouache, with subdued amber sidelight, a tight head-and-shoulders crop, direct eye contact, and no lettering or border.
+
+| Painting | Subject brief |
+| --- | --- |
+| [Grind](portrait-npc-grindhrodisson.png) | Rugged Ostman axe fighter with wind-reddened skin, tied-back dark blond hair, a split beard, and ringmail over blue wool and fur. |
+| [Sergeant Alban](portrait-npc-trinsicjailer.png) | Wary, stocky Trinsic jailer with a dark moustache, an open steel helmet, and a red-brown watch coat. |
+| [Captain Marius](portrait-npc-trinsicguardcaptain.png) | Grave Trinsic captain with close graying curls, a trim beard, and a crimson mantle over plate in tavern light. |
+| [Marta Venn](portrait-npc-kegkeeper.png) | Candid keeper of the Keg and Anchor with amber eyes, a freckled face, a linen wrap, and a work blouse. |
+| [Herkja](portrait-npc-herkja.png) | Tall seer with a long angular face, pale grey eyes, ash-blond hair braided with silver, and grief held in check. |
+| [Asbjorn](portrait-npc-asbjorn.png) | Older northern seafarer, grey at the temples, with a square beard, steady eyes, ringmail, and a fur cape. |
+
 ### Fjellheim Thing guards
 
 Built-in ImageGen painted [Sten](portrait-npc-sten.png) and [Ketil](portrait-npc-ketil.png) individually.

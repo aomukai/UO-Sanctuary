@@ -327,8 +327,11 @@ public sealed class CharacterProfiles : GenericPersistence
         mobile.Stam = mobile.StamMax;
         if (mobile is PlayerMobile player)
         {
-            if (MercenaryCare.SyncOwner(player) is Celeste celeste)
+            var companion = MercenaryCare.SyncOwner(player);
+            if (companion is Celeste celeste)
                 celeste.RecordLevelsTogether(level - profile.Level);
+            else if (companion is GrindHrodisson grind)
+                grind.RecordLevelsTogether(player, level - profile.Level);
             StatNetwork.Send(player);
             TownRecognition.Refresh(player);
             if (!EarnedTitles.Refresh(player)) { EarnedTitles.Changed(player); }

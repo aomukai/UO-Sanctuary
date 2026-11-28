@@ -216,7 +216,7 @@ internal sealed class DaggerThingRegion(Map map, Region parent, Rectangle2D area
 {
     public override bool OnMoveInto(Mobile mobile, Direction direction, Point3D next, Point3D previous)
     {
-        if (mobile is not PlayerMobile { AccessLevel: AccessLevel.Player } player || Contains(previous))
+        if (mobile is not PlayerMobile { AccessLevel: AccessLevel.Player } player || Contains(previous) || GrindQuest.ThingAdmits(player))
             return base.OnMoveInto(mobile, direction, next, previous);
         FjellheimGuards.AtDoor(player);
         return false;
@@ -224,7 +224,7 @@ internal sealed class DaggerThingRegion(Map map, Region parent, Rectangle2D area
 
     public override bool CheckTravel(Mobile mobile, Point3D destination, TravelCheckType travel, out TextDefinition message)
     {
-        if (mobile is PlayerMobile { AccessLevel: AccessLevel.Player } && Contains(destination)
+        if (mobile is PlayerMobile { AccessLevel: AccessLevel.Player } player && !GrindQuest.ThingAdmits(player) && Contains(destination)
             && travel is TravelCheckType.RecallTo or TravelCheckType.GateTo or TravelCheckType.TeleportTo)
         {
             message = null; // The spell supplies its usual blocked-travel message.
@@ -318,16 +318,28 @@ public partial class DaggerThingResident : BaseCreature, IScriptedSpeaker
         HairHue = FacialHairHue = sten ? 0x0387 : 0x0461;
     }
 
-    ushort IScriptedSpeaker.Portrait => (ushort)(Role == ThingRole.Sten ? NpcPortrait.Sten : NpcPortrait.Ketil);
-    bool IScriptedSpeaker.CanTalkTo(PlayerMobile player) => IsGuard;
-    void IScriptedSpeaker.BeginConversation(PlayerMobile player) => FjellheimGuards.Open(player, this);
+    ushort IScriptedSpeaker.Portrait => (ushort)(Role switch
+    {
+        ThingRole.Jarl => NpcPortrait.Asbjorn,
+        ThingRole.Seer => NpcPortrait.Herkja,
+        ThingRole.Sten => NpcPortrait.Sten,
+        _ => NpcPortrait.Ketil
+    });
+    bool IScriptedSpeaker.CanTalkTo(PlayerMobile player) => IsGuard || GrindQuest.CanSpeakAtThing(player);
+    void IScriptedSpeaker.BeginConversation(PlayerMobile player)
+    {
+        if (IsGuard)
+            FjellheimGuards.Open(player, this);
+        else
+            GrindQuest.OpenThing(player, this);
+    }
 
 
     public override bool IsInvulnerable => true;
 
     public override void OnDoubleClick(Mobile from)
     {
-        if (IsGuard && from is PlayerMobile player)
+        if (from is PlayerMobile player)
             ScriptedDialogue.Open(player, this);
     }
 }

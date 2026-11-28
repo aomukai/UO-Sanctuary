@@ -42,7 +42,7 @@ internal static class FjellheimGuards
 
     internal static void Open(PlayerMobile player, DaggerThingResident guard)
     {
-        if (!ScriptedDialogue.HasScopedConversation(player, guard))
+        if (!ScriptedDialogue.HasScopedConversation(player, guard) && !GrindQuest.OpenThingGuard(player, guard))
             ScriptedDialogue.Show(player, guard, _dialogue, canReply: ScriptedDialogue.CanTalk);
     }
 }

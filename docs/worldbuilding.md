@@ -58,7 +58,7 @@ Each Nightmare spawner draws **one creature**, with a 25% chance per row in its 
 | `[Add DecLow` | Slave | 35–37 | Human, elf, or gargoyle in worn cloth. Melee. At quarter health, becomes neutral, calls out in confusion, and flees before despawning. |
 | | Demonic Taskmaster | 37–39 | Monster gargoyle. Melee and Might. |
 | | Watchful Overseer | 39–41 | Gazer. Decrepify and Bone Spear. |
-| | Devout Follower | 39–41 | Human, elf, or gargoyle in black. Resurrects a fallen Deceit ally within eight tiles, with a 10-second cooldown. Resurrected allies yield no kill rewards and their corpses cannot be raised again. |
+| | Devout Follower | 39–41 | Human, elf, or gargoyle in black. Resurrects a fallen Deceit ally within eight tiles. Nearby followers share one resurrection per fight, even if the revived ally dies. A living revived ally also blocks new resurrections nearby. Revived followers cannot resurrect allies. Resurrected allies yield no kill rewards and their corpses cannot be raised again. |
 | `[Add DecMed` | Familiar | 41 | Horde Minion with half normal life. Landed melee hits have a 25% chance to stun for three seconds, with no immunity or diminishing returns. |
 | | Necromancer Apprentice | 41–43 | Bald human in a black robe. Bone Spear. |
 | | Cultist Enslaver | 43–45 | Human in medium armour. Melee and Vigor. |
@@ -92,7 +92,7 @@ Place **Vaelith, the dragon queen** with `[Add DestardQueen` and **Rhazek, the q
 
 ### Shame
 
-Shame is an optional level 20–40 dungeon on Trammel. Players 5 scaling applies throughout, including the pirate expedition. The first level has the excavations and the dead miner’s note. The second has pirates and the shipboy’s cargo manifest. Both mage houses on the third level have clues, and the western house has the unstable mineral. On the fourth level, the main pirate ship lies at **5749, 60 (-5)**. Board from the east via the gangplank.
+Shame is an optional level 20–40 dungeon on Trammel. Players 5 scaling applies throughout, including the pirate expedition. The first level has the excavations and the dead miner’s note. The second has pirates and the shipboy’s cargo manifest. Both mage houses on the third level have clues, and the western house has the unstable mineral. On the fourth level, the main pirate ship lies at **5749, 57 (-5)**. The shore elemental guards the boarding point at **5752, 57 (0)**. When the elemental dies, the crew rushes ashore. Defeat the crew, then step onto the sparkles by the gangplank or double-click them within two tiles.
 
 Double-click the entrance or exit sparkles within two tiles. Step into the black moongates between levels or double-click them within two tiles. On the second level, the pirate ships connect the eastern shore at **5596, 87 (0)** with the isolated western bank at **5553, 80 (0)**. Step onto either ship’s shore-side gangplank or double-click it from up to two tiles away. You arrive on land beside the other ship.
 
@@ -106,7 +106,7 @@ Place Shame’s ordinary enemies manually with the following GM spawners. Each s
 | `[Add ShameFour` | 38–40 | Wind, fire, water, and earth elementals |
 | `[Add ShameMage` | 33, 35 | Crazed researcher (Twister, Tornado) or fanatic experimenter (Hurricane, Firestorm) |
 
-Clear the ship’s crew to open the wheel. It admits the first Avatar and then their original party members for five minutes. The ship has one shared expedition at a time. The route begins with Keelbone, then Brine and his daemon, then Cutwater and Cinders. The castaway captain points out two shields. Order leads to shore. Chaos leads to the level-38 fleet captain and the plunder chest. The normal run lasts 30 minutes from the first crossing. A final victory sets the end ten minutes from the kill. Taking Order sets it to ten minutes once the last admitted player leaves. Death sends the player’s ghost to the Shame entrance and their corpse to the fourth-level shore at **5748, 89 (0)**.
+Double-click the ship’s wheel at **5749, 60 (-2)** to sail to the first pirate islet. It admits the first Avatar and then their original party members for five minutes. The ship has one shared expedition at a time. The route begins with Keelbone, then Brine and his daemon, then Cutwater and Cinders. The castaway captain points out two shields. Order leads to shore. Chaos leads to the level-38 fleet captain and the plunder chest. The normal run lasts 30 minutes from the first crossing. A final victory sets the end ten minutes from the kill. Taking Order sets it to ten minutes once the last admitted player leaves. Death sends the player’s ghost to the Shame entrance and their corpse to the fourth-level shore at **5748, 89 (0)**.
 
 ### Wrong
 

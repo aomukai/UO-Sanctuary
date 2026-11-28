@@ -83,6 +83,8 @@ public partial class ShameEncounter : EncounterCreature
     protected override int EncounterCastAnimation => Body == 400 ? 16 : base.EncounterCastAnimation;
     public override Poison PoisonImmune => null;
     public override bool BleedImmune => Role is >= ShameRole.BoneCaptain and <= ShameRole.Skeleton;
+    public override bool DeleteCorpseOnDeath => IsExpeditionActor && Stage == 2 && Role == ShameRole.Daemon
+        || base.DeleteCorpseOnDeath;
     public override OppositionGroup OppositionGroup => null;
     public override bool AlwaysMurderer => true;
     public override string CorpseName => $"{Name}'s corpse";
@@ -240,7 +242,7 @@ public partial class ShameEncounter : EncounterCreature
 
     public override bool Move(Direction direction)
     {
-        if (IsExpeditionActor && Stage == 0)
+        if (IsExpeditionActor && Stage == 0 && !ShameExpedition.CrewLanded(this))
         {
             var end = Location;
             Server.Movement.Movement.Offset(direction, ref end);
@@ -364,7 +366,8 @@ public partial class ShameEncounter : EncounterCreature
 
     public override void OnDeath(Container corpse)
     {
-        var credited = Role == ShameRole.FleetCaptain ? ClassLoot.Killer(this) : null;
+        bool shoreElemental = ShamePopulation.IsShoreElemental(this);
+        var credited = Role == ShameRole.FleetCaptain || shoreElemental ? ClassLoot.Killer(this) : null;
         if (IsExpeditionActor && corpse is Corpse expeditionCorpse)
             expeditionCorpse.SanctuaryRestInPeace = true;
         base.OnDeath(corpse);
@@ -372,5 +375,7 @@ public partial class ShameEncounter : EncounterCreature
             corpse.DropItem(new ShameClue(ShameClueKind.Manifest));
         if (IsExpeditionActor)
             ShameExpedition.Died(this, corpse, credited);
+        else if (shoreElemental)
+            ShameExpedition.ShoreElementalDied(credited);
     }
 }

@@ -194,6 +194,6 @@ public partial class DestardConsort : ConversationNpc
         new("The wyverns and wyrms betrayed us at the first whisper of power. The drakes and dragons heard the same voice and were enslaved. I shall remember who chose to kneel.", [])
     ];
 
-    internal override void BeginConversation(PlayerMobile player) => ScriptedDialogue.Show(player, this,
-        BritanniaCampaign.Has(player, CampaignProgress.Diablo) ? _victory : Script);
+    internal override void BeginConversation(PlayerMobile player) => GrindQuest.AddConsortTopic(player, this,
+        BritanniaCampaign.Has(player, CampaignProgress.Diablo) ? _victory[0] : Script[0]);
 }

@@ -32,6 +32,7 @@ public static class ScriptedDialogue
 
     public static void Configure()
     {
+        CompanionChatContext.Configure();
         EventSink.Logout += player => _sessions.Remove(player.Serial);
         EventSink.Disconnected += player =>
         {
@@ -165,7 +166,12 @@ public static class ScriptedDialogue
 
         if (length == PortraitProtocol.ShopTabPacketLength)
         {
-            if (reader.ReadByte() == PortraitProtocol.VendorShop)
+            byte kind = reader.ReadByte();
+            if (kind == StatusEffectProtocol.Snapshot)
+            {
+                StatusEffectNetwork.Request(player, state, (Serial)reader.ReadUInt32(), reader.ReadByte() != 0);
+            }
+            else if (kind == PortraitProtocol.VendorShop)
             {
                 var tab = (VendorShopTabs)reader.ReadByte();
                 if (tab is VendorShopTabs.Buy or VendorShopTabs.Sell)
@@ -176,6 +182,11 @@ public static class ScriptedDialogue
 
         uint token = reader.ReadUInt32();
         byte choice = reader.ReadByte();
+        ReplyTo(player, token, choice);
+    }
+
+    internal static void ReplyTo(PlayerMobile player, uint token, byte choice)
+    {
         if (!_sessions.TryGetValue(player.Serial, out var session) || session.Token != token)
             return;
 
@@ -316,7 +327,10 @@ public static class ScriptedDialogue
         if (AuthoredWriting.Supported(player) && AuthoredTextProtocol.ValidId(page.LineId)
             && AuthoredTextProtocol.ValidId(page.SpeakerId)
             && TrySendAuthoredConversation(player, token, portrait, page, texts))
+        {
+            CompanionChatContext.Send(player, speaker, portrait, token, canReply);
             return;
+        }
         int length = (extendedPortrait ? 14 : 13) + texts.Sum(text => 2 + text.Length);
         var writer = Packet(length, extendedPortrait ? PortraitProtocol.ExtendedConversation : PortraitProtocol.Conversation,
             stackalloc byte[length]);
@@ -332,6 +346,7 @@ public static class ScriptedDialogue
             writer.Write(text.AsSpan());
         }
         player.NetState.Send(writer.Span);
+        CompanionChatContext.Send(player, speaker, portrait, token, canReply);
     }
 
     private static bool TrySendAuthoredConversation(PlayerMobile player, uint token, ushort portrait, Node page, byte[][] text)
