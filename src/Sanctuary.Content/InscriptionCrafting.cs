@@ -62,18 +62,8 @@ public static class InscriptionCrafting
     public static InscriptionRequest Quote(PlayerMobile owner, BaseTool tool, InscriptionRecipe row)
     {
         if (Array.IndexOf(Recipes, row) < 0 || !Ready(owner, tool) || !owner.CanBeginAction<CraftSystem>() || owner.Skills.Inscribe.Base < row.Skill) { return null; }
-        var inputs = new List<CarpentryInput>();
-        for (int group = 0; group < row.Ingredients.Length; group++)
-        {
-            var r = row.Ingredients[group]; int remaining = r.Amount; var type = EquipmentCrafting.Resolve(r.Type);
-            foreach (var item in owner.Backpack.FindItemsByType<Item>(true))
-            {
-                if (remaining == 0) { break; }
-                if (item.GetType() != type || !CarpentryCrafting.Component(owner, item)) { continue; }
-                int take = Math.Min(remaining, item.Amount); inputs.Add(new(item, take, group)); remaining -= take;
-            }
-            if (remaining > 0) { return null; }
-        }
+        var inputs = CarpentryCrafting.CollectInputs(owner, row.Ingredients);
+        if (inputs == null) { return null; }
         var recipe = new CraftItem(EquipmentCrafting.Resolve(row.Type), "Inscription", row.Name);
         recipe.AddSkill(SkillName.Inscribe, row.Skill, row.Skill + 50);
         double chance = recipe.GetSuccessChance(owner, null, DefInscription.CraftSystem, false, out bool skills);

@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using Server;
+using Server.Engines.Craft;
 using Server.Accounting;
 using Server.Items;
 using Server.Gumps;
@@ -34,7 +35,7 @@ public static class CombatPotionUiChecks
             _p.MoveToWorld(CombatPractice.FindFloor(Map.Trammel, 5450, 1160), Map.Trammel);
             _tool = new MortarPestle(20); _p.Backpack.DropItem(_tool); AlchemyChecks.Inputs(_p, AlchemyRestoratives.Recipes[4]); _tool.OnDoubleClick(_p);
         });
-        Register("quoted", () => Require(_p.FindGump<AlchemyGump>() != null, "Missing combat brew confirmation"));
+        Register("quoted", () => Require(_p.FindGump<CraftGumpItem>() != null, "Missing combat brew confirmation"));
         Register("cancelled", () =>
         {
             Require(_tool.UsesRemaining == 20 && _p.Backpack.GetAmount(typeof(Bloodmoss)) == 5 && _p.Backpack.GetAmount(typeof(Bottle)) == 1, "Cancel spent ingredients");
@@ -46,7 +47,9 @@ public static class CombatPotionUiChecks
             Require(_potion.Kind == RestorationKind.CombatBuff && _potion.Tier == 1 && _potion.Origin == ItemOrigin.Crafted
                 && _tool.UsesRemaining == 19 && !_p.Backpack.Items.OfType<BaseReagent>().Any() && _p.Backpack.GetAmount(typeof(Bottle)) == 0, "Combat brew costs/output wrong");
             Require(PotionBelts.Load(_p, 0, _potion), "Combat potion would not load"); PotionBeltNetwork.Send(_p);
-            _origin = CombatPractice.FindFloor(Map.Trammel, 1440, 1695); _goal = new Point3D(_origin.X + 7, _origin.Y, _origin.Z);
+            // Avoid story triggers and keep the destination above the on-screen dock.
+            _origin = CombatPractice.FindFloor(Map.Trammel, 5450, 1160);
+            _goal = CombatPractice.FindFloor(Map.Trammel, _origin.X, _origin.Y - 7);
             _previous = ClassCombatHooks.Moved;
             ClassCombatHooks.Moved = (p, direction) =>
             {
@@ -59,7 +62,8 @@ public static class CombatPotionUiChecks
         {
             Require(_potion.Deleted && CombatPotions.RunBonus(_p) == 30, "Client belt key did not consume Second Wind"); Route();
         });
-        Register("checked", () => Require(_p.Location == _goal && _steps.Count >= 6, "Actual running route incomplete"));
+        Register("checked", () => Require(_p.Location == _goal && _steps.Count >= 6,
+            $"Actual running route stopped at {_p.Location} on the way to {_goal} after {_steps.Count} steps"));
         Register("expire", () =>
         {
             TimedEffects.Clear(_p); Require(CombatPotions.Apply(_p, 1, TimedEffects.Now.AddSeconds(-29)), "Expiry fixture failed");

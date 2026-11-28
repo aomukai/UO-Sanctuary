@@ -1,0 +1,344 @@
+diff --git a/Projects/UOContent/Engines/Craft/Core/CraftContext.cs b/Projects/UOContent/Engines/Craft/Core/CraftContext.cs
+--- a/Projects/UOContent/Engines/Craft/Core/CraftContext.cs
++++ b/Projects/UOContent/Engines/Craft/Core/CraftContext.cs
+@@ -29,6 +29,8 @@
+         public int LastGroupIndex { get; set; }
+ 
+         public bool DoNotColor { get; set; }
++        public bool FilterBySkill { get; set; }
++        public bool FilterByMaterials { get; set; }
+ 
+         public CraftMarkOption MarkOption { get; set; }
+ 
+diff --git a/Projects/UOContent/Engines/Craft/Core/CraftGump.cs b/Projects/UOContent/Engines/Craft/Core/CraftGump.cs
+--- a/Projects/UOContent/Engines/Craft/Core/CraftGump.cs
++++ b/Projects/UOContent/Engines/Craft/Core/CraftGump.cs
+@@ -3,6 +3,7 @@
+ using System.Linq;
+ using Server.Gumps;
+ using Server.Items;
++using Server.Mobiles;
+ using Server.Network;
+ 
+ namespace Server.Engines.Craft;
+@@ -25,6 +26,9 @@
+     private readonly CraftPage _page;
+     private readonly BaseTool _tool;
+     private readonly TextDefinition _notice;
++    private readonly Dictionary<CraftItem, bool> _recipeMatches = new();
++    private bool _filterBySkill;
++    private bool _filterByMaterials;
+ 
+     public override bool Singleton => true;
+     private bool UsesNativeEquipmentOptions => !TradeSkillHooks.Independent(_from);
+@@ -48,6 +52,9 @@
+     protected override void BuildLayout(ref DynamicGumpBuilder builder)
+     {
+         var context = _craftSystem.GetContext(_from);
++        _filterBySkill = !UsesNativeEquipmentOptions && context?.FilterBySkill == true;
++        _filterByMaterials = !UsesNativeEquipmentOptions && context?.FilterByMaterials == true;
++        _recipeMatches.Clear();
+ 
+         builder.AddPage();
+ 
+@@ -78,6 +85,12 @@
+ 
+         builder.AddButton(270, 402, 4005, 4007, GetButtonID(6, 2));
+         builder.AddHtmlLocalized(305, 405, 150, 18, 1044013, LabelColor); // MAKE LAST
++
++        if (!UsesNativeEquipmentOptions)
++        {
++            AddFilter(ref builder, 362, 9, "Have skill", _filterBySkill);
++            AddFilter(ref builder, 382, 10, "Have materials", _filterByMaterials);
++        }
+ 
+         // Mark option
+         if (_craftSystem.MarkOption && UsesNativeEquipmentOptions)
+@@ -119,6 +132,10 @@
+         // ****************************************
+ 
+         _notice.AddHtmlText(ref builder, 170, 295, 350, 40, numberColor: LabelColor, stringColor: FontColor);
++        if (_filterBySkill && _notice == null)
++        {
++            builder.AddLabel(170, 302, LabelHue, "+ Can train this skill");
++        }
+ 
+         // If the system has more than one resource
+         if (_craftSystem.CraftSubRes.Init)
+@@ -225,15 +242,81 @@
+             var groups = Groups;
+             int group = context.LastGroupIndex;
+             if (!UsesNativeEquipmentOptions && group != 501
+-                && (group < 0 || group >= groups.Count || !groups[group].CraftItems.Any(OffersRecipe)))
+-            {
+-                group = context.LastGroupIndex = groups.FindIndex(entry => entry.CraftItems.Any(OffersRecipe));
++                && (group < 0 || group >= groups.Count || !groups[group].CraftItems.Any(ShowsRecipe)))
++            {
++                group = context.LastGroupIndex = groups.FindIndex(entry => entry.CraftItems.Any(ShowsRecipe));
+             }
+ 
+             if (group >= 0 && (group < groups.Count || group == 501))
+             {
+                 CreateItemList(ref builder, group);
+             }
++            else if (_filterBySkill || _filterByMaterials)
++            {
++                builder.AddLabel(230, 63, LabelHue, "No recipes match your filters.");
++            }
++        }
++    }
++
++    private static void AddFilter(ref DynamicGumpBuilder builder, int y, int index, string label, bool active)
++    {
++        int graphic = active ? 0xD3 : 0xD2;
++        builder.AddButton(275, y, graphic, graphic, GetButtonID(6, index));
++        builder.AddLabel(305, y, LabelHue, label);
++    }
++
++    private bool ShowsRecipe(CraftItem item)
++    {
++        if (!OffersRecipe(item))
++        {
++            return false;
++        }
++        if (!_filterBySkill && !_filterByMaterials)
++        {
++            return true;
++        }
++
++        if (_recipeMatches.TryGetValue(item, out bool matches))
++        {
++            return matches;
++        }
++
++        Type selected = SelectedResource(_from, _craftSystem, item);
++        matches = (!_filterBySkill || HasSkill(item, selected))
++            && (!_filterByMaterials || (TradeSkillHooks.CatalogueMaterials?.Invoke(_from, item, selected)
++                ?? item.HasMaterials(_from, _craftSystem, selected)));
++        _recipeMatches.Add(item, matches);
++        return matches;
++    }
++
++    private bool HasSkill(CraftItem item, Type selected)
++    {
++        var details = TradeSkillHooks.CatalogueDetails?.Invoke(_from, _craftSystem, item, selected);
++        return details != null
++            ? !details.NeedsRecipe && details.SuccessChance > 0
++            : (item.Recipe == null || _from is PlayerMobile player && player.HasRecipe(item.Recipe))
++                && item.MeetsMaterialSkill(_from, _craftSystem, selected)
++                && item.GetSuccessChance(_from, selected, _craftSystem, false, out _) > 0;
++    }
++
++    private int RecipeNameX(ref DynamicGumpBuilder builder, CraftItem item, int y)
++    {
++        if (_filterBySkill && item.Skills.Any(requirement => requirement.SkillToMake == _craftSystem.MainSkill
++            && _from.Skills[requirement.SkillToMake] is { Lock: SkillLock.Up } skill
++            && skill.Base < skill.Cap && skill.Value >= requirement.MinSkill && skill.Value < requirement.MaxSkill))
++        {
++            builder.AddLabel(255, y, 0x47E, "+");
++            return 268;
++        }
++        return 255;
++    }
++
++    internal static void RefreshFilters(Mobile from, CraftSystem system, BaseTool tool)
++    {
++        if (from.FindGump<CraftGump>() is { _page: CraftPage.None } menu && menu._craftSystem == system
++            && menu._tool == tool && (menu._filterBySkill || menu._filterByMaterials))
++        {
++            from.SendGump(new CraftGump(from, system, tool, menu._notice));
+         }
+     }
+ 
+@@ -320,13 +403,13 @@
+ 
+         var items = context.Items;
+ 
+-        if (items.Any(OffersRecipe))
++        if (items.Any(ShowsRecipe))
+         {
+             var visible = 0;
+             for (var i = 0; i < items.Count; ++i)
+             {
+                 var craftItem = items[i];
+-                if (!OffersRecipe(craftItem))
++                if (!ShowsRecipe(craftItem))
+                 {
+                     continue;
+                 }
+@@ -352,14 +435,15 @@
+                 }
+ 
+                 builder.AddButton(220, 60 + index * 20, 4005, 4007, GetButtonID(3, i));
++                int nameX = RecipeNameX(ref builder, craftItem, 63 + index * 20);
+ 
+                 if (craftItem.NameNumber > 0)
+                 {
+-                    builder.AddHtmlLocalized(255, 63 + index * 20, 220, 18, craftItem.NameNumber, LabelColor);
++                    builder.AddHtmlLocalized(nameX, 63 + index * 20, 475 - nameX, 18, craftItem.NameNumber, LabelColor);
+                 }
+                 else
+                 {
+-                    builder.AddLabel(255, 63 + index * 20, LabelHue, craftItem.NameString);
++                    builder.AddLabel(nameX, 63 + index * 20, LabelHue, craftItem.NameString);
+                 }
+ 
+                 builder.AddButton(480, 60 + index * 20, 4011, 4012, GetButtonID(4, i));
+@@ -367,7 +451,14 @@
+         }
+         else
+         {
+-            builder.AddHtmlLocalized(230, 62, 200, 22, 1044165, LabelColor); // You haven't made anything yet.
++            if (_filterBySkill || _filterByMaterials)
++            {
++                builder.AddLabel(230, 63, LabelHue, "No recent recipes match your filters.");
++            }
++            else
++            {
++                builder.AddHtmlLocalized(230, 62, 200, 22, 1044165, LabelColor); // You haven't made anything yet.
++            }
+         }
+     }
+ 
+@@ -386,7 +477,7 @@
+         for (var i = 0; i < craftItemCol.Count; ++i)
+         {
+             var craftItem = craftItemCol[i];
+-            if (!OffersRecipe(craftItem))
++            if (!ShowsRecipe(craftItem))
+             {
+                 continue;
+             }
+@@ -412,14 +503,15 @@
+             }
+ 
+             builder.AddButton(220, 60 + index * 20, 4005, 4007, GetButtonID(1, i));
++            int nameX = RecipeNameX(ref builder, craftItem, 63 + index * 20);
+ 
+             if (craftItem.NameNumber > 0)
+             {
+-                builder.AddHtmlLocalized(255, 63 + index * 20, 220, 18, craftItem.NameNumber, LabelColor);
++                builder.AddHtmlLocalized(nameX, 63 + index * 20, 475 - nameX, 18, craftItem.NameNumber, LabelColor);
+             }
+             else
+             {
+-                builder.AddLabel(255, 63 + index * 20, LabelHue, craftItem.NameString);
++                builder.AddLabel(nameX, 63 + index * 20, LabelHue, craftItem.NameString);
+             }
+ 
+             builder.AddButton(480, 60 + index * 20, 4011, 4012, GetButtonID(2, i));
+@@ -437,7 +529,7 @@
+         for (var i = 0; i < craftGroupCol.Count; i++)
+         {
+             var craftGroup = craftGroupCol[i];
+-            if (!craftGroup.CraftItems.Any(OffersRecipe))
++            if (!craftGroup.CraftItems.Any(ShowsRecipe))
+             {
+                 continue;
+             }
+@@ -768,6 +860,25 @@
+ 
+                                 break;
+                             }
++                        case 9:
++                        case 10:
++                            {
++                                if (context == null || UsesNativeEquipmentOptions)
++                                {
++                                    break;
++                                }
++
++                                if (index == 9)
++                                {
++                                    context.FilterBySkill = !context.FilterBySkill;
++                                }
++                                else
++                                {
++                                    context.FilterByMaterials = !context.FilterByMaterials;
++                                }
++                                _from.SendGump(new CraftGump(_from, _craftSystem, _tool, null));
++                                break;
++                            }
+                     }
+ 
+                     break;
+diff --git a/Projects/UOContent/Engines/Craft/Core/CraftItem.cs b/Projects/UOContent/Engines/Craft/Core/CraftItem.cs
+--- a/Projects/UOContent/Engines/Craft/Core/CraftItem.cs
++++ b/Projects/UOContent/Engines/Craft/Core/CraftItem.cs
+@@ -580,6 +580,25 @@
+         public bool ConsumeRes(
+             Mobile from, Type typeRes, CraftSystem craftSystem, ref int resHue, ref int maxAmount,
+             ConsumeType consumeType, ref TextDefinition message, bool isFailure
++        ) => ConsumeRes(from, typeRes, craftSystem, ref resHue, ref maxAmount, consumeType, ref message, isFailure, true);
++
++        internal bool HasMaterials(Mobile from, CraftSystem system, Type selected)
++        {
++            int hue = 0, amount = 0;
++            TextDefinition message = null;
++            return ConsumeRes(from, selected, system, ref hue, ref amount, ConsumeType.None, ref message, false, false);
++        }
++
++        internal bool MeetsMaterialSkill(Mobile from, CraftSystem system, Type selected)
++        {
++            var resources = UseSubRes2 ? system.CraftSubRes2 : system.CraftSubRes;
++            return selected == null || !Resources.Exists(res => res.ItemType == resources.ResType)
++                || resources.SearchFor(selected) is not { } resource || from.Skills[system.MainSkill].Base >= resource.RequiredSkill;
++        }
++
++        private bool ConsumeRes(
++            Mobile from, Type typeRes, CraftSystem craftSystem, ref int resHue, ref int maxAmount,
++            ConsumeType consumeType, ref TextDefinition message, bool isFailure, bool checkRequirements
+         )
+         {
+             var ourPack = from.Backpack;
+@@ -589,19 +608,19 @@
+                 return false;
+             }
+ 
+-            if (NeedHeat && !Find(from, m_HeatSources))
++            if (checkRequirements && NeedHeat && !Find(from, m_HeatSources))
+             {
+                 message = 1044487; // You must be near a fire source to cook.
+                 return false;
+             }
+ 
+-            if (NeedOven && !Find(from, m_Ovens))
++            if (checkRequirements && NeedOven && !Find(from, m_Ovens))
+             {
+                 message = 1044493; // You must be near an oven to bake that.
+                 return false;
+             }
+ 
+-            if (NeedMill && !Find(from, m_Mills))
++            if (checkRequirements && NeedMill && !Find(from, m_Mills))
+             {
+                 message = 1044491; // You must be near a flour mill to do that.
+                 return false;
+@@ -627,7 +646,7 @@
+ 
+                     var subResource = resCol.SearchFor(baseType);
+ 
+-                    if (subResource != null && from.Skills[craftSystem.MainSkill].Base < subResource.RequiredSkill)
++                    if (checkRequirements && subResource != null && from.Skills[craftSystem.MainSkill].Base < subResource.RequiredSkill)
+                     {
+                         message = subResource.Message;
+                         return false;
+@@ -1921,6 +1940,7 @@
+                 if (TradeSkillHooks.CompleteCraft?.Invoke(m_From, m_CraftSystem, m_CraftItem, m_TypeRes,
+                     m_Tool, m_ResHue, _transaction) == true)
+                 {
++                    CraftGump.RefreshFilters(m_From, m_CraftSystem, m_Tool);
+                     return;
+                 }
+ 
+diff --git a/Projects/UOContent/Engines/Craft/Core/TradeSkillHooks.cs b/Projects/UOContent/Engines/Craft/Core/TradeSkillHooks.cs
+--- a/Projects/UOContent/Engines/Craft/Core/TradeSkillHooks.cs
++++ b/Projects/UOContent/Engines/Craft/Core/TradeSkillHooks.cs
+@@ -23,6 +23,7 @@
+     public static Func<Mobile, CraftSystem, List<CraftGroup>> CatalogueGroups { get; set; }
+     public static Func<Mobile, CraftSystem, CraftItem, BaseTool, Type, bool> CatalogueCraft { get; set; }
+     public static Func<Mobile, CraftSystem, CraftItem, Type, CraftMenuDetails> CatalogueDetails { get; set; }
++    public static Func<Mobile, CraftItem, Type, bool?> CatalogueMaterials { get; set; }
+     public static Func<Mobile, CraftItem, CraftItem> CatalogueHistory { get; set; }
+     public static Func<Mobile, CraftSystem, CraftItem, double?> MinimumChance { get; set; }
+     public static Func<Mobile, bool> IndependentSkills { get; set; }

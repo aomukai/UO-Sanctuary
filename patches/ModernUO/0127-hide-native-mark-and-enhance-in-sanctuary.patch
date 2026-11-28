@@ -1,0 +1,46 @@
+--- a/Projects/UOContent/Engines/Craft/Core/CraftGump.cs
++++ b/Projects/UOContent/Engines/Craft/Core/CraftGump.cs
+@@ -25,6 +25,7 @@
+     private readonly TextDefinition _notice;
+ 
+     public override bool Singleton => true;
++    private bool UsesNativeEquipmentOptions => !TradeSkillHooks.Independent(_from);
+ 
+     public CraftGump(
+         Mobile from, CraftSystem craftSystem, BaseTool tool, TextDefinition notice, CraftPage page = CraftPage.None
+@@ -72,7 +73,7 @@
+         builder.AddHtmlLocalized(305, 405, 150, 18, 1044013, LabelColor); // MAKE LAST
+ 
+         // Mark option
+-        if (_craftSystem.MarkOption)
++        if (_craftSystem.MarkOption && UsesNativeEquipmentOptions)
+         {
+             builder.AddButton(270, 362, 4005, 4007, GetButtonID(6, 6));
+             builder.AddHtmlLocalized(
+@@ -103,7 +104,7 @@
+         // ****************************************
+ 
+         // Enhance option
+-        if (_craftSystem.CanEnhance)
++        if (_craftSystem.CanEnhance && UsesNativeEquipmentOptions)
+         {
+             builder.AddButton(270, 382, 4005, 4007, GetButtonID(6, 8));
+             builder.AddHtmlLocalized(305, 385, 150, 18, 1061001, LabelColor); // ENHANCE ITEM
+@@ -688,7 +689,7 @@
+                             }
+                         case 6: // Toggle mark option
+                             {
+-                                if (context == null || !_craftSystem.MarkOption)
++                                if (context == null || !_craftSystem.MarkOption || !UsesNativeEquipmentOptions)
+                                 {
+                                     break;
+                                 }
+@@ -718,7 +719,7 @@
+                             }
+                         case 8: // Enhance item
+                             {
+-                                if (_craftSystem.CanEnhance)
++                                if (_craftSystem.CanEnhance && UsesNativeEquipmentOptions)
+                                 {
+                                     Enhance.BeginTarget(_from, _craftSystem, _tool);
+                                 }

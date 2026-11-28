@@ -83,13 +83,12 @@ public static class CarpentryCrafting
     }
     private static bool Ready(PlayerMobile owner, BaseTool tool) => MaterialProcessing.ToolValid(owner, tool)
         && Supports(tool) && ClassProfessions.Active(owner, SkillName.Carpentry) && CraftFacilities.Allows(owner, SkillName.Carpentry);
-    public static CarpentryRequest Quote(PlayerMobile owner, BaseTool tool, CarpentryRecipe row)
+    internal static List<CarpentryInput> CollectInputs(PlayerMobile owner, CarpentryIngredient[] ingredients)
     {
-        if (Array.IndexOf(Recipes, row) < 0 || !Ready(owner, tool) || !owner.CanBeginAction<CraftSystem>() || owner.Skills.Carpentry.Base < row.Skill) { return null; }
         var inputs = new List<CarpentryInput>();
-        for (int group = 0; group < row.Ingredients.Length; group++)
+        for (int group = 0; group < ingredients.Length; group++)
         {
-            var r = row.Ingredients[group]; int remaining = r.Amount; var type = EquipmentCrafting.Resolve(r.Type);
+            var r = ingredients[group]; int remaining = r.Amount; var type = EquipmentCrafting.Resolve(r.Type);
             foreach (var item in owner.Backpack.FindItemsByType<Item>(true))
             {
                 if (remaining == 0) { break; }
@@ -98,6 +97,14 @@ public static class CarpentryCrafting
             }
             if (remaining > 0) { return null; }
         }
+        return inputs;
+    }
+
+    public static CarpentryRequest Quote(PlayerMobile owner, BaseTool tool, CarpentryRecipe row)
+    {
+        if (Array.IndexOf(Recipes, row) < 0 || !Ready(owner, tool) || !owner.CanBeginAction<CraftSystem>() || owner.Skills.Carpentry.Base < row.Skill) { return null; }
+        var inputs = CollectInputs(owner, row.Ingredients);
+        if (inputs == null) { return null; }
         var recipe = new CraftItem(EquipmentCrafting.Resolve(row.Type), "Carpentry", row.Name);
         recipe.AddSkill(SkillName.Carpentry, row.Skill, row.Skill + 50);
         double chance = recipe.GetSuccessChance(owner, null, DefCarpentry.CraftSystem, false, out bool skills);

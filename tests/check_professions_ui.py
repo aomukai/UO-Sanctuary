@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def command(name):
-    log = ROOT / '.local/logs/britain-baseline-check.log'
+    log = Path(os.environ.get('SANCTUARY_TEST_LOG', ROOT / '.local/logs/britain-baseline-check.log'))
     offset = log.stat().st_size
     os.write(int(os.environ['SANCTUARY_TEST_CONSOLE_FD']), ('profession-ui-' + name + '\n').encode())
     deadline = time.monotonic() + 8
@@ -44,9 +44,29 @@ def exercise(window, click, capture):
     command('tool')
     time.sleep(.3)
     capture('profession-practice.png')
-    click(130, 292)
+    click(432, 292)
+    command('single')
+
+    def practise(count):
+        click(520, 254)
+        subprocess.run(['xdotool', 'key', '--window', window, 'ctrl+a'], check=True)
+        subprocess.run(['xdotool', 'type', '--window', window, str(count)], check=True)
+        click(432, 292)
+
+    practise(3)
+    time.sleep(3.3)
+    command('batch')
+    capture('profession-practice-batch.png')
+    practise(20)
+    click(432, 292)
+    command('stopped')
+    time.sleep(1.4)
+    command('short-on-cloth')
+    practise(4)
+    time.sleep(2.4)
     state = command('final')
+    capture('profession-practice-out-of-cloth.png')
     command('status')
     time.sleep(.3)
     capture('profession-trained.png')
-    print('Actual client: initial Alchemy/open choice, cancel, trainer first-choice confirmation and practice response passed.', state, flush=True)
+    print('Actual client: profession selection, single practice, batch, stop, and cloth exhaustion passed.', state, flush=True)

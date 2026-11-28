@@ -97,7 +97,7 @@ public static class BritainStory
         if (target is Nightwind { Recruited: false })
             return YewStory.HasHeartwoodAccess(player) && !MercenaryCare.HasContract<Nightwind>(player);
         if (target is Merydwen { Recruited: false })
-            return !MercenaryCare.HasContract<Merydwen>(player);
+            return MerydwenQuest.Stage(player) != MerydwenStage.Abandoned && !MercenaryCare.HasContract<Merydwen>(player);
         if (target is CollegeIolo)
             return Retired(player) || (ClassCreation.Profiles.HasDepartedNewHaven(player.Serial)
                 && !MercenaryCare.HasContract<Iolo>(player));

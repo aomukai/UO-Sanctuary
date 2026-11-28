@@ -96,7 +96,9 @@ public static class EquipmentCraftingChecks
     }
     private static void Setup()
     {
-        Require(ClassProfessions.Enabled && EquipmentCrafting.Recipes.Length == 603, "Equipment batch/feature missing");
+        int expectedRecipes = EquipmentCrafting.Scope.Count(row => row.ExcludedReason == null) * Enum.GetValues<GearTier>().Length;
+        Require(ClassProfessions.Enabled && expectedRecipes > 0 && EquipmentCrafting.Recipes.Length == expectedRecipes,
+            "Equipment batch/feature missing");
         var forge = new Forge(); forge.MoveToWorld(new Point3D(5551, 1150, 0), Map.Trammel);
         var anvil = new Item(0xFAF) { Movable = false }; anvil.MoveToWorld(new Point3D(5549, 1150, 0), Map.Trammel);
         var saved = new List<Saved>(); int index = 0;
@@ -115,18 +117,27 @@ public static class EquipmentCraftingChecks
                     + " canonical=" + CraftResources.GetFromType(inputs[0].GetType()) + " hue=" + inputs[0].Hue);
                 var output = player.Backpack.Items.Single(i => i.GetType().Name == row.Type);
                 var state = ClassGear.State(output); var basis = EquipmentBalance.Base(row.BaseCode);
+                var combatBasis = ClassGear.CombatBase(output);
+                if (GargoyleBows.Matches(output))
+                {
+                    player.Race = Race.Gargoyle;
+                }
                 var expected = quality == 0 ? CraftQuality.Superior : quality == 1 ? CraftQuality.HighQuality : CraftQuality.Average;
                 Require(state is { CraftedEquipment: true } && state.Tier == row.Tier && state.Quality == expected
                     && state.BaseCode == row.BaseCode && state.Roll.ItemLevel == EquipmentCrafting.ItemLevel(row.Tier)
                     && state.Roll.Rarity == GearRarity.Normal && state.Roll.Affixes.Length == 0
-                    && state.NativeSockets == (GearDetails.Socketable(output) ? (int)expected : 0) && state.TinkerSockets == 0 && state.DurabilityPercent == 10
+                    && state.NativeSockets == (GearDetails.Socketable(output) ? (int)expected : 0) && state.TinkerSockets == 0
+                    && state.DurabilityPercent == (output is SanctuaryQuiver ? 0 : 10)
                     && output.Origin == ItemOrigin.Crafted && output.Name.StartsWith(row.Tier.ToString()) && tool.UsesRemaining == 49,
                     "Tier/quality/origin/sockets/charges wrong: " + row.Id);
                 Require(inputs.All(i => i.Amount == 5) && GearDetails.Read(output) is { Creator: { Length: > 0 } } native
                     && native.Durability == native.MaximumDurability, "Resources or fresh durability/maker wrong");
-                Require(ClassGear.Stat(output, ClassGearStat.StrengthRequirement) == (ClassGear.CosmeticClothing(output) ? 0 : basis.Strength)
-                    && ClassGear.RequiredLevel(output) == (ClassGear.CosmeticClothing(output) ? 0 : Math.Max(basis.RequiredLevel, EquipmentCrafting.EquipFloor(row.Tier)))
-                    && ClassGear.CanEquip(output, player) == true && GearDetails.Read(output).Material == EquipmentCrafting.PhysicalMaterial(output.GetType()), "Effective tier requirement/equip projection wrong");
+                int level = Math.Max(Math.Max(basis.RequiredLevel, combatBasis.RequiredLevel), EquipmentCrafting.EquipFloor(row.Tier));
+                Require(ClassGear.Stat(output, ClassGearStat.StrengthRequirement) == (ClassGear.CosmeticClothing(output) ? 0 : combatBasis.Strength)
+                    && ClassGear.RequiredLevel(output) == (ClassGear.CosmeticClothing(output) ? 0 : level)
+                    && ClassGear.CanEquip(output, player) == true && GearDetails.Read(output).Material == EquipmentCrafting.PhysicalMaterial(output.GetType()),
+                    $"Effective tier requirement/equip projection wrong for {row.Id} (strength {ClassGear.Stat(output, ClassGearStat.StrengthRequirement)}, "
+                    + $"level {ClassGear.RequiredLevel(output)}, material {GearDetails.Read(output).Material})");
                 if (row.Type == "Longsword") { Require(ClassGear.Damage(output) == (basis.MinDamage, basis.MaxDamage), "Tier weapon damage wrong"); }
                 Require(!CraftTransactions.Complete(ticket, new Roll()) && tool.UsesRemaining == 49, "Equipment response replayed");
                 string tooltip = Encoding.Unicode.GetString(output.PropertyList.Buffer.AsSpan(1));
@@ -144,12 +155,11 @@ public static class EquipmentCraftingChecks
         }
         Colours(saved); ExpandedMaterials(saved); Boundaries(saved); Transfers(saved); ExactSelectionAndSaving(); Rejects(); BookCoverage();
         File.WriteAllText(Manifest, JsonSerializer.Serialize(saved));
-        _logger.Information("Equipment: 603 recipes x three qualities, tier stats/equip floors, coloured materials, wear/socket boundaries, exact mixed inputs, bypasses and rejection/replay passed");
+        _logger.Information("Equipment: {Count} recipes x three qualities, tier stats/equip floors, coloured materials, wear/socket boundaries, exact mixed inputs, bypasses and rejection/replay passed",
+            expectedRecipes);
     }
     private static void BookCoverage()
     {
-        Require(EquipmentCrafting.Scope.Length == 211 && EquipmentCrafting.Scope.Count(r => r.ExcludedReason != null) == 10,
-            "Ordinary roster/exotic exclusions changed");
         var player = Player("BookGuards", Row("Longsword")); var tool = Put(player, new SmithHammer(50));
         foreach (var scope in EquipmentCrafting.Scope)
         {

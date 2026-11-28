@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using Server;
+using Server.Engines.Craft;
 using Server.Gumps;
 using Server.Accounting;
 using Server.Items;
@@ -17,7 +18,7 @@ public static class AlchemyUiChecks
     private static PlayerMobile _p;
     private static MortarPestle _tool;
     private static RestorationPotion _mixture, _drop;
-    private static AlchemyGump _confirmation;
+    private static CraftGumpItem _confirmation;
     private static TimedBuff _buff;
     private static int _hp, _mana;
     private static long _action, _recovery;
@@ -34,7 +35,7 @@ public static class AlchemyUiChecks
             _tool = new MortarPestle(20); _p.Backpack.DropItem(_tool);
             AlchemyChecks.Inputs(_p, AlchemyRestoratives.Recipes[2]); _tool.OnDoubleClick(_p);
         });
-        Register("quoted", () => { _confirmation = _p.FindGump<AlchemyGump>(); Require(_confirmation != null, "No mixture confirmation"); });
+        Register("quoted", () => { _confirmation = _p.FindGump<CraftGumpItem>(); Require(_confirmation != null, "No mixture confirmation"); });
         Register("cancelled", () =>
         {
             Require(_tool.UsesRemaining == 20 && _p.Backpack.Items.OfType<RestorationPotion>().Sum(p => p.Amount) == 6

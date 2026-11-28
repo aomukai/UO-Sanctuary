@@ -85,9 +85,8 @@ public static class AlchemyRestoratives
         : group == 2 ? row.Bottles : row.Reagents[group - 3].Amount;
     private static bool Ready(PlayerMobile owner, MortarPestle tool) => MaterialProcessing.ToolValid(owner, tool)
         && ClassProfessions.Active(owner, SkillName.Alchemy) && CraftFacilities.Allows(owner, SkillName.Alchemy);
-    public static AlchemyRequest Quote(PlayerMobile owner, MortarPestle tool, AlchemyRecipe row)
+    internal static List<AlchemyInput> CollectInputs(PlayerMobile owner, AlchemyRecipe row)
     {
-        if (Array.IndexOf(Recipes, row) < 0 || !RareRecipes.Allowed(owner, RareRecipes.Alchemy(row)) || !Ready(owner, tool) || !owner.CanBeginAction<CraftSystem>() || owner.Skills.Alchemy.Base < row.Skill) { return null; }
         var inputs = new List<AlchemyInput>();
         for (int group = 0; group < 3 + (row.Reagents?.Length ?? 0); group++)
         {
@@ -102,6 +101,14 @@ public static class AlchemyRestoratives
             }
             if (remaining > 0) { return null; }
         }
+        return inputs;
+    }
+
+    public static AlchemyRequest Quote(PlayerMobile owner, MortarPestle tool, AlchemyRecipe row)
+    {
+        if (Array.IndexOf(Recipes, row) < 0 || !RareRecipes.Allowed(owner, RareRecipes.Alchemy(row)) || !Ready(owner, tool) || !owner.CanBeginAction<CraftSystem>() || owner.Skills.Alchemy.Base < row.Skill) { return null; }
+        var inputs = CollectInputs(owner, row);
+        if (inputs == null) { return null; }
         var recipe = new CraftItem(typeof(RestorationPotion), "Alchemy potions", PotionBeltCatalog.Potion(row.Kind, row.Tier).Name);
         // The skill-120 mastery recipe is guaranteed at the cap; the explicit quote gate remains 120.
         recipe.AddSkill(SkillName.Alchemy, row.Skill == 120 ? 119.9 : row.Skill, row.Skill == 120 ? 120 : row.Skill + 50);

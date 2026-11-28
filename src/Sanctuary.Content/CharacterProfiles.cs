@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Numerics;
 using System.Collections.ObjectModel;
 using Server;
 using Server.Mobiles;
@@ -15,7 +16,7 @@ public sealed record ClassHistorySnapshot(CharacterProfile Profile, StatAllocati
 
 public sealed class CharacterProfiles : GenericPersistence
 {
-    private const int SaveVersion = 16;
+    private const int SaveVersion = 17;
 
     private sealed class History(CharacterProfile profile)
     {
@@ -37,6 +38,7 @@ public sealed class CharacterProfiles : GenericPersistence
         internal bool DefeatedKrulg;
         internal Serial KrulgWitness;
         internal StoryDiscoveries BritainDiscoveries;
+        internal List<byte> DiscoveryOrder;
         internal bool IoloGreetedBritain;
         internal bool ReceivedIoloRunebook;
         internal bool WolfgangOpenedUp;
@@ -332,6 +334,8 @@ public sealed class CharacterProfiles : GenericPersistence
                 celeste.RecordLevelsTogether(level - profile.Level);
             else if (companion is GrindHrodisson grind)
                 grind.RecordLevelsTogether(player, level - profile.Level);
+            else if (companion is Merydwen and not Nightwind)
+                MerydwenQuest.RecordLevels(player, level - profile.Level);
             StatNetwork.Send(player);
             TownRecognition.Refresh(player);
             if (!EarnedTitles.Refresh(player)) { EarnedTitles.Changed(player); }
@@ -367,11 +371,24 @@ public sealed class CharacterProfiles : GenericPersistence
         ? character.BritainDiscoveries | (character.MetIolo ? StoryDiscoveries.UnexpectedSummons : StoryDiscoveries.None)
         : StoryDiscoveries.None;
 
+    internal IReadOnlyList<byte> DiscoveryOrder(Serial serial) =>
+        _characters.TryGetValue(serial, out var character) && character.DiscoveryOrder != null
+            ? character.DiscoveryOrder : Array.Empty<byte>();
+
     internal bool Discover(Serial serial, StoryDiscoveries discoveries)
     {
         if (!_characters.TryGetValue(serial, out var character)
             || (character.BritainDiscoveries & discoveries) == discoveries)
             return false;
+        ulong added = (ulong)(discoveries & ~character.BritainDiscoveries);
+        var order = character.DiscoveryOrder ??= [];
+        while (added != 0)
+        {
+            byte bit = (byte)BitOperations.TrailingZeroCount(added);
+            if (!order.Contains(bit))
+                order.Add(bit);
+            added &= added - 1;
+        }
         character.BritainDiscoveries |= discoveries;
         return true;
     }
@@ -638,6 +655,10 @@ public sealed class CharacterProfiles : GenericPersistence
             writer.Write(character.ReceivedIoloRunebook);
             writer.Write(character.WolfgangOpenedUp);
             writer.Write((byte)character.HedgeMaze);
+            writer.Write((byte)(character.DiscoveryOrder?.Count ?? 0));
+            if (character.DiscoveryOrder != null)
+                foreach (byte bit in character.DiscoveryOrder)
+                    writer.Write(bit);
             writer.Write(character.Classes.Count);
             var classes = new List<DiabloClass>(character.Classes.Keys); classes.Sort();
             foreach (var id in classes) { WriteHistory(writer, character.Classes[id]); }
@@ -723,6 +744,23 @@ public sealed class CharacterProfiles : GenericPersistence
                     if (version == 13 && (character.HedgeMaze & HedgeMazeProgress.DaemonBanished) != 0)
                         character.BritainDiscoveries |= StoryDiscoveries.HedgeOrvath;
                 }
+                if (version >= 17)
+                {
+                    int size = reader.ReadByte();
+                    ulong recorded = 0;
+                    if (size > 64)
+                        throw new InvalidDataException("Invalid story discovery count.");
+                    for (int j = 0; j < size; j++)
+                    {
+                        byte bit = reader.ReadByte();
+                        if (bit >= 64 || (recorded & (1UL << bit)) != 0)
+                            throw new InvalidDataException("Invalid story discovery order.");
+                        recorded |= 1UL << bit;
+                        (character.DiscoveryOrder ??= []).Add(bit);
+                    }
+                }
+                else if (character.BritainDiscoveries != StoryDiscoveries.None)
+                    character.DiscoveryOrder = StoryJournal.LegacyOrder(character.BritainDiscoveries);
                 int classes = reader.ReadInt();
                 if (classes < 1 || classes > Enum.GetValues<DiabloClass>().Length) { throw new InvalidDataException("Invalid class history count."); }
                 for (int j = 0; j < classes; j++)

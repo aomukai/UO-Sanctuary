@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using Server;
+using Server.Engines.Craft;
 using Server.Accounting;
 using Server.Gumps;
 using Server.Items;
@@ -32,8 +33,8 @@ public static class SurveyUiChecks
             CraftFacilities.Register(new(SkillName.Cartography, "Trammel", _p.X + 1, _p.Y, _p.Z, 0xB4A));
             _pen = new MapmakersPen(20); _p.Backpack.DropItem(_pen); _p.Backpack.DropItem(new BlankMap()); _p.Backpack.DropItem(new BlankMap()); _pen.OnDoubleClick(_p);
         });
-        Register("quoted", () => Require(_p.FindGump<SurveyGump>() != null, "Map confirmation missing"));
-        Register("cancelled", () => { Require(_p.FindGump<SurveyGump>() == null && _pen.UsesRemaining == 20 && _p.Backpack.GetAmount(typeof(BlankMap)) == 2, "Cancel consumed resources"); _pen.OnDoubleClick(_p); });
+        Register("quoted", () => Require(_p.FindGump<CraftGumpItem>() != null, "Map confirmation missing"));
+        Register("cancelled", () => { Require(_p.FindGump<CraftGumpItem>() == null && _pen.UsesRemaining == 20 && _p.Backpack.GetAmount(typeof(BlankMap)) == 2, "Cancel consumed resources"); _pen.OnDoubleClick(_p); });
         Register("crafted", () =>
         {
             _map = _p.Backpack.Items.OfType<SurveyMap>().Single();

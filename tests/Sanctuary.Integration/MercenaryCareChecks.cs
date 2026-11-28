@@ -113,11 +113,13 @@ public static class MercenaryCareChecks
     private static void CheckCompanionRetreat()
     {
         CheckRetreat(Wolfgang.Join);
-        CheckRetreat(owner => (Iolo)typeof(Iolo)
-            .GetMethod("Recruit", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)
-            ?.Invoke(null, [owner]));
+        CheckRetreat(RecruitIolo);
         CheckRetreat(owner => Merydwen.Hire(owner, out _));
     }
+
+    private static Iolo RecruitIolo(PlayerMobile owner) => (Iolo)typeof(Iolo)
+        .GetMethod("Recruit", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)
+        ?.Invoke(null, [owner]);
 
     private static void CheckRetreat(Func<PlayerMobile, BaseCreature> recruit)
     {
@@ -241,6 +243,8 @@ public static class MercenaryCareChecks
                 "Wolfgang kept Holy Shield without an equipped shield");
             Require(companion.EquipItem(new MetalShield()) && companion.BlockChance == 63,
                 "A better shield should increase Wolfgang's block chance");
+            owner.Backpack.DropItem(chest);
+            Require(companion.EquipItem(new PlateChest()), "Wolfgang could not wear heavy armour");
         }
         finally
         {
@@ -288,20 +292,30 @@ public static class MercenaryCareChecks
         {
             ClassCreation.Profiles.Assign(owner, DiabloClass.Necromancer);
             owner.MoveToWorld(new Point3D(1613, 1588, 0), Map.Trammel);
+            CheckRangedCompanionArmour(owner);
             owner.Backpack.DropItem(new Gold(5000));
             companion = Merydwen.Hire(owner, out _);
             Require(companion != null, "Could not hire Merydwen");
             var bow = companion.Weapon;
-            var bone = new BoneChest();
-            owner.Backpack.DropItem(bone);
-            Require(!companion.EquipItem(bone) && bone.Parent == owner.Backpack
-                && CompanionBuild.ArcherGearRefusal(bone, "bows") == "I can only wear light armour.",
-                "Bone armour bypassed Merydwen's light-armour rule or lost the reason for refusal");
             var build = (IClassCompanion)companion;
             var before = CompanionCharacterStats.Snapshot(companion, build, 1);
             var armour = companion.Items.OfType<LeatherChest>().Single();
             owner.Backpack.DropItem(armour);
             var after = CompanionCharacterStats.Snapshot(companion, build, 1);
+            var bone = new BoneChest();
+            owner.Backpack.DropItem(bone);
+            var boneStats = ClassGear.Profiles.Convert(bone);
+            Require(companion.AllowEquipFrom(owner) && companion.EquipItem(bone)
+                && bone.Parent == companion && ClassStats.Defense(companion) > after[(int)CompanionStatField.Defense],
+                "Merydwen could not wear medium armour");
+            owner.Backpack.DropItem(bone);
+            ClassGear.Profiles.Store(bone, boneStats with { CraftedEquipment = true });
+            var plate = new PlateChest();
+            owner.Backpack.DropItem(plate);
+            Require(!companion.EquipItem(bone) && bone.Parent == owner.Backpack
+                && !companion.EquipItem(plate) && plate.Parent == owner.Backpack
+                && CompanionBuild.ArcherGearRefusal(plate, "bows") == "I can only wear light or medium armour.",
+                "Merydwen could wear heavy armour or gave the wrong refusal");
             Require(build.EquipmentStyle == CompanionEquipmentStyle.Bow && before.Length == CompanionStatProtocol.Values
                 && before[(int)CompanionStatField.DamageMax] > 0 && before[(int)CompanionStatField.Defense] > after[(int)CompanionStatField.Defense]
                 && after[(int)CompanionStatField.Defense] == ClassStats.Defense(companion)
@@ -347,6 +361,40 @@ public static class MercenaryCareChecks
             }
             ordinaryPet?.Delete();
             owner.Delete();
+        }
+    }
+
+    private static void CheckRangedCompanionArmour(PlayerMobile owner)
+    {
+        var iolo = RecruitIolo(owner);
+        var nightwind = new Nightwind();
+        try
+        {
+            Require(iolo is { Recruited: true }, "Could not recruit Iolo for the armour check");
+            typeof(Merydwen).GetMethod("PrepareRangedCompanion", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .Invoke(nightwind, null);
+            Require(nightwind.Recruited, "Could not prepare Nightwind for the armour check");
+
+            var chain = new ChainCoif();
+            var plate = new PlateHelm();
+            owner.Backpack.DropItem(chain);
+            owner.Backpack.DropItem(plate);
+            foreach (var archer in new BaseCreature[] { iolo, nightwind })
+            {
+                Require(archer.EquipItem(chain) && chain.Parent == archer, $"{archer.Name} could not wear medium armour");
+                owner.Backpack.DropItem(chain);
+                Require(!archer.EquipItem(plate) && plate.Parent == owner.Backpack, $"{archer.Name} could wear heavy armour");
+            }
+        }
+        finally
+        {
+            if (iolo != null)
+            {
+                MercenaryCare.States.Remove(iolo.Serial);
+                iolo.Delete();
+                ClassCreation.Profiles.SetIoloCompanion(owner.Serial, Serial.Zero);
+            }
+            nightwind.Delete();
         }
     }
 

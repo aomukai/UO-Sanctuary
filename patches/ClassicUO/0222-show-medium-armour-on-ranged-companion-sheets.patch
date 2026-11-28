@@ -1,0 +1,14 @@
+--- a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryCharacterStats.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryCharacterStats.cs
+@@ -103,9 +103,9 @@
+         });
+         Row(left, 193, "Armour", () => _companionStats?.Style switch
+         {
+-            CompanionEquipmentStyle.Bow or CompanionEquipmentStyle.Crossbow => "Light only",
++            CompanionEquipmentStyle.Bow or CompanionEquipmentStyle.Crossbow
++                or CompanionEquipmentStyle.MaceAndShield or CompanionEquipmentStyle.DualAxes => "Up to medium",
+             CompanionEquipmentStyle.Sword => "Any weight",
+-            CompanionEquipmentStyle.MaceAndShield or CompanionEquipmentStyle.DualAxes => "Up to medium",
+             _ => "—"
+         });
+ 

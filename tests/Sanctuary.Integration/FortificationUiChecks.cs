@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using Server;
+using Server.Engines.Craft;
 using Server.Accounting;
 using Server.Gumps;
 using Server.Items;
@@ -33,7 +34,7 @@ public static class FortificationUiChecks
             _chitin = new Chitin(200); _p.Backpack.DropItem(_chitin); _before = 200; _attempts = 0;
             _tool.OnDoubleClick(_p);
         });
-        Register("quoted", () => Require(_p.FindGump<FortificationCraftGump>() != null, "New powder entry did not open confirmation"));
+        Register("quoted", () => Require(_p.FindGump<CraftGumpItem>() != null, "New powder entry did not open confirmation"));
         Register("cancelled", () =>
         {
             Require(_tool.UsesRemaining == 50 && _chitin.Amount == 200, "Cancelled recipe spent ingredients"); _tool.OnDoubleClick(_p);

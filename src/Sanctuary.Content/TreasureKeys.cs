@@ -55,15 +55,22 @@ public static class TreasureKeys
             row.KeySkill, false, row.Name, tier == 5);
     }
 
+    internal static Item FindInput(PlayerMobile owner, TreasureKeyRecipe row)
+    {
+        foreach (var item in owner.Backpack.FindItemsByType<Item>(true))
+        {
+            if (item.GetType() == row.Material && RuneCrafting.Accessible(owner, item)) { return item; }
+        }
+        return null;
+    }
+
     internal static TreasureKeyRequest Quote(PlayerMobile owner, TinkerTools tool, int tier, bool worldLoot = false)
     {
         if (tier is < 1 or > 5) { return null; }
         var row = Recipe(tier, worldLoot);
         if (!Ready(owner, tool) || !owner.CanBeginAction<CraftSystem>() || owner.Skills.Tinkering.Base < row.Skill
             || row.RequiresRareRecipe && !RareRecipes.Allowed(owner, "key/splendid")) { return null; }
-        Item input = null;
-        foreach (var item in owner.Backpack.FindItemsByType<Item>(true))
-        { if (item.GetType() == row.Material && RuneCrafting.Accessible(owner, item)) { input = item; break; } }
+        var input = FindInput(owner, row);
         if (input == null) { return null; }
         var recipe = new CraftItem(worldLoot ? typeof(WorldChestKey) : typeof(TreasureSkeletonKey),
             worldLoot ? "Dungeon keys" : "Skeleton keys", row.Name);

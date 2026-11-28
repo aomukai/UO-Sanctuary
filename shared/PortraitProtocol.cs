@@ -118,7 +118,30 @@ public enum NpcPortrait : ushort
     TrinsicGuardCaptain,
     KegKeeper,
     Herkja,
-    Asbjorn
+    Asbjorn,
+    BucsBroker,
+    NujelmPassageCaptain,
+    SilasVenn,
+    Ovummutt,
+    EdgarDerane,
+    MerydwenMedallion
+}
+
+public enum MerydwenStage : byte
+{
+    None, Invitation, Broker, Passage, Tavern, Waiting, Witness, Decision, Deferred, Confront, Complete, Abandoned
+}
+
+public readonly record struct MerydwenJournalState(MerydwenStage Stage, bool PassagePaid, long SilasReturnsUnix,
+    byte Scenes = 0, MerydwenStage AbandonedFrom = MerydwenStage.None)
+{
+    public const byte Postponed = 1, MedallionShown = 2, Accepted = 4, PostponedAfterAcceptance = 8;
+}
+
+public enum GrindStage : byte
+{
+    None, JailAccess, Met, Charges, Writ, CellOpen, Recruited, Searching, TotemFound, ReturnToDestard,
+    Witness, ThingAccess, Complete, Abandoned
 }
 
 public static class DespiseClue
@@ -194,6 +217,7 @@ public static class PortraitProtocol
     public const byte Version = 1;
     public const byte AvatarFace = 0, Conversation = 1, Closed = 2, InteractionEnabled = 3, StoryState = 4, IdentifyShop = 5;
     public const byte BritainDiscoveries = 6, VendorShop = 7, WorldDiscoveries = 8, ExtendedConversation = 9;
+    public const byte MerydwenJournal = 17, JournalOrder = 18;
     public const byte Leave = 255;
     public const int FaceCount = 8, MaxReplies = 4;
     public const byte WolfgangPortrait = 20;

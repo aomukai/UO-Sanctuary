@@ -17,6 +17,19 @@ sheet by updating `TrainerPortraitSheets` in `PortraitProtocol.cs`.
 
 ## Portrait audit
 
+### Merydwen’s personal quest
+
+Built-in ImageGen painted the five new speaking characters individually. Each portrait is a square, full-bleed medieval fantasy painting in tactile oil and gouache with warm sidelight, direct eye contact, and a tight shoulders-up crop. Merydwen keeps her established portrait.
+
+| Painting | Subject brief |
+| --- | --- |
+| [The shipbroker](portrait-npc-bucsbroker.png) | Broad-faced, salt-grey Buccaneer’s Den broker in a rust-brown vest, against the timber of his dock office. |
+| [Captain Mara Vale](portrait-npc-nujelmpassagecaptain.png) | Practical packet-ship captain with sun-browned features, tied-back grey-streaked hair, a navy coat and a cream neck cloth. |
+| [Silas Venn](portrait-npc-silasvenn.png) | Sharp-eyed tavern informant with dark curls, a trim moustache and a thin smile. |
+| [Ovummutt](portrait-npc-ovummutt.png) | Guarded gargoyle laborer with reddish slate skin, swept horns, amber eyes and worn flax. |
+| [Edgar Derane](portrait-npc-edgarderane.png) | Older ex-pirate with silvered copper hair, a clipped beard and a teal brocade coat. |
+| [The medallion](portrait-npc-merydwenmedallion.png) | Close-up of an open brass medallion with a tiny painting of a copper-haired woman, against warm dark fabric. It appears when Merydwen opens the clasp in dialogue. |
+
 ### Grind Hrodisson and his personal quest
 
 Built-in ImageGen painted six standalone portraits separately. The shared prompt requested a square full-bleed original medieval fantasy dialogue painting in tactile late-1990s oil and gouache, with subdued amber sidelight, a tight head-and-shoulders crop, direct eye contact, and no lettering or border.

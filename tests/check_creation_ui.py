@@ -37,7 +37,11 @@ def check(port, combat=False):
         profile.mkdir(parents=True)
         if combat:
             # Legacy AlwaysRun must never override the explicit Diablo Walk choice.
-            (profile / "profile.json").write_text(json.dumps({"always_run": True, "activate_chat_after_enter": False, "activate_chat_additional_buttons": True}))
+            preferences = {"always_run": True, "activate_chat_after_enter": False, "activate_chat_additional_buttons": True}
+            if any(os.environ.get(f"SANCTUARY_TEST_{test}_UI") == "1" for test in ("CARPENTRY", "INSCRIPTION", "MEALS", "SURVEYS")):
+                # These checks click fixed item positions in the backpack.
+                preferences.update(containers_scale=100, container_scale_defaults_updated=True)
+            (profile / "profile.json").write_text(json.dumps(preferences))
         # A disposable Save Desktop macro lets us inspect final UI state without
         # changing the production client or depending on a window manager.
         (profile / "macros.xml").write_text(
@@ -151,6 +155,8 @@ def check(port, combat=False):
                 os.environ["SANCTUARY_TEST_PROFILE"] = str(profile)
                 from check_combat_ui import exercise
                 exercise(window, click, capture)
+                if os.environ.get("SANCTUARY_TEST_FORTIFICATION_UI") == "1":
+                    return
                 if os.environ.get("SANCTUARY_TEST_MERCENARY_CARE_UI") == "1" or os.environ.get("SANCTUARY_TEST_GAMBLING_UI") == "1" or os.environ.get("SANCTUARY_TEST_ESCROW_UI") == "1" or os.environ.get("SANCTUARY_TEST_INSURANCE_UI") == "1" or os.environ.get("SANCTUARY_TEST_HOUSING_UI") == "1" or os.environ.get("SANCTUARY_TEST_ALLIED_OVERLAP_UI") == "1" or os.environ.get("SANCTUARY_TEST_INSCRIPTION_UI") == "1" or os.environ.get("SANCTUARY_TEST_TELEPORT_UI") == "1" or os.environ.get("SANCTUARY_TEST_SURVEYS_UI") == "1" or os.environ.get("SANCTUARY_TEST_CARPENTRY_UI") == "1" or os.environ.get("SANCTUARY_TEST_MEALS_UI") == "1" or os.environ.get("SANCTUARY_TEST_COMBAT_POTIONS_UI") == "1" or os.environ.get("SANCTUARY_TEST_ALCHEMY_UI") == "1" or os.environ.get("SANCTUARY_TEST_GEM_SOCKETS_UI") == "1" or os.environ.get("SANCTUARY_TEST_RUNES_UI") == "1" or os.environ.get("SANCTUARY_TEST_RUNEBARK_UI") == "1" or os.environ.get("SANCTUARY_TEST_MOULDS_UI") == "1" or os.environ.get("SANCTUARY_TEST_SOCKETS_UI") == "1" or os.environ.get("SANCTUARY_TEST_GEAR_DROPS_UI") == "1" or os.environ.get("SANCTUARY_TEST_IMBUING_UI") == "1" or os.environ.get("SANCTUARY_TEST_SALVAGE_UI") == "1" or os.environ.get("SANCTUARY_TEST_WARDROBE_UI") == "1" or os.environ.get("SANCTUARY_TEST_RECOGNITION_UI") == "1" or os.environ.get("SANCTUARY_TEST_REPAIR_UI") == "1" or os.environ.get("SANCTUARY_TEST_MARKET_UI") == "1" or os.environ.get("SANCTUARY_TEST_CRAFTING_UI") == "1" or os.environ.get("SANCTUARY_TEST_PROFESSIONS_UI") == "1" or os.environ.get("SANCTUARY_TEST_ECONOMY_UI") == "1" or os.environ.get("SANCTUARY_TEST_MOVEMENT_UI") == "1" or os.environ.get("SANCTUARY_TEST_BELT_UI") == "1":
                     return
                 if os.environ.get("SANCTUARY_TEST_PETS_UI") == "1":

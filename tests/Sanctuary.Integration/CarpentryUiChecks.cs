@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using Server;
+using Server.Engines.Craft;
 using Server.Accounting;
 using Server.Items;
 using Server.Gumps;
@@ -32,8 +33,8 @@ public static class CarpentryUiChecks
             _tool = new Saw(20); _p.Backpack.DropItem(_tool);
             CarpentryChecks.Inputs(_p, CarpentryCrafting.Recipes.First(r => r.Type == "WoodenChair"), 2); _boards = _p.Backpack.GetAmount(typeof(Board)); _tool.OnDoubleClick(_p);
         });
-        Register("quoted", () => Require(_p.FindGump<CarpentryGump>() != null, "Carpentry confirmation missing"));
-        Register("cancelled", () => { Require(_p.FindGump<CarpentryGump>() == null && _tool.UsesRemaining == 20 && _p.Backpack.GetAmount(typeof(Board)) == _boards, "Cancel spent resources"); _tool.OnDoubleClick(_p); });
+        Register("quoted", () => Require(_p.FindGump<CraftGumpItem>() != null, "Carpentry confirmation missing"));
+        Register("cancelled", () => { Require(_p.FindGump<CraftGumpItem>() == null && _tool.UsesRemaining == 20 && _p.Backpack.GetAmount(typeof(Board)) == _boards, "Cancel spent resources"); _tool.OnDoubleClick(_p); });
         Register("crafted", () =>
         {
             var chair = _p.Backpack.Items.OfType<WoodenChair>().Single(); Require(chair.Origin == ItemOrigin.Crafted && chair.PlayerConstructed && _tool.UsesRemaining == 19 && _p.Backpack.GetAmount(typeof(Board)) == _boards - 13, "Native Carpentry timer/cost/output wrong");

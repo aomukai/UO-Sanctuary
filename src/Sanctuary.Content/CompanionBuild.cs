@@ -96,14 +96,15 @@ internal static class CompanionBuild
         BeltLantern or BaseQuiver => true,
         BaseWeapon weapon => CombatTiming.Weapon(weapon).Family == family,
         _ => ClassGear.Definition(item) is { Slot: GearSlot.Cosmetic or GearSlot.Belt or GearSlot.Ring or GearSlot.Amulet }
-            || ClassGear.Definition(item) is { Weight: GearWeight.Light, Slot: GearSlot.Head or GearSlot.Body or GearSlot.Hands or GearSlot.Feet }
+            || ClassGear.Definition(item) is { Slot: GearSlot.Head or GearSlot.Body or GearSlot.Hands or GearSlot.Feet }
+                && EquipmentBalance.EffectiveWeight(item) is GearWeight.Light or GearWeight.Medium
     };
 
     internal static string ArcherGearRefusal(Item item, string weaponType) => item switch
     {
         BaseWeapon => $"I can only use {weaponType}.",
-        _ when ClassGear.Definition(item) is { Weight: GearWeight.Medium or GearWeight.Heavy,
-            Slot: GearSlot.Head or GearSlot.Body or GearSlot.Hands or GearSlot.Feet } => "I can only wear light armour.",
+        _ when ClassGear.Definition(item) is { Slot: GearSlot.Head or GearSlot.Body or GearSlot.Hands or GearSlot.Feet }
+            && EquipmentBalance.EffectiveWeight(item) == GearWeight.Heavy => "I can only wear light or medium armour.",
         _ => "I can't use that."
     };
 
