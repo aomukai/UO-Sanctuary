@@ -252,6 +252,8 @@ public static class MercenaryCare
             wolfgang.PrepareForDuty();
         if (state.Active && actor is Celeste celeste)
             celeste.RecordLevelCap(profile.Level);
+        else if (state.Active && actor is GrindHrodisson grind)
+            grind.RecordLevelCap(profile.Level);
         CompanionBuild.Apply(actor, build.CombatClass, profile.Level, joining);
         if (state.Level != profile.Level)
             States[actor.Serial] = state with { Level = profile.Level };
@@ -262,7 +264,7 @@ public static class MercenaryCare
         long total = 0;
         foreach (long amount in state.Healing)
             total += amount;
-        if (mercenary is (Wolfgang or Merydwen or Celeste) && mercenary.Backpack is { } pack)
+        if (mercenary is (Wolfgang or Merydwen or Celeste or GrindHrodisson) && mercenary.Backpack is { } pack)
             foreach (var item in pack.FindItems())
                 if (PackHealingTier(item) > 0)
                     total = Math.Min(total, long.MaxValue - item.Amount) + item.Amount;
@@ -307,7 +309,7 @@ public static class MercenaryCare
             if (!aggression.Expired && OnOwnersSide(owner, aggression.Attacker))
                 return true;
 
-        if (companion is Wolfgang or Celeste && owner.InRange(target, 8) && owner.InLOS(target))
+        if (companion is Wolfgang or Celeste or GrindHrodisson && owner.InRange(target, 8) && owner.InLOS(target))
             return true;
 
         return null;
@@ -337,7 +339,7 @@ public static class MercenaryCare
         if (mercenary.IsDeadPet || !mercenary.Alive || (long)mercenary.Hits * 2 > mercenary.HitsMax) { return false; }
         int tier = Array.FindIndex(state.Healing, count => count > 0) + 1;
         Item packedDose = null;
-        if (mercenary is (Wolfgang or Merydwen or Celeste) && mercenary.Backpack is { } pack)
+        if (mercenary is (Wolfgang or Merydwen or Celeste or GrindHrodisson) && mercenary.Backpack is { } pack)
             foreach (var item in pack.FindItems())
             {
                 int candidate = PackHealingTier(item);

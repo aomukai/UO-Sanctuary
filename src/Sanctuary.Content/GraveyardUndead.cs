@@ -24,7 +24,8 @@ public static class GraveyardProfiles
                 ?null:undead.BeginMelee(target)
                 : attacker is SkeletonGuardian pet ? pet.BeginMelee(target)
                 : attacker is Celeste { Recruited: true } celeste ? celeste.BeginMelee(target)
-                : attacker is Wolfgang { Recruited: true } wolfgang ? wolfgang.BeginMelee(target) : null;
+                : attacker is Wolfgang { Recruited: true } wolfgang ? wolfgang.BeginMelee(target)
+                : attacker is GrindHrodisson { Recruited: true } grind ? grind.BeginMelee(target) : null;
     }
     private static MonsterProfile Profile(MonsterLevel row) => new(row.Level, row.Life.Min, row.AttackRating.Min,
         row.Defense.Min, row.MinDamage, row.MaxDamage, row.AttackMs + row.RecoveryMs, row.MoveMs, 0, 0, 0, 50, 0);
@@ -304,6 +305,7 @@ public abstract partial class GraveyardUndead : BaseCreature
     protected virtual bool RaisedBodyAwardsRewards => true;
     protected virtual int RaiseCooldownMs => 8000;
     protected virtual int RaiseAnimation => 4;
+    protected virtual void OnRaiseSucceeded(GraveyardUndead raised) { }
     protected Corpse FindRaiseTarget()
     {
         Corpse result = null;
@@ -364,6 +366,7 @@ public abstract partial class GraveyardUndead : BaseCreature
         raised.MarkRaised(!RaisedBodyAwardsRewards || Controlled || Summoned || corpse.SanctuaryNoRewards);
         raised.MoveToWorld(corpse.Location, corpse.Map);
         raised.Combatant = Combatant;
+        OnRaiseSucceeded(raised);
         if(RaisedMinions.State(raised)!=null){raised.IssueOrder(OrderType.Guard,null);}
         raised.FixedParticles(0x376A, 9, 20, 5024, EffectLayer.Waist);
         raised.PlaySound(0x1FB);

@@ -185,6 +185,7 @@ internal static class CampaignActors
 
     internal static bool FerryUnlocked(PlayerMobile player, bool dagger = false) =>
         BritanniaCampaign.Has(player, dagger ? CampaignProgress.DaggerIslePassage : CampaignProgress.FireIslandPassage)
+        || dagger && GrindQuest.HasFjellheimPassage(player)
         || BritanniaCampaign.Complete(player);
 
     internal static void SailParty(PlayerMobile player, Point3D destination)

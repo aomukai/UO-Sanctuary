@@ -7,6 +7,7 @@ using Server;
 using Server.Collections;
 using Server.Engines.PartySystem;
 using Server.Items;
+using Server.Logging;
 using Server.Mobiles;
 using Server.Network;
 
@@ -16,16 +17,18 @@ public enum ShamePassage { BoneShield, DaemonShield, QuarrelShield, Order, Chaos
 
 public sealed class ShameExpedition : Item
 {
+    private static readonly ILogger _log = LogFactory.GetLogger(typeof(ShameExpedition));
     private sealed record Participant(int Stage = 0, bool Departed = false, bool Spoke = false);
     private sealed record Island(Point3D Arrival, Rectangle2D Bounds, (ShameRole, Point3D)[] Enemies);
 
     internal static readonly Point3D ReturnShore = new(5748, 89, 0);
+    private static readonly Point3D _castawayPost = new(5701, 81, 0);
     private static readonly Island[] _islands =
     [
         new(new(5741, 52, 0), new(5735, 47, 11, 10), [(ShameRole.BoneCaptain, new(5737, 49, 5))]),
         new(new(5727, 71, 0), new(5719, 71, 9, 9), [(ShameRole.DaemonCaptain, new(5723, 75, 0))]),
         new(new(5719, 62, 0), new(5711, 55, 9, 9), [(ShameRole.BickeringMate, new(5717, 57, 5)), (ShameRole.BickeringMage, new(5714, 60, 5))]),
-        new(new(5703, 80, 0), new(5695, 79, 9, 4), []),
+        new(new(5703, 80, 0), new(5695, 79, 9, 9), []),
         new(new(5703, 61, 5), new(5695, 55, 9, 8), [(ShameRole.FleetCaptain, new(5697, 57, 5))])
     ];
     private static readonly (string FirstId, string First, string SecondId, string Second)[] _quarrel =
@@ -44,11 +47,13 @@ public sealed class ShameExpedition : Item
     private readonly HashSet<Serial> _artifacts = new();
     private DateTime _startedAt, _endsAt, _nextBark;
     private int _spawned, _cleared, _warnings, _bark;
-    private bool _daemonCalled, _orderReturn;
+    private bool _daemonCalled, _orderReturn, _crewAshore;
+    private bool _recoverOldCastaway;
+    private Serial _shoreEnemy;
 
     internal ShameExpedition() : base(0x46FC)
     {
-        Name = "the pirate ship’s wheel";
+        Name = "ship’s wheel — sail to the first pirate islet";
         Movable = false;
     }
 
@@ -64,9 +69,98 @@ public sealed class ShameExpedition : Item
 
     internal static void Install(Map map, Point3D at)
     {
-        _wheel = ShamePopulation.Ensure(map, at, () => new ShameExpedition());
+        var previous = ShamePopulation.MoveFixture<ShameExpedition>(map, ShamePopulation.OldWheel, at);
+        _wheel = previous ?? ShamePopulation.Ensure(map, at, () => new ShameExpedition());
+        _wheel.Name = "ship’s wheel — sail to the first pirate islet";
+        if (previous != null)
+            _wheel.RelocateOldDeck();
+        _wheel.RemoveOldDaemonCorpse();
+        _wheel.RecoverCastawayDepartures(Core.Now);
+        _wheel.ResumeInterruptedArrivals(Core.Now);
+        _wheel.EnsureCastaway();
         _wheel.EnsureBoardingCrew();
         _wheel.Tick(Core.Now);
+    }
+
+    private void ResumeInterruptedArrivals(DateTime now)
+    {
+        if (!Running || now >= _endsAt)
+            return;
+
+        // A disconnect during travel can save the landing before its encounter has been created.
+        foreach (var (serial, visit) in _participants)
+            if (visit is { Stage: > 0, Departed: false } && !Spawned(visit.Stage)
+                && World.FindMobile(serial) is PlayerMobile player && IslandOf(player) == visit.Stage)
+                EnterStage(visit.Stage);
+    }
+
+    private void RecoverCastawayDepartures(DateTime now)
+    {
+        // Older saves could mark a walk across the southern half of the islet as a departure.
+        if (!_recoverOldCastaway || !Running || now >= _endsAt || _orderReturn || !Spawned(4))
+            return;
+
+        int restored = 0;
+        foreach (var (serial, visit) in _participants.ToArray())
+        {
+            if (visit is not { Stage: 4, Departed: true } || World.FindMobile(serial) is not PlayerMobile { Alive: true } player)
+                continue;
+            bool parked = player.Map == Map.Internal;
+            var map = parked ? player.LogoutMap : player.Map;
+            var position = parked ? player.LogoutLocation : player.Location;
+            bool atReturnShore = Utility.InRange(position, ReturnShore, 8) && Math.Abs(position.Z - ReturnShore.Z) < 8;
+            if (map != Map || !atReturnShore && !ShamePopulation.OnMainDeck(position, map))
+                continue;
+
+            _participants[serial] = visit with { Departed = false };
+            if (Go(player, visit.Stage))
+                restored++;
+            else
+                _participants[serial] = visit;
+        }
+        if (restored > 0)
+        {
+            _log.Information("Restored {Count} stranded participants to Shame’s castaway islet", restored);
+            this.MarkDirty();
+        }
+    }
+
+    private void RemoveOldDaemonCorpse()
+    {
+        if (!Running || !Spawned(2))
+            return;
+
+        var daemon = ShameEncounter.FindSpecies("shame-daemon");
+        foreach (var serial in _artifacts.ToArray())
+        {
+            if (World.FindItem(serial) is not Corpse { SanctuaryRestInPeace: true, Items.Count: 0 } corpse
+                || corpse.Name != daemon.Name || corpse.Amount != daemon.Body || IslandAt(corpse.Location, corpse.Map) != 2)
+                continue;
+            corpse.Delete();
+            _artifacts.Remove(serial);
+            this.MarkDirty();
+        }
+    }
+
+    private void RelocateOldDeck()
+    {
+        foreach (var crew in Living(0))
+        {
+            if (!ShamePopulation.OnOldMainDeck(crew.Home, Map))
+                continue;
+            crew.Home = ShamePopulation.ShiftFromOldDeck(crew.Home);
+            crew.Combatant = null;
+            crew.MoveToWorld(crew.Home, Map);
+        }
+        foreach (var player in World.Mobiles.Values.OfType<PlayerMobile>())
+        {
+            bool parked = player.Map == Map.Internal;
+            var position = parked ? player.LogoutLocation : player.Location;
+            var map = parked ? player.LogoutMap : player.Map;
+            if ((ShamePopulation.OnOldMainDeck(position, map) || ShamePopulation.OnOldGangplank(position, map))
+                && !Map.CanFit(position, 16, checkMobiles: false, requireSurface: true))
+                Travel(player, ShamePopulation.BoardingShore);
+        }
     }
 
     private bool Running => _startedAt != default;
@@ -99,11 +193,53 @@ public sealed class ShameExpedition : Item
         if (Spawned(0))
             return;
         _spawned |= 1;
-        Add(ShameRole.Deckhand, 0, new(5748, 59, -2));
-        Add(ShameRole.Deckhand, 0, new(5750, 61, -2));
-        Add(ShameRole.Deckhand, 0, new(5749, 62, -2));
-        Add(ShameRole.BoardingCaptain, 0, new(5749, 58, -2));
+        Add(ShameRole.Deckhand, 0, ShamePopulation.ShiftFromOldDeck(new(5748, 59, -2)));
+        Add(ShameRole.Deckhand, 0, ShamePopulation.ShiftFromOldDeck(new(5750, 61, -2)));
+        Add(ShameRole.Deckhand, 0, ShamePopulation.ShiftFromOldDeck(new(5749, 62, -2)));
+        Add(ShameRole.BoardingCaptain, 0, ShamePopulation.ShiftFromOldDeck(new(5749, 58, -2)));
         this.MarkDirty();
+    }
+
+    internal static string BoardingBlock() => _wheel is not { } run || !run.Living(0).Any() ? null
+        : run._crewAshore ? "Defeat the pirates on shore before boarding."
+            : "Defeat the elemental guarding the shore first.";
+
+    internal static bool CrewLanded(ShameEncounter crew) => _wheel is { _crewAshore: true }
+        && ShamePopulation.OnBoardingBank(crew.Home, crew.HomeMap);
+
+    internal static void ShoreElementalDied(PlayerMobile credited)
+    {
+        if (_wheel is not { _crewAshore: false, Running: false } run || !run.Living(0).Any())
+            return;
+        run._crewAshore = true;
+        run._shoreEnemy = credited?.Serial ?? Serial.Zero;
+        run.BringCrewAshore();
+        run.MarkDirty();
+        credited?.SendMessage("The pirates rush ashore to attack!");
+    }
+
+    private void BringCrewAshore()
+    {
+        var rally = new Point3D(5754, 57, 0);
+        var target = World.FindMobile(_shoreEnemy) as PlayerMobile;
+        foreach (var crew in Living(0))
+        {
+            if (CrewLanded(crew) || !PersistentMinions.FindPosition(Map, rally, CanLand, out var landing))
+                continue;
+            crew.Home = landing;
+            crew.HomeMap = Map;
+            crew.RangeHome = 10;
+            crew.MoveToWorld(landing, Map);
+            crew.ForceReacquire();
+            if (target is { Alive: true } && AllowsCombat(crew, target) && crew.CanSee(target) && crew.InLOS(target))
+            {
+                crew.FocusMob = target;
+                crew.Combatant = target;
+            }
+        }
+
+        bool CanLand(Point3D point) => point.X >= ShamePopulation.BoardingShore.X + 1
+            && ShamePopulation.OnBoardingBank(point, Map) && Teleportation.Space(Map, point);
     }
 
     private ShameEncounter Add(ShameRole role, int stage, Point3D at)
@@ -128,7 +264,7 @@ public sealed class ShameExpedition : Item
         Tick(now);
         if (!Running && Living(0).Any())
         {
-            player.SendMessage("The crew still holds the ship.");
+            player.SendMessage(BoardingBlock());
             return;
         }
         if (Running && (now >= AdmissionDeadline || !_participants.TryGetValue(player.Serial, out var admission)
@@ -228,12 +364,34 @@ public sealed class ShameExpedition : Item
                 _nextBark = Core.Now.AddSeconds(2);
                 break;
             case 4:
-                SpeakOn(island.Arrival, fleet: false);
+                EnsureCastaway();
                 Place(ShamePassage.Order, new(5701, 79, 3));
                 Place(ShamePassage.Chaos, new(5702, 79, 3));
                 break;
         }
         this.MarkDirty();
+    }
+
+    private bool CastawayNeeded(DateTime now) => _participants.Values.Any(visit => !visit.Departed
+        && (visit.Stage == 4 || !visit.Spoke && (visit.Stage > 0 || now < AdmissionDeadline)));
+
+    private void EnsureCastaway()
+    {
+        if (!Running || !Spawned(4) || !CastawayNeeded(Core.Now))
+            return;
+
+        var ghost = _actors.Select(serial => World.FindMobile(serial)).OfType<ShameCaptainGhost>()
+            .FirstOrDefault(ghost => !ghost.Fleet);
+        if (ghost == null)
+        {
+            SpeakOn(_castawayPost, fleet: false);
+            this.MarkDirty();
+        }
+        else if (ghost.Location != _castawayPost)
+        {
+            ghost.Home = _castawayPost;
+            ghost.MoveToWorld(_castawayPost, Map);
+        }
     }
 
     private void Place(ShamePassage passage, Point3D at)
@@ -297,7 +455,7 @@ public sealed class ShameExpedition : Item
         if (player == null || run == null || actor.Map != player.Map)
             return false;
         return actor.Stage == 0
-            ? ShamePopulation.OnMainDeck(player.Location, player.Map)
+            ? CrewLanded(actor) && ShamePopulation.OnBoardingBank(player.Location, player.Map)
             : Core.Now < run._endsAt && run.Present(player, actor.Stage);
     }
 
@@ -429,7 +587,11 @@ public sealed class ShameExpedition : Item
     {
         ShameCombat.PruneRoots(now);
         if (!Running)
+        {
+            if (_crewAshore)
+                BringCrewAshore();
             return;
+        }
         if (now >= _endsAt)
         {
             Expire();
@@ -481,8 +643,7 @@ public sealed class ShameExpedition : Item
             _warnings = 0;
             this.MarkDirty();
         }
-        if (Spawned(4) && !_participants.Values.Any(visit => !visit.Departed && !visit.Spoke
-                && (visit.Stage > 0 || now < AdmissionDeadline)))
+        if (Spawned(4) && !CastawayNeeded(now))
             foreach (var ghost in _actors.Select(serial => World.FindMobile(serial)).OfType<ShameCaptainGhost>().Where(ghost => !ghost.Fleet).ToArray())
                 ghost.Delete();
     }
@@ -512,14 +673,15 @@ public sealed class ShameExpedition : Item
         _artifacts.Clear();
         _startedAt = _endsAt = _nextBark = default;
         _spawned = _cleared = _warnings = _bark = 0;
-        _daemonCalled = _orderReturn = false;
+        _daemonCalled = _orderReturn = _crewAshore = false;
+        _shoreEnemy = Serial.Zero;
         EnsureBoardingCrew();
     }
 
     public override void Serialize(IGenericWriter writer)
     {
         base.Serialize(writer);
-        writer.Write(0);
+        writer.Write(2);
         writer.Write(_startedAt);
         writer.Write(_endsAt);
         writer.Write(_spawned);
@@ -537,6 +699,7 @@ public sealed class ShameExpedition : Item
         }
         WriteSet(_actors);
         WriteSet(_artifacts);
+        writer.Write(_crewAshore);
 
         void WriteSet(HashSet<Serial> entries)
         {
@@ -549,7 +712,8 @@ public sealed class ShameExpedition : Item
     public override void Deserialize(IGenericReader reader)
     {
         base.Deserialize(reader);
-        _ = reader.ReadInt();
+        int version = reader.ReadInt();
+        _recoverOldCastaway = version < 2;
         _startedAt = reader.ReadDateTime();
         _endsAt = reader.ReadDateTime();
         _spawned = reader.ReadInt();
@@ -562,6 +726,7 @@ public sealed class ShameExpedition : Item
             _participants.Add(reader.ReadSerial(), new Participant(reader.ReadInt(), reader.ReadBool(), reader.ReadBool()));
         ReadSet(_actors);
         ReadSet(_artifacts);
+        _crewAshore = version >= 1 && reader.ReadBool();
 
         void ReadSet(HashSet<Serial> entries)
         {

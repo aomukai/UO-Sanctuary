@@ -1,0 +1,141 @@
+diff --git a/src/ClassicUO.Client/CUOEnviroment.cs b/src/ClassicUO.Client/CUOEnviroment.cs
+--- a/src/ClassicUO.Client/CUOEnviroment.cs
++++ b/src/ClassicUO.Client/CUOEnviroment.cs
+@@ -18,6 +18,7 @@
+         public static bool IsHighDPI;
+         public static uint CurrentRefreshRate;
+         public static bool SkipLoginScreen;
++        public static bool LauncherLogin;
+         public static bool NoServerPing;
+ 
+         public static readonly bool IsWindows = Environment.OSVersion.Platform == PlatformID.Win32NT || Environment.OSVersion.Platform == PlatformID.Win32Windows || Environment.OSVersion.Platform == PlatformID.Win32S || Environment.OSVersion.Platform == PlatformID.WinCE;
+diff --git a/src/ClassicUO.Client/Main.cs b/src/ClassicUO.Client/Main.cs
+--- a/src/ClassicUO.Client/Main.cs
++++ b/src/ClassicUO.Client/Main.cs
+@@ -399,6 +399,11 @@
+ 
+                         break;
+ 
++                    case "launcherlogin":
++                        CUOEnviroment.LauncherLogin = true;
++
++                        break;
++
+                     case "plugins":
+                         Settings.GlobalSettings.Plugins = string.IsNullOrEmpty(value) ? new string[0] : value.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+ 
+diff --git a/src/ClassicUO.Client/Game/Scenes/LoginScene.cs b/src/ClassicUO.Client/Game/Scenes/LoginScene.cs
+--- a/src/ClassicUO.Client/Game/Scenes/LoginScene.cs
++++ b/src/ClassicUO.Client/Game/Scenes/LoginScene.cs
+@@ -72,19 +72,25 @@
+             _autoLogin = Settings.GlobalSettings.AutoLogin;
+ 
+             UIManager.Add(_background = new LoginBackground(_world));
+-            UIManager.Add(_currentGump = new LoginGump(_world, this));
+ 
+             Client.Game.Audio.PlayMusic(Client.Game.Audio.LoginMusicIndex, false, true);
+ 
+-            if (CanAutologin && CurrentLoginStep != LoginSteps.Main || CUOEnviroment.SkipLoginScreen)
+-            {
+-                if (!string.IsNullOrEmpty(Settings.GlobalSettings.Username))
+-                {
+-                    // disable if it's the 2nd attempt
+-                    CUOEnviroment.SkipLoginScreen = false;
+-                    Connect(Settings.GlobalSettings.Username, Crypter.Decrypt(Settings.GlobalSettings.Password));
+-                }
+-            }
++            bool skipLoginScreen = CUOEnviroment.SkipLoginScreen;
++            CUOEnviroment.SkipLoginScreen = false;
++
++            if ((CanAutologin && CurrentLoginStep != LoginSteps.Main || skipLoginScreen || CUOEnviroment.LauncherLogin)
++                && !string.IsNullOrEmpty(Settings.GlobalSettings.Username))
++            {
++                Connect(Settings.GlobalSettings.Username, Crypter.Decrypt(Settings.GlobalSettings.Password));
++            }
++
++            if (ReturnConnectionFailureToLauncher())
++            {
++                return;
++            }
++
++            _lastLoginStep = CurrentLoginStep;
++            UIManager.Add(_currentGump = GetGumpForStep());
+ 
+             int width = Client.Game.ScaleWithDpi(LayoutWidth);
+             int height = Client.Game.ScaleWithDpi(LayoutHeight);
+@@ -142,6 +148,11 @@
+         {
+             base.Update();
+ 
++            if (ReturnConnectionFailureToLauncher())
++            {
++                return;
++            }
++
+             if (_lastLoginStep != CurrentLoginStep)
+             {
+                 Log.Trace($"Login step: {CurrentLoginStep}");
+@@ -194,6 +205,20 @@
+             }
+         }
+ 
++        private bool ReturnConnectionFailureToLauncher()
++        {
++            if (!CUOEnviroment.LauncherLogin || CurrentLoginStep != LoginSteps.PopUpMessage)
++            {
++                return false;
++            }
++
++            string message = string.IsNullOrWhiteSpace(PopupMessage) ? "Could not connect to the game server."
++                : PopupMessage.ReplaceLineEndings(" ").Trim();
++            Log.Warn($"Sanctuary connection failed: {message}");
++            Client.Game.Exit();
++            return true;
++        }
++
+         private Gump GetGumpForStep()
+         {
+             foreach (Item item in _world.Items.Values)
+@@ -213,6 +238,12 @@
+             {
+                 case LoginSteps.Main:
+                     PopupMessage = null;
++
++                    if (CUOEnviroment.LauncherLogin)
++                    {
++                        return new LoadingGump(_world, "Use the Sanctuary launcher to connect again.", LoginButtons.OK,
++                                               _ => Client.Game.Exit());
++                    }
+ 
+                     return new LoginGump(_world,this);
+ 
+@@ -582,14 +613,21 @@
+ 
+             CurrentLoginStep = LoginSteps.ServerSelection;
+ 
+-            if (CanAutologin)
+-            {
+-                if (Servers.Length != 0)
+-                {
+-                    int index = GetServerIndexFromSettings();
+-
+-                    SelectServer((byte)Servers[index].Index);
+-                }
++            if (CUOEnviroment.LauncherLogin)
++            {
++                if (Servers.Length == 0)
++                {
++                    PopupMessage = "This address did not return any game servers.";
++                    CurrentLoginStep = LoginSteps.PopUpMessage;
++                    return;
++                }
++
++                int index = GetServerIndexByName(Settings.GlobalSettings.LastServerName);
++                SelectServer((byte)Servers[Math.Max(index, 0)].Index);
++            }
++            else if (CanAutologin && Servers.Length != 0)
++            {
++                SelectServer((byte)Servers[GetServerIndexFromSettings()].Index);
+             }
+         }
+ 

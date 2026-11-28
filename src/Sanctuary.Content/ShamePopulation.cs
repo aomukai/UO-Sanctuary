@@ -53,10 +53,15 @@ public partial class ShameMage : Spawner
 
 public static class ShamePopulation
 {
-    internal static readonly Point3D MainBoat = new(5749, 60, -5);
-    internal static readonly Point3D Deck = new(5750, 60, -2);
-    internal static readonly Point3D BoardingShore = new(5752, 60, 0);
-    internal static readonly Point3D Wheel = new(5749, 57, -2);
+    private static readonly Point3D _oldMainBoat = new(5749, 60, -5);
+    private static readonly Point3D _oldGangplank = new(5751, 60, -2);
+    internal static readonly Point3D OldWheel = new(5749, 57, -2);
+    internal static readonly Point3D MainBoat = new(5749, 57, -5);
+    internal static readonly Point3D Deck = new(5750, 57, -2);
+    internal static readonly Point3D BoardingShore = new(5752, 57, 0);
+    internal static readonly Point3D Wheel = new(5749, 60, -2);
+    private static readonly Point3D _shoreElementalHome = new(5758, 60, 0);
+    private static Spawner _shoreElemental;
 
     private sealed record Pool(ShameRole[] Roles, Point3D[] LegacySites);
 
@@ -106,9 +111,28 @@ public static class ShamePopulation
                 parameters: $"{role} {Paragon.SpawnChance}");
     }
 
-    internal static bool OnMainDeck(Point3D location, Map map) => map == Map.Trammel
-        && Math.Abs(location.Z - Deck.Z) <= 1
-        && location.X is >= 5748 and <= 5750 && location.Y is >= 57 and <= 63;
+    internal static bool OnMainDeck(Point3D location, Map map) => OnDeckAt(location, map, MainBoat);
+
+    internal static bool OnOldMainDeck(Point3D location, Map map) => OnDeckAt(location, map, _oldMainBoat);
+
+    internal static bool OnOldGangplank(Point3D location, Map map) => map == Map.Trammel
+        && location.X == _oldGangplank.X && location.Y == _oldGangplank.Y
+        && Math.Abs(location.Z - _oldGangplank.Z) <= 1;
+
+    private static bool OnDeckAt(Point3D location, Map map, Point3D hull) => map == Map.Trammel
+        && Math.Abs(location.Z - (hull.Z + 3)) <= 1
+        && Math.Abs(location.X - hull.X) <= 1 && Math.Abs(location.Y - hull.Y) <= 3;
+
+    internal static Point3D ShiftFromOldDeck(Point3D point) =>
+        new(point.X + MainBoat.X - _oldMainBoat.X, point.Y + MainBoat.Y - _oldMainBoat.Y, point.Z + MainBoat.Z - _oldMainBoat.Z);
+
+    internal static bool OnBoardingBank(Point3D point, Map map) => map == Map.Trammel
+        && point.X >= BoardingShore.X - 1 && Utility.InRange(point, BoardingShore, 12)
+        && Math.Abs(point.Z - BoardingShore.Z) <= 8 && map.GetAverageZ(point.X, point.Y) >= -5;
+
+    internal static bool IsShoreElemental(ShameEncounter actor) => !actor.IsExpeditionActor
+        && actor.Role is ShameRole.Wind or ShameRole.Fire or ShameRole.Water or ShameRole.Earth
+        && ReferenceEquals(actor.Spawner, _shoreElemental) && _shoreElemental != null && actor.Map == _shoreElemental.Map;
 
     internal static void Install()
     {
@@ -123,10 +147,37 @@ public static class ShamePopulation
         Ensure(map, new(5436, 185, 28), () => new ShameMineral());
         Ensure(map, new(5438, 184, 22), () => new ShameClue(ShameClueKind.Handling));
 
-        Ensure(map, MainBoat, () => new ShameBoat(4));
-        Ensure(map, new(5751, 60, -2), () => new ShameGangplank());
+        var hull = MoveFixture<ShameBoat>(map, _oldMainBoat, MainBoat) ?? Ensure(map, MainBoat, () => new ShameBoat(4));
+        hull.Name = "the expedition’s pirate ship";
+        var boarding = MoveFixture<ShameGangplank>(map, _oldGangplank, BoardingShore)
+            ?? Ensure(map, BoardingShore, () => new ShameGangplank());
+        boarding.SetAppearance();
+        foreach (var plank in new Point3D[] { new(5751, 57, -2), new(5752, 57, -1) })
+            Ensure(map, plank, () => new Static(ShameGangplank.PlankArt), item => item.ItemID == ShameGangplank.PlankArt);
+        InstallShoreElemental(map);
         ShameExpedition.Install(map, Wheel);
         ShameShipCrossing.Install(map);
+    }
+
+    private static void InstallShoreElemental(Map map)
+    {
+        _shoreElemental = null;
+        int nearest = int.MaxValue;
+        foreach (var spawner in map.GetItemsInRange<Spawner>(BoardingShore, 12))
+        {
+            if (!OnBoardingBank(spawner.Location, map) || spawner.Count == 0 || !spawner.Running
+                || !spawner.Entries.Any(entry => entry.SpawnedName == nameof(ShameEncounter)
+                    && entry.Parameters?.Split(' ', 2)[0] is nameof(ShameRole.Wind) or nameof(ShameRole.Fire)
+                        or nameof(ShameRole.Water) or nameof(ShameRole.Earth)))
+                continue;
+            int dx = spawner.X - BoardingShore.X, dy = spawner.Y - BoardingShore.Y;
+            int distance = dx * dx + dy * dy;
+            if (distance > nearest || distance == nearest && spawner.Serial.CompareTo(_shoreElemental.Serial) >= 0)
+                continue;
+            _shoreElemental = spawner;
+            nearest = distance;
+        }
+        _shoreElemental ??= Ensure(map, _shoreElementalHome, () => new ShameFour());
     }
 
     private static void InstallMinerRemains(Map map)
@@ -256,6 +307,18 @@ public static class ShamePopulation
             spawner.Respawn();
         return added;
     }
+
+    internal static T MoveFixture<T>(Map map, Point3D from, Point3D to) where T : Item
+    {
+        foreach (var item in map.GetItemsAt<T>(from))
+        {
+            if (item.Location != from)
+                continue;
+            item.MoveToWorld(to, map);
+            return item;
+        }
+        return null;
+    }
 }
 
 [SerializationGenerator(0)]
@@ -270,21 +333,50 @@ public partial class ShameBoat : BaseMulti
 [SerializationGenerator(0)]
 public partial class ShameGangplank : Item
 {
-    internal ShameGangplank() : base(0x3ED4)
+    internal const int PlankArt = 0x3ED4;
+
+    internal ShameGangplank() : base(0x375A)
     {
         Movable = false;
-        Name = "the pirate ship’s gangplank";
+        SetAppearance();
     }
 
-    public override void OnDoubleClick(Mobile from)
+    internal void SetAppearance()
     {
-        if (from is not PlayerMobile { Alive: true } player || player.Map != Map
-            || !player.InRange(this, 2) || Math.Abs(player.Z - Z) >= 8)
-            return;
+        ItemID = 0x375A;
+        Name = "the pirate ship’s boarding point";
+        Light = LightType.Circle150;
+    }
+
+    public override void OnDoubleClick(Mobile from) => TryUse(from);
+
+    public override bool OnMoveOver(Mobile from) => !TryUse(from);
+
+    private bool TryUse(Mobile from)
+    {
+        if (from is not PlayerMobile { Alive: true } player || player.Map != Map || Map != Map.Trammel
+            || !player.InRange(this, 2) || Math.Abs(player.Z - Z) >= 8 || !player.InLOS(this))
+            return false;
         bool aboard = ShamePopulation.OnMainDeck(player.Location, player.Map);
-        var target = aboard ? ShamePopulation.BoardingShore : ShamePopulation.Deck;
-        if (!BritanniaCampaign.Sail(player, target))
-            player.SendMessage("The gangplank is blocked.");
+        if (!aboard && ShameExpedition.BoardingBlock() is { } message)
+        {
+            player.SendMessage(message);
+            return false;
+        }
+        var landing = aboard ? ShamePopulation.BoardingShore : ShamePopulation.Deck;
+        if ((CanLand(landing) || PersistentMinions.FindPosition(Map, landing, CanLand, out landing))
+            && BritanniaCampaign.Sail(player, landing))
+        {
+            if (!aboard)
+                player.SendMessage("Use the ship’s wheel to sail to the first pirate islet.");
+            return true;
+        }
+        player.SendMessage("The gangplank is blocked.");
+        return false;
+
+        bool CanLand(Point3D point) => (aboard ? point.X >= X && Math.Abs(point.Z - Z) <= 3
+            && Utility.InRange(point, Location, 2) : ShamePopulation.OnMainDeck(point, Map))
+            && Teleportation.Space(Map, point, player, allowAllies: true);
     }
 }
 

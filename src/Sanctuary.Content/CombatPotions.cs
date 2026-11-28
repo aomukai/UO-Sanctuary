@@ -8,6 +8,7 @@ namespace Sanctuary;
 public static class CombatPotions
 {
     private static readonly string[] _ids = ["second-wind", "deep-wounds", "magical-penetration", "stealing", "protection"];
+    internal static int Tier(string id) => Array.IndexOf(_ids, id) + 1;
     public static void Configure()
     {
         ClassCombatHooks.FinalDamage = (target, damage) => Math.Max(0, damage - Bonus(target, "protection"));

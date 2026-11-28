@@ -6,6 +6,7 @@ using System.Net;
 using System.Text.Json;
 using Server;
 using Server.Logging;
+using Server.Network;
 
 namespace Sanctuary;
 
@@ -17,17 +18,22 @@ public static class LocalServerControl
     private static string _request;
     private static DateTime _deadline;
     private static long? _beforeSave;
+    private static int _clients;
 
     public static void Initialize()
     {
-        if (!OperatingSystem.IsLinux() || ServerConfiguration.Listeners.Count == 0
-            || !ServerConfiguration.Listeners.All(listener => IPAddress.IsLoopback(listener.Address)))
+        bool launcherManaged = Environment.GetEnvironmentVariable("SANCTUARY_LAUNCHER_MANAGED") == "1";
+        if (ServerConfiguration.Listeners.Count == 0 || (!launcherManaged &&
+            (!OperatingSystem.IsLinux() || !ServerConfiguration.Listeners.All(listener => IPAddress.IsLoopback(listener.Address)))))
             return;
 
         _directory = Path.Join(Core.BaseDirectory, ".launcher-control");
         try
         {
-            Directory.CreateDirectory(_directory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            if (OperatingSystem.IsWindows())
+                Directory.CreateDirectory(_directory);
+            else
+                Directory.CreateDirectory(_directory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
             Publish("ready");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -41,11 +47,18 @@ public static class LocalServerControl
 
     private static void Publish(string state)
     {
+        int clients = ConnectedClients();
         string path = Path.Join(_directory, "status.json");
         string pending = Path.Join(_directory, $"status-{_instance}.pending");
-        File.WriteAllText(pending, JsonSerializer.Serialize(new { pid = Environment.ProcessId, instance = _instance, request = _request, state }));
+        File.WriteAllText(pending, JsonSerializer.Serialize(new
+        {
+            pid = Environment.ProcessId, instance = _instance, request = _request, state, clients
+        }));
         File.Move(pending, path, overwrite: true);
+        _clients = clients;
     }
+
+    private static int ConnectedClients() => NetState.Instances.Count(connection => connection.Running);
 
     private static void Poll()
     {
@@ -55,7 +68,11 @@ public static class LocalServerControl
             {
                 string path = Path.Join(_directory, "shutdown.request");
                 if (!File.Exists(path))
+                {
+                    if (_clients != ConnectedClients())
+                        Publish("ready");
                     return;
+                }
 
                 string[] command = File.ReadAllLines(path);
                 File.Delete(path);

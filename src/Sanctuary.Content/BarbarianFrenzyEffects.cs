@@ -29,9 +29,12 @@ internal static class BarbarianFrenzyEffects
         CorpseRecoveryHooks.Created=corpse=>{if(corpse.Owner is PlayerMobile owner){Clear(owner);}created?.Invoke(corpse);};
         Timer.StartTimer(TimeSpan.FromMilliseconds(40),TimeSpan.FromMilliseconds(40),()=>Prune(TimedEffects.Now));
     }
-    private static bool Eligible(Mobile owner)=>owner is PlayerMobile{Alive:true,Deleted:false} p
-        &&ClassCreation.Profiles?.TryGet(owner.Serial,out var profile)==true&&profile.Class==DiabloClass.Barbarian
-        &&SkillMechanics.Rank(p,CombatAbility.Frenzy)>0;
+    private static bool Eligible(Mobile owner) =>
+        owner is GrindHrodisson { Alive: true, Deleted: false, IsDeadBondedPet: false } grind
+            ? MercenaryCare.CompanionLevel(grind).HasValue
+            : owner is PlayerMobile { Alive: true, Deleted: false } player
+                && ClassCreation.Profiles?.TryGet(owner.Serial, out var profile) == true && profile.Class == DiabloClass.Barbarian
+                && SkillMechanics.Rank(player, CombatAbility.Frenzy) > 0;
     internal static FrenzySpeedState State(Mobile owner)=>StateAt(owner,TimedEffects.Now);
     private static FrenzySpeedState StateAt(Mobile owner,DateTime at)=>Eligible(owner)&&_states.TryGetValue(owner.Serial.Value,out var state)&&state.UntilUtc>at?state:null;
     internal static FrenzySpeed Values(int charges)
@@ -47,7 +50,7 @@ internal static class BarbarianFrenzyEffects
     }
     internal static int Velocity(Mobile owner)=>Values(State(owner)?.Charges??0).Velocity;
     internal static int AttackRate(Mobile owner)=>Values(State(owner)?.Charges??0).AttackRate;
-    internal static bool Gain(PlayerMobile owner,SkillValues values,DateTime at)
+    internal static bool Gain(Mobile owner,SkillValues values,DateTime at)
     {
         if(!Eligible(owner)||values?.Ability!=CombatAbility.Frenzy||values.Rank is <1 or >255||at.Kind!=DateTimeKind.Utc){return false;}
         int frames=checked((int)values.Eval("auralencalc"));if(frames<1){throw new NotSupportedException("Unmapped Frenzy duration");}
@@ -57,7 +60,8 @@ internal static class BarbarianFrenzyEffects
         _states=_states.SetItem(owner.Serial.Value,state);
         BarbarianPairedVisuals.RefreshFrenzy(owner, state, at, renewed: true);
         if (charges > previousCharges && !owner.Hidden) { owner.PlaySound(SpellEffectSounds.FrenzyCharge); }
-        StatNetwork.Send(owner);return true;
+        if (owner is PlayerMobile player) { StatNetwork.Send(player); }
+        return true;
     }
     internal static void Clear(Mobile owner)
     {

@@ -1,0 +1,42 @@
+--- a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryCharacterStats.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryCharacterStats.cs
+@@ -98,13 +98,14 @@
+             CompanionEquipmentStyle.Crossbow => "Crossbows",
+             CompanionEquipmentStyle.Sword => "Swords",
+             CompanionEquipmentStyle.MaceAndShield => "Maces and shields",
++            CompanionEquipmentStyle.DualAxes => "Axes, up to two",
+             _ => "—"
+         });
+         Row(left, 193, "Armour", () => _companionStats?.Style switch
+         {
+             CompanionEquipmentStyle.Bow or CompanionEquipmentStyle.Crossbow => "Light only",
+             CompanionEquipmentStyle.Sword => "Any weight",
+-            CompanionEquipmentStyle.MaceAndShield => "Up to medium",
++            CompanionEquipmentStyle.MaceAndShield or CompanionEquipmentStyle.DualAxes => "Up to medium",
+             _ => "—"
+         });
+ 
+@@ -225,6 +226,10 @@
+         CombatAbility.Conviction => "Conviction Aura",
+         CombatAbility.InnerSight => "Inner Sight",
+         CombatAbility.MultipleShot => "Multiple Shot",
++        CombatAbility.LeapAttack => "Leap Attack",
++        CombatAbility.NaturalResistance => "Natural Resistance",
++        CombatAbility.IncreasedSpeed => "Increased Speed",
++        CombatAbility.BattleOrders => "Battle Orders",
+         _ => ability.ToString()
+     };
+ 
+@@ -247,6 +252,12 @@
+         CombatAbility.MultipleShot => $"Fires at up to {skill.First} different enemies. Each arrow deals 75% of normal physical damage.",
+         CombatAbility.MagicArrow => $"Converts {skill.First}% of the shot's physical damage to magic and adds {Range(skill.Second, skill.Third)} physical damage.",
+         CombatAbility.ColdArrow => $"Chills the target, converts {skill.First}% of physical damage to cold, and adds {Range(skill.Second, skill.Third)} cold damage.",
++        CombatAbility.Frenzy => "Strikes with both axes. Successful hits build charges that increase movement and attack speed.",
++        CombatAbility.LeapAttack => "Leaps at an enemy, damages nearby foes on landing, then strikes with his axe.",
++        CombatAbility.Stun => "An axe strike that can stun an enemy.",
++        CombatAbility.NaturalResistance => $"Passive. Adds {skill.First} points to fire, cold, lightning, and poison resistance.",
++        CombatAbility.IncreasedSpeed => $"Passive. Increases movement speed by {skill.First}%.",
++        CombatAbility.BattleOrders => $"Always active. Grants Grind and nearby allies +{skill.First}% maximum life, mana, and stamina.",
+         _ => ""
+     };
+ 

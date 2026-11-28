@@ -39,8 +39,14 @@ public static class DualEquip
     public static void Configure()
     {
         Profiles=new();ClassGearHooks.EquipTransaction=Prepare;
-        ClassGearHooks.ConflictingLayer=(mobile,first,second)=>mobile is PlayerMobile owner && _transactions.TryGetValue(owner.Serial,out var transaction)
-            && transaction.PairConflict(first,second)?false:null;
+        ClassGearHooks.ConflictingLayer = (mobile, first, second) =>
+        {
+            if (mobile is GrindHrodisson { Recruited: true } && first is BaseAxe primary && second is BaseAxe secondary
+                && primary.Layer != secondary.Layer && GrindHrodisson.CanPair(primary) && GrindHrodisson.CanPair(secondary))
+                return false;
+            return mobile is PlayerMobile owner && _transactions.TryGetValue(owner.Serial, out var transaction)
+                && transaction.PairConflict(first, second) ? false : null;
+        };
     }
     internal static PlayerMobile RequirementOwner(Item item)
     {

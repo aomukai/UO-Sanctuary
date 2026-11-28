@@ -1,0 +1,196 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using Server;
+using Server.Engines.Spawners;
+using Server.Mobiles;
+using Server.Regions;
+
+namespace Sanctuary;
+
+internal static class CompanionChatContext
+{
+    internal sealed record Context(CompanionChatCharacter Character, byte Tier, string Facts);
+    private static ChatWorld _world;
+
+    internal static void Configure() => _world = new ChatWorld();
+
+    internal static void Send(PlayerMobile player, Mobile speaker, ushort portrait, uint token,
+        Func<PlayerMobile, Mobile, bool> canReply)
+    {
+        if (speaker is not IScriptedSpeaker authored || authored.Portrait != portrait
+            || !player.Alive || player.Warmode || player.Combatant is { Alive: true } || speaker.Combatant is { Alive: true }
+            || !(canReply ?? ScriptedDialogue.CanTalk)(player, speaker) || Build(player, speaker) is not { } context)
+            return;
+
+        byte[] locationBytes = Encoding.UTF8.GetBytes(DescribeLocation(player, speaker));
+        byte[] facts = Encoding.UTF8.GetBytes(context.Facts);
+        if (locationBytes.Length > CompanionChatProtocol.MaxLocationBytes || facts.Length > CompanionChatProtocol.MaxFactsBytes)
+            return;
+        byte[] worldId = Encoding.ASCII.GetBytes(_world.Id);
+        Span<byte> packet = stackalloc byte[23 + worldId.Length + locationBytes.Length + facts.Length];
+        var writer = AuthoredWriting.StartPacket(packet, CompanionChatProtocol.Context);
+        writer.Write(token);
+        writer.Write(speaker.Serial);
+        writer.Write((byte)context.Character);
+        writer.Write(context.Tier);
+        AuthoredWriting.WriteFields(ref writer, [worldId, locationBytes, facts]);
+        player.NetState?.Send(writer.Span);
+    }
+
+    internal static string DescribeLocation(PlayerMobile player, Mobile speaker)
+    {
+        var map = player.Map;
+        if (map == null || map == Map.Internal)
+            return "The current location is unknown.";
+
+        var region = Region.Find(player.Location, map);
+        var dungeon = region.GetRegion<DungeonRegion>();
+        string name = region == map.DefaultRegion ? null : region.Name;
+        string nearby = dungeon == null && string.IsNullOrWhiteSpace(name) ? DungeonNearSpawner(player.Location, map) : null;
+        string location;
+        if (dungeon?.Name is { Length: > 0 } dungeonName)
+        {
+            string room = string.IsNullOrWhiteSpace(name) || name == dungeonName ? "" : $", in {name}";
+            location = $"You and the Avatar are inside the dungeon of {dungeonName}{room}, on the {map.Name} facet.";
+        }
+        else if (!string.IsNullOrWhiteSpace(name))
+            location = $"You and the Avatar are at {name}, on the {map.Name} facet.";
+        else if (nearby != null)
+            location = $"You and the Avatar appear to be near the dungeon of {nearby}, on the {map.Name} facet. The exact area is unnamed.";
+        else
+            location = $"You and the Avatar are in an unnamed area on the {map.Name} facet.";
+
+        var visible = new List<string>(2);
+        foreach (var creature in player.GetMobilesInRange<EncounterCreature>(8))
+        {
+            if (creature.Hidden || creature.Name is not { Length: > 0 and <= 64 } enemy || visible.Contains(enemy)
+                || Math.Abs(player.Z - creature.Z) >= 12 || !ClassCombat.IsHostile(player, creature) || !player.InLOS(creature)
+                || !speaker.CanSee(creature) || !speaker.InLOS(creature))
+                continue;
+            visible.Add(enemy);
+            if (visible.Count == 2)
+                break;
+        }
+        if (visible.Count != 0)
+            location += $" Nearby enemies you can see: {string.Join(", ", visible)}.";
+        return location + (dungeon != null || nearby != null || visible.Count != 0 ? " Keep your voice down and stay alert."
+            : " Be mindful of who can hear you.");
+    }
+
+    private static string DungeonNearSpawner(Point3D position, Map map)
+    {
+        string candidate = null;
+        foreach (var spawner in map.GetItemsInRange<Spawner>(position, 8))
+        {
+            if (spawner.Deleted || spawner.Parent != null || spawner.Entries.Count == 0 || Math.Abs(position.Z - spawner.Z) >= 12
+                || !map.LineOfSight(new Point3D(position.X, position.Y, position.Z + 12),
+                    new Point3D(spawner.X, spawner.Y, spawner.Z + 12)))
+                continue;
+            var dungeon = Region.Find(spawner.Location, map).GetRegion<DungeonRegion>();
+            if (dungeon?.Name is not { Length: > 0 } name)
+                continue;
+            if (candidate != null && !string.Equals(candidate, name, StringComparison.OrdinalIgnoreCase))
+                return null;
+            candidate = name;
+        }
+        return candidate;
+    }
+
+    private sealed class ChatWorld() : GenericPersistence("SanctuaryChatWorld", 100)
+    {
+        internal string Id { get; private set; } = Guid.NewGuid().ToString("N");
+
+        public override void Serialize(IGenericWriter writer) => writer.Write(Id);
+
+        public override void Deserialize(IGenericReader reader)
+        {
+            string value = reader.ReadString();
+            if (!Guid.TryParseExact(value, "N", out var id) || id == Guid.Empty)
+                throw new InvalidDataException("Invalid Sanctuary conversation world identity.");
+            Id = value;
+        }
+    }
+
+    internal static Context Build(PlayerMobile player, Mobile speaker)
+    {
+        var profiles = ClassCreation.Profiles;
+        var known = profiles.Discoveries(player.Serial);
+        bool hired = speaker is BaseCreature companion && MercenaryCare.IsCompanion(player, companion);
+        switch (speaker)
+        {
+            case Wolfgang:
+                return profiles.WolfgangOpenedUp(player.Serial) && hired
+                    ? new(CompanionChatCharacter.Wolfgang, 2,
+                        "The Avatar earned your trust. You grew up stealing bread and fighting in the alleys. "
+                        + "Geoffrey saved your life, and you joined to become the sort of guard who would help someone like you.")
+                    : new(CompanionChatCharacter.Wolfgang, hired ? (byte)1 : (byte)0, hired
+                        ? "You travel with the Avatar. Geoffrey trained you to take the first blow on your shield. Keep your childhood private."
+                        : "You are a recruit. You barely know the Avatar. Geoffrey advises you to meet people's eyes.");
+            case Merydwen when speaker is not Nightwind:
+                return new(CompanionChatCharacter.Merydwen, hired ? (byte)1 : (byte)0, hired
+                    ? "The Avatar hired you. Trade familiar banter about archery and life on the road. You still keep your reasons for leaving bigger crews private."
+                    : "You are looking for paid work. You would rather keep your boots dry. You barely know the Avatar and keep your past private.");
+            case Celeste:
+                if (hired && (known & StoryDiscoveries.CelestePast) != 0)
+                    return new(CompanionChatCharacter.Celeste, 2,
+                        "You told the Avatar that your father was captain of Trinsic's paladins. You wanted to earn your place without his influence. "
+                        + "You followed rumours to Covetous and took on more than you could handle."
+                        + ((known & StoryDiscoveries.CelesteTrinsicReport) != 0 ? " You agreed to report what you found in Trinsic." : ""));
+                return new(CompanionChatCharacter.Celeste, hired ? (byte)1 : (byte)0, hired
+                    ? "The Avatar helped you in Covetous and you now travel together. Be grateful but reserved about your family."
+                    : "You are stranded in Covetous. Be alert, formal and discreet about personal matters.");
+            case GrindHrodisson:
+                return Grind(player);
+            case Iolo or CollegeIolo:
+                string history = "";
+                if (profiles.HasInvestigatedHavenMine(player.Serial, out var witness))
+                    history = witness == speaker.Serial
+                        ? " You fought beside the Avatar against an unusually powerful ogre below the New Haven mine."
+                        : " The Avatar reported fighting an unusually powerful ogre below the New Haven mine. You did not witness it.";
+                if (BritainStory.Retired(player))
+                    return new(CompanionChatCharacter.Iolo, 2,
+                        "The Avatar is an old friend. You retired from adventuring to teach young bards at the college in Britain." + history);
+                return new(CompanionChatCharacter.Iolo, hired ? (byte)1 : (byte)0,
+                    "You sent for the Avatar to investigate creatures driving people away from places where they worked in peace."
+                    + (hired ? " You currently travel together." : "") + history);
+            case LordBritish:
+                return (known & StoryDiscoveries.RoyalInvestigation) != 0
+                    ? new(CompanionChatCharacter.LordBritish, 1,
+                        "You have asked the Avatar to investigate what is driving Britannia's people from their work. "
+                        + "Your responsibilities bind you to Britain. You can listen to reports and weigh testimony.")
+                    : new(CompanionChatCharacter.LordBritish, 0,
+                        "You heard that Iolo is looking into the trouble in Britannia and welcome his account. Speak formally and avoid assuming the Avatar has reported anything.");
+            default:
+                return null;
+        }
+    }
+
+    private static Context Grind(PlayerMobile player)
+    {
+        const CompanionChatCharacter character = CompanionChatCharacter.Grind;
+        const string origin = "Fjellheim is an Ostmen trading outpost. Your people live along their continent's coasts, where they have harbours, trade and laws. "
+            + "Large inland settlements never took hold. You started a brawl at the Keg and Anchor and struck one of the watch.";
+        const string search = " You told the Avatar you serve Jarl Asbjorn. His son Bragi left after his parents chose a bride for him. "
+            + "You lost the boy's trail in Trinsic and mean to find him. The Avatar has earned your warmth and trust.";
+        const string witness = " Rhazek reported that he saw the demons kill Bragi. You heard his testimony. You did not witness Bragi's death.";
+        return GrindQuest.Stage(player) switch
+        {
+            GrindStage.Abandoned => null,
+            < GrindStage.Recruited => new(character, 0, origin + " You are in the Trinsic jail. Address the Avatar formally. The watch can overhear. Your private travels are your own affair."),
+            GrindStage.Recruited => new(character, 1, origin + " You travel with the Avatar. Your private reasons for coming south are still undisclosed."),
+            GrindStage.Searching => new(character, 2, origin + search),
+            GrindStage.TotemFound when !GrindQuest.CanDiscussTotem(player) =>
+                new(character, 2, origin + search + " Keep the totem safe and wait until it is safe to discuss it."),
+            GrindStage.TotemFound or GrindStage.ReturnToDestard => new(character, 3, origin + search
+                + " You recognize Bragi's carved totem. You fear the worst, but the totem is not proof of his death."),
+            GrindStage.Witness or GrindStage.ThingAccess => new(character, 4, origin + search + witness
+                + " You mean to bring the news and his totem to the Thing in Fjellheim."),
+            GrindStage.Complete => new(character, 5, origin + search + witness
+                + " You brought the news and his totem home to Herkja and Jarl Asbjorn. Speak as a close companion who has finished his search."),
+            _ => null
+        };
+    }
+}

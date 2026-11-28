@@ -126,6 +126,18 @@ class LocalLauncherTests(unittest.TestCase):
             call("sanctuary-status"), call("sanctuary-status"), call("save"), call("shutdown"),
         ])
 
+    def test_first_boot_creates_a_login_in_the_launcher(self):
+        game, _ = self.game_at_console([
+            "Pre-bake the pathfinding cache for your selected maps now?",
+            "Do you want to create the owner account now? (y/n):",
+            "Input Username:", "Input Password:", "Owner account created: avatar", "Listening: 127.0.0.1:2593",
+        ])
+        create_login = Mock(return_value=("avatar", "example-password"))
+        self.assertEqual(game.wait_for(lambda line: line.startswith("Listening:"), "server readiness",
+                                       starting=True, create_login=create_login), create_login.return_value)
+        create_login.assert_called_once()
+        self.assertEqual(game.send.call_args_list, [call("n"), call("y"), call("avatar"), call("example-password")])
+
     def test_failed_save_keeps_server_running(self):
         game, _ = self.game_at_console([STATUS, SAVE, "Writing world save snapshot failed"])
         server = game.server

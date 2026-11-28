@@ -1,0 +1,473 @@
+diff --git a/src/ClassicUO.Client/Game/AvatarDialogueClient.cs b/src/ClassicUO.Client/Game/AvatarDialogueClient.cs
+--- a/src/ClassicUO.Client/Game/AvatarDialogueClient.cs
++++ b/src/ClassicUO.Client/Game/AvatarDialogueClient.cs
+@@ -163,6 +163,23 @@
+             return;
+         uint token = reader.ReadUInt32BE();
+         var dialogue = UIManager.GetGump<SanctuaryDialogueGump>();
++        if (kind == CompanionChatProtocol.Context)
++        {
++            if (CompanionChatClient.Enabled && dialogue?.Token == token && reader.Remaining >= 6)
++            {
++                uint speaker = reader.ReadUInt32BE();
++                var character = (CompanionChatCharacter)reader.ReadUInt8();
++                byte tier = reader.ReadUInt8();
++                if (character is >= CompanionChatCharacter.Wolfgang and <= CompanionChatCharacter.LordBritish
++                    && tier <= 15 && world.Mobiles.Get(speaker) != null
++                    && ReadText(ref reader, out string worldId, 32) && Guid.TryParseExact(worldId, "N", out _)
++                    && ReadText(ref reader, out string location, CompanionChatProtocol.MaxLocationBytes)
++                    && ReadText(ref reader, out string facts, CompanionChatProtocol.MaxFactsBytes)
++                    && reader.Remaining == 0)
++                    dialogue.OfferChat(new(speaker, character, tier, worldId, location, facts));
++            }
++            return;
++        }
+         if (kind == PortraitProtocol.Closed && reader.Remaining == 0)
+         {
+             if (dialogue?.Token == token)
+@@ -184,6 +201,7 @@
+         if (reader.Remaining != 0)
+             return;
+ 
++        UIManager.GetGump<SanctuaryCompanionChatGump>()?.Dispose();
+         if (dialogue == null)
+             UIManager.Add(dialogue = new SanctuaryDialogueGump(world));
+         dialogue.Show(token, portrait, name, line, replies);
+@@ -275,6 +293,7 @@
+             return;
+ 
+         var dialogue = UIManager.GetGump<SanctuaryDialogueGump>();
++        UIManager.GetGump<SanctuaryCompanionChatGump>()?.Dispose();
+         if (dialogue == null)
+             UIManager.Add(dialogue = new SanctuaryDialogueGump(world));
+         dialogue.Show(token, portrait, SanctuaryLocalization.Text(speakerId + ".name", name),
+diff --git a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryDialogueGump.cs b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryDialogueGump.cs
+--- a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryDialogueGump.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryDialogueGump.cs
+@@ -2,6 +2,7 @@
+ 
+ using System;
+ using ClassicUO.Configuration;
++using ClassicUO.Game.Managers;
+ using ClassicUO.Game.UI.Controls;
+ using Sanctuary;
+ 
+@@ -13,6 +14,8 @@
+     private ushort _portrait;
+     private string _name, _line;
+     private string[] _topics;
++    private CompanionChatClient.Context _liveChat;
++    private string _chatStatus;
+ 
+     public uint Token { get; private set; }
+ 
+@@ -33,8 +36,35 @@
+         _name = name;
+         _line = line;
+         _topics = topics;
++        _liveChat = null;
++        _chatStatus = null;
+         _waiting = false;
+         RefreshStyle();
++    }
++
++    internal void OfferChat(CompanionChatClient.Context context)
++    {
++        _liveChat = context;
++        RefreshStyle();
++    }
++
++    private void TalkFreely()
++    {
++        if (_liveChat is not { } context || !World.InGame || World.Player.InWarMode
++            || World.Player.IsDead || !World.Mobiles.TryGetValue(context.Speaker, out var target) || target.IsDead)
++            return;
++        if (CompanionChatClient.Processing(CompanionChatClient.HistoryKey(CompanionChatClient.Scope(World, context), context)))
++        {
++            _chatStatus = SanctuaryCompanionChatGump.Copy("Give me a moment to think about our last conversation.",
++                "Gib mir einen Moment, um über unser letztes Gespräch nachzudenken.", "前の話を考える時間を少しおくれ。");
++            RefreshStyle();
++            return;
++        }
++        UIManager.GetGump<SanctuaryCompanionChatGump>()?.Dispose();
++        var conversation = new SanctuaryCompanionChatGump(World, context, _name, _portrait);
++        CloseFromServer();
++        UIManager.Add(conversation);
++        conversation.BringOnTop();
+     }
+ 
+     private void SizeToViewport()
+@@ -70,10 +100,15 @@
+         Add(new Line(pad, artTop - 13, Width - pad * 2, 1, 0xFF486581) { AcceptMouseInput = false });
+         Add(new Line(pad, artTop, artSize, artSize, 0xFF567B98) { AcceptMouseInput = false });
+         Add(new SanctuaryPortrait(_portrait, pad + 2, artTop + 2, artSize - 4, artSize - 4));
+-        Add(new Label(_name, true, 0x0481, maxwidth: Width - pad * 2, font: titleFont, scale: compact ? 1f : 1.45f)
++        int talkWidth = _liveChat == null ? 0 : Math.Min(152, Width / 3);
++        Add(new Label(_name, true, 0x0481, maxwidth: Width - pad * 2 - talkWidth, font: titleFont, scale: compact ? 1f : 1.45f)
+             { X = pad, Y = compact ? 9 : 16 });
++        if (_liveChat != null)
++            Add(new SanctuarySheetButton(Width - pad - talkWidth, compact ? 7 : 12, talkWidth,
++                SanctuaryCompanionChatGump.Copy("Let's talk", "Reden wir", "話をしよう"), TalkFreely,
++                height: compact ? 24 : 30, font: textFont, textScale: topicScale));
+         var scroll = Add(new ScrollArea(textX, artTop, textWidth, Math.Max(18, topicTop - artTop - 16), true));
+-        scroll.Add(new Label(_line, true, 0x0481, maxwidth: textWidth - 18, font: textFont, scale: bodyScale));
++        scroll.Add(new Label(_chatStatus ?? _line, true, 0x0481, maxwidth: textWidth - 18, font: textFont, scale: bodyScale));
+         Add(new Line(textX, topicTop - 9, textWidth, 1, 0xFF486581) { AcceptMouseInput = false });
+         if (World.Player is { } player)
+         {
+diff --git a/src/ClassicUO.Client/Game/GameObjects/PlayerMobile.cs b/src/ClassicUO.Client/Game/GameObjects/PlayerMobile.cs
+--- a/src/ClassicUO.Client/Game/GameObjects/PlayerMobile.cs
++++ b/src/ClassicUO.Client/Game/GameObjects/PlayerMobile.cs
+@@ -529,6 +529,9 @@
+ 
+         public bool Walk(Direction direction, bool run, bool forceWalk = false)
+         {
++            if (UIManager.GetGump<SanctuaryCompanionChatGump>() is { LocksMovement: true })
++                return false;
++
+             if (ClassCombatClient.Recovering || Walker.WalkingFailed || Walker.LastStepRequestTime > Time.Ticks || Walker.StepsCount >= Constants.MAX_STEP_COUNT || Client.Game.UO.Version >= ClientVersion.CV_60142 && IsParalyzed)
+             {
+                 return false;
+diff --git a/src/ClassicUO.Client/Game/UI/Controls/ScrollArea.cs b/src/ClassicUO.Client/Game/UI/Controls/ScrollArea.cs
+--- a/src/ClassicUO.Client/Game/UI/Controls/ScrollArea.cs
++++ b/src/ClassicUO.Client/Game/UI/Controls/ScrollArea.cs
+@@ -66,6 +66,7 @@
+         public int ScrollValue => _scrollBar.Value;
+         public int ScrollMinValue => _scrollBar.MinValue;
+         public int ScrollMaxValue => _scrollBar.MaxValue;
++        public void ScrollToEnd() => _scrollBar.Value = _scrollBar.MaxValue;
+ 
+ 
+         public Rectangle ScissorRectangle;
+diff --git a/src/ClassicUO.Client/Game/CompanionChatClient.cs b/src/ClassicUO.Client/Game/CompanionChatClient.cs
+new file mode 100644
+--- /dev/null
++++ b/src/ClassicUO.Client/Game/CompanionChatClient.cs
+@@ -0,0 +1,125 @@
++// SPDX-License-Identifier: BSD-2-Clause
++using System;
++using System.Collections.Generic;
++using System.Diagnostics;
++using System.IO;
++using System.Text;
++using System.Text.Json;
++using System.Threading;
++using System.Threading.Tasks;
++using ClassicUO.Game.Scenes;
++using Sanctuary;
++
++namespace ClassicUO.Game;
++
++internal static class CompanionChatClient
++{
++    internal sealed record Context(uint Speaker, CompanionChatCharacter Character, byte Tier, string WorldId,
++        string Location, string Facts);
++    internal sealed record Message(string role, string text);
++    internal sealed record Result(string Text = null, string Error = null, bool Finished = false);
++
++    private static readonly string _python = Environment.GetEnvironmentVariable("SANCTUARY_CHAT_PYTHON");
++    private static readonly string _root = Environment.GetEnvironmentVariable("SANCTUARY_CHAT_ROOT");
++    private static readonly string _settings = Environment.GetEnvironmentVariable("SANCTUARY_CHAT_CONFIG");
++    private static readonly Dictionary<string, Task<Result>> _reports = new();
++
++    internal static bool Enabled => !string.IsNullOrEmpty(_python) && !string.IsNullOrEmpty(_root)
++        && !string.IsNullOrEmpty(_settings);
++
++    internal static string[] Scope(World world, Context context) =>
++    [
++        context.WorldId,
++        LoginScene.Account?.ToLowerInvariant() ?? "unknown",
++        world.Player.Serial.ToString()
++    ];
++
++    internal static string HistoryKey(string[] scope, Context context) =>
++        JsonSerializer.Serialize(new { scope, context.Character });
++
++    internal static Task<Result> Reply(Context context, string[] scope, string session, Message[] transcript,
++        string message, CancellationToken cancellation) => Request(context, scope, session, transcript, "reply",
++        message, cancellation);
++
++    internal static void Finish(Context context, string[] scope, string session, Message[] transcript)
++    {
++        string key = HistoryKey(scope, context);
++        if (transcript.Length == 0 || _reports.TryGetValue(key, out var pending) && !pending.IsCompleted)
++            return;
++        _reports[key] = Request(context, scope, session, transcript, "finish", null, CancellationToken.None);
++    }
++
++    internal static bool Processing(string key) => _reports.TryGetValue(key, out var task) && !task.IsCompleted;
++
++    internal static bool TakeMemoryFailure(string key)
++    {
++        if (!_reports.TryGetValue(key, out var task) || !task.IsCompleted)
++            return false;
++        _reports.Remove(key);
++        return task.Status != TaskStatus.RanToCompletion || task.Result.Error != null;
++    }
++
++    private static Task<Result> Request(Context context, string[] scope, string session, Message[] transcript,
++        string operation, string message, CancellationToken cancellation)
++    {
++        string language = SanctuaryLocalization.Locale switch { "de" => "DEU", "ja" => "JPN", _ => "ENU" };
++        return Task.Run(() => RequestAsync(JsonSerializer.Serialize(new
++        {
++            operation, scope, session, language, character = (byte)context.Character, tier = context.Tier,
++            location = context.Location, facts = context.Facts, transcript, message
++        }), cancellation));
++    }
++
++    private static async Task<Result> RequestAsync(string payload, CancellationToken cancellation)
++    {
++        if (cancellation.IsCancellationRequested)
++            return new(Error: "Request cancelled.");
++        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
++        timeout.CancelAfter(TimeSpan.FromSeconds(150));
++        var start = new ProcessStartInfo(_python)
++        {
++            WorkingDirectory = _root, UseShellExecute = false, CreateNoWindow = true,
++            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
++            StandardInputEncoding = new UTF8Encoding(false)
++        };
++        start.ArgumentList.Add("-m");
++        start.ArgumentList.Add("tools.companion_live");
++        start.Environment["PYTHONUTF8"] = "1";
++        try
++        {
++            using var process = Process.Start(start);
++            if (process == null)
++                return new(Error: "Sanctuary could not start the AI service.");
++            using var stop = timeout.Token.Register(() =>
++            {
++                try
++                {
++                    if (!process.HasExited)
++                        process.Kill(entireProcessTree: true);
++                }
++                catch (InvalidOperationException) { }
++                catch (System.ComponentModel.Win32Exception) { }
++            });
++            var output = process.StandardOutput.ReadToEndAsync(timeout.Token);
++            var diagnostics = process.StandardError.ReadToEndAsync(timeout.Token);
++            await process.StandardInput.WriteAsync(payload.AsMemory(), timeout.Token).ConfigureAwait(false);
++            process.StandardInput.Close();
++            await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
++            await diagnostics.ConfigureAwait(false);
++            using var document = JsonDocument.Parse(await output.ConfigureAwait(false));
++            var reply = document.RootElement;
++            return new(reply.TryGetProperty("text", out var text) ? text.GetString() : null,
++                reply.TryGetProperty("error", out var error) ? error.GetString() : null,
++                reply.TryGetProperty("finished", out var done) && done.ValueKind == JsonValueKind.True);
++        }
++        catch (OperationCanceledException)
++        {
++            return new(Error: cancellation.IsCancellationRequested ? "Request cancelled." : "The AI service took too long to reply.");
++        }
++        catch (Exception error) when (error is IOException or JsonException or InvalidOperationException
++            or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
++        {
++            return new(Error: "Sanctuary could not complete the AI request. Check the service in the launcher.");
++        }
++    }
++}
+diff --git a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryCompanionChatGump.cs b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryCompanionChatGump.cs
+new file mode 100644
+--- /dev/null
++++ b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryCompanionChatGump.cs
+@@ -0,0 +1,197 @@
++// SPDX-License-Identifier: BSD-2-Clause
++using System;
++using System.Collections.Generic;
++using System.Text;
++using System.Threading;
++using System.Threading.Tasks;
++using ClassicUO.Configuration;
++using ClassicUO.Game.Managers;
++using ClassicUO.Game.UI.Controls;
++using SDL3;
++using Sanctuary;
++
++namespace ClassicUO.Game.UI.Gumps;
++
++internal sealed class SanctuaryCompanionChatGump : Gump
++{
++    private readonly CompanionChatClient.Context _context;
++    private readonly string _name, _session = Guid.NewGuid().ToString("N");
++    private readonly string[] _scope;
++    private readonly (int X, int Y, int Z, int Map) _origin;
++    private readonly bool _travelling;
++    private readonly List<CompanionChatClient.Message> _transcript = new();
++    private readonly ScrollArea _scroll;
++    private readonly ChatInput _input;
++    private readonly Label _status;
++    private readonly SanctuarySheetButton _send, _cancel;
++    private readonly byte _font;
++    private readonly int _textWidth;
++    private Task<CompanionChatClient.Result> _pending;
++    private CancellationTokenSource _cancellation;
++    private string _lastSent;
++    private int _nextLine;
++    private ushort _hits;
++    private bool _finished, _followScroll;
++
++    internal bool LocksMovement => !IsDisposed && !_finished;
++
++    internal SanctuaryCompanionChatGump(World world, CompanionChatClient.Context context, string name, ushort portrait)
++        : base(world, 0, 0)
++    {
++        _context = context;
++        _name = name;
++        _scope = CompanionChatClient.Scope(world, context);
++        _origin = (world.Player.X, world.Player.Y, world.Player.Z, world.MapIndex);
++        _hits = world.Player.Hits;
++        _travelling = world.Player.SanctuaryStoryCompanion == context.Speaker;
++        world.Player.Pathfinder.StopAutoWalk();
++
++        var bounds = Client.Game.ClientBounds;
++        Width = Math.Clamp(bounds.Width - 16, 320, 750);
++        Height = Math.Clamp(bounds.Height - 16, 290, 500);
++        X = Math.Max(0, (bounds.Width - Width) / 2);
++        Y = Math.Max(0, (bounds.Height - Height) / 2);
++        WantUpdateSize = false;
++        CanMove = CanCloseWithRightClick = CanCloseWithEsc = true;
++        _font = Settings.GlobalSettings.ResolveDialogueFont(Client.Game.UO.FileManager.Fonts);
++        int art = Math.Min(148, Width / 4);
++        int textX = art + 33;
++        int width = Width - textX - 16;
++        _textWidth = width - 18;
++        Add(new SanctuaryBackdrop("character-frame", Width, Height) { CanCloseWithRightClick = true });
++        Add(new SanctuaryPortrait(portrait, 15, 48, art, art));
++        Add(new Label(name, true, 0x0481, maxwidth: Width - 30, font: _font, scale: 1.25f) { X = 15, Y = 12 });
++        _scroll = Add(new ScrollArea(textX, 46, width, Height - 162, true));
++        _status = Add(new Label("", true, 0x0481, maxwidth: width, font: _font)
++            { X = textX, Y = Height - 111 });
++        Add(new Line(textX, Height - 68, width, 25, 0xFF6C5230) { AcceptMouseInput = false });
++        Add(new Line(textX + 1, Height - 67, width - 2, 23, 0xFF201516) { AcceptMouseInput = false });
++        _input = Add(new ChatInput(_font, width - 8, Send, Dispose)
++            { X = textX + 4, Y = Height - 65, Width = width - 8, Height = 20 });
++        _send = Add(new SanctuarySheetButton(textX, Height - 37, Math.Min(82, width / 2),
++            Copy("Send", "Senden", "送信"), Send, height: 24, font: _font));
++        _cancel = Add(new SanctuarySheetButton(textX + Math.Min(84, width / 2), Height - 37, width - Math.Min(84, width / 2),
++            Copy("Cancel reply", "Antwort abbrechen", "応答を取り消す"), CancelReply, height: 24, font: _font));
++        _cancel.IsVisible = false;
++        Add(new SanctuarySheetButton(13, Height - 37, art, Copy("Farewell", "Leb wohl", "別れを告げる"), Dispose,
++            height: 24, font: _font));
++        UIManager.KeyboardFocusControl = _input;
++        if (CompanionChatClient.TakeMemoryFailure(CompanionChatClient.HistoryKey(_scope, _context)))
++            _status.Text = Copy("The last conversation couldn't be remembered.", "Das letzte Gespräch wurde nicht gespeichert.",
++                "前の会話は記憶できなかった。");
++    }
++
++    internal static string Copy(string en, string de, string ja) =>
++        SanctuaryLocalization.Locale switch { "de" => de, "ja" => ja, _ => en };
++
++    private void Send()
++    {
++        var text = _input.Text.Trim();
++        if (_finished || _pending != null || string.IsNullOrWhiteSpace(text))
++            return;
++        if (Encoding.UTF8.GetByteCount(text) > 2048)
++        {
++            _status.Text = Copy("Please shorten that message.", "Bitte kürze diese Nachricht.", "メッセージを短くしてください。");
++            return;
++        }
++        _lastSent = text;
++        _input.IsEditable = false;
++        _cancel.IsVisible = true;
++        _status.Text = Copy("Waiting for a reply…", "Warte auf eine Antwort…", "返事を待っています…");
++        _cancellation = new CancellationTokenSource();
++        _pending = CompanionChatClient.Reply(_context, _scope, _session, _transcript.ToArray(), text, _cancellation.Token);
++    }
++
++    private void CancelReply()
++    {
++        _cancellation?.Cancel();
++        EndRequest();
++        _status.Text = "";
++        if (!IsDisposed && !_finished)
++            UIManager.KeyboardFocusControl = _input;
++    }
++
++    private void EndRequest()
++    {
++        _cancellation?.Dispose();
++        _cancellation = null;
++        _pending = null;
++        _cancel.IsVisible = false;
++        _input.IsEditable = !_finished;
++    }
++
++    private void AddLine(string name, string text)
++    {
++        var label = _scroll.Add(new Label($"{name}\n{text}", true, 0x0481, maxwidth: _textWidth, font: _font)
++            { Y = _nextLine });
++        _nextLine += label.Height + 14;
++        _followScroll = true;
++    }
++
++    public override void Update()
++    {
++        var player = World.Player;
++        if (!World.InGame || player.IsDead || player.InWarMode || ClassCombatClient.AttackGesture || player.Hits < _hits
++            || (player.X, player.Y, player.Z, World.MapIndex) != _origin
++            || !World.Mobiles.TryGetValue(_context.Speaker, out var target) || target.IsDead
++            || Math.Max(Math.Abs(target.X - player.X), Math.Abs(target.Y - player.Y)) > PortraitProtocol.NpcInteractionRange
++            || (_travelling && World.Player.SanctuaryStoryCompanion != _context.Speaker))
++        {
++            Dispose();
++            return;
++        }
++        _hits = player.Hits;
++        if (_pending is { IsCompleted: true } pending)
++        {
++            var result = pending.Status == TaskStatus.RanToCompletion ? pending.Result
++                : new CompanionChatClient.Result(Error: "Sanctuary could not complete the AI request.");
++            _finished = result.Finished;
++            EndRequest();
++            _status.Text = result.Error ?? "";
++            if (result.Text != null)
++            {
++                _transcript.Add(new("user", _lastSent));
++                _transcript.Add(new("assistant", result.Text));
++                AddLine(player.Name ?? "Avatar", _lastSent);
++                AddLine(_name, result.Text);
++                _input.SetText("");
++            }
++            if (_finished)
++                _send.IsVisible = false;
++            else
++                UIManager.KeyboardFocusControl = _input;
++        }
++        base.Update();
++        if (_followScroll)
++        {
++            _scroll.ScrollToEnd();
++            _followScroll = false;
++        }
++    }
++
++    public override void Dispose()
++    {
++        if (IsDisposed)
++            return;
++        _cancellation?.Cancel();
++        EndRequest();
++        if (UIManager.KeyboardFocusControl == _input)
++            UIManager.KeyboardFocusControl = null;
++        CompanionChatClient.Finish(_context, _scope, _session, _transcript.ToArray());
++        base.Dispose();
++    }
++
++    private sealed class ChatInput(byte font, int width, Action send, Action close) :
++        StbTextBox(font, max_char_count: 512, maxWidth: width, hue: 0x0481)
++    {
++        protected override void OnKeyDown(SDL.SDL_Keycode key, SDL.SDL_Keymod mod)
++        {
++            if (key is SDL.SDL_Keycode.SDLK_RETURN or SDL.SDL_Keycode.SDLK_KP_ENTER)
++                send();
++            else if (key == SDL.SDL_Keycode.SDLK_ESCAPE)
++                close();
++            else
++                base.OnKeyDown(key, mod);
++        }
++    }
++}
