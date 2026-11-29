@@ -15,6 +15,7 @@
     <Compile Include="../../shared/StoryJournal.cs" Link="StoryJournal.cs" />
     <Compile Include="../../shared/DespiseLighting.cs" Link="DespiseLighting.cs" />
     <Compile Include="../../shared/CampGraphics.cs" Link="CampGraphics.cs" />
+    <Compile Include="../../shared/BucsShipyardLayout.cs" />
     <Compile Include="../../shared/DaggerVillageLayout.cs" />
     <Compile Include="../../shared/WorldDecorationGraphics.cs" Link="WorldDecorationGraphics.cs" />
     <Compile Include="../../shared/AppearanceTemplates.cs" Link="AppearanceTemplates.cs" />

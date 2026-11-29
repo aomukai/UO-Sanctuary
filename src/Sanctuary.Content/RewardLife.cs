@@ -79,6 +79,8 @@ public sealed record RewardLife(BaseCreature Creature, Corpse Corpse, PlayerMobi
         }
         MouldRewards.Award(life, random);
         Fortification.Award(life, random);
+        if (creature is SolenEncounter { IsSolenQueen: true } queen)
+            SolenQueenLoot.Award(life, queen.Role, random);
         TreasureHunts.Award(life, random);
         ProfessionPowerScrolls.Award(life, random);
         return CreatureExperience.Award(life);

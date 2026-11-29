@@ -132,7 +132,7 @@ internal static class ReviveSwings
                     try
                     {
                         var target=World.FindMobile((Serial)row.Target)as BaseCreature;
-                        if(target is{Alive:true,Deleted:false})
+                        if (target is { Alive: true, Deleted: false } && ReviveNativeActivation.WithinOwnerLeash(source, target))
                         {_=ReviveMeleeGeometry.Release(source,(PlayerMobile)source.ControlMaster,target,IronGolemContact.Restore(row.Pending),at);}
                     }
                     catch(Exception e)when(e is NotSupportedException or InvalidDataException or InvalidOperationException or OverflowException)

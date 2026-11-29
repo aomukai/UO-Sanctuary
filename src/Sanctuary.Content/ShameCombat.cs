@@ -27,7 +27,7 @@ internal static class ShameCombat
         }
     }
 
-    private static void Root(Mobile target)
+    internal static void Root(Mobile target)
     {
         var now = Core.Now;
         if (_rootImmuneUntil.GetValueOrDefault(target.Serial) > now)

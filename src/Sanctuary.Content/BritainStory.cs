@@ -185,7 +185,7 @@ public partial class Geoffrey : ConversationNpc
     private static readonly ScriptedDialogue.Node[] _after =
     [
         new("I heard Iolo has hung up his crossbow. This is Wolfgang, one of my recruits. He's steady behind a shield and green as spring grass. A spell on the road with thee would do him good. Wilt thou take him along?",
-            [new("Wolfgang", 1), new("Travel Together", 0, Recruit), new("Later", 2)]),
+            [new("Wolfgang", 1), new("Travel Together", 0, Recruit), new("Later", 2)], Learns: StoryDiscoveries.MetWolfgang),
         new("If the captain thinks I am ready, then I am ready. I should like to come, if thou wilt have me.",
             [new("Travel Together", 0, Recruit), new("Later", 2)], Wolfgang.Voice),
         new("I shall keep him on drill until thou returnest.", [])

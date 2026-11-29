@@ -1,0 +1,28 @@
+diff --git a/src/ClassicUO.Client/Game/GameObjects/Views/ItemView.cs b/src/ClassicUO.Client/Game/GameObjects/Views/ItemView.cs
+--- a/src/ClassicUO.Client/Game/GameObjects/Views/ItemView.cs
++++ b/src/ClassicUO.Client/Game/GameObjects/Views/ItemView.cs
+@@ -178,7 +178,13 @@
+                 hueVec.Z = 0.5f;
+             }
+ 
+-            if (OnGround && WorldDecorationGraphics.IsDragonHoardGround(graphic))
++            if (OnGround && WorldDecorationGraphics.IsBucsDryDock(graphic))
++            {
++                // Draw the scenery at the dock's foreground tile, including its depth against the water.
++                posY += 44 * WorldDecorationGraphics.BucsDryDockAnchorShift;
++                depth += 2 * WorldDecorationGraphics.BucsDryDockAnchorShift;
++            }
++            else if (OnGround && WorldDecorationGraphics.IsDragonHoardGround(graphic))
+                 posY += WorldDecorationGraphics.DragonHoardGroundDrawOffset;
+             else if (OnGround && WorldDecorationGraphics.IsDiabloCarpet(graphic))
+                 posY += WorldDecorationGraphics.DiabloCarpetDrawOffset;
+@@ -502,7 +508,8 @@
+                 return false;
+ 
+             if (OnGround && (Graphic == WorldDecorationGraphics.DragonHoard || WorldDecorationGraphics.IsDragonHoardGround(Graphic)
+-                || WorldDecorationGraphics.IsDiabloFloorArt(Graphic) || Graphic == WorldDecorationGraphics.DiabloLavaBarrier))
++                || WorldDecorationGraphics.IsDiabloFloorArt(Graphic) || Graphic == WorldDecorationGraphics.DiabloLavaBarrier
++                || WorldDecorationGraphics.IsBucsDryDock(Graphic)))
+                 return false;
+ 
+             if (!IsCorpse)

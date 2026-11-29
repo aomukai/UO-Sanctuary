@@ -66,8 +66,15 @@ public static class Fortification
     }
     internal static void Award(RewardLife life, Random random)
     {
-        if (Species(life.Creature.GetType()) && random.Next(Settings.DropDenominator) < Settings.DropTickets)
-        { life.Corpse.DropItem(ItemOrigins.Create(ItemOrigin.Drop, () => new Chitin(Settings.DropQuantity))); }
+        if (life.Creature is SolenEncounter { IsSolenQueen: true })
+        {
+            life.Corpse.DropItem(ItemOrigins.Create(ItemOrigin.Drop, () => new Chitin(5)));
+            return;
+        }
+
+        if ((Species(life.Creature.GetType()) || life.Creature is SolenEncounter { DropsChitin: true })
+            && random.Next(Settings.DropDenominator) < Settings.DropTickets)
+            life.Corpse.DropItem(ItemOrigins.Create(ItemOrigin.Drop, () => new Chitin(Settings.DropQuantity)));
     }
     public static int Ceiling(Item item)
     {

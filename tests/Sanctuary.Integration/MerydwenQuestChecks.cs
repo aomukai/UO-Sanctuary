@@ -26,6 +26,7 @@ public static class MerydwenQuestChecks
     private static void Check(NetState network)
     {
         CheckDiscoveryOrder();
+        CheckMeetingEntries();
         CheckCoveOrder(network, letterFirst: true);
         CheckCoveOrder(network, letterFirst: false);
         var player = new PlayerMobile { Body = 0x190, Player = true, Name = "Merydwen quest fixture" };
@@ -34,6 +35,15 @@ public static class MerydwenQuestChecks
         ClassCreation.Profiles.Assign(player, DiabloClass.Barbarian);
         FixtureNetwork.Authenticate(network, player, "merydwen-quest-");
         player.MoveToWorld(Merydwen.InnLocation, Map.Trammel);
+        var freebooter = World.Mobiles.Values.OfType<Merydwen>().Single(npc => npc.GetType() == typeof(Merydwen) && !npc.Recruited);
+        Require(ReadJournal(player).Entries.Count == 0, "Merydwen appeared before the first conversation.");
+        Open(player, null, freebooter);
+        Require(ReadJournal(player).Entries.Single().Title == "Met Merydwen"
+            && MerydwenQuest.Stage(player) == MerydwenStage.None, "The first conversation did not introduce Merydwen before recruitment.");
+        Open(player, null, freebooter);
+        var profiles = ClassCreation.Profiles;
+        Require(profiles.DiscoveryOrder(player.Serial).Count(bit => (1UL << bit) == (ulong)StoryDiscoveries.MetMerydwen) == 1,
+            "Reopening the first conversation added another meeting.");
         var companion = Merydwen.Hire(player, out _);
         Require(companion != null && GoldHeld() == 10000, "Recruiting Merydwen did not collect the proper price.");
         int start = ClassStats.Level(player);
@@ -45,19 +55,24 @@ public static class MerydwenQuestChecks
         Open(player, companion, companion);
         Continue(player, 4);
         Require(MerydwenQuest.Stage(player) == MerydwenStage.Broker, "Her story did not point to the shipbroker.");
-        OpenRole(MerydwenRole.Broker);
+        var broker = OpenRole(MerydwenRole.Broker);
+        Require(broker.Location == new Point3D(2778, 2132, 0), "The shipbroker did not move to the house above the dry dock.");
         Continue(player, 4);
         Require(MerydwenQuest.Stage(player) == MerydwenStage.Passage, "The shipbroker did not point to Nujel’m.");
 
-        OpenRole(MerydwenRole.OutboundCaptain);
+        var captain = OpenRole(MerydwenRole.OutboundCaptain);
+        Require(captain.Location == new Point3D(2745, 2164, -2), "Mara did not move onto the main pier.");
         Reply(player, 0);
         Require(MerydwenQuest.PassagePaid(player) && GoldHeld() == 5000
             && player.InRange(new Point3D(3789, 1279, 0), 4), "First passage did not charge once and reach Nujel’m.");
         Require(MerydwenQuest.Present(player) == companion, "Merydwen did not travel with the Avatar.");
-        CheckWalkableRoutes(player);
+        CheckWalkableRoutes(player, new Rectangle2D(3630, 1040, 211, 281), MerydwenRole.ReturnCaptain,
+            MerydwenRole.Silas, MerydwenRole.Ovummutt, MerydwenRole.Derane);
         OpenRole(MerydwenRole.ReturnCaptain);
         Reply(player, 0);
-        Require(player.InRange(new Point3D(2736, 2166, 0), 4), "The return passage did not reach Buccaneer’s Den.");
+        Require(player.InRange(MerydwenQuest.BucsLanding, 2), "The return passage did not reach Mara’s pier in Buccaneer’s Den.");
+        CheckWalkableRoutes(player, new Rectangle2D(2715, 2115, 100, 75), MerydwenRole.Broker, MerydwenRole.OutboundCaptain);
+        CheckDryDock(player);
         OpenRole(MerydwenRole.OutboundCaptain);
         Reply(player, 0);
         Require(GoldHeld() == 5000 && player.InRange(new Point3D(3789, 1279, 0), 4),
@@ -72,7 +87,7 @@ public static class MerydwenQuestChecks
         Require(due - DateTime.UtcNow > TimeSpan.FromMinutes(59) && !MerydwenQuest.SilasReady(player, due.AddTicks(-1))
             && MerydwenQuest.SilasReady(player, due), "Silas did not use an hour of wall-clock time.");
         var duringWait = ReadJournal(player);
-        Require(duringWait.Entries.Select(entry => entry.Id).SequenceEqual(["invitation", "betrayal", "broker", "passage", "silas"])
+        Require(duringWait.Entries.Select(entry => entry.Id).SequenceEqual(["met", "invitation", "betrayal", "broker", "passage", "silas"])
             && duringWait.NextStep.Contains("Silas will return"), "The journal lost past entries or exposed undiscovered clues while waiting.");
         Reply(player, PortraitProtocol.Leave);
         var visitor = new PlayerMobile();
@@ -98,6 +113,8 @@ public static class MerydwenQuestChecks
         OpenRole(MerydwenRole.Ovummutt);
         Continue(player, 3);
         Require(MerydwenQuest.Stage(player) == MerydwenStage.Decision, "Ovummutt did not reveal Derane’s house.");
+        var derane = World.Mobiles.Values.OfType<MerydwenStoryNpc>().Single(npc => npc.Role == MerydwenRole.Derane);
+        Require(!player.CanSee(derane), "Learning where Derane lives revealed him before agreeing to meet him.");
         if (Session(player) == null || Page(player).Line != "I want to confront Derane. Will you come with me?")
         {
             Open(player, companion, companion);
@@ -107,16 +124,23 @@ public static class MerydwenQuestChecks
         Require(MerydwenQuest.Stage(player) == MerydwenStage.Deferred && MerydwenQuest.Present(player) == companion,
             "Deferring the confrontation did not preserve Merydwen and her quest.");
 
+        companion.MoveToWorld(derane.Location, derane.Map);
         Open(player, companion, companion);
+        Require(!player.CanSee(derane), "Derane was visible at his house before the meeting was unlocked.");
         Reply(player, 3);
         Reply(player, 0);
-        Require(MerydwenQuest.Stage(player) == MerydwenStage.Confront, "The confrontation could not be resumed.");
+        Require(MerydwenQuest.Stage(player) == MerydwenStage.Confront && player.CanSee(derane),
+            "Accepting the confrontation did not reveal Derane.");
+        var passerby = new PlayerMobile();
+        Require(!MerydwenQuest.VisibleTo(passerby, derane), "Unlocking the meeting exposed Derane to another player.");
+        passerby.Delete();
         OpenRole(MerydwenRole.Derane);
         Continue(player, 4);
         Require(Page(player).Line.Contains("his own daughter"), "The confrontation did not reveal their relationship.");
         Continue(player, 7);
         Require(MerydwenQuest.Stage(player) == MerydwenStage.Complete && MerydwenQuest.Present(player) == companion,
             "The confrontation did not complete the quest and keep Merydwen.");
+        Require(player.CanSee(derane), "Derane disappeared after the meeting.");
         var completed = ReadJournal(player);
         Require(completed.Status == StoryJournal.Status.Completed
             && completed.Entries.Take(duringWait.Entries.Count).SequenceEqual(duringWait.Entries)
@@ -157,8 +181,31 @@ public static class MerydwenQuestChecks
     }
 
     private static StoryJournal.Chapter ReadJournal(PlayerMobile player) => StoryJournal.Read(
-        StoryJournal.Contents.Single(topic => topic.Id == StoryJournal.Merydwen), StoryDiscoveries.None, [],
+        StoryJournal.Contents.Single(topic => topic.Id == StoryJournal.Merydwen), ClassCreation.Profiles.Discoveries(player.Serial),
+        ClassCreation.Profiles.DiscoveryOrder(player.Serial),
         MerydwenQuest.Journal(player), GrindStage.None, DateTimeOffset.UtcNow);
+
+    private static void CheckMeetingEntries()
+    {
+        var legacyJourney = new MerydwenJournalState(MerydwenStage.Invitation, false, 0);
+        Require(Read(StoryJournal.Merydwen, journey: legacyJourney).Entries.Select(entry => entry.Id).SequenceEqual(["met", "invitation"]),
+            "An existing Merydwen journey did not open with her meeting.");
+        Require(Read(StoryJournal.Grind, grind: GrindStage.JailAccess).Entries.Count == 0
+            && Read(StoryJournal.Grind, grind: GrindStage.Met).Entries.Single() is { Id: "jail", Title: "Met Grind Hrodisson" },
+            "Grind’s meeting did not use the existing jail entry after the first conversation.");
+        Require(Read(StoryJournal.Celeste, StoryDiscoveries.MetCeleste) is { NextStep: "", Entries.Count: 1 }
+            && Read(StoryJournal.Celeste, StoryDiscoveries.CelesteDrake).Entries.Select(entry => entry.Title)
+                .SequenceEqual(["Met Celeste", "The Drake in Covetous"]),
+            "Celeste’s meeting did not precede her equipment lead, including on old saves.");
+        Require(Read(StoryJournal.Wolfgang, StoryDiscoveries.UnexpectedSummons).Entries.Count == 0
+            && Read(StoryJournal.Wolfgang, StoryDiscoveries.MetWolfgang).Entries.Single().Title == "Met Wolfgang"
+            && Read(StoryJournal.Nightwind, StoryDiscoveries.MetNightwind).Entries.Single().Title == "Met Nightwind",
+            "Meeting flags did not reveal only their own companion’s story.");
+
+        static StoryJournal.Chapter Read(string id, StoryDiscoveries known = default, MerydwenJournalState journey = default,
+            GrindStage grind = default) => StoryJournal.Read(StoryJournal.Contents.Single(topic => topic.Id == id), known, [],
+                journey, grind, DateTimeOffset.UtcNow);
+    }
 
     private static void CheckDiscoveryOrder()
     {
@@ -230,10 +277,43 @@ public static class MerydwenQuestChecks
         }
     }
 
-    private static void CheckWalkableRoutes(PlayerMobile player)
+    private static void CheckDryDock(PlayerMobile player)
+    {
+        var map = player.Map;
+        foreach (var (x, y, graphic, kind) in BucsShipyardLayout.Tiles())
+        {
+            int matches = 0;
+            foreach (var tile in map.Tiles.GetStaticTiles(x, y))
+            {
+                if (tile.ID == graphic && tile.Z == 0)
+                    matches++;
+                Require(!BucsShipyardLayout.CoversBrush(x, y, tile.Z, tile.ID), "Brush protruded through the new deck.");
+            }
+            Require(matches == 1, "A shipyard map tile was missing or duplicated.");
+            var data = TileData.ItemTable[graphic];
+            Require(kind != 'W' || (data.Flags & TileFlag.Surface) != 0, "A deck tile had no surface.");
+            Require(kind != 'B' || (data.Flags & TileFlag.Impassable) != 0, "A shipyard structure lacked collision.");
+        }
+        var path = new Point3D(2774, 2136, 0);
+        Require(Movement.CheckMovement(player, map, path, Direction.South, out int deckZ) && deckZ == 1,
+            "The dirt road did not lead onto the timber landing.");
+        Require(Movement.CheckMovement(player, map, new Point3D(2774, 2137, deckZ), Direction.North, out int roadZ)
+            && roadZ == 0, "The player could not walk back to the broker from the landing.");
+        Require(!Movement.CheckMovement(player, map, new Point3D(2778, 2143, 1), Direction.South, out _),
+            "The player could enter the ship under repair.");
+        foreach (var item in map.GetItemsInBounds<Static>(new Rectangle2D(2772, 2135, 15, 23)))
+            Require(item.Name is not ("a dry dock" or "a shipyard landing" or "dry dock gangway"),
+                "An old dock, landing or gangway blocker remained in the yard.");
+        for (int y = 2141; y <= 2148; y++)
+            foreach (var item in map.GetItemsAt<Static>(new Point3D(2779, y, 0)))
+                Require(item.Movable || item.Name != null || item.ItemID is not (0x07CD or 0x03A5),
+                    "A board or piling from the old approach remained in the world.");
+    }
+
+    private static void CheckWalkableRoutes(PlayerMobile player, Rectangle2D area, params MerydwenRole[] roles)
     {
         var destinations = World.Mobiles.Values.OfType<MerydwenStoryNpc>()
-            .Where(npc => npc.Role >= MerydwenRole.ReturnCaptain).ToList();
+            .Where(npc => roles.Contains(npc.Role)).ToList();
         var map = player.Map;
         var queue = new Queue<Point3D>();
         var visited = new HashSet<Point3D> { player.Location };
@@ -250,7 +330,7 @@ public static class MerydwenQuestChecks
                 {
                     var next = at;
                     Movement.Offset(direction, ref next);
-                    if (next.X is < 3630 or > 3840 || next.Y is < 1040 or > 1320
+                    if (!area.Contains(next)
                         || !Movement.CheckMovement(player, map, at, direction, out int z))
                         continue;
                     next = new(next.X, next.Y, z);
@@ -263,7 +343,7 @@ public static class MerydwenQuestChecks
         {
             MovementImpl.AlwaysIgnoreDoors = previous;
         }
-        Require(destinations.Count == 0, $"No walking route from Nujel’m dock to {string.Join(", ", destinations.Select(npc => npc.Role))}.");
+        Require(destinations.Count == 0, $"No walking route from {player.Location} to {string.Join(", ", destinations.Select(npc => npc.Role))}.");
     }
 
     private static void Open(PlayerMobile player, Merydwen companion, ConversationNpc speaker)
@@ -278,7 +358,7 @@ public static class MerydwenQuestChecks
             if (!speaker.Map.CanFit(at, 16, checkMobiles: false))
                 continue;
             player.MoveToWorld(at, speaker.Map);
-            if (speaker != companion)
+            if (companion != null && speaker != companion)
                 companion.MoveToWorld(at, speaker.Map);
             if (ScriptedDialogue.CanTalk(player, speaker))
             {

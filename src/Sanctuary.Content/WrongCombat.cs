@@ -44,7 +44,7 @@ internal static class WrongCombat
         }, out sequence);
     }
 
-    internal static void Knockback(WrongEncounter source, Mobile target)
+    internal static void Knockback(EncounterCreature source, Mobile target)
     {
         if (target is BaseCreature creature)
         {

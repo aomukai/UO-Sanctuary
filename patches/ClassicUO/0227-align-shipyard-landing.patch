@@ -1,0 +1,13 @@
+--- a/src/ClassicUO.Client/Client.cs
++++ b/src/ClassicUO.Client/Client.cs
+@@ -53,6 +53,10 @@
+                 bonfire.Name = "a bonfire";
+             }
+ 
++            for (int i = WorldDecorationGraphics.BucsLandingFirst;
++                 i < WorldDecorationGraphics.BucsLandingFirst + WorldDecorationGraphics.BucsLandingCount && i < tiles.Length; i++)
++                tiles[i] = tiles[0x07CD];
++
+             int hoardEnd = WorldDecorationGraphics.DragonHoardGroundFirst + WorldDecorationGraphics.DragonHoardGroundCount;
+             for (int graphic = WorldDecorationGraphics.DragonHoard; graphic < hoardEnd && graphic < tiles.Length; graphic++)
+             {

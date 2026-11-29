@@ -75,6 +75,15 @@ public static class WorldDecorationGraphics
         return false;
     }
 
+    public const ushort BucsDryDockFirst = 59150;
+    public const int BucsDryDockCount = 8;
+    public const int BucsLandingFirst = BucsDryDockFirst + BucsDryDockCount;
+    public const int BucsLandingCount = 14;
+    public const int BucsLandingWidth = 4;
+    public const int BucsDryDockAnchorShift = 4;
+    public static bool IsBucsDryDock(ushort graphic) =>
+        graphic >= BucsDryDockFirst && graphic < BucsDryDockFirst + BucsDryDockCount;
+
     // Thing, market, workshop and byre. All open onto their southern yard.
     public static readonly (int X, int Y, int Width, int Depth)[] DaggerBuildings =
         [(DaggerThingX,DaggerThingY,DaggerThingWidth,DaggerThingDepth), (3985,557,10,10),

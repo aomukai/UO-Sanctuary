@@ -1,0 +1,19 @@
+diff --git a/src/ClassicUO.Client/Game/ClassCombatClient.cs b/src/ClassicUO.Client/Game/ClassCombatClient.cs
+--- a/src/ClassicUO.Client/Game/ClassCombatClient.cs
++++ b/src/ClassicUO.Client/Game/ClassCombatClient.cs
+@@ -572,7 +572,14 @@
+         }
+     }
+     private static bool IsGround(object obj) => obj is Land or Static or Multi
+-        || obj is Item { IsLocked: true, ItemData.IsSurface: true, ItemData.IsImpassable: false, ItemData.Height: 0 };
++        || obj is Item { IsLocked: true, ItemData.IsSurface: true, ItemData.IsImpassable: false, ItemData.Height: 0 } item
++            && !IsSolenHole(item);
++
++    // Underground Solen passages use a tinted marble-floor tile as their clickable component.
++    private static bool IsSolenHole(Item item) => item is
++    {
++        Graphic: 0x0495, Hue: 1, X: >= 5654 and <= 5920, Y: >= 1791 and <= 2022
++    } && item.World.MapIndex is 0 or 1;
+ 
+     public static bool BeginGroundHold(World world, bool allowDoor = false)
+     {

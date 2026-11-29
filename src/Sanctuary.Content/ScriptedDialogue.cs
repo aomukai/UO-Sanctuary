@@ -96,6 +96,7 @@ public static class ScriptedDialogue
 
     internal static void SendStoryState(PlayerMobile player)
     {
+        CompanionJournal.RestoreMeetings(player);
         var profiles = ClassCreation.Profiles;
         var writer = Packet(12, PortraitProtocol.StoryState, stackalloc byte[12]);
         writer.Write(profiles.HasMetIolo(player.Serial));
@@ -329,11 +330,12 @@ public static class ScriptedDialogue
         Action<PlayerMobile, Mobile> onLeave = null, Func<PlayerMobile, Mobile, bool> canReply = null)
     {
         var page = script[node];
-        if (page.Learns != StoryDiscoveries.None)
-            RecordDiscovery(player, page.Learns);
+        var discoveries = page.Learns | CompanionJournal.Meeting(speaker);
         var talkative = speaker as IScriptedSpeaker;
         ushort portrait = page.Speaker?.Portrait ?? talkative?.Portrait
             ?? throw new InvalidOperationException($"A dialogue portrait is required for {speaker.Name}.");
+        if (discoveries != StoryDiscoveries.None)
+            RecordDiscovery(player, discoveries);
         bool extendedPortrait = portrait > byte.MaxValue;
         uint token = ++_nextToken;
         byte[][] texts = [Encoding.UTF8.GetBytes(page.Speaker?.Name ?? talkative?.DialogueName ?? speaker.Name), Encoding.UTF8.GetBytes(page.Line),

@@ -105,6 +105,11 @@ public static class EncounterTreasure
                 : creature.Dungeon.Archetype == MonsterArchetype.Ranged ? "Miss" : "H2H";
             return $"Act 5 {kind} C";
         }
+        if (creature is SolenEncounter)
+        {
+            string kind = creature.Leader ? "Unique" : creature.Grade == EncounterGrade.Champion ? "Champ" : "H2H";
+            return $"Act 3 {kind} C";
+        }
         if (creature is FrontierEncounter or CovetousEncounter or CoveEncounter or HedgeEncounter or YewEncounter
             or YewVampire or OrcFortEncounter or BrigandEncounter or HythlothEncounter or ShameEncounter)
         {

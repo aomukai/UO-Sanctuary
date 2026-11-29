@@ -13,15 +13,15 @@ internal enum MerydwenRole : byte { Broker, OutboundCaptain, ReturnCaptain, Sila
 
 internal static partial class MerydwenQuest
 {
-    private static readonly Point3D BucsLanding = new(2736, 2166, 0);
+    internal static readonly Point3D BucsLanding = new(2743, 2165, -2);
     private static readonly Point3D NujelmLanding = new(3789, 1279, 0);
-    private static MerydwenStoryNpc _silas;
+    private static MerydwenStoryNpc _silas, _derane;
     private static NujelmResident[] _deraneGuards = [];
 
     private static readonly (MerydwenRole Role, Point3D Location)[] _speakers =
     [
-        (MerydwenRole.Broker, new(2734, 2165, 0)),
-        (MerydwenRole.OutboundCaptain, new(2738, 2166, 0)),
+        (MerydwenRole.Broker, new(2778, 2132, 0)),
+        (MerydwenRole.OutboundCaptain, new(2745, 2164, -2)),
         (MerydwenRole.ReturnCaptain, new(3791, 1278, 0)),
         (MerydwenRole.Silas, new(3772, 1222, 0)),
         (MerydwenRole.Ovummutt, new(3665, 1074, 0)),
@@ -43,6 +43,8 @@ internal static partial class MerydwenQuest
     private static void Install()
     {
         var map = Map.Trammel;
+        RemoveLegacyDryDock(map);
+        InstallDryDock(map);
         HashSet<(Map, Point3D)> occupied = [(map, BucsLanding), (map, NujelmLanding)];
         var speakers = World.Mobiles.Values.OfType<MerydwenStoryNpc>().ToLookup(npc => npc.Role);
         foreach (var (role, anchor) in _speakers)
@@ -55,8 +57,12 @@ internal static partial class MerydwenQuest
                 npc = new MerydwenStoryNpc(role);
                 npc.MoveToWorld(at, map);
             }
+            else if ((role is MerydwenRole.Broker or MerydwenRole.OutboundCaptain) && (npc.Map != map || npc.Location != at))
+                npc.MoveToWorld(at, map);
             if (role == MerydwenRole.Silas)
                 _silas = npc;
+            else if (role == MerydwenRole.Derane)
+                _derane = npc;
         }
 
         var residents = World.Mobiles.Values.OfType<NujelmResident>().ToLookup(npc => npc.Home);
@@ -80,6 +86,103 @@ internal static partial class MerydwenQuest
         InstallSign(map, new(3664, 1074, 0), "Slave pens");
     }
 
+    private static void InstallDryDock(Map map)
+    {
+        foreach (var group in BucsShipyardLayout.Blocks)
+        {
+            var (bx, by) = group.Key;
+            var block = map.Tiles.GetStaticBlock(bx, by).Select(column => column.ToArray()).ToArray();
+            var land = map.Tiles.GetLandBlock(bx, by).ToArray();
+            foreach (var (x, y, graphic, kind) in group)
+            {
+                var flags = kind == 'W' ? TileFlag.Background | TileFlag.Surface
+                    : kind == 'B' ? TileFlag.Impassable : TileFlag.Background;
+                int height = kind == 'W' ? 1 : kind == 'B' ? 16 : 0;
+                TileData.ItemTable[graphic] = new ItemData("shipbroker's yard", flags, 255, 0, 0, 0, 0, height);
+                int dx = x & 7, dy = y & 7;
+                ref var vertex = ref land[(dy << 3) + dx];
+                vertex.Z = BucsShipyardLayout.GroundZ(x, y, (sbyte)vertex.Z);
+                block[dx][dy] = [..block[dx][dy].Where(t => t.ID != graphic
+                    && !BucsShipyardLayout.CoversBrush(x, y, t.Z, t.ID)),
+                    new StaticTile((ushort)graphic, (byte)dx, (byte)dy, 0, 0)];
+            }
+            map.Tiles.SetLandBlock(bx, by, land);
+            map.Tiles.SetStaticBlock(bx, by, block);
+        }
+
+        // Characters saved inside the new basin or a prop resume on the broker's path.
+        foreach (var player in World.Mobiles.Values.OfType<PlayerMobile>())
+        {
+            if (player.LogoutMap == map)
+                player.LogoutLocation = PlaceOnYard(player.LogoutLocation);
+            if (player.Map == map)
+            {
+                var at = PlaceOnYard(player.Location);
+                if (at != player.Location)
+                    player.MoveToWorld(at, map);
+            }
+        }
+
+        static Point3D PlaceOnYard(Point3D at) => BucsShipyardLayout.KindAt(at.X, at.Y) switch
+        {
+            'B' when at.Z is >= -5 and < 16 => new Point3D(2774, 2135, 0),
+            'W' when at.Z is >= -5 and <= 0 => new Point3D(at.X, at.Y, 1),
+            _ => at
+        };
+    }
+
+    private static void RemoveLegacyDryDock(Map map)
+    {
+        const int plank = 0x07CD, piling = 0x03A5;
+        const int x = 2779;
+        var retired = new List<Static>();
+        CollectOldDock(new Point3D(2773, 2156, -5), 4);
+        CollectOldDock(new Point3D(2774, 2154, -5), 8);
+        CollectOldDock(new Point3D(2785, 2150, -5), 8);
+        for (int y = 2136; y <= 2140; y++)
+            for (int tx = 2778; tx <= 2782; tx++)
+                foreach (var item in map.GetItemsAt<Static>(new Point3D(tx, y, 0)))
+                    if (item.GetType() == typeof(Static) && !item.Movable && item.Z == 0
+                        && ((item.Name == "a shipyard landing" && (item.ItemID is >= 59158 and < 59172 or >= 0x07CD and <= 0x07CF))
+                            || (item.Name == "dry dock gangway" && item.ItemID == 0x21A4)))
+                        retired.Add(item);
+        for (int y = 2141; y <= 2148; y++)
+            Collect(plank, new Point3D(x, y, y == 2141 ? 1 : -1));
+        Collect(piling, new Point3D(x, 2144, -9));
+        Collect(piling, new Point3D(x, 2147, -9));
+        bool removedWalkway = retired.Any(item => item.ItemID == plank && item.Name == null);
+        foreach (var item in retired)
+            item.Delete();
+        if (removedWalkway)
+        {
+            var shore = new Point3D(x, 2140, 0);
+            foreach (var player in World.Mobiles.Values.OfType<PlayerMobile>())
+            {
+                if (player.LogoutMap == map && OnOldWalkway(player.LogoutLocation))
+                    player.LogoutLocation = shore;
+                if (player.Map == map && OnOldWalkway(player.Location))
+                    player.MoveToWorld(shore, map);
+            }
+        }
+
+        void CollectOldDock(Point3D at, int count)
+        {
+            foreach (var item in map.GetItemsAt<Static>(at))
+                if (item.GetType() == typeof(Static) && !item.Movable && item.Z == at.Z && item.Name == "a dry dock"
+                    && item.ItemID >= WorldDecorationGraphics.BucsDryDockFirst && item.ItemID < WorldDecorationGraphics.BucsDryDockFirst + count)
+                    retired.Add(item);
+        }
+
+        void Collect(int graphic, Point3D at)
+        {
+            foreach (var item in map.GetItemsAt<Static>(at))
+                if (item.GetType() == typeof(Static) && !item.Movable && item.ItemID == graphic && item.Z == at.Z && item.Name == null)
+                    retired.Add(item);
+        }
+
+        static bool OnOldWalkway(Point3D at) => at.X == x && at.Y is >= 2141 and <= 2148 && at.Z == (at.Y == 2141 ? 2 : 0);
+    }
+
     private static void InstallSign(Map map, Point3D at, string label)
     {
         foreach (var sign in map.GetItemsAt<Static>(at))
@@ -88,9 +191,13 @@ internal static partial class MerydwenQuest
         new Static(0x0BD2) { Name = label }.MoveToWorld(at, map);
     }
 
-    internal static bool VisibleTo(PlayerMobile player, Mobile target) =>
-        target is not MerydwenStoryNpc { Role: MerydwenRole.Silas }
-        || Stage(player) != MerydwenStage.Waiting || SilasReady(player, DateTime.UtcNow);
+    internal static bool VisibleTo(PlayerMobile player, Mobile target) => target switch
+    {
+        MerydwenStoryNpc { Role: MerydwenRole.Silas } =>
+            Stage(player) != MerydwenStage.Waiting || SilasReady(player, DateTime.UtcNow),
+        MerydwenStoryNpc { Role: MerydwenRole.Derane } => (Progress(player).Scenes & MerydwenJournalState.Accepted) != 0,
+        _ => true
+    };
 
     internal static bool Talkable(PlayerMobile player, MerydwenRole role)
     {
