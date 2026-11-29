@@ -62,7 +62,7 @@ public static class EncounterProfiles
             ?? OrcFortEncounter.FindSpecies(id) ?? HythlothEncounter.FindSpecies(id) ?? DestardEncounter.FindSpecies(id)
             ?? DeceitEncounter.FindSpecies(id) ?? ShameEncounter.FindSpecies(id) ?? WrongEncounter.FindSpecies(id)
             ?? HedgeEncounter.FindSpecies(id) ?? (id == YewVampire.Species.Id ? YewVampire.Species : null)
-            ?? MausoleumDemon.FindSpecies(id) ?? TreasureHunts.Profile(id) ?? CampaignArenas.Profile(id)
+            ?? MausoleumDemon.FindSpecies(id) ?? SolenEncounter.FindSpecies(id) ?? TreasureHunts.Profile(id) ?? CampaignArenas.Profile(id)
             ?? throw new ArgumentException("Unknown dungeon encounter profile.", nameof(id));
     public static void Load()
     {

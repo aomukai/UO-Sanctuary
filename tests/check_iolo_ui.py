@@ -29,6 +29,9 @@ def exercise(window, click, profile):
         time.sleep(0.3)
 
     click(605, 101)  # Close the initial character sheet.
+    if os.environ.get("SANCTUARY_TEST_RUNEBOOK_UI") == "1":
+        exercise_runebook(window, click, command)
+        return
     if os.environ.get("SANCTUARY_TEST_HAVEN_SERVICES_UI") == "1":
         exercise_services(window, click, command)
         return
@@ -242,7 +245,7 @@ def exercise_britain(window, click, command, key):
     click(132, 419)
     scene("runebook")
     client_capture(window, "britain-runebook.png")
-    click(284, 268)
+    click(54, 75)
     scene("runebook-arrived")
     scene("wolfgang-offer")
     click(406, 339)
@@ -262,12 +265,36 @@ def exercise_britain(window, click, command, key):
     client_capture(window, "britain-wolfgangs-past.png")
     click(132, 419)
     scene("runebook-followers")
-    click(284, 268)
+    click(54, 75)
     scene("runebook-party-arrived")
     if os.environ.get("SANCTUARY_VERIFY_BRITANNIA_WORLD") == "1":
         scene("world-and-pack")
         client_capture(window, "wolfgang-backpack.png")
     print("Actual client: Britain audience, journal, runebook, free identification, and Wolfgang passed.", flush=True)
+
+
+def exercise_runebook(window, click, command):
+    command("britain-runebook-pages")
+    time.sleep(0.4)
+    client_capture(window, "runebook-first-spread.png")
+    click(252, 75)  # Details of the long name.
+    client_capture(window, "runebook-details.png")
+    click(54, 52)  # Back to runes.
+    click(576, 52)  # Next spread.
+    client_capture(window, "runebook-second-spread.png")
+    click(275, 76)  # Move rune 23 to the end of the first spread.
+    command("britain-runebook-moved-up")
+    click(590, 397)  # Move it back to the second spread.
+    command("britain-runebook-moved-down")
+    click(54, 52)  # Previous spread.
+    click(545, 395)  # Details of rune 22 in the last row on the right.
+    client_capture(window, "runebook-remove-details.png")
+    click(352, 148)  # Drop rune.
+    command("britain-runebook-dropped")
+    click(590, 397)  # Move rune 23 across the spread again and leave it there for the reload check.
+    click(54, 75)
+    command("britain-runebook-pages-arrived")
+    print("Actual client: runebook page turns, cross-spread ordering, rune removal, and travel passed.", flush=True)
 
 
 def exercise_services(window, click, command):

@@ -22,7 +22,8 @@ public enum SkeletonAppearance : byte
     IronGolem,
     FireGolem,
     PlainSkeleton,
-    Valkyrie
+    Valkyrie,
+    Spiderling
 }
 
 public static class SummonBodyAppearance

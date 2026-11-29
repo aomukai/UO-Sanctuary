@@ -10,8 +10,8 @@ Leoric wields a two-handed sword in the ruined court. Lazarus lifts off the floo
 | --- | --- | --- | --- |
 | Despise and Covetous | Up to 30 | Normal | No campaign arena |
 | Hythloth | Up to 40 | Normal | King Leoric, level 40 · `[go Leoric` |
-| Deceit | 35–55 | Nightmare | Lazarus, level 55 · `[go Lazarus` |
 | Shame | 20–40 | Optional route | Pirate islet expedition, fleet captain level 38 |
+| Deceit | 35–55 | Nightmare | Lazarus, level 55 · `[go Lazarus` |
 | Wrong | 50–60 | Optional route | No campaign arena |
 | Destard | 55–65 | Hell resistance rules | Diablo, level 65 · `[go Diablo` |
 

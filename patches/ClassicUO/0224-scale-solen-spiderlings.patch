@@ -1,0 +1,24 @@
+diff --git a/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs b/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs
+--- a/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs
++++ b/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs
+@@ -745,7 +745,7 @@
+         private float SpecialBodyScale => IsDead ? 1f : SkeletonCosmetics switch
+         {
+             SkeletonAppearance.Executioner => 1.28f,
+-            SkeletonAppearance.CorruptedHatchling => 0.50f,
++            SkeletonAppearance.CorruptedHatchling or SkeletonAppearance.Spiderling => 0.50f,
+             SkeletonAppearance.FleetCaptain => 2f,
+             _ => 1f
+         };
+diff --git a/src/ClassicUO.Client/Network/PacketHandlers.cs b/src/ClassicUO.Client/Network/PacketHandlers.cs
+--- a/src/ClassicUO.Client/Network/PacketHandlers.cs
++++ b/src/ClassicUO.Client/Network/PacketHandlers.cs
+@@ -4182,7 +4182,7 @@
+                 {
+                     uint serial = p.ReadUInt32BE();
+                     var appearance = (Sanctuary.SkeletonAppearance)p.ReadUInt8();
+-                    if (appearance <= Sanctuary.SkeletonAppearance.Valkyrie && world.Mobiles.TryGetValue(serial, out var mobile))
++                    if (appearance <= Sanctuary.SkeletonAppearance.Spiderling && world.Mobiles.TryGetValue(serial, out var mobile))
+                     {
+                         mobile.SkeletonCosmetics = appearance;
+                     }

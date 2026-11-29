@@ -7,6 +7,7 @@ using System.Text.Json;
 using Server;
 using Server.Items;
 using Server.Mobiles;
+using Server.Spells;
 namespace Sanctuary;
 
 // Optional source HP is distinct from the legacy integral native setup. It
@@ -53,8 +54,65 @@ public static class ReviveNativeActivation
     {
         var allowed=ClassCombatHooks.TargetAllowed;
         ClassCombatHooks.TargetAllowed=(actor,target)=>actor is not BaseCreature creature||State(creature)==null
-            ?allowed?.Invoke(actor,target)!=false:CanAct(creature)&&target?.Map==creature.Map&&!ClassCombat.Friendly(creature,target)&&allowed?.Invoke(actor,target)!=false;
+            ?allowed?.Invoke(actor,target)!=false
+            :WithinOwnerLeash(creature,target)&&CanAct(creature)&&!ClassCombat.Friendly(creature,target)&&allowed?.Invoke(actor,target)!=false;
         Timer.StartTimer(TimeSpan.FromMilliseconds(40),TimeSpan.FromMilliseconds(40),Tick);
+    }
+
+    private static int OwnerDistance(PlayerMobile owner, Mobile actor) =>
+        DruidWolfGeometry.Full(PetOwnerRoutes.Cell(actor), PetOwnerRoutes.Cell(owner));
+
+    private static bool NearOwner(PlayerMobile owner, Mobile mobile) =>
+        mobile is { Alive: true, Deleted: false } && mobile.Map == owner.Map && Math.Abs(owner.Z - mobile.Z) < 16
+        && OwnerDistance(owner, mobile) <= NecromancerPetAi.ResponsiveMeleeFollowRange + PetCombatRanges.BonusSourceCells;
+
+    internal static bool WithinOwnerLeash(BaseCreature actor, Mobile target) =>
+        actor.ControlMaster is PlayerMobile owner && NearOwner(owner, actor) && NearOwner(owner, target);
+
+    private static void FollowOwner(BaseCreature actor, PlayerMobile owner)
+    {
+        var orderedTarget = actor.ControlOrder == OrderType.Attack ? actor.ControlTarget : null;
+        bool fighting = actor.Combatant != null || actor.FocusMob != null || orderedTarget != null;
+        int catchUpRange = NecromancerPetAi.MeleeCatchUpRange + (fighting ? PetCombatRanges.BonusSourceCells : 0);
+        Point3D landing = default;
+        bool catchUp = OwnerDistance(owner, actor) > catchUpRange && PersistentMinions.FindPosition(owner, out landing);
+        if (!catchUp && (actor.Combatant == null || WithinOwnerLeash(actor, actor.Combatant))
+            && (actor.FocusMob == null || WithinOwnerLeash(actor, actor.FocusMob))
+            && (orderedTarget == null || WithinOwnerLeash(actor, orderedTarget)))
+        {
+            return;
+        }
+
+        if (actor.Spell is Spell spell)
+        {
+            spell.Disturb(DisturbType.Unspecified);
+        }
+        if (catchUp)
+        {
+            PersistentMinions.MoveFollower(actor, landing, owner.Map);
+        }
+        else
+        {
+            ReviveSwings.Cancel(actor, keepBusy: true);
+            if (actor is GraveyardUndead undead)
+            {
+                undead.StopCombatActions();
+            }
+            actor.Combatant = null;
+            actor.FocusMob = null;
+            actor.AIObject?.ResetApproachState();
+        }
+
+        actor.ControlTarget = null;
+        if (actor.ControlOrder != OrderType.Guard)
+        {
+            actor.IssueOrder(OrderType.Guard, null);
+        }
+        actor.Warmode = false;
+        if (catchUp)
+        {
+            Behavior(actor).ResumeActions();
+        }
     }
     internal static ReviveNativeState State(BaseCreature actor)=>actor==null?null:States.GetValueOrDefault(actor.Serial.Value);
     internal static void Store(ReviveNativeState state)=>States[state.Actor]=state;
@@ -200,8 +258,16 @@ public static class ReviveNativeActivation
             if(actor is not{Alive:true,Deleted:false}){States.Remove(row.Actor);ReviveEquipmentLife.Forget(row.Actor);NpcEquipmentRandom.Forget(row.Actor);continue;}
             if(actor.ControlMaster?.Serial.Value!=row.Owner||World.FindMobile((Serial)row.Owner) is not PlayerMobile{Alive:true,Deleted:false} owner)
             {UndeadSummonVisuals.Depart(actor);actor.Delete();States.Remove(row.Actor);ReviveEquipmentLife.Forget(row.Actor);NpcEquipmentRandom.Forget(row.Actor);continue;}
-            if(!CanAct(actor)&&actor.Map!=Map.Internal){PersistentMinions.Suspend(owner);}
-            ReviveRegeneration.Recover(actor,CanAct(actor),Core.TickCount);
+            bool active = CanAct(actor);
+            if (active)
+            {
+                FollowOwner(actor, owner);
+            }
+            else if (actor.Map != Map.Internal)
+            {
+                PersistentMinions.Suspend(owner);
+            }
+            ReviveRegeneration.Recover(actor,active,Core.TickCount);
         }
     }
 }

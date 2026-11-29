@@ -1,0 +1,20 @@
+diff --git a/Projects/UOContent/Items/Addons/SHTeleporter.cs b/Projects/UOContent/Items/Addons/SHTeleporter.cs
+--- a/Projects/UOContent/Items/Addons/SHTeleporter.cs
++++ b/Projects/UOContent/Items/Addons/SHTeleporter.cs
+@@ -60,12 +60,14 @@
+ 
+         public override void OnDoubleClick(Mobile m)
+         {
+-            if (!_active || _teleDest?.Deleted != false || _teleDest.Map == Map.Internal)
++            if (!_active || m.Map != Map || _teleDest?.Deleted != false || _teleDest.Map == Map.Internal)
+             {
+                 return;
+             }
+ 
+-            if (m.InRange(this, 3))
++            // Underground rocks can block the last step towards the hole.
++            int range = Addon is SHTeleporter { External: false } ? 4 : 3;
++            if (m.InRange(this, range))
+             {
+                 var map = _teleDest.Map;
+                 var p = _teleDest.TelePoint;

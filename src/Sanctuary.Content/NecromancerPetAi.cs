@@ -33,6 +33,9 @@ internal sealed record NecromancerPetAiServices(Action<NecromancerPetAiRequest> 
 // action clock or current-executable equivalence is implied by this policy.
 internal static class NecromancerPetAi
 {
+    internal const int ResponsiveMeleeFollowRange = 20;
+    internal const int MeleeCatchUpRange = 50;
+
     internal static NecromancerPetAiState Think(NecromancerPetAiContext c,NecromancerPetAiServices s, bool responsiveMelee = false)
     {
         ArgumentNullException.ThrowIfNull(c);ArgumentNullException.ThrowIfNull(s);
@@ -73,8 +76,8 @@ internal static class NecromancerPetAi
         bool ReturnToOwner(int rangeBonus)
         {
             if(ranged){return false;}
-            if(ownerDistance>50+rangeBonus){s.PetMove(3,false,0,0);return true;}
-            if(ownerDistance<=(responsiveMelee?20:28)+rangeBonus){return false;}
+            if(ownerDistance>MeleeCatchUpRange+rangeBonus){s.PetMove(3,false,0,0);return true;}
+            if(ownerDistance<=(responsiveMelee?ResponsiveMeleeFollowRange:28)+rangeBonus){return false;}
             int velocity=c.Velocity<=0?100:Math.Min(checked(100*c.Run)/c.Velocity-100,100);
             s.PetMove(0,false,velocity,0);
             return true;

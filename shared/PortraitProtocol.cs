@@ -23,7 +23,8 @@ public enum StoryDiscoveries : ulong
     DeceitEntranceRune = 1UL << 47, DespiseEntranceRune = 1UL << 48,
     DestardEntranceRune = 1UL << 49, HythlothEntranceRune = 1UL << 50,
     WrongEntranceRune = 1UL << 51, DestardQueenAudience = 1UL << 52,
-    LegacyEntranceRunesFiled = 1UL << 53
+    LegacyEntranceRunesFiled = 1UL << 53,
+    MetMerydwen = 1UL << 54, MetWolfgang = 1UL << 55, MetCeleste = 1UL << 56, MetNightwind = 1UL << 57
 }
 
 [Flags]

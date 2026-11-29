@@ -50,6 +50,7 @@ internal static partial class MerydwenQuest
         var journey = Progress(player);
         if (journey.Stage != expected)
             return false;
+        bool unlocksMeeting = next == MerydwenStage.Confront && (journey.Scenes & MerydwenJournalState.Accepted) == 0;
         byte scenes = journey.Scenes;
         if (next == MerydwenStage.Confront)
             scenes |= MerydwenJournalState.Accepted;
@@ -68,6 +69,8 @@ internal static partial class MerydwenQuest
         if (next == MerydwenStage.Deferred && DungeonPlayerScaling.Contains(player.Map, player.Location, player.Region))
             _dungeonVisits.Add(player.Serial);
         SendJournal(player);
+        if (unlocksMeeting)
+            SendVisibleActor(player, _derane);
         return true;
     }
 
@@ -177,17 +180,21 @@ internal static partial class MerydwenQuest
                 ScheduleSilas(player);
                 return;
             }
-            if (player.Deleted || !SilasReady(player, DateTime.UtcNow)
-                || player.NetState is not { Running: true } net)
+            if (player.Deleted || !SilasReady(player, DateTime.UtcNow))
                 return;
             SendJournal(player);
-            if (_silas is { Deleted: false } silas && silas.Map == player.Map
-                && Utility.InUpdateRange(player.Location, silas.Location) && player.CanSee(silas))
-            {
-                net.SendMobileIncoming(player, silas);
-                silas.SendOPLPacketTo(net);
-            }
+            SendVisibleActor(player, _silas);
         });
+    }
+
+    private static void SendVisibleActor(PlayerMobile player, Mobile actor)
+    {
+        if (player.NetState is { Running: true } net && actor is { Deleted: false } && actor.Map == player.Map
+            && Utility.InUpdateRange(player.Location, actor.Location) && player.CanSee(actor))
+        {
+            net.SendMobileIncoming(player, actor);
+            actor.SendOPLPacketTo(net);
+        }
     }
 
     internal static MerydwenJournalState Journal(PlayerMobile player)

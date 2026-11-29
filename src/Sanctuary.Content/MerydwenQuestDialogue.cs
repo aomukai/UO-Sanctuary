@@ -21,11 +21,11 @@ internal static partial class MerydwenQuest
                     new("You ever wonder how I came to be stranded in Buccaneer’s Den? The captain I sailed with sold us out.", [new("What happened?", 1)]),
                     new("Another ship was racing us for a very fat merchantman. We sank her, but of four hundred aboard when we started, scarcely forty of us made it. We still caught the merchant. We did the impossible, and every one of us had earned a share worth retiring on.", [new("What did the captain do?", 2)]),
                     new("Shore leave while the ship was repaired. He bought rum for the whole crew the first night. By morning the old ship had been sold and Edgar Derane was gone. He left us with sore heads and empty pockets.", [new("Where do we start?", 3)]),
-                    new("I know where we berthed. The shipbroker on the docks might know where Derane went. Come with me and we’ll ask him.", [new("Let’s find him", 0, (owner, _) => Advance(owner, MerydwenStage.Invitation, MerydwenStage.Broker)), new("Later", 0, (owner, _) => merydwen.OpenCompany(owner))])
+                    new("I know where we berthed. The shipbroker who lives up by the dry dock might know where Derane went. Come with me and we’ll ask him.", [new("Let’s find him", 0, (owner, _) => Advance(owner, MerydwenStage.Invitation, MerydwenStage.Broker)), new("Later", 0, (owner, _) => merydwen.OpenCompany(owner))])
                 ]);
                 return;
             case MerydwenStage.Broker:
-                Show(player, merydwen, "The broker at the docks in Buccaneer’s Den. That’s where we start.");
+                Show(player, merydwen, "The broker lives in the house above the dry dock in Buccaneer’s Den. That’s where we start.");
                 return;
             case MerydwenStage.Passage:
                 Show(player, merydwen, "Derane ran for Nujel’m. There’s a captain at the docks who can take us there.");
@@ -89,7 +89,7 @@ internal static partial class MerydwenQuest
             new("Derane? I bought his ship. He took an unusually low price, on condition I pay him then and there. He asked which ships were leaving for Nujel’m.", [new("Continue", 1)]),
             new("He haggled over every rotten biscuit we brought aboard. But he sold his ship cheap?", [new("Continue", 2)], _merydwen),
             new("A man buying haste seldom gets a bargain.", [new("Ask Merydwen", 3)]),
-            new("He’ll never crew a pirate ship again after what he did. Nujel’m, though? A rich man can buy his way into the slave trade there. It would suit him.", [new("Find passage to Nujel’m", 0, (owner, _) =>
+            new("He’ll never crew a pirate ship again after what he did. Nujel’m, though? A rich man can buy his way into the slave trade there. It would suit him. Let’s try Captain Mara Vale on the main pier.", [new("Find passage to Nujel’m", 0, (owner, _) =>
                 Advance(owner, MerydwenStage.Broker, MerydwenStage.Passage))], _merydwen)
         ], canReply: ValidScene);
 

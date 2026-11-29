@@ -1,0 +1,94 @@
+--- a/src/ClassicUO.Client/ClassicUO.Client.csproj
++++ b/src/ClassicUO.Client/ClassicUO.Client.csproj
+@@ -64,6 +64,7 @@
+     <Compile Include="../../../../shared/FlareGraphics.cs" Link="Game/Data/FlareGraphics.cs" />
+     <Compile Include="../../../../shared/DespiseLighting.cs" Link="Game/Data/DespiseLighting.cs" />
+     <Compile Include="../../../../shared/CampGraphics.cs" Link="Game/Data/CampGraphics.cs" />
++    <Compile Include="../../../../shared/BucsShipyardLayout.cs" Link="Game/Data/BucsShipyardLayout.cs" />
+     <Compile Include="../../../../shared/DaggerVillageLayout.cs" Link="Game/Data/DaggerVillageLayout.cs" />
+     <Compile Include="../../../../shared/WorldDecorationGraphics.cs" Link="Game/Data/WorldDecorationGraphics.cs" />
+     <EmbeddedResource Include="../../../../art/world/dagger-isle/village-ground.png" LogicalName="Sanctuary.World.DaggerVillageGround.png" />
+--- a/src/ClassicUO.Client/Client.cs
++++ b/src/ClassicUO.Client/Client.cs
+@@ -57,6 +57,16 @@
+                  i < WorldDecorationGraphics.BucsLandingFirst + WorldDecorationGraphics.BucsLandingCount && i < tiles.Length; i++)
+                 tiles[i] = tiles[0x07CD];
+ 
++            foreach (var tile in BucsShipyardLayout.Tiles())
++            {
++                ref var data = ref tiles[tile.Graphic];
++                data.Flags = tile.Kind == 'W' ? TileFlag.Background | TileFlag.Surface
++                    : tile.Kind == 'B' ? TileFlag.Impassable : TileFlag.Background;
++                data.Height = (byte)(tile.Kind == 'W' ? 1 : tile.Kind == 'B' ? 16 : 0);
++                data.Weight = byte.MaxValue;
++                data.Name = "shipbroker's yard";
++            }
++
+             int hoardEnd = WorldDecorationGraphics.DragonHoardGroundFirst + WorldDecorationGraphics.DragonHoardGroundCount;
+             for (int graphic = WorldDecorationGraphics.DragonHoard; graphic < hoardEnd && graphic < tiles.Length; graphic++)
+             {
+--- a/src/ClassicUO.Client/Game/Map/Chunk.cs
++++ b/src/ClassicUO.Client/Game/Map/Chunk.cs
+@@ -110,6 +110,16 @@
+ 
+             if (_world.MapIndex == 1)
+             {
++                foreach (var tile in Sanctuary.BucsShipyardLayout.Blocks[(X, Y)])
++                {
++                    int x = tile.X & 7, y = tile.Y & 7;
++                    var obj = Static.Create(_world, (ushort)tile.Graphic, 0, (y << 3) + x);
++                    obj.X = (ushort)tile.X;
++                    obj.Y = (ushort)tile.Y;
++                    obj.Z = 0;
++                    obj.UpdateScreenPosition();
++                    AddGameObject(obj, x, y);
++                }
+                 foreach (var tile in Sanctuary.DaggerVillageLayout.Blocks[(X,Y)])
+                 {
+                     int x = tile.At.X & 7, y = tile.At.Y & 7;
+--- a/src/ClassicUO.Client/Game/Map/Chunk.cs
++++ b/src/ClassicUO.Client/Game/Map/Chunk.cs
+@@ -150,6 +150,8 @@
+                             continue;
+                         }
+ 
++                        if (_world.MapIndex == 1 && Sanctuary.BucsShipyardLayout.CoversBrush(bx + sb.X, by + sb.Y, sb.Z, sb.Color))
++                            continue;
+                         Static staticObject = Static.Create(_world, sb.Color, sb.Hue, pos);
+                         staticObject.X = (ushort)(bx + sb.X);
+                         staticObject.Y = (ushort)(by + sb.Y);
+--- a/src/ClassicUO.Client/Game/Map/Chunk.cs
++++ b/src/ClassicUO.Client/Game/Map/Chunk.cs
+@@ -98,6 +98,8 @@
+ 
+                     ushort tileX = (ushort)(bx + x);
+ 
++                    if (map.Index == 1)
++                        z = Sanctuary.BucsShipyardLayout.GroundZ(tileX, tileY, z);
+                     land.ApplyStretch(map, tileX, tileY, z);
+                     land.X = tileX;
+                     land.Y = tileY;
+--- a/src/ClassicUO.Client/Game/Map/Map.cs
++++ b/src/ClassicUO.Client/Game/Map/Map.cs
+@@ -124,7 +124,8 @@
+             unsafe
+             {
+                 blockIndex.MapFile.Seek((long)blockIndex.MapAddress, System.IO.SeekOrigin.Begin);
+-                return blockIndex.MapFile.Read<MapBlock>().Cells[(my << 3) + mx].Z;
++                sbyte z = blockIndex.MapFile.Read<MapBlock>().Cells[(my << 3) + mx].Z;
++                return Index == 1 ? Sanctuary.BucsShipyardLayout.GroundZ(x, y, z) : z;
+             }
+         }
+ 
+--- a/src/ClassicUO.Client/Game/GameObjects/Views/StaticView.cs
++++ b/src/ClassicUO.Client/Game/GameObjects/Views/StaticView.cs
+@@ -16,6 +16,9 @@
+ 
+         public override bool TransparentTest(int z)
+         {
++            if (Graphic is >= Sanctuary.BucsShipyardLayout.FirstGraphic and < Sanctuary.BucsShipyardLayout.EndGraphic)
++                return false;
++
+             bool r = true;
+ 
+             if (Z <= z - ItemData.Height)

@@ -24,6 +24,8 @@ public static class BritainStoryChecks
     private static int _gold;
     private static HavenEncounter _foe, _secondFoe;
     private static WarlockGoatmanBody _travelSummon;
+    private static Runebook _runebookFixture;
+    private static RunebookEntry _boundaryRune;
     private static long _urgentDeadline;
     private static readonly StoryDiscoveries _chapter =
         StoryDiscoveries.MetGeoffrey | StoryDiscoveries.RoyalAudience | StoryDiscoveries.IoloRetired;
@@ -33,6 +35,7 @@ public static class BritainStoryChecks
         Register("british-visibility", CheckBritishVisibility);
         Register("blackthorn-relocation", CheckBlackthornRelocation);
         Register("mounted-runebook", CheckMountedRunebook);
+        Register("solen-hive", CheckSolenHive);
         Register("cove-rune", CheckCoveRune);
         Register("island-travel", CheckIslandTravel);
         Register("hythloth-travel", CheckHythlothTravel);
@@ -146,6 +149,48 @@ public static class BritainStoryChecks
         Register("runebook-arrived", () => Require(Player.Location == BritainStory.CollegeRune
             && Player.Spell == null && Player.Backpack.FindItemByType<Runebook>()?.CurCharges == 0,
             "Travel did not reach the college without a spell or charges"));
+        Register("runebook-pages", () =>
+        {
+            var player = Player;
+            player.MoveToWorld(new Point3D(1439, 1565, 30), Map.Trammel);
+            _runebookFixture = new Runebook { Description = "Travels through Britannia" };
+            player.Backpack.DropItem(_runebookFixture);
+            for (int i = 0; i < 24; i++)
+            {
+                var rune = new RecallRune
+                {
+                    Description = i == 0 ? "Britain Bard's College and the Eastern Hall of Records" : $"Destination {i + 1:00}",
+                    Marked = true,
+                    Target = BritainStory.CollegeRune,
+                    TargetMap = player.Map
+                };
+                Require(_runebookFixture.OnDragDrop(player, rune), "Could not file a rune in the paginated book");
+            }
+            _boundaryRune = _runebookFixture.Entries[22];
+            _runebookFixture.Default = _boundaryRune;
+            _runebookFixture.OnDoubleClick(player);
+            Require(player.FindGump<RunebookGump>()?.Book == _runebookFixture, "The fixture runebook did not open");
+        });
+        Register("runebook-moved-up", () => Require(_runebookFixture.Entries[21] == _boundaryRune
+            && _runebookFixture.Default == _boundaryRune, "Moving to the previous spread changed the wrong entry or default"));
+        Register("runebook-moved-down", () => Require(_runebookFixture.Entries[22] == _boundaryRune
+            && _runebookFixture.Default == _boundaryRune, "Moving to the next spread changed the wrong entry or default"));
+        Register("runebook-dropped", () =>
+        {
+            Require(_runebookFixture.Entries.Count == 23 && _runebookFixture.Entries[21] == _boundaryRune,
+                "Removing a rune after turning pages did not remove the selected entry");
+            Require(Player.Backpack.Items.OfType<RecallRune>().Any(rune => rune.Description == "Destination 22"),
+                "The selected rune was not returned to the backpack");
+        });
+        Register("runebook-pages-arrived", () => Require(Player.Location == BritainStory.CollegeRune
+            && Player.Spell == null && _runebookFixture.CurCharges == 0, "Travel from the second spread failed"));
+        Register("runebook-order-reloaded", () =>
+        {
+            var book = Player.Backpack.Items.OfType<Runebook>().Single(item => item.Description == "Travels through Britannia");
+            Require(book.Entries.Count == 23 && book.Entries[21].Description == "Destination 24"
+                && book.Entries[22].Description == "Destination 23" && book.Default == book.Entries[22],
+                "Reordered runes or the selected default did not survive a world reload");
+        });
         Register("wolfgang-offer", () =>
         {
             var player = Player;
@@ -858,6 +903,103 @@ public static class BritainStoryChecks
         }
     }
 
+    private static void CheckSolenHive()
+    {
+        var map = Map.Trammel;
+        var player = new PlayerMobile { Body = 0x190, Player = true };
+        var caverns = new Rectangle2D(5620, 1750, 350, 325);
+        var queen = SolenQueenSite.Chamber;
+        Point2D[][] routes =
+        [
+            [new(2608, 763), new(5918, 1794), new(5897, 1877), new(5871, 1867), new(5852, 1848), new(5771, 1867)],
+            [new(730, 1451), new(5654, 1791), new(5756, 1794), new(5727, 1894), new(5658, 1898), new(5747, 1895)],
+            [new(1690, 2789), new(5655, 2018), new(5657, 1954), new(5711, 1952), new(5700, 1929), new(5784, 1929)],
+            [new(1724, 814), new(5919, 2021), new(5913, 1893), new(5814, 2015), new(5876, 1891), new(5809, 1905)]
+        ];
+        var holes = World.Items.Values.OfType<SHTeleporter>().Where(hole => hole.Map == map).ToArray();
+        try
+        {
+            foreach (var route in routes)
+            {
+                for (int i = 0; i < route.Length; i += 2)
+                    CheckLink(Hole(route[i]), Hole(route[i + 1]), returnLink: true);
+
+                for (int i = 1; i < route.Length - 1; i += 2)
+                {
+                    var entry = Hole(route[i]);
+                    var exit = Hole(route[i + 1]);
+                    CheckWalk(entry, exit.Location);
+                    CheckWalk(exit, entry.Location);
+                }
+
+                var centre = Hole(route[^1]);
+                CheckWalk(centre, queen);
+                Walkable(player, queen, caverns, centre.Location);
+            }
+
+            CheckLink(Hole(new(5734, 1859)), Hole(new(730, 1451)), returnLink: false);
+            CheckRange(Hole(new(5918, 1794)).UpTele, 4);
+            CheckRange(Hole(new(2608, 763)).UpTele, 3);
+        }
+        finally
+        {
+            player.Delete();
+        }
+
+        SHTeleporter Hole(Point2D point) =>
+            holes.Single(hole => hole.Location == new Point3D(point.X, point.Y, 0));
+
+        void CheckWalk(SHTeleporter hole, Point3D toward)
+        {
+            foreach (var piece in Pieces(hole))
+                Walkable(player, piece.TelePoint, caverns, toward);
+        }
+
+        void CheckLink(SHTeleporter from, SHTeleporter to, bool returnLink)
+        {
+            foreach (var piece in Pieces(from))
+            {
+                var exit = piece.TeleDest;
+                Require(exit?.Addon == to, $"Missing link from the hole at {piece.Location}");
+                CheckClick(piece, exit);
+                if (returnLink)
+                    CheckClick(exit, piece);
+            }
+        }
+
+        void CheckClick(SHTeleComponent from, SHTeleComponent to)
+        {
+            Require(from.Visible && from.Active && from.TeleDest == to, $"Inactive or mislinked hole at {from.Location}");
+            Require(map.CanFit(from.TelePoint, 16, checkMobiles: false)
+                && map.CanFit(to.TelePoint, 16, checkMobiles: false), $"Blocked landing at {from.TelePoint} or {to.TelePoint}");
+            player.MoveToWorld(from.TelePoint, map);
+            Require(player.CanSee(from), $"The hole at {from.Location} is hidden");
+            player.Use(from);
+            Require(player.Map == map && player.Location == to.TelePoint, $"Travel from {from.Location} failed");
+        }
+
+        void CheckRange(SHTeleComponent hole, int range)
+        {
+            foreach (int distance in new[] { range, range + 1 })
+            {
+                var stands = from x in Enumerable.Range(hole.X - distance, 2 * distance + 1)
+                    from y in Enumerable.Range(hole.Y - distance, 2 * distance + 1)
+                    where Math.Max(Math.Abs(x - hole.X), Math.Abs(y - hole.Y)) == distance
+                    from z in Enumerable.Range(hole.Z - 4, 9)
+                    let point = new Point3D(x, y, z)
+                    where map.CanFit(point, 16, checkMobiles: false)
+                    select point;
+                var origin = stands.First();
+                player.MoveToWorld(origin, map);
+                player.Use(hole);
+                var expected = distance == range ? hole.TeleDest.TelePoint : origin;
+                Require(player.Location == expected, $"Wrong double-click range for the hole at {hole.Location}");
+            }
+        }
+
+        static SHTeleComponent[] Pieces(SHTeleporter hole) => [hole.UpTele, hole.RightTele, hole.DownTele, hole.LeftTele];
+    }
+
     private static long BarkDeadline(Wolfgang wolfgang) =>
         (long)typeof(Wolfgang).GetField("_nextBark", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(wolfgang);
 
@@ -891,7 +1033,7 @@ public static class BritainStoryChecks
         }
     }
 
-    private static void Walkable(PlayerMobile player, Point3D start, Rectangle2D area, Point3D target)
+    internal static void Walkable(PlayerMobile player, Point3D start, Rectangle2D area, Point3D target)
     {
         var map = Map.Trammel;
         var todo = new Queue<Point3D>();

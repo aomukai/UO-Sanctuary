@@ -78,6 +78,7 @@ public static class ReviveNativeControlChecks
         Require(!actor.AIObject.HandlesOnSpeech(owner),"Class original accepted ordinary owner pet speech");
         actor.AIObject.OnSpeech(new SpeechEventArgs(owner,"all stop",MessageType.Regular,0,[0x167]));
         Require(actor.ControlOrder==OrderType.Guard&&actor.Loyalty==1,"Native pet speech stopped the class minion or entered taming/loyalty handling");
+        CheckLeash(owner, actor);
         actor.Stam=actor.StamMax;var origin=actor.Location;owner.MoveToWorld(new(owner.X+12,owner.Y,owner.Z),owner.Map);actor.AIObject.AITimer.Start();
         long deadline=Core.TickCount+12000;Log.Information("revive-native-control-live: ready");
         void Cleanup()
@@ -99,5 +100,51 @@ public static class ReviveNativeControlChecks
             catch(Exception e){Log.Error(e,"revive-native-control-live-result: failed");Cleanup();}
         }
         Inspect();
+    }
+
+    private static void CheckLeash(PlayerMobile owner, BaseCreature actor)
+    {
+        var start = owner.Location;
+        var original = actor.Location;
+        var map = owner.Map;
+        var enemy = new Zombie { Frozen = true, CantWalk = true, NoKillAwards = true };
+        try
+        {
+            enemy.MoveToWorld(new(start.X + 14, start.Y, start.Z), map);
+            enemy.AIObject.AITimer.Stop();
+            Require(actor.CanBeHarmful(enemy, false), "Revived creature dropped a target inside the golem leash");
+            actor.Combatant = enemy;
+            actor.FocusMob = enemy;
+            ReviveNativeActivation.Tick();
+            Require(actor.Combatant == enemy, "Live leash reset interrupted combat inside the golem range");
+
+            enemy.MoveToWorld(new(start.X + 15, start.Y, start.Z), map);
+            Require(!actor.CanBeHarmful(enemy, false), "Revived creature could still hit outside the golem leash");
+            ReviveNativeActivation.Tick();
+            Require(actor.Combatant == null && actor.FocusMob == null && !actor.Warmode
+                && actor.ControlOrder == OrderType.Guard, "Revived creature kept chasing outside the golem leash");
+            actor.AIObject.DoOrderGuard();
+            Require(actor.Combatant == null, "Guard immediately reacquired a target beyond the owner's leash");
+
+            enemy.MoveToWorld(new(start.X + 2, start.Y, start.Z), map);
+            actor.IssueOrder(OrderType.Attack, null, enemy);
+            owner.MoveToWorld(new(start.X + 18, start.Y, start.Z), map);
+            ReviveNativeActivation.Tick();
+            Require(actor.Combatant == null && actor.FocusMob == null && actor.ControlTarget == null
+                && actor.ControlOrder == OrderType.Guard && actor.Location == original,
+                "Moving on did not return the Revive to Guard without teleporting");
+
+            owner.MoveToWorld(new(start.X + 34, start.Y, start.Z), map);
+            ReviveNativeActivation.Tick();
+            Require(actor.Map == map && owner.InRange(actor, 4) && owner.InLOS(actor) && actor.ControlMaster == owner,
+                "Revived creature left behind did not catch up at a safe tile beside its owner");
+        }
+        finally
+        {
+            enemy.Delete();
+            owner.MoveToWorld(start, map);
+            actor.MoveToWorld(original, map);
+            actor.AIObject.AITimer.Stop();
+        }
     }
 }

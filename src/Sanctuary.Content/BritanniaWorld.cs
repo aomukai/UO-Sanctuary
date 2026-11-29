@@ -40,6 +40,8 @@ public static class BritanniaWorld
         }
 
         JhelomTeleporter.Install(map);
+        SolenHivePassages.Install(map);
+
         int residents = GraveyardPopulation.InstallSpawners(Residents(data, map));
         _logger.Information("Britannia town life: installed {Count} civilian and vendor spawners", residents);
     }

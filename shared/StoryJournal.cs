@@ -12,7 +12,12 @@ public static class StoryJournal
     // These IDs appear in bookmarks and companion memory. Titles can change independently.
     public const string Return = "britannia-return", Despise = "despise-sapling", Cove = "cove-siege",
         Gnaw = "gnaw", Celeste = "celeste", Maze = "hedge-maze", Investigation = "royal-investigation",
-        Destard = "destard-court", Merydwen = "merydwen", Grind = "grind";
+        Destard = "destard-court", Merydwen = "merydwen", Grind = "grind", Wolfgang = "wolfgang",
+        Nightwind = "nightwind";
+
+    internal const StoryDiscoveries CelesteMilestones = StoryDiscoveries.CelesteDrake | StoryDiscoveries.CelesteWaiting
+        | StoryDiscoveries.CelesteAbandoned | StoryDiscoveries.CelesteRescued | StoryDiscoveries.CelestePast
+        | StoryDiscoveries.CelesteTrinsicReport;
 
     public enum Status { Open, Completed, Closed }
 
@@ -25,7 +30,7 @@ public static class StoryJournal
         new(Return, "The Return to Britannia"), new(Investigation, "The Royal Investigation"),
         new(Despise, "The Sapling of Despise"), new(Cove, "The Siege of Cove"), new(Maze, "The Hedge Maze"),
         new(Destard, "The Court of Destard"), new(Gnaw, "Gnaw"), new(Celeste, "Celeste"),
-        new(Merydwen, "Merydwen"), new(Grind, "Grind")
+        new(Merydwen, "Merydwen"), new(Grind, "Grind"), new(Wolfgang, "Wolfgang"), new(Nightwind, "Nightwind")
     ]);
 
     private static readonly (string Topic, StoryDiscoveries Flag, string Title, string Body)[] _discoveries =
@@ -59,8 +64,10 @@ public static class StoryJournal
             "I met an imp named Gnaw in a pentagram in the woods. His master was dead, and he knew no way back to the Abyss. We made a bargain. I spoke the dispel, he left me his gold and a piece of gear, and the clearing was suddenly quiet."),
         (Cove, StoryDiscoveries.CoveChief, "A Rune from the Orc Fort",
             "The chief of the Cove raiders was carrying a marked rune. It led straight to Cove's gates. I wondered how often he had stood on that same road and watched Thomas's guards change shifts."),
-        (Celeste, StoryDiscoveries.CelesteDrake, "A Paladin in Covetous",
-            "I found Celeste in a cell in Covetous. We were both investigating rumours of evil deep in the anti-virtue dungeons. A drake overcame her with powerful magic. She woke in the cell without her armour or weapons. She thought the gaoler had taken them to the torture chamber beside her cell."),
+        (Celeste, StoryDiscoveries.MetCeleste, "Met Celeste",
+            "I found Celeste in a cell in Covetous. She introduced herself as a paladin. She'd gone into the dungeon to find out if there was any truth to the rumours of evil stirring in the depths."),
+        (Celeste, StoryDiscoveries.CelesteDrake, "The Drake in Covetous",
+            "Celeste had gone after what looked like an ordinary drake. It overcame her with powerful magic, and she woke in the cell without her armour or weapons. She thought the gaoler had taken them to the torture chamber next door."),
         (Celeste, StoryDiscoveries.CelesteWaiting, "Celeste at the Inn",
             "Celeste went to Ayila’s inn in Britain and left word that I could ask Ayila to send for her."),
         (Celeste, StoryDiscoveries.CelesteAbandoned, "Celeste Went Back Alone",
@@ -69,6 +76,10 @@ public static class StoryJournal
             "Celeste's father captained the paladins of Trinsic. Her fellow paladins thought he gave her advantages. She set out to prove she had earned her place through patience and discipline. She told me she had taken on more than she could handle in Covetous."),
         (Celeste, StoryDiscoveries.CelesteTrinsicReport, "A Report for Trinsic",
             "I agreed to go to Trinsic with Celeste so we can tell the paladins what we discovered."),
+        (Wolfgang, StoryDiscoveries.MetWolfgang, "Met Wolfgang",
+            "I met Wolfgang at the guard tower in Britain. He's one of Captain Geoffrey's young recruits. He's still finding his feet in the guard, but he's steady behind a shield."),
+        (Nightwind, StoryDiscoveries.MetNightwind, "Met Nightwind",
+            "I met Nightwind in Heartwood, the elven settlement in the woods near Yew. She's a ranger and keeps watch with a bow."),
         (Maze, StoryDiscoveries.HedgeTobin, "Supper in the Maze",
             "I found Tobin in the study at the Hedge Maze farm, bent over a book. He took me for one of the visitors his mother had promised and said he had to finish the page before supper. For a moment, I almost expected to hear someone call him to the table."),
         (Maze, StoryDiscoveries.HedgeRoderic, "Roderic's Answer",
@@ -114,16 +125,20 @@ public static class StoryJournal
     public static Chapter Read(Topic topic, StoryDiscoveries known, IReadOnlyList<byte> order,
         MerydwenJournalState merydwen, GrindStage grind, DateTimeOffset now)
     {
-        if (topic.Id == Merydwen)
-            return ReadMerydwen(topic, merydwen, now);
-        if (topic.Id == Grind)
-            return ReadGrind(topic, grind);
-
         var recorded = known;
         foreach (byte bit in order)
             recorded |= (StoryDiscoveries)(1UL << bit);
+        if (topic.Id == Merydwen)
+            return ReadMerydwen(topic, merydwen, now, (recorded & StoryDiscoveries.MetMerydwen) != 0);
+        if (topic.Id == Grind)
+            return ReadGrind(topic, grind);
+        if ((recorded & CelesteMilestones) != 0)
+            recorded |= StoryDiscoveries.MetCeleste;
+
         var entries = _discoveries.Where(entry => entry.Topic == topic.Id && (entry.Flag & recorded) != 0)
-            .Select(entry => (Entry: Discovery(entry.Flag, entry.Title, entry.Body), Rank: Rank(entry.Flag, order)))
+            // The meeting precedes existing entries even if it was recorded by a save upgrade.
+            .Select(entry => (Entry: Discovery(entry.Flag, entry.Title, entry.Body),
+                Rank: entry.Flag == StoryDiscoveries.MetCeleste ? -2 : Rank(entry.Flag, order)))
             .OrderBy(entry => entry.Rank)
             .Select(entry => entry.Entry)
             .ToArray();
@@ -153,7 +168,8 @@ public static class StoryJournal
             Celeste when Has(StoryDiscoveries.CelesteAbandoned) => (Status.Closed, ""),
             Celeste when Has(StoryDiscoveries.CelesteTrinsicReport) => (Status.Open, "Go to Trinsic with Celeste to report what we found."),
             Celeste when Has(StoryDiscoveries.CelesteWaiting) => (Status.Open, "Ask Ayila in Britain to send for Celeste."),
-            Celeste when !Has(StoryDiscoveries.CelesteRescued) => (Status.Open, "Look for Celeste’s equipment in Covetous."),
+            Celeste when Has(StoryDiscoveries.CelesteDrake) && !Has(StoryDiscoveries.CelesteRescued) =>
+                (Status.Open, "Look for Celeste’s equipment in Covetous."),
             Destard when Has(StoryDiscoveries.DestardAftermath) => (Status.Completed, ""),
             Gnaw => (Status.Completed, ""),
             _ => (Status.Open, "")
@@ -190,13 +206,16 @@ public static class StoryJournal
         return -1;
     }
 
-    private static Chapter ReadMerydwen(Topic topic, MerydwenJournalState journey, DateTimeOffset now)
+    private static Chapter ReadMerydwen(Topic topic, MerydwenJournalState journey, DateTimeOffset now, bool met)
     {
         var stage = journey.Stage;
         var reached = stage == MerydwenStage.Abandoned
             ? (journey.AbandonedFrom == MerydwenStage.None ? MerydwenStage.Waiting : journey.AbandonedFrom)
             : stage;
         var entries = new List<Entry>();
+        if (met || stage != MerydwenStage.None)
+            entries.Add(new("met", "Met Merydwen",
+                "I met Merydwen in a tavern in Buccaneer’s Den. She was a freebooter with a bow, looking for work ashore. She wanted to know whether I had a job for her."));
         if (reached >= MerydwenStage.Invitation)
             entries.Add(new("invitation", "A Word With Merydwen", "Merydwen told me she had something to say when we had a moment."));
         if (reached >= MerydwenStage.Broker)
@@ -241,8 +260,8 @@ public static class StoryJournal
         var (status, next) = stage switch
         {
             MerydwenStage.Invitation => (Status.Open, "Talk to Merydwen."),
-            MerydwenStage.Broker => (Status.Open, "Take Merydwen to the shipbroker at the docks in Buccaneer’s Den."),
-            MerydwenStage.Passage => (Status.Open, "Captain Mara Vale can take us to Nujel’m for 5,000 gold."),
+            MerydwenStage.Broker => (Status.Open, "Take Merydwen to the shipbroker’s house above the dry dock in Buccaneer’s Den."),
+            MerydwenStage.Passage => (Status.Open, "Find Captain Mara Vale on the main pier in Buccaneer’s Den. She can take us to Nujel’m for 5,000 gold."),
             MerydwenStage.Tavern => (Status.Open, "We can travel with Captain Mara Vale. Ask about Derane at the eastern tavern in Nujel’m."),
             MerydwenStage.Waiting => (Status.Open, SilasNextStep(journey.SilasReturnsUnix, now)),
             MerydwenStage.Witness => (Status.Open, "Find Ovummutt in the slave pens near 3665, 1074 in northern Nujel’m."),
@@ -268,7 +287,8 @@ public static class StoryJournal
         var entries = new List<Entry>();
         var reached = stage == GrindStage.Abandoned ? GrindStage.TotemFound : stage;
         if (reached >= GrindStage.Met)
-            entries.Add(new("jail", "The Ostman in the Cell", "I met Grind Hrodisson in Trinsic jail after a fight at the Keg and Anchor."));
+            entries.Add(new("jail", "Met Grind Hrodisson",
+                "I met Grind Hrodisson, an Ostman, in Trinsic jail. He told me he'd started a brawl at the Keg and Anchor and the watch had locked him up for it."));
         if (reached >= GrindStage.Recruited)
             entries.Add(new("recruited", "Out of Trinsic Jail", "Grind left the jail and joined me on the road."));
         if (reached >= GrindStage.Searching)
