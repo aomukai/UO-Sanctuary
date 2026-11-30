@@ -1,0 +1,658 @@
+diff --git a/src/ClassicUO.Client/Configuration/Profile.cs b/src/ClassicUO.Client/Configuration/Profile.cs
+--- a/src/ClassicUO.Client/Configuration/Profile.cs
++++ b/src/ClassicUO.Client/Configuration/Profile.cs
+@@ -16,6 +16,7 @@
+ using ClassicUO.Game.UI.Gumps;
+ using ClassicUO.Utility.Logging;
+ using Microsoft.Xna.Framework;
++using SDL3;
+ 
+ namespace ClassicUO.Configuration
+ {
+@@ -178,6 +179,7 @@
+         [JsonConverter(typeof(Point2Converter))] public Point ContainerDefaultPosition { get; set; } = new Point(24, 24);
+         [JsonConverter(typeof(Point2Converter))] public Point CombatDockOffset { get; set; }
+         public string SanctuaryMenuKeys { get; set; } = SanctuaryMenu.DefaultKeys;
++        public SDL.SDL_Keycode SanctuaryForceMoveKey { get; set; } = SanctuaryMenu.DefaultForceMoveKey;
+         public bool WindowBorderless { get; set; } = false;
+         [JsonConverter(typeof(Point2Converter))] public Point TopbarGumpPosition { get; set; } = new Point(0, 0);
+         public bool TopbarGumpIsMinimized { get; set; }
+diff --git a/src/ClassicUO.Client/Game/ClassBeltClient.cs b/src/ClassicUO.Client/Game/ClassBeltClient.cs
+--- a/src/ClassicUO.Client/Game/ClassBeltClient.cs
++++ b/src/ClassicUO.Client/Game/ClassBeltClient.cs
+@@ -73,14 +73,16 @@
+         NetClient.Socket.Send(writer.BufferWritten);
+         writer.Dispose();
+     }
+-    public static bool TryAim(World world, out ushort x, out ushort y, out sbyte z)
++    public static bool TryAim(World world, out ushort x, out ushort y, out sbyte z, bool groundFirst = false)
+     {
+         x = y = 0; z = 0;
++        var selected = groundFirst && SelectedObject.Ground is { IsDestroyed: false } ground ? ground : SelectedObject.Object;
+         if (!world.InGame || !Client.Game.IsActive || !UIManager.IsMouseOverWorld || world.TargetManager.IsTargeting
+-            || Client.Game.UO.GameCursor.ItemHold.Enabled || SelectedObject.Object is not GameObject point) { return false; }
++            || Client.Game.UO.GameCursor.ItemHold.Enabled || selected is not GameObject { IsDestroyed: false } point) { return false; }
+         int height = point.Z;
+         if (point is Land land) { height = land.IsStretched ? land.AverageZ : land.Z; }
+         else if (point is Static tile && tile.ItemData.IsSurface) { height += tile.ItemData.IsBridge ? tile.ItemData.Height / 2 : tile.ItemData.Height; }
++        else if (groundFirst && point is Multi multi && multi.ItemData.IsSurface) { height += multi.ItemData.IsBridge ? multi.ItemData.Height / 2 : multi.ItemData.Height; }
+         else if (point is Item item && item.ItemData.IsSurface) { height += item.ItemData.IsBridge ? item.ItemData.Height / 2 : item.ItemData.Height; }
+         if (height is < -128 or > 127) { return false; }
+         x = point.X; y = point.Y; z = (sbyte)height; return true;
+diff --git a/src/ClassicUO.Client/Game/Pathfinder.cs b/src/ClassicUO.Client/Game/Pathfinder.cs
+--- a/src/ClassicUO.Client/Game/Pathfinder.cs
++++ b/src/ClassicUO.Client/Game/Pathfinder.cs
+@@ -25,7 +25,7 @@
+         private bool _goalFound;
+         private int _activeOpenNodes, _activeCloseNodes, _pathfindDistance;
+         private int _openHighWater, _closedHighWater, _destinationZ;
+-        private bool _responsive;
++        private bool _responsive, _directOnly;
+         private sbyte _startZ;
+         private readonly PathNode[] _directPath = new PathNode[DIRECT_PATH_MAX_STEPS + 1];
+         private readonly PathNode[] _openList = new PathNode[PATHFINDER_MAX_NODES];
+@@ -1080,21 +1080,44 @@
+             return _pathSize != 0;
+         }
+ 
++        public void WalkDirectTo(int x, int y, int z)
++        {
++            StopAutoWalk();
++            if (_world.Player == null || _world.Player.IsParalyzed)
++                return;
++
++            _world.Player.GetEndPosition(out int startX, out int startY, out _startZ, out _);
++            _startPoint = new Point(startX, startY);
++            _endPoint = new Point(x, y);
++            _destinationZ = z;
++            _pathfindDistance = 0;
++            _directOnly = true;
++            if (!TryDirectPath(0))
++                return;
++
++            _responsive = true;
++            _forceWalk = Math.Max(Math.Abs(x - startX), Math.Abs(y - startY)) == 1;
++            _pointIndex = 1;
++            PathindingCanBeCancelled = true;
++            AutoWalking = true;
++            ProcessAutoWalk();
++        }
++
+         private bool TryDirectPath(long started)
+         {
+             int dx = _endPoint.X - _startPoint.X;
+             int dy = _endPoint.Y - _startPoint.Y;
+             int length = Math.Max(Math.Abs(dx), Math.Abs(dy));
+-            if (length == 0 || length >= _directPath.Length)
+-            {
++            if (length == 0 || !_directOnly && length >= _directPath.Length)
+                 return false;
+-            }
++
++            int steps = Math.Min(length, _directPath.Length - 1);
+ 
+             // Distribute the two nearest legal step directions along the line.
+             // Every edge still passes the native height and corner checks.
+             int x = _startPoint.X, y = _startPoint.Y;
+             sbyte z = _startZ;
+-            for (int i = 0; i <= length; i++)
++            for (int i = 0; i <= steps; i++)
+             {
+                 int direction = 0;
+                 if (i > 0)
+@@ -1107,9 +1130,10 @@
+                     }
+                     Direction want = (Direction)direction;
+                     Direction actual = want;
+-                    if (!CanWalk(ref actual, ref x, ref y, ref z) || actual != want || x != nextX || y != nextY)
++                    if (!CanWalk(ref actual, ref x, ref y, ref z) || actual != want || x != nextX || y != nextY
++                        || _directOnly && ClassCombatClient.Occupied(_world, x, y, z))
+                     {
+-                        return false;
++                        return _directOnly && FinishDirectPath(i);
+                     }
+                 }
+ 
+@@ -1127,12 +1151,21 @@
+                     _goalFound = true;
+                     return true;
+                 }
+-                if (Stopwatch.GetElapsedTime(started).TotalMilliseconds >= RESPONSIVE_BUDGET_MS)
+-                {
++                if (!_directOnly && Stopwatch.GetElapsedTime(started).TotalMilliseconds >= RESPONSIVE_BUDGET_MS)
+                     return false;
+-                }
+             }
+-            return false;
++            return _directOnly && FinishDirectPath(steps + 1);
++        }
++
++        private bool FinishDirectPath(int size)
++        {
++            // A forced route ends at its last legal step, even if the goal is blocked.
++            if (size < 2)
++                return false;
++
++            _pathSize = size;
++            _goalFound = true;
++            return true;
+         }
+ 
+         private bool IsBlocked(int x, int y, int z)
+@@ -1144,7 +1177,8 @@
+ 
+         public void ProcessAutoWalk()
+         {
+-            if (AutoWalking && _world.InGame && _world.Player.Walker.StepsCount < Constants.MAX_STEP_COUNT && _world.Player.Walker.LastStepRequestTime <= Time.Ticks)
++            if (AutoWalking && _world.InGame && (!_directOnly || !ClassCombatClient.Recovering)
++                && _world.Player.Walker.StepsCount < Constants.MAX_STEP_COUNT && _world.Player.Walker.LastStepRequestTime <= Time.Ticks)
+             {
+                 if (_pointIndex >= 0 && _pointIndex < _pathSize)
+                 {
+@@ -1183,7 +1217,7 @@
+         private void ProcessResponsiveStep(PathNode node)
+         {
+             var player = _world.Player;
+-            player.GetEndPosition(out int x, out int y, out _, out Direction direction);
++            player.GetEndPosition(out int x, out int y, out sbyte z, out Direction direction);
+             if (Math.Abs(node.X - x) > 1 || Math.Abs(node.Y - y) > 1 || node.X == x && node.Y == y)
+             {
+                 if (TraceMovement)
+@@ -1201,6 +1235,18 @@
+                 next++;
+             }
+             Direction pathDirection = (Direction)next;
++            if (_directOnly)
++            {
++                Direction actual = pathDirection;
++                int stepX = x, stepY = y;
++                if (!CanWalk(ref actual, ref stepX, ref stepY, ref z) || actual != pathDirection
++                    || ClassCombatClient.Occupied(_world, stepX, stepY, z))
++                {
++                    StopAutoWalk();
++                    return;
++                }
++            }
++
+             bool turning = (direction & Direction.Mask) != pathDirection;
+             if (!player.Walk(pathDirection, _run, _forceWalk))
+             {
+@@ -1236,7 +1282,7 @@
+         public void StopAutoWalk()
+         {
+             AutoWalking = false;
+-            _responsive = false;
++            _responsive = _directOnly = false;
+             _run = false;
+             _forceWalk = false;
+             _pathSize = 0;
+diff --git a/src/ClassicUO.Client/Game/SanctuaryMenu.cs b/src/ClassicUO.Client/Game/SanctuaryMenu.cs
+--- a/src/ClassicUO.Client/Game/SanctuaryMenu.cs
++++ b/src/ClassicUO.Client/Game/SanctuaryMenu.cs
+@@ -26,6 +26,7 @@
+ internal static class SanctuaryMenu
+ {
+     internal const string DefaultKeys = "bcjmtkof";
++    internal const SDL.SDL_Keycode DefaultForceMoveKey = SDL.SDL_Keycode.SDLK_LALT;
+     private const int FlightKeyIndex = 7;
+ 
+     internal static bool IsMenuLetter(char key) => key is >= 'a' and <= 'z' and not 's';
+@@ -52,6 +53,23 @@
+         return keys;
+     }
+ 
++    internal static bool IsForceMoveKey(SDL.SDL_Keycode key, string menuKeys) =>
++        key is SDL.SDL_Keycode.SDLK_LALT or SDL.SDL_Keycode.SDLK_LCTRL or SDL.SDL_Keycode.SDLK_SPACE
++        || key is >= SDL.SDL_Keycode.SDLK_A and <= SDL.SDL_Keycode.SDLK_Z
++            && IsMenuLetter((char)key) && !menuKeys.Contains((char)key);
++
++    internal static SDL.SDL_Keycode GetForceMoveKey(Profile profile) =>
++        IsForceMoveKey(profile.SanctuaryForceMoveKey, GetKeys(profile))
++            ? profile.SanctuaryForceMoveKey : DefaultForceMoveKey;
++
++    internal static string ForceMoveKeyName(SDL.SDL_Keycode key) => key switch
++    {
++        SDL.SDL_Keycode.SDLK_LALT => "Alt",
++        SDL.SDL_Keycode.SDLK_LCTRL => "Ctrl",
++        SDL.SDL_Keycode.SDLK_SPACE => "Space",
++        _ => char.ToUpperInvariant((char)key).ToString()
++    };
++
+     internal static string Shortcut(SanctuaryWindow window) => window == SanctuaryWindow.Options
+         ? "Esc"
+         : char.ToUpperInvariant(GetKeys(ProfileManager.CurrentProfile)[(int)window]).ToString();
+@@ -78,6 +96,10 @@
+             return true;
+         }
+ 
++        var binding = ProfileManager.CurrentProfile.SanctuaryForceMoveKey;
++        if (!modified && key == binding && IsForceMoveKey(binding, GetKeys(ProfileManager.CurrentProfile)))
++            return true;
++
+         if (modified)
+             return false;
+ 
+diff --git a/src/ClassicUO.Client/Game/Scenes/GameScene.cs b/src/ClassicUO.Client/Game/Scenes/GameScene.cs
+--- a/src/ClassicUO.Client/Game/Scenes/GameScene.cs
++++ b/src/ClassicUO.Client/Game/Scenes/GameScene.cs
+@@ -996,6 +996,7 @@
+         private void DrawWorld(UltimaBatcher2D batcher, ref Matrix matrix, RenderTargets renderTargets)
+         {
+             batcher.GraphicsDevice.SetRenderTarget(renderTargets.WorldRenderTarget);
++            SelectedObject.Ground = null;
+             SelectedObject.Object = null;
+             ClassCombatClient.BeginSelection();
+             Profiler.EnterContext(Profiler.ProfilerContext.RENDER_FRAME_WORLD_PREPARE);
+diff --git a/src/ClassicUO.Client/Game/Scenes/GameSceneDrawingSorting.cs b/src/ClassicUO.Client/Game/Scenes/GameSceneDrawingSorting.cs
+--- a/src/ClassicUO.Client/Game/Scenes/GameSceneDrawingSorting.cs
++++ b/src/ClassicUO.Client/Game/Scenes/GameSceneDrawingSorting.cs
+@@ -600,13 +600,7 @@
+ 
+                 if (allowSelection && !(cot && IsMouseInsideCotCircle()) && obj.AllowedToDraw && obj.CheckMouseSelection())
+                 {
+-                    if (SelectedObject.Object is GameObject prev)
+-                    {
+-                        if (obj.CalculateDepthZ() >= prev.CalculateDepthZ())
+-                            SelectedObject.Object = obj;
+-                    }
+-                    else
+-                        SelectedObject.Object = obj;
++                    SelectedObject.Select(obj);
+                 }
+                 return 0;
+             }
+@@ -700,13 +694,7 @@
+         {
+             if (allowSelection && obj.AllowedToDraw && obj.CheckMouseSelection())
+             {
+-                if (SelectedObject.Object is GameObject prev)
+-                {
+-                    if (obj.CalculateDepthZ() >= prev.CalculateDepthZ())
+-                        SelectedObject.Object = obj;
+-                }
+-                else
+-                    SelectedObject.Object = obj;
++                SelectedObject.Select(obj);
+             }
+         }
+ 
+@@ -731,17 +719,7 @@
+                 && obj.CheckMouseSelection()
+             )
+             {
+-                if (SelectedObject.Object is GameObject prev)
+-                {
+-                    if (obj.CalculateDepthZ() >= prev.CalculateDepthZ())
+-                    {
+-                        SelectedObject.Object = obj;
+-                    }
+-                }
+-                else
+-                {
+-                    SelectedObject.Object = obj;
+-                }
++                SelectedObject.Select(obj);
+             }
+ 
+             _renderLists.Add(obj, isTransparent || obj.AlphaHue != byte.MaxValue);
+diff --git a/src/ClassicUO.Client/Game/Scenes/GameSceneInputHandler.cs b/src/ClassicUO.Client/Game/Scenes/GameSceneInputHandler.cs
+--- a/src/ClassicUO.Client/Game/Scenes/GameSceneInputHandler.cs
++++ b/src/ClassicUO.Client/Game/Scenes/GameSceneInputHandler.cs
+@@ -27,7 +27,7 @@
+         private bool _followingMode;
+         private uint _followingTarget;
+         private uint _holdMouse2secOverItemTime;
+-        private bool _isMouseLeftDown;
++        private bool _isMouseLeftDown, _forceMoveClick;
+         private bool _isSelectionActive;
+         private Direction _lastBoatDirection;
+         private bool _requestedWarMode;
+@@ -335,6 +335,7 @@
+         private bool OnLeftMouseDown()
+         {
+             TalentClickAreas.TraceMouse("down");
++            _forceMoveClick = false;
+             if (
+                 UIManager.PopupMenu != null
+                 && !UIManager.PopupMenu.Bounds.Contains(Mouse.Position.X, Mouse.Position.Y)
+@@ -348,6 +349,9 @@
+                 return false;
+             }
+ 
++            if (TryForceMove())
++                return true;
++
+             if (DirectInteractionTarget() == null
+                 && (ClassCombatClient.BeginAttackHold(_world) || ClassCombatClient.BeginGroundHold(_world, allowDoor: true)))
+             {
+@@ -399,9 +403,37 @@
+             return true;
+         }
+ 
++        private bool TryForceMove()
++        {
++            if (!ClassCombatClient.Enabled || !_world.InGame || !Client.Game.IsActive
++                || _world.CustomHouseManager != null || _world.TargetManager.IsTargeting
++                || Client.Game.UO.GameCursor.ItemHold.Enabled
++                || !Keyboard.IsKeyHeld(SanctuaryMenu.GetForceMoveKey(ProfileManager.CurrentProfile)))
++                return false;
++
++            _forceMoveClick = Mouse.CancelDoubleClick = true;
++            _isMouseLeftDown = _isSelectionActive = false;
++            _holdMouse2secOverItemTime = 0;
++            SelectedObject.LastLeftDownObject = null;
++            _world.DelayedObjectClickManager.Clear();
++            StopFollowing();
++            ClassCombatClient.Stop(_world);
++
++            if (ClassBeltClient.TryAim(_world, out var x, out var y, out var z, groundFirst: true))
++                _world.Player.Pathfinder.WalkDirectTo(x, y, z);
++
++            return true;
++        }
++
+         private bool OnLeftMouseUp()
+         {
+             TalentClickAreas.TraceMouse("up");
++            if (_forceMoveClick)
++            {
++                _forceMoveClick = false;
++                return true;
++            }
++
+             if (ClassCombatClient.FinishAttackHold() | ClassCombatClient.FinishGroundHold(_world))
+             {
+                 _isMouseLeftDown = _isSelectionActive = false;
+@@ -840,6 +872,9 @@
+                 return false;
+             }
+ 
++            if (TryForceMove())
++                return true;
++
+             if (SelectedObject.Object is Item { ItemData.IsDoor: true } door && ClassCombatClient.DoubleClickDoor(_world, door))
+             {
+                 _isMouseLeftDown = _isSelectionActive = false;
+@@ -1145,6 +1180,9 @@
+ 
+         internal override bool OnMouseDragging()
+         {
++            if (_forceMoveClick && Mouse.LButtonPressed)
++                return true;
++
+             if (!UIManager.IsMouseOverWorld)
+             {
+                 return false;
+diff --git a/src/ClassicUO.Client/Game/SelectedObject.cs b/src/ClassicUO.Client/Game/SelectedObject.cs
+--- a/src/ClassicUO.Client/Game/SelectedObject.cs
++++ b/src/ClassicUO.Client/Game/SelectedObject.cs
+@@ -11,6 +11,7 @@
+     {
+         public static Point TranslatedMousePositionByViewport;
+         public static BaseGameObject Object;
++        public static GameObject Ground;
+         public static BaseGameObject LastLeftDownObject;
+         public static Entity HealthbarObject;
+         public static Item SelectedContainer;
+@@ -18,6 +19,23 @@
+ 
+         private static readonly bool[,] _InternalArea = new bool[44, 44];
+ 
++        public static void Select(GameObject obj)
++        {
++            float depth = obj.CalculateDepthZ();
++            if (Object is not GameObject previous || depth >= previous.CalculateDepthZ())
++                Object = obj;
++
++            // Track the tile under interactive objects independently of the normal hit test.
++            if (obj is Land
++                or Static { ItemData.IsSurface: true, ItemData.IsImpassable: false }
++                or Multi { ItemData.IsSurface: true, ItemData.IsImpassable: false }
++                or Item { IsLocked: true, ItemData.IsSurface: true, ItemData.IsImpassable: false })
++            {
++                if (Ground == null || depth >= Ground.CalculateDepthZ())
++                    Ground = obj;
++            }
++        }
++
+         static SelectedObject()
+         {
+             for (int y = 21, i = 0; y >= 0; --y, i++)
+@@ -61,4 +79,4 @@
+             return testY >= testX * (y1 - y0) / -22 + y + y0 && testY >= testX * (y3 - y0) / 22 + y + y0 && testY <= testX * (y3 - y2) / 22 + y + y2 && testY <= testX * (y1 - y2) / -22 + y + y2;
+         }
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryHelpGump.cs b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryHelpGump.cs
+--- a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryHelpGump.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryHelpGump.cs
+@@ -1,6 +1,7 @@
+ // SPDX-License-Identifier: BSD-2-Clause
+ 
+ using System;
++using ClassicUO.Configuration;
+ using ClassicUO.Game.Managers;
+ using ClassicUO.Game.UI.Controls;
+ 
+@@ -9,6 +10,7 @@
+ internal sealed class SanctuaryHelpGump : Gump
+ {
+     private static readonly string[] WindowNames = ["Backpack", "Character", "Journal", "World map", "Class talents", "Skills", "Companion"];
++    private readonly Label _forceMoveLabel;
+     private readonly Label[] _windowLabels = new Label[WindowNames.Length];
+ 
+     private SanctuaryHelpGump(World world) : base(world, 0, 0)
+@@ -26,7 +28,6 @@
+ 
+         for (int i = 0; i < _windowLabels.Length; i++)
+             _windowLabels[i] = Text("", 26, 96 + i * 20);
+-        RefreshShortcuts();
+         Text("Esc   Options", 26, 232);
+         Text("Enter   World chat", 26, 250);
+ 
+@@ -36,6 +37,8 @@
+         Text("Tab   Toggle run and walk", 192, 171);
+         Text("Click a corpse to view nearby loot.", 192, 196);
+         Text("Drag your avatar to show their health.", 192, 221);
++        _forceMoveLabel = Text("", 192, 246);
++        RefreshShortcuts();
+ 
+         Add(new Line(24, 262, 418, 1, 0xFF486581) { AcceptMouseInput = false });
+         Add(new SanctuarySheetButton(24, 274, 111, "Contact Staff", GameActions.RequestHelp));
+@@ -47,6 +50,8 @@
+ 
+     public void RefreshShortcuts()
+     {
++        var forceMove = SanctuaryMenu.GetForceMoveKey(ProfileManager.CurrentProfile);
++        _forceMoveLabel.Text = $"{SanctuaryMenu.ForceMoveKeyName(forceMove)} + click   Force Move";
+         for (int i = 0; i < _windowLabels.Length; i++)
+             _windowLabels[i].Text = $"{SanctuaryMenu.Shortcut((SanctuaryWindow)i)}   {WindowNames[i]}";
+     }
+diff --git a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryOptionsGump.cs b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryOptionsGump.cs
+--- a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryOptionsGump.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryOptionsGump.cs
+@@ -17,7 +17,10 @@
+     private readonly Profile _profile = ProfileManager.CurrentProfile;
+     private readonly SanctuarySheetButton[] _tabs = new SanctuarySheetButton[4];
+     private readonly SanctuarySheetButton[] _bindings = new SanctuarySheetButton[SanctuaryMenu.DefaultKeys.Length];
++    private static readonly int ForceMoveBinding = SanctuaryMenu.DefaultKeys.Length;
++    private readonly SanctuarySheetButton _forceMoveButton;
+     private readonly Label _keyHint, _keyHelp;
++    private SDL.SDL_Keycode _forceMoveKey;
+     private string _keys;
+     private int _capturing = -1;
+ 
+@@ -88,6 +91,7 @@
+         classic = Add(new SanctuarySheetButton(331, soundtrackY, 106, "Classic MIDI", () => SelectSoundtrack(true), _classicMidi), Music);
+ 
+         _keys = SanctuaryMenu.GetKeys(_profile);
++        _forceMoveKey = SanctuaryMenu.GetForceMoveKey(_profile);
+         string[] actions = ["Backpack", "Character", "Journal", "World map", "Class talents", "Skills", "Companion", "Fly / Land (Gargoyle)"];
+         for (int i = 0; i < actions.Length; i++)
+         {
+@@ -101,15 +105,21 @@
+             }, height: 22), Hotkeys);
+         }
+ 
+-        AddText("Esc  Options     Enter  Chat     Tab  Run/Walk", 30, 287, Hotkeys);
+-        _keyHelp = AddText("S  Skill bindings     F1–F12  Skills     1–4  Belt", 30, 306, Hotkeys);
++        AddText("Force Move (hold and click)", 30, 288, Hotkeys);
++        _forceMoveButton = Add(new SanctuarySheetButton(345, 285, 92, "", () =>
++        {
++            _capturing = ForceMoveBinding;
++            RefreshBindings("Press Alt, Ctrl, Space, or an unused letter.");
++        }, height: 22), Hotkeys);
++        _keyHelp = AddText("Esc  Options     Enter  Chat     Tab  Run/Walk", 30, 309, Hotkeys);
+         Add(new SanctuarySheetButton(106, 338, 92, "Defaults", () =>
+         {
+             _keys = SanctuaryMenu.DefaultKeys;
++            _forceMoveKey = SanctuaryMenu.DefaultForceMoveKey;
+             _capturing = -1;
+             RefreshBindings();
+         }), Hotkeys);
+-        _keyHint = AddText("", 30, 306, Hotkeys);
++        _keyHint = AddText("", 30, 309, Hotkeys);
+         SelectTab(hotkeys ? Hotkeys : Graphics);
+     }
+ 
+@@ -139,6 +149,27 @@
+             return;
+         }
+ 
++        if (_capturing == ForceMoveBinding)
++        {
++            key = key switch
++            {
++                SDL.SDL_Keycode.SDLK_RALT => SDL.SDL_Keycode.SDLK_LALT,
++                SDL.SDL_Keycode.SDLK_RCTRL => SDL.SDL_Keycode.SDLK_LCTRL,
++                _ => key
++            };
++            bool isModifier = key is SDL.SDL_Keycode.SDLK_LALT or SDL.SDL_Keycode.SDLK_LCTRL;
++            if ((!isModifier && modified) || !SanctuaryMenu.IsForceMoveKey(key, _keys))
++            {
++                RefreshBindings("Use Alt, Ctrl, Space, or an unused letter.");
++                return;
++            }
++
++            _forceMoveKey = key;
++            _capturing = -1;
++            RefreshBindings();
++            return;
++        }
++
+         if (modified || key < SDL.SDL_Keycode.SDLK_A || key > SDL.SDL_Keycode.SDLK_Z
+             || !SanctuaryMenu.IsMenuLetter((char)key))
+         {
+@@ -148,7 +179,7 @@
+ 
+         char letter = (char)key;
+         int taken = _keys.IndexOf(letter);
+-        if (taken >= 0 && taken != _capturing)
++        if (taken >= 0 && taken != _capturing || key == _forceMoveKey)
+         {
+             RefreshBindings("That letter is assigned to another action.");
+             return;
+@@ -166,6 +197,8 @@
+             _bindings[i].SetCaption(i == _capturing ? "Press a key" : char.ToUpperInvariant(_keys[i]).ToString());
+             _bindings[i].SetPrimary(i == _capturing);
+         }
++        _forceMoveButton.SetCaption(_capturing == ForceMoveBinding ? "Press a key" : SanctuaryMenu.ForceMoveKeyName(_forceMoveKey));
++        _forceMoveButton.SetPrimary(_capturing == ForceMoveBinding);
+         _keyHint.Text = hint;
+         _keyHelp.IsVisible = string.IsNullOrEmpty(hint);
+     }
+@@ -294,8 +327,9 @@
+         {
+             _profile.SanctuaryMenuKeys = _keys;
+             UIManager.GetGump<ClassSkillBarGump>()?.RequestUpdateContents();
+-            UIManager.GetGump<SanctuaryHelpGump>()?.RefreshShortcuts();
+         }
++        _profile.SanctuaryForceMoveKey = _forceMoveKey;
++        UIManager.GetGump<SanctuaryHelpGump>()?.RefreshShortcuts();
+         ProfileManager.Save(_profile, ProfileManager.ProfilePath);
+         settings.Save();
+         Dispose();
+diff --git a/src/ClassicUO.Client/GameController.cs b/src/ClassicUO.Client/GameController.cs
+--- a/src/ClassicUO.Client/GameController.cs
++++ b/src/ClassicUO.Client/GameController.cs
+@@ -639,6 +639,7 @@
+                     break;
+ 
+                 case SDL_EventType.SDL_EVENT_WINDOW_FOCUS_LOST:
++                    Keyboard.ClearHeldKeys();
+                     Plugin.OnFocusLost();
+                     break;
+ 
+diff --git a/src/ClassicUO.Client/Input/Keyboard.cs b/src/ClassicUO.Client/Input/Keyboard.cs
+--- a/src/ClassicUO.Client/Input/Keyboard.cs
++++ b/src/ClassicUO.Client/Input/Keyboard.cs
+@@ -1,13 +1,13 @@
+ ﻿// SPDX-License-Identifier: BSD-2-Clause
+ 
++using System.Collections.Generic;
+ using SDL3;
+ 
+ namespace ClassicUO.Input
+ {
+     internal static class Keyboard
+     {
+-        private static SDL.SDL_Keycode _code;
+-
++        private static readonly HashSet<SDL.SDL_Keycode> HeldKeys = new();
+ 
+         public static SDL.SDL_Keymod IgnoreKeyMod { get; } = SDL.SDL_Keymod.SDL_KMOD_CAPS | SDL.SDL_Keymod.SDL_KMOD_NUM | SDL.SDL_Keymod.SDL_KMOD_MODE | SDL.SDL_Keymod.SDL_KMOD_SCROLL;
+ 
+@@ -16,10 +16,18 @@
+         public static bool Ctrl { get; private set; }
+ 
+ 
+-        //public static bool IsKeyPressed(SDL.SDL_Keycode code)
+-        //{
+-        //    return code != SDL.SDL_Keycode.SDLK_UNKNOWN && _code == code;
+-        //}
++        public static bool IsKeyHeld(SDL.SDL_Keycode key) => key switch
++        {
++            SDL.SDL_Keycode.SDLK_LALT => Alt,
++            SDL.SDL_Keycode.SDLK_LCTRL => Ctrl,
++            _ => HeldKeys.Contains(key)
++        };
++
++        public static void ClearHeldKeys()
++        {
++            HeldKeys.Clear();
++            Alt = Ctrl = Shift = false;
++        }
+ 
+         //public static bool IsModPressed(SDL.SDL_Keymod mod, SDL.SDL_Keymod tocheck)
+         //{
+@@ -30,6 +38,7 @@
+ 
+         public static void OnKeyUp(SDL.SDL_KeyboardEvent e)
+         {
++            HeldKeys.Remove((SDL.SDL_Keycode)e.key);
+             SDL.SDL_Keymod mod = e.mod & ~IgnoreKeyMod;
+ 
+             if ((mod & (SDL.SDL_Keymod.SDL_KMOD_RALT | SDL.SDL_Keymod.SDL_KMOD_LCTRL)) == (SDL.SDL_Keymod.SDL_KMOD_RALT | SDL.SDL_Keymod.SDL_KMOD_LCTRL))
+@@ -42,7 +51,6 @@
+             Alt = (e.mod & SDL.SDL_Keymod.SDL_KMOD_ALT) != SDL.SDL_Keymod.SDL_KMOD_NONE;
+             Ctrl = (e.mod & SDL.SDL_Keymod.SDL_KMOD_CTRL) != SDL.SDL_Keymod.SDL_KMOD_NONE;
+ 
+-            _code = SDL.SDL_Keycode.SDLK_UNKNOWN;
+         }
+ 
+         public static void OnKeyDown(SDL.SDL_KeyboardEvent e)
+@@ -60,9 +68,7 @@
+             Ctrl = (e.mod & SDL.SDL_Keymod.SDL_KMOD_CTRL) != SDL.SDL_Keymod.SDL_KMOD_NONE;
+ 
+             if ((SDL.SDL_Keycode)e.key != SDL.SDL_Keycode.SDLK_UNKNOWN)
+-            {
+-                _code = (SDL.SDL_Keycode)e.key;
+-            }
++                HeldKeys.Add((SDL.SDL_Keycode)e.key);
+         }
+     }
+-}
+\ No newline at end of file
++}

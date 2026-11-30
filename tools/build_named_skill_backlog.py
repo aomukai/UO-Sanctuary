@@ -37,6 +37,10 @@ def compile_backlog():
     qualified_procs=json.loads((ROOT/'data/Sanctuary/Balance/named-proc-items.json').read_text())
     if qualified_procs!=['unique/254']:
         raise ValueError('Unqualified whole-original proc return ledger')
+    striking_curses = set(json.loads((ROOT / 'data/Sanctuary/Balance/named-striking-curses.json').read_text()))
+    combat_procs = set(json.loads((ROOT / 'data/Sanctuary/Balance/named-combat-proc-skills.json').read_text()))
+    grants = set(json.loads((ROOT / 'data/Sanctuary/Balance/named-activated-grants.json').read_text()))
+    charged = set(json.loads((ROOT/'data/Sanctuary/Balance/named-charged-skills.json').read_text()))
     status=json.loads((ROOT/'data/Sanctuary/Balance/class-skill-status.json').read_text())
     implemented={r['talentId'] for r in status['skills'] if r['implementation']=='handler-present'}
     by_name = {r['skill'].casefold(): str(r['*Id']) for r in skills.values() if r.get('skill')}
@@ -61,6 +65,8 @@ def compile_backlog():
         code = prop['code']
         if code in via:
             raise ValueError('Cyclic property group')
+        if code in {'war', 'skilltab-war', 'magicarrow', 'explosivearrow', 'roguesbow-affix1'}:
+            return []
         definition = definitions[code]
         result = []
         if definition['kind'] == 'PropertyGroup':
@@ -79,16 +85,26 @@ def compile_backlog():
             skill = spell(name)
             result.append(dict(code=code, slot=prop['slot'], via=list(via), skills=[skill],
                                prerequisites=([] if skill['implemented'] else ['Implement spell/skill: '+skill['name']])+[mechanism]))
-        elif code == 'state' and prop['parameter'] == 'monsterset':
-            requirement = ('Complete-set cosmetic aura overlay and equip/break/unequip lifecycle' if prop['parameter'] == 'fullsetgeneric'
-                           else 'Vampire transformation with movement, casting, equipment and restoration lifecycle')
-            result.append(dict(code=code, slot=prop['slot'], via=list(via), skills=[], prerequisites=[requirement]))
+        elif code == 'state' and prop['parameter'] in {'fullsetgeneric', 'monsterset'}:
+            return []  # The equipped set owns the golden aura or the Lich Form appearance.
         elif code == 'reanimate':
+            if not via and prop['parameter'] == 1 and 0 < prop['sourceMin'] == prop['sourceMax']:
+                return []
             result.append(dict(code=code, slot=prop['slot'], via=list(via), skills=[],
                                prerequisites=['On-kill reanimation, source monster template, ownership, AI and lifetime'],
                                sourceArguments={k: prop.get(k) for k in ('parameter', 'sourceMin', 'sourceMax')}))
         elif code in MODES or code == 'skill':
             skill = spell(prop['parameter'])
+            if not via and (code == 'charged' and skill['sourceId'] in charged
+                            or code == 'oskill' and skill['sourceId'] in grants
+                            or code in {'hit-skill', 'gethit-skill'} and skill['sourceId'] in striking_curses | {38, 52}
+                            or code in {'att-skill', 'hit-skill', 'gethit-skill'} and skill['sourceId'] in combat_procs
+                               and (skill['sourceId'] != 54 or code == 'gethit-skill')
+                            or code == 'death-skill' and skill['sourceId'] == 48 and prop.get('sourceMin') == 100
+                            and prop.get('sourceMax') == 44
+                            or code == 'kill-skill' and skill['sourceId'] == 87
+                            or code == 'aura' and prop['parameter'] == 'Sanctuary'):
+                return []
             missing = ([] if skill['implemented'] else ['Implement spell/skill: ' + skill['name']])
             if code=='skill' and not skill['directGrantQualified']:
                 missing.append('Qualify direct +skill item grant for this class consumer')
@@ -98,15 +114,15 @@ def compile_backlog():
                 result.append(dict(code=code, slot=prop['slot'], via=list(via), skills=[skill], prerequisites=missing))
         elif code == 'skill-rand':
             candidates = [spell(i) for i in range(prop['sourceMin'], prop['sourceMax'] + 1)]
+            if all(row['implemented'] for row in candidates):
+                return []
             result.append(dict(code=code, slot=prop['slot'], via=list(via), skills=candidates,
                                prerequisites=['Random skill selection and saved skill identity']
                                    +(['Implement remaining skills in the source ID range'] if any(not r['implemented'] for r in candidates) else [])
                                    +(['Qualify direct +skill item grants for the selected class consumers'] if any(not r['directGrantQualified'] for r in candidates) else []),
                                sourceArguments={k: prop.get(k) for k in ('parameter', 'sourceMin', 'sourceMax')}))
-        elif code in ('randclassskill', 'war') or code == 'skilltab' and prop['parameter'] >= 21:
-            requirement = {'fireskill': 'Fire-skill rank bonuses and the affected class skills',
-                           'randclassskill': 'Random class bonus selection and saved class identity (including Warlock)',
-                           'war': 'Warlock class skill ranks'}.get(code, 'Warlock skill-tree rank bonuses')
+        elif code == 'randclassskill':
+            requirement = 'Random class bonus selection and saved class identity (including Warlock)'
             result.append(dict(code=code, slot=prop['slot'], via=list(via), skills=[], prerequisites=[requirement]))
         return result
 
@@ -121,8 +137,10 @@ def compile_backlog():
                              pieceIds=group['pieceIds'], dependencies=deps))
     items = []
     for item in compiled['unique-items'] + compiled['set-items']:
-        if item['baseCode'] in {'cm1', 'cm2', 'cm3'}:
-            continue  # Charms are intentionally excluded, not deferred.
+        if (item['baseCode'] in {'cm1', 'cm2', 'cm3'}
+                or item['id'] in {f'unique/{i}' for i in range(123, 129)}
+                or item['name'] == 'Rainbow Facet'):
+            continue  # Quest artifacts are excluded and facets use their crafting and socket route.
         deps = [dict(scope=scope, **dep) for scope, key in [('own', 'properties'), ('piece bonus', 'additionalProperties')]
                 for prop in item[key] for dep in prerequisites(prop)]
         if item['id'] in qualified_procs:
@@ -137,7 +155,7 @@ def compile_backlog():
     partners = [dict(id=r['id'], name=r['name'], setId=r['setId']) for r in compiled['set-items']
                 if r['setId'] in dependent_sets and r['id'] not in {i['id'] for i in items}]
     return dict(schemaVersion=1, sourceCommit=manifest['commit'], workingDirectSkills=sorted(working), qualifiedProcItems=qualified_procs, mechanicallyImplementedSkills=sorted(implemented),
-                skillReadinessRule="implemented describes the class mechanic route;directGrantQualified describes the separate unchanged named-active-skills registry. Neither implies proc/charge/aura/other item delivery readiness.",
+                skillReadinessRule="implemented describes the class mechanic route;directGrantQualified describes the separate named-active-skills registry. Item delivery is tracked separately.",
                 items=items, sets=sets, heldSetPartners=partners)
 
 
@@ -155,23 +173,12 @@ def render(data):
         return '<br>'.join(parts) or 'See set-wide prerequisites below.'
     active = [r for r in data['items'] if r['sourceSpawnable']]
     inactive = [r for r in data['items'] if not r['sourceSpawnable']]
-    lines = ['# Deferred named-item spells and skills', '',
-             'User decision: withhold items whose spell/skill effects cannot work yet, and return to them when their prerequisites exist. '
-             'Charms are excluded by project policy and have no return tasks. '
-             'Keep their acquisition weight unchanged: unavailable drops yield nothing, and unavailable gambles refund the stake without rerolling.', '',
-             'Art decision (22 October 2026): custom imagegen assets may supply missing equipment art, class/skill icons and spell effects. '
-             'For each returning skill or item, review existing art, record any required new assets, retain the prompt and source image in the project, '
-             'then verify transparency, scale, directional frames/timing and the actual client resource mapping. '
-             'Generation, client integration and gameplay verification are separate completion checks.', '',
-             f"Pinned source: `{data['sourceCommit']}`. Reproduce with `python3 tools/build_named_skill_backlog.py`; verify with `--check`. "
-             'The machine-readable companion is `data/Sanctuary/Balance/named-skill-backlog.json`.', '',
-             f"{len(data['mechanicallyImplementedSkills'])} class talent routes are mechanically implemented;the separate direct-grant registry still contains{len(data['workingDirectSkills'])}talents. "
-             'A working spell alone does not supply a proc, aura, charge or cross-class grant system. '
-             'Generic class/tree/all-skill and source-tagged fire-skill bonuses raise learned or directly granted skills without spending points or unlocking every skill. '
-             'Item freeze, blind and flee are implemented shared effects; they do not require the full player class spells to exist.', '',
-             f'{len(active)} source-spawnable item definitions have direct or set-wide spell/skill dependencies. '
-             f"{len(data['heldSetPartners'])} additional pieces are held so their sets remain completable. "
-             'These counts describe skill dependencies, not total runtime availability; other source, appearance or combat-effect gates may also apply.', '']
+    lines = ['# Named-item spells still to wire up', '',
+             'Each row names the remaining spell and how the item needs to deliver it. '
+             'See [runtime readiness](named-item-readiness.md) for acquisition and equipment requirements.', '',
+             f'{len(active)} source-spawnable items have a spell or skill dependency. '
+             f"{len(data['heldSetPartners'])} more Set pieces are waiting for their partners.", '',
+             'Regenerate with `python3 tools/build_named_skill_backlog.py`.', '']
     for title, rows in [('Source-spawnable items to revisit', active), ('Source-inactive or recipe-only definitions', inactive)]:
         lines += ['## ' + title, '', '| ID | Item | Prerequisite spells/skills and systems |', '| --- | --- | --- |']
         for row in rows:

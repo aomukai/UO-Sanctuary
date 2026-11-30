@@ -14,6 +14,8 @@ internal sealed record OakBodyState(uint Owner,OakBirth Birth,MonsterDifficulty 
 {
     public string Profile{get;init;}="source-birth-no-movement-v1";
     public OakWorldState Controller{get;init;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiabloClass? ItemCasterClass { get; init; }
 }
 
 // Saved vulnerable spirit and explicit source motion/recovery/aura consumers.
@@ -38,9 +40,11 @@ public partial class DruidOakBody:SkeletonGuardian,ISourceLifeMaximum
     internal virtual void ScheduleAura(DateTime at)=>DruidOakAuras.Schedule(this,at);
     internal virtual void AdvanceAura(DateTime at)=>DruidOakAuras.Advance(this,at);
     internal virtual void StopAura()=>DruidOakAuras.Stop(this);
-    public override DiabloClass SummonClass=>DiabloClass.Druid;
-    public override bool Permitted(PlayerMobile owner)=>ClassCreation.Profiles.Histories(owner.Serial)
-        .Any(x=>x.Profile.Class==DiabloClass.Druid && x.Ranks.GetValueOrDefault("druid."+SourceMonsterId)>0);
+    public override DiabloClass SummonClass => Prepared?.ItemCasterClass ?? DiabloClass.Druid;
+    public override bool Permitted(PlayerMobile owner) => Prepared?.ItemCasterClass is { } casterClass
+        ? ClassCreation.Profiles.HasHistory(owner.Serial, casterClass)
+        : ClassCreation.Profiles.Histories(owner.Serial)
+            .Any(x => x.Profile.Class == DiabloClass.Druid && x.Ranks.GetValueOrDefault("druid." + SourceMonsterId) > 0);
     public override bool CanRegenStam=>false;
     public override bool UsesNativeSummonTimer=>false;
     public override bool BleedImmune=>false;
@@ -73,6 +77,7 @@ public partial class DruidOakBody:SkeletonGuardian,ISourceLifeMaximum
         try
         {
             if(state?.Birth is not{Rank:>=1 and <=255,Level:>=1 and <=99}
+                || state.ItemCasterClass is { } casterClass && !Enum.IsDefined(casterClass)
                 || !((Serial)state.Owner).IsMobile || state.Difficulty is <MonsterDifficulty.Normal or >MonsterDifficulty.Hell
                 || state.NextRecoveryUtc.Kind!=DateTimeKind.Utc || state.NextRecoveryUtc>DateTime.MaxValue.AddMilliseconds(-40)
                 || state.Profile is not("source-birth-no-movement-v1" or "source-birth-and-totem-motion-v2")
@@ -87,13 +92,20 @@ public partial class DruidOakBody:SkeletonGuardian,ISourceLifeMaximum
     }
     internal void RestorePrepared(OakBodyState state)
     {Validate(state,SpiritAbility);var copy=state.Controller is{} c?state with{Controller=DruidOakWorld.Copy(c)}:state;string json=JsonSerializer.Serialize(copy);_prepared=copy;_saved=json;}
-    internal static DruidOakBody CreatePrepared(PlayerMobile owner,Point3D point,DateTime at,CombatAbility ability=CombatAbility.OakSage)
+    internal static DruidOakBody CreatePrepared(PlayerMobile owner,Point3D point,DateTime at,CombatAbility ability=CombatAbility.OakSage,
+        SkillValues itemValues=null)
     {
         if(at.Kind!=DateTimeKind.Utc || at>DateTime.MaxValue.AddMilliseconds(-40) || owner?.Map==null || owner.Map==Map.Internal
             || !owner.Map.CanSpawnMobile(point))
         {throw new ArgumentException("Oak Sage needs a legal prepared ground point and UTC clock");}
-        var birth=DruidSpiritStats.Capture(owner,ability);
-        var state=new OakBodyState(owner.Serial.Value,birth,SummonDifficulties.For(owner),at.AddMilliseconds(40));
+        if (itemValues != null && itemValues.Ability != ability)
+            throw new ArgumentException("Item spell does not match the spirit body.");
+        var difficulty = SummonDifficulties.For(owner);
+        var birth = itemValues == null ? DruidSpiritStats.Capture(owner, ability) : DruidSpiritStats.Birth(itemValues, difficulty);
+        var state = new OakBodyState(owner.Serial.Value, birth, difficulty, at.AddMilliseconds(40))
+        {
+            ItemCasterClass = itemValues == null ? null : NamedChargeSpells.CasterClass(owner)
+        };
         Validate(state,ability);DruidOakBody body=ability switch{CombatAbility.OakSage=>new DruidOakBody(),CombatAbility.HeartOfWolverine=>new DruidWolverineBody(),CombatAbility.SpiritOfBarbs=>new DruidBarbsBody(),_=>throw new NotSupportedException("Unmapped spirit body")};
         try
         {
@@ -128,7 +140,7 @@ public partial class DruidOakBody:SkeletonGuardian,ISourceLifeMaximum
         long frames=(at-state.NextRecoveryUtc).Ticks/TimeSpan.FromMilliseconds(40).Ticks+1;
         var next=state.NextRecoveryUtc.AddTicks(checked(frames*TimeSpan.FromMilliseconds(40).Ticks));
         if(!PersistentMinions.Active(owner,this) || !Permitted(owner))
-        {PersistentMinions.ParkClass(owner,DiabloClass.Druid);RestorePrepared(Prepared with{NextRecoveryUtc=next});return;}
+        {PersistentMinions.ParkClass(owner,SummonClass);RestorePrepared(Prepared with{NextRecoveryUtc=next});return;}
         if(!actions || owner.Map==null || owner.Map==Map.Internal)
         {PersistentMinions.Suspend(owner);RestorePrepared(Prepared with{NextRecoveryUtc=next});return;}
         if(Map==Map.Internal){PersistentMinions.Resume(owner);}

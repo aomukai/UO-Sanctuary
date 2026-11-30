@@ -49,20 +49,22 @@ internal static class PlayerFrozenOrbs
         return new(0,p.Serial.Value,values.Rank,p.Map.MapID,FrozenKind.Orb,p.X,p.Y,p.Z,v.X,v.Y,0,0,0,0,0,0,0,0,at.AddMilliseconds(1200),at.AddMilliseconds(40))
             {Source=new(1920,new([new(p.X*2,p.Y*2)]),DruidFirestorm.Modifiers(p),0)};
     }
-    internal static bool Release(PlayerMobile p,Serial selected,Point3D point,SkillValues values)
+    internal static bool Release(PlayerMobile p,Serial selected,Point3D point,SkillValues values,Func<bool> spendCharge=null,DateTime? itemProcAt=null)
     {
-        if(!ValidAim(p,selected,point,out var aim)||!FireGround.Ready(p,CombatAbility.FrozenOrb)){return false;}var at=TimedEffects.Now;var prepared=Prepare(p,aim,values,at);
-        if(!NecromancerEffects.Pay(p,values.Mana256)){return false;}FrozenOrbs.Commit(prepared);FireGround.Delay(p,CombatAbility.FrozenOrb,at);p.PlaySound(SpellEffectSounds.FrozenOrbRelease);return true;
+        if(!ValidAim(p,selected,point,out var aim)||!itemProcAt.HasValue&&!FireGround.Ready(p,CombatAbility.FrozenOrb)){return false;}var at=itemProcAt??TimedEffects.Now;var prepared=Prepare(p,aim,values,at);
+        if(!itemProcAt.HasValue&&!(spendCharge?.Invoke()??NecromancerEffects.Pay(p,values.Mana256))){return false;}
+        if(spendCharge!=null||itemProcAt.HasValue){prepared=prepared with{ItemClass=NamedChargeSpells.CasterClass(p)};}
+        FrozenOrbs.Commit(prepared);if(!itemProcAt.HasValue){FireGround.Delay(p,CombatAbility.FrozenOrb,at);}p.PlaySound(SpellEffectSounds.FrozenOrbRelease);return true;
     }
     internal static PreparedMonsterDamagePacket Roll(FrozenMissile m,ref ulong seed)
     {int raw=SorceressSpellMissiles.Roll(m.Min256,m.Max256,seed,out seed);return new(0,raw,0,m.ColdFrames,5,Cold256:raw);}
-    internal static bool Valid(FrozenMissile m)=>m.Source==null||m.Rank is >=1 and <=255&&m.Owner!=0&&((Serial)m.Owner).IsMobile&&m.Map>=0&&m.Map<Map.Maps.Length&&Map.Maps[m.Map]!=null&&Map.Maps[m.Map]!=Map.Internal
+    internal static bool Valid(FrozenMissile m)=>(m.ItemClass==null||m.Source!=null&&Enum.IsDefined(m.ItemClass.Value))&&(m.Source==null||m.Rank is >=1 and <=255&&m.Owner!=0&&((Serial)m.Owner).IsMobile&&m.Map>=0&&m.Map<Map.Maps.Length&&Map.Maps[m.Map]!=null&&Map.Maps[m.Map]!=Map.Internal
         &&m.Source.VelocityFp8==Velocity(m.Kind)&&m.Source.Steps?.Cells is{Length:>0 and <=10}&&m.Source.Modifiers is{Potion:>=0}
         &&m.X>0&&m.Y>0&&m.X<Map.Maps[m.Map].Width&&m.Y<Map.Maps[m.Map].Height&&m.Z is >=-128 and <=127
         &&Math.Abs(m.Vx)<=.5625&&Math.Abs(m.Vy)<=.5625&&m.NextUtc.Kind==DateTimeKind.Utc&&m.UntilUtc.Kind==DateTimeKind.Utc
         &&m.UntilUtc-m.NextUtc==TimeSpan.FromMilliseconds((Frames(m.Kind)-m.Frame-1)*40)
         &&(m.Kind!=FrozenKind.Orb||m.Min256==0&&m.Max256==0&&m.ColdFrames==0&&m.VectorX==0&&m.VectorY==0)
-        &&(m.Kind!=FrozenKind.Bolt||m.VectorX==0&&m.VectorY==0)&&(m.Kind!=FrozenKind.Nova||m.VectorX!=0||m.VectorY!=0);
+        &&(m.Kind!=FrozenKind.Bolt||m.VectorX==0&&m.VectorY==0)&&(m.Kind!=FrozenKind.Nova||m.VectorX!=0||m.VectorY!=0));
 }
 
 public static partial class FrozenOrbs
@@ -93,12 +95,12 @@ public static partial class FrozenOrbs
         var values=SkillMechanics.Values(p,CombatAbility.FrozenOrb,origin.Rank);var mods=DruidFirestorm.Modifiers(p);var ends=DruidFirestorm.Endpoints(values,mods.ColdMastery,SlowMissilePayload.Normal);
         var m=new FrozenMissile(checked(++_nextId),origin.Owner,origin.Rank,origin.Map,kind,x,y,origin.Z,v.X,v.Y,0,index,kind==FrozenKind.Nova?direction.X:0,kind==FrozenKind.Nova?direction.Y:0,
             ends.Min,ends.Max,values.DurationFrames,0,at.AddMilliseconds(1000),at.AddMilliseconds(40))
-            {Source=new(PlayerFrozenOrbs.Velocity(kind),new([new((int)(x*2),(int)(y*2))]),mods,SourceRandom.InitLow(Blazes.SeedLow()))};
+            {ItemClass=origin.ItemClass,Source=new(PlayerFrozenOrbs.Velocity(kind),new([new((int)(x*2),(int)(y*2))]),mods,SourceRandom.InitLow(Blazes.SeedLow()))};
         if(!PlayerFrozenOrbs.Valid(m)){throw new NotSupportedException("Invalid Frozen Orb child");}_missiles.Add(m.Id,m);return m;
     }
     private static List<FrozenMissile> StepSource(FrozenMissile m,DateTime at,bool? actions)
     {
-        var children=new List<FrozenMissile>();var p=PlayerBlizzards.Owner(m.Owner);bool loaded=_loaded.Remove(m.Id);int frames=PlayerFrozenOrbs.Frames(m.Kind);
+        var children=new List<FrozenMissile>();var p=PlayerBlizzards.Owner(m.Owner,m.ItemClass);bool loaded=_loaded.Remove(m.Id);int frames=PlayerFrozenOrbs.Frames(m.Kind);
         if(p==null||p.Map!=Map.Internal&&p.Map?.MapID!=m.Map){_missiles.Remove(m.Id);return children;}
         if(loaded||p.Map==Map.Internal||!(actions??p.NetState is{Running:true}))
         {

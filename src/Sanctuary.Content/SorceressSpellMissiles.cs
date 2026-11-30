@@ -28,6 +28,8 @@ internal sealed record SorceressSpellFlight(long Id,uint Owner,int Map,int Z,Com
     // Explicit player item-proc owner class; absent on historical learned/NPC flights.
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public DiabloClass? PlayerItemClass{get;init;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PlayerDeathNova { get; init; }
     public int ColdFrames{get;init;}
     // Optional V0 ring extension. Historical straight flights use defaults.
     public long Cast{get;init;}
@@ -107,7 +109,7 @@ internal static partial class SorceressSpellMissiles
     }
     private static PlayerMobile Owner(uint id,DiabloClass? itemClass=null)=>World.FindMobile((Serial)id) is PlayerMobile{Alive:true,Deleted:false} p
         &&ClassCreation.Profiles.TryGet(p.Serial,out var profile)&&profile.Class==(itemClass??DiabloClass.Sorceress)?p:null;
-    internal static SorceressSpellFlight Prepare(PlayerMobile owner,Point3D point,SkillValues values,DateTime at,int radialIndex=-1,long id=0,long cast=0,int ordinal=-1,ColdArmorState reaction=null,PlayerItemFireBallBirth item=null)
+    internal static SorceressSpellFlight Prepare(PlayerMobile owner,Point3D point,SkillValues values,DateTime at,int radialIndex=-1,long id=0,long cast=0,int ordinal=-1,ColdArmorState reaction=null,PlayerItemSpellBirth item=null)
     {
         if(values.Ability==CombatAbility.Inferno){throw new NotSupportedException("Inferno requires its channel-supplied source-coordinate factory");}
         Route(values);bool ring=Ring(values.Ability),charged=values.Ability==CombatAbility.ChargedBolt;
@@ -120,7 +122,7 @@ internal static partial class SorceressSpellMissiles
             ||SpellHelper.IsTown(owner.Location,owner)||SpellHelper.IsTown(point,owner))
         {throw new NotSupportedException("Unsupported player straight spell owner/aim");}
         var origin=item?.Origin??owner.Location;
-        if(item!=null&&(values.Ability!=CombatAbility.Fireball||values.Rank is <1 or >63||!Enum.IsDefined(item.Class))
+        if(item!=null&&(!ItemFlight(values.Ability)||values.Rank is <1 or >63||!Enum.IsDefined(item.Class))
             ||origin.X<=0||origin.Y<=0||origin.X>=owner.Map.Width||origin.Y>=owner.Map.Height||SpellHelper.IsTown(origin,owner))
         {throw new NotSupportedException("Unqualified player item spell origin/class/rank");}
         var profile=Profile(values.Ability);
@@ -157,9 +159,9 @@ internal static partial class SorceressSpellMissiles
     }
     // Explicit do19 emission only. Payment/accepted intents belong to the
     // channel. Historical identity119 flames retain their original layout.
-    internal static SorceressSpellFlight PrepareInferno(PlayerMobile owner,Point2D aim,SkillValues values,DateTime at)
+    internal static SorceressSpellFlight PrepareInferno(PlayerMobile owner,Point2D aim,SkillValues values,DateTime at,DiabloClass? itemClass=null)
     {
-        if(owner==null||Owner(owner.Serial.Value)!=owner||owner.Map==null||owner.Map==Map.Internal||at.Kind!=DateTimeKind.Utc)
+        if(owner==null||Owner(owner.Serial.Value,itemClass)!=owner||owner.Map==null||owner.Map==Map.Internal||at.Kind!=DateTimeKind.Utc)
         {throw new NotSupportedException("Unsupported Inferno stream owner");}
         var mods=DruidFirestorm.Modifiers(owner);var packet=CaptureInferno(values,mods.FireMastery);
         var slow=AmazonSlowMissiles.Capture(owner,true);
@@ -173,7 +175,7 @@ internal static partial class SorceressSpellMissiles
         var vector=MissileVectors.VelocityFp8(dx,dy,velocity);
         var flight=new SorceressSpellFlight(checked(_pool.NextId+1),owner.Serial.Value,owner.Map.MapID,owner.Z,CombatAbility.Inferno,values.Rank,
             owner.X,owner.Y,vector.X,vector.Y,velocity,0,packet.Frames,packet.Min,packet.Max,mods,slow,
-            SourceRandom.InitLow(SeedLow()),new([new(owner.X*2,owner.Y*2)]),at.AddMilliseconds(40)){LastCollision=owner.Serial.Value};
+            SourceRandom.InitLow(SeedLow()),new([new(owner.X*2,owner.Y*2)]),at.AddMilliseconds(40)){LastCollision=owner.Serial.Value,PlayerItemClass=itemClass};
         Validate(flight);return flight;
     }
     internal static bool ReactiveArmor(PlayerMobile owner,Point3D point,ColdArmorState armor)
@@ -332,18 +334,38 @@ internal static partial class SorceressSpellMissiles
         Validate(flight);if(flight.Id!=_pool.NextId+1){throw new InvalidOperationException("Stale prepared Sorceress flight");}
         _pool=new(_pool.Flights.Add(flight.Id,Copy(flight)),flight.Id);return flight.Id;
     }
-    internal static SorceressSpellFlight[] PrepareRing(PlayerMobile owner,SkillValues values,DateTime at)
+    private static bool ItemFlight(CombatAbility ability) => ability is CombatAbility.Fireball or CombatAbility.ChargedBolt
+        or CombatAbility.IceBlast or CombatAbility.GlacialSpike or CombatAbility.Lightning or CombatAbility.Nova or CombatAbility.FrostNova;
+
+    internal static SorceressSpellFlight[] PrepareRing(PlayerMobile owner,SkillValues values,DateTime at,DiabloClass? itemClass=null)
     {
         if(!Ring(values.Ability)){throw new NotSupportedException("Expected Sorceress Nova ring");}
         long first=checked(_pool.NextId+1);
-        return Enumerable.Range(0,64).Select(i=>Prepare(owner,owner.Location,values,at,i,checked(first+i),first)).ToArray();
+        return Enumerable.Range(0,64).Select(i=>Prepare(owner,owner.Location,values,at,i,checked(first+i),first,
+            item: itemClass is {} character ? new(character,owner.Location,NpcWorldAllocation.UnitSeed()) : null)).ToArray();
     }
-    internal static SorceressSpellFlight[] PrepareCharged(PlayerMobile owner,Point3D point,SkillValues values,DateTime at)
+    internal static SorceressSpellFlight[] PrepareCharged(PlayerMobile owner,Point3D point,SkillValues values,DateTime at, DiabloClass? itemClass = null)
     {
         if(values.Ability!=CombatAbility.ChargedBolt){throw new NotSupportedException("Expected player Charged Bolt");}
         int count=checked((int)values.Eval("calc1"));if(count is <1 or >24){throw new NotSupportedException("Unsupported charged count");}
         long first=checked(_pool.NextId+1);
-        return Enumerable.Range(0,count).Select(i=>Prepare(owner,point,values,at,id:checked(first+i),ordinal:i)).ToArray();
+        return Enumerable.Range(0,count).Select(i=>Prepare(owner,point,values,at,id:checked(first+i),ordinal:i,
+            item: itemClass is { } character ? new(character, owner.Location, NpcWorldAllocation.UnitSeed()) : null)).ToArray();
+    }
+
+    internal static bool CastItemCharged(PlayerMobile owner, Point3D point, int rank, DateTime at)
+    {
+        if (!ClassCreation.Profiles.TryGet(owner.Serial, out var profile) || rank is < 1 or > 63
+            || owner.Map == null || owner.Map == Map.Internal || point.X <= 0 || point.Y <= 0
+            || point.X >= owner.Map.Width || point.Y >= owner.Map.Height
+            || SpellHelper.IsTown(owner.Location, owner) || SpellHelper.IsTown(point, owner))
+            return false;
+
+        var values = SkillMechanics.Values(owner, CombatAbility.ChargedBolt, rank);
+        foreach (var flight in PrepareCharged(owner, point, values, at, profile.Class))
+            Commit(flight);
+        owner.PlaySound(SorceressVisuals.CastSound(values.Ability));
+        return true;
     }
     internal static bool CastCharged(PlayerMobile owner,Point3D point,SkillValues values)
     {
@@ -351,10 +373,11 @@ internal static partial class SorceressSpellMissiles
         if(!NecromancerEffects.Pay(owner,values.Mana256)){return false;}
         foreach(var flight in prepared){Commit(flight);}owner.PlaySound(SorceressVisuals.CastSound(values.Ability));return true;
     }
-    internal static bool CastRing(PlayerMobile owner,SkillValues values)
+    internal static bool CastRing(PlayerMobile owner,SkillValues values,Func<bool> spendCharge=null,DateTime? itemProcAt=null)
     {
-        var prepared=PrepareRing(owner,values,TimedEffects.Now);
-        if(!NecromancerEffects.Pay(owner,values.Mana256)){return false;}
+        bool fromItem=spendCharge!=null||itemProcAt.HasValue;
+        var prepared=PrepareRing(owner,values,itemProcAt??TimedEffects.Now,fromItem?NamedChargeSpells.CasterClass(owner):null);
+        if(!itemProcAt.HasValue&&!(spendCharge?.Invoke()??NecromancerEffects.Pay(owner,values.Mana256))){return false;}
         foreach (var flight in prepared) { Commit(flight); }
         ShowRing(values.Ability, owner.Location, owner.Map);
         if (values.Ability == CombatAbility.Nova)
@@ -364,17 +387,29 @@ internal static partial class SorceressSpellMissiles
         owner.PlaySound(SorceressVisuals.CastSound(values.Ability));
         return true;
     }
+    internal static long CommitDeathNova(PlayerMobile owner,SorceressSpellFlight[] prepared,Point3D origin,DateTime at)
+    {
+        long cast=checked(_pool.NextId+1);
+        foreach (var flight in prepared)
+            Commit(flight with { Id=cast+flight.RadialIndex, Cast=cast, PlayerDeathNova=true, NextUtc=at.AddMilliseconds(40) });
+        ShowRing(CombatAbility.Nova,origin,owner.Map);
+        Effects.PlaySound(origin,owner.Map,SorceressVisuals.CastSound(CombatAbility.Nova));
+        return cast;
+    }
+
     private static void ShowRing(CombatAbility ability, Point3D origin, Map map)
     {
         bool frost = ability == CombatAbility.FrostNova;
         Effects.SendLocationEffect(origin, map, frost ? SpellEffectGraphics.FrostNovaRing : SpellEffectGraphics.NovaRing,
             frost ? SpellEffectGraphics.FrostNovaDuration : SpellEffectGraphics.NovaDuration);
     }
-    internal static bool Cast(PlayerMobile owner,Point3D point,SkillValues values)
+    internal static bool Cast(PlayerMobile owner,Point3D point,SkillValues values,Func<bool> spend=null)
     {
         // Preparation publishes no flight;lost mana cannot emit a packet.
-        var flight=Prepare(owner,point,values,TimedEffects.Now);
-        if(!NecromancerEffects.Pay(owner,values.Mana256)){return false;}
+        var item = spend == null ? null : new PlayerItemSpellBirth(NamedChargeSpells.CasterClass(owner).Value,
+            owner.Location, NpcWorldAllocation.UnitSeed());
+        var flight=Prepare(owner,point,values,TimedEffects.Now,item:item);
+        if(!(spend?.Invoke() ?? NecromancerEffects.Pay(owner,values.Mana256))){return false;}
         Commit(flight);owner.PlaySound(SorceressVisuals.CastSound(values.Ability));return true;
     }
     private static SorceressSpellFlight Copy(SorceressSpellFlight s)=>s with{Steps=new(s.Steps.Cells.ToArray()),Charged=s.Charged is{} c?c with{Path=c.Path.ToArray()}:null};
@@ -444,7 +479,8 @@ internal static partial class SorceressSpellMissiles
         var profile=Profile(flight.Ability);if(profile.HitFunction is not(1 or 13)){throw new NotSupportedException("Unmapped player area callback");}
         // Both callbacks evaluate radius on the current owner at retained
         // rank; only hit13 evaluates freeze length. Damage stays captured.
-        var values=flight.PlayerItemClass!=null?PlayerItemFireBallValues(owner,flight.Rank):SkillMechanics.Values(owner,flight.Ability,flight.Rank);double radius=ExplosionRadius(values);
+        var values=flight.PlayerItemClass!=null&&flight.Ability==CombatAbility.Fireball
+            ?PlayerItemFireBallValues(owner,flight.Rank):SkillMechanics.Values(owner,flight.Ability,flight.Rank);double radius=ExplosionRadius(values);
         int frames=profile.HitFunction==13?GlacialSpikes.FreezeFrames(values):0;
         int raw=Roll(flight,out seed);var mods=flight.Modifiers with{Potion=CombatPotions.BonusAt(owner,"magical-penetration",flight.NextUtc)};
         var basis=profile.Element=="fire"?new GearDamage(0,raw/256.0,0,0,0):new(0,0,raw/256.0,0,0);
@@ -468,7 +504,8 @@ internal static partial class SorceressSpellMissiles
     private static void Advance(SorceressSpellFlight flight,DateTime at,bool? actions)
     {
         var npc=flight.Npc==null?null:World.FindMobile((Serial)flight.Npc.Actor)as SkeletonGuardian;
-        var owner=flight.Npc==null?Owner(flight.Owner,flight.PlayerItemClass):World.FindMobile((Serial)flight.Owner)as PlayerMobile;
+        var owner=flight.PlayerDeathNova?Sanctuary.PlayerDeathNova.Owner(flight)
+            :flight.Npc==null?Owner(flight.Owner,flight.PlayerItemClass):World.FindMobile((Serial)flight.Owner)as PlayerMobile;
         if(flight.Npc==null&&(owner==null||owner.Map!=Map.Internal&&owner.Map?.MapID!=flight.Map)){Remove(flight.Id);return;}
         Mobile caster=flight.Npc==null?owner:npc;
         bool attached=flight.Npc==null||NpcItemSpellFlights.AttachedSource(npc,owner,flight.Map,flight.Npc);
@@ -511,7 +548,11 @@ internal static partial class SorceressSpellMissiles
                 if(candidate is not{Alive:true,Deleted:false,Blessed:false}||Math.Abs(candidate.Z-flight.Z)>=16
                     ||nonKilling&&candidate.Serial.Value==flight.LastCollision
                     ||ring&&!Ready(flight.Cast,candidate.Serial.Value,flight.NextUtc)
-                    ||!ClassCombat.IsHostile(owner,candidate)||!(flight.Npc==null?caster.CanBeHarmful(candidate,false):NpcItemSpellFlights.CanHarm(npc,owner,candidate,flight.Npc))||flight.Npc!=null&&ClassCombat.Friendly(caster,candidate)||SpellHelper.IsTown(candidate.Location,owner)){continue;}
+                    ||flight.Npc!=null&&ClassCombat.Friendly(caster,candidate)||SpellHelper.IsTown(candidate.Location,owner)){continue;}
+                bool hostile = flight.PlayerDeathNova ? Sanctuary.PlayerDeathNova.CanHit(flight.Cast,owner,candidate)
+                    : ClassCombat.IsHostile(owner,candidate) && (flight.Npc==null
+                        ? caster.CanBeHarmful(candidate,false) : NpcItemSpellFlights.CanHarm(npc,owner,candidate,flight.Npc));
+                if(!hostile){continue;}
                 int size=candidate is BaseCreature creature?CreatureProfiles.For(creature).Traits.Size??2:2;
                 if(CombatHitboxes.SourceTouches(Profile(flight.Ability).Size,size,cell.X-candidate.X*2,cell.Y-candidate.Y*2)){return candidate;}
             }
@@ -598,8 +639,11 @@ internal static partial class SorceressSpellMissiles
     {
         if(s==null||s.Ability is not(CombatAbility.FireBolt or CombatAbility.Inferno or CombatAbility.IceBolt or CombatAbility.IceBlast or CombatAbility.GlacialSpike or CombatAbility.Fireball or CombatAbility.Nova or CombatAbility.FrostNova or CombatAbility.Lightning or CombatAbility.ChargedBolt or CombatAbility.ChillingArmor))
         {throw new InvalidDataException("Invalid saved Sorceress spell kind");}
-        if(s.PlayerItemClass is{} itemClass&&(!Enum.IsDefined(itemClass)||s.Npc!=null||s.Ability!=CombatAbility.Fireball||s.Rank is <1 or >63))
-        {throw new InvalidDataException("Invalid saved player item Fire Ball context");}
+        if(s.PlayerItemClass is{} itemClass&&(!Enum.IsDefined(itemClass)||s.Npc!=null
+            ||s.Ability!=CombatAbility.Inferno&&(!ItemFlight(s.Ability)||s.Rank>63)||s.Rank<1))
+        {throw new InvalidDataException("Invalid saved player item spell context");}
+        if(s.PlayerDeathNova && (s.PlayerItemClass==null || s.Ability!=CombatAbility.Nova || s.Npc!=null))
+            throw new InvalidDataException("Invalid player death Nova.");
         if(s.Npc!=null){NpcItemSpellFlights.Validate(s);}
         var profile=Profile(s.Ability);bool ring=Ring(s.Ability),capturedCold=s.Ability is CombatAbility.IceBolt or CombatAbility.IceBlast or CombatAbility.FrostNova or CombatAbility.ChillingArmor;
         if(s.Ability==CombatAbility.ChargedBolt)

@@ -12,7 +12,11 @@ using Server.Spells;
 namespace Sanctuary;
 
 internal sealed record CreeperGround(long Id,uint Actor,uint Owner,int Map,int Rank,CreeperFields Fields,DateTime NextUtc,string Fault=null)
-{public CreeperPoisonContext PoisonContext{get;init;}}
+{
+    public CreeperPoisonContext PoisonContext{get;init;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiabloClass? ItemCasterClass { get; init; }
+}
 internal sealed record CreeperGroundSave(CreeperGround[] Flights,long NextId);
 
 public sealed class CreeperGroundProfiles:GenericPersistence
@@ -50,13 +54,13 @@ public static class DruidCreeperGround
         {throw new NotSupportedException("Invalid Creeper field supplier");}
         if(heads?.Length==0){return 0;}
         var fields=DruidCreeperFields.Launch(DruidCreeperFields.Empty(),rank,heads,AmazonSlowMissiles.Capture(body,true).VelocityPercent,body.Z);
-        long id=Add(body.Serial.Value,owner.Serial.Value,body.Map.MapID,rank,fields,at.AddMilliseconds(40),DruidCreeperPoison.Capture(body.Prepared.Snapshot));
+        long id=Add(body.Serial.Value,owner.Serial.Value,body.Map.MapID,rank,fields,at.AddMilliseconds(40),DruidCreeperPoison.Capture(body.Prepared.Snapshot),body.Prepared.ItemCasterClass);
         DruidVineVisuals.Launch(body, at);
         return id;
     }
-    private static long Add(uint actor,uint owner,int map,int rank,CreeperFields fields,DateTime next,CreeperPoisonContext poison=null)
+    private static long Add(uint actor,uint owner,int map,int rank,CreeperFields fields,DateTime next,CreeperPoisonContext poison=null,DiabloClass? itemCasterClass=null)
     {
-        long id=checked(_nextId+1);var flight=new CreeperGround(id,actor,owner,map,rank,fields,next){PoisonContext=poison};Validate(flight,id);
+        long id=checked(_nextId+1);var flight=new CreeperGround(id,actor,owner,map,rank,fields,next){PoisonContext=poison,ItemCasterClass=itemCasterClass};Validate(flight,id);
         _flights=_flights.Add(id,Copy(flight));_nextId=id;return id;
     }
     internal static void Migrate(DruidCreeperBody body)
@@ -117,7 +121,7 @@ public static class DruidCreeperGround
             if(owner is not{Deleted:false,Alive:true}){Remove(original.Id);continue;}
             var s=original;
             bool active=s.Fault==null && (actions??owner.NetState is{Running:true}) && owner.Map!=null && owner.Map!=Map.Internal
-                && ClassCreation.Profiles.TryGet(owner.Serial,out var profile) && profile.Class==DiabloClass.Druid;
+                && ClassCreation.Profiles.TryGet(owner.Serial,out var profile) && profile.Class==(s.ItemCasterClass??DiabloClass.Druid);
             if(_loaded.Remove(s.Id) || !active)
             {
                 long frames=(at-s.NextUtc).Ticks/TimeSpan.FromMilliseconds(40).Ticks+1;
@@ -139,6 +143,8 @@ public static class DruidCreeperGround
     }
     private static void Validate(CreeperGround s,long nextId)
     {
+        if(s?.ItemCasterClass is {} casterClass && !Enum.IsDefined(casterClass))
+            throw new InvalidDataException("Invalid charged Creeper field caster class.");
         if(s==null || s.Id<=0 || s.Id>nextId || !((Serial)s.Actor).IsMobile || !((Serial)s.Owner).IsMobile || s.Rank is <1 or >255
             || s.Map<0 || s.Map>=Map.Maps.Length || Map.Maps[s.Map]==null || Map.Maps[s.Map]==Map.Internal || s.NextUtc.Kind!=DateTimeKind.Utc)
         {throw new InvalidDataException("Invalid Creeper ground identity");}

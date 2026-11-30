@@ -18,7 +18,7 @@ public static class ReviveCastChecks
     public static void Configure(){Register("revive-cast-check",Check);Register("revive-cast-reload-check",Reload);}
     private static void Register(string name,Action action)=>ConsoleInputHandler.RegisterCommand(name,"Learned Revive windup/payment and automatic original retention",_=>Core.LoopContext.Post(()=>
     {try{action();Log.Information("{Name}: passed",name);}catch(Exception e){Log.Error(e,"{Name}: failed",name);}}));
-    private static Corpse Die(PlayerMobile owner,BaseCreature actor=null,bool retain=true,bool shatter=false)
+    internal static Corpse Die(PlayerMobile owner,BaseCreature actor=null,bool retain=true,bool shatter=false)
     {
         actor??=new Skeleton();actor.NoKillAwards=true;actor.MoveToWorld(new(owner.X+1,owner.Y,owner.Z),owner.Map);actor.AIObject.AITimer.Stop();
         actor.Mana=Math.Min(7,actor.ManaMax);actor.Stam=Math.Min(13,actor.StamMax);

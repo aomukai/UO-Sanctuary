@@ -26,7 +26,8 @@ public sealed record NecromancerState(NecromancerCurse Curse = null, int BoneArm
     [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] NecromancerCurse EliteCurse=null,
     [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] TerrorAi ItemTerror=null,
     [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] RancorPrimaryState RancorPrimary=null,
-    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] MindAiState RancorMind=null);
+    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] MindAiState RancorMind=null,
+    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] bool WildHostile = false);
 
 public sealed class NecromancerEffectProfiles : GenericPersistence
 {
@@ -137,9 +138,7 @@ public static class NecromancerEffects
         // Its later ordinary hit callback must not repeat Life Tap.
         ClassCombatHooks.SkillWeaponHit = (attacker,target,loss,ranged)=>WeaponHit(attacker,target,loss,ranged,lifeTap:false,ironMaiden:false,frozenArmor:false);
     }
-    public static bool IsCurse(CombatAbility a) => a is CombatAbility.AmplifyDamage or CombatAbility.DimVision
-        or CombatAbility.Weaken or CombatAbility.IronMaiden or CombatAbility.Terror or CombatAbility.Confuse
-        or CombatAbility.LifeTap or CombatAbility.Attract or CombatAbility.Decrepify or CombatAbility.LowerResist;
+    public static bool IsCurse(CombatAbility a) => ClassAbilities.NecromancerCurse(a);
     internal static bool KnownCurse(CombatAbility a)=>IsCurse(a) || a is CombatAbility.BattleCry or CombatAbility.Taunt or CombatAbility.CloakOfShadows or CombatAbility.GrimWard;
     internal static bool ValidPhysicalDelta(CombatAbility ability,int delta)=>ability switch
     {CombatAbility.AmplifyDamage=>delta is -100 or -20,CombatAbility.Decrepify=>delta is -50 or -10,CombatAbility.GrimWard=>delta is >=-1295 and <=-4,_=>false};
@@ -191,6 +190,9 @@ public static class NecromancerEffects
             target.FixedEffect(0x375A, 10, 15, 0x455, 0);
         }
         owner.DoHarmful(target,indirect);
+        if (IsCurse(ability) && owner is PlayerMobile player && target is BaseCreature wild
+            && WildCurseCombat.CanTurnHostile(player, wild))
+            WildCurseCombat.Provoke(wild, player);
     }
     internal static NecromancerMotion CaptureMotion(BaseCreature creature)
     {
@@ -353,7 +355,9 @@ public static class NecromancerEffects
         amount256=Math.Clamp(amount256,0,ManaMaximum256(owner));var state=Profiles.Find(owner)??new();
         owner.Mana=amount256/256;Profiles.Store(owner,state with{ManaFraction=amount256%256});
     }
-    public static bool CanPay(PlayerMobile owner, int cost256) => ManaBalance256(owner) >= cost256;
+    private static int UoManaCost(PlayerMobile owner, int cost256) =>
+        (int)((long)cost256 * (100 + NpcUoCombat.ManaCostPercent(owner)) / 100);
+    public static bool CanPay(PlayerMobile owner, int cost256) => ManaBalance256(owner) >= UoManaCost(owner, cost256);
     internal static bool CheckMana(PlayerMobile owner, int cost256)
     {
         if (CanPay(owner, cost256))
@@ -379,7 +383,7 @@ public static class NecromancerEffects
     {
         if (!CheckMana(owner, cost256)) { return false; }
         var state = Profiles.Find(owner) ?? new();
-        long balance = (long)ManaBalance256(owner) - cost256;
+        long balance = (long)ManaBalance256(owner) - UoManaCost(owner, cost256);
         owner.Mana = (int)(balance / 256); Profiles.Store(owner, state with { ManaFraction = (int)(balance % 256) }); return true;
     }
     internal static int LifeTapHealing256(int physical256,int percent)

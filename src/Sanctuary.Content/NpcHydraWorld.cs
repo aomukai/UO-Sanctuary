@@ -23,7 +23,7 @@ internal static class NpcHydraWorld
 public static partial class Hydras
 {
     private static PlayerMobile ResponsibleOwner(HydraHead head)
-        =>head.Source?.NpcOwner==null?PlayerBlizzards.Owner(head.Owner)
+        =>head.Source?.NpcOwner==null?PlayerBlizzards.Owner(head.Owner,head.Source?.ItemClass)
             :World.FindMobile((Serial)head.Owner) is PlayerMobile{Alive:true,Deleted:false} p&&ClassCreation.Profiles.TryGet(p.Serial,out _)?p:null;
     private static bool OwnerGraph(HydraHead head,HydraBody body,PlayerMobile responsible)
     {

@@ -38,6 +38,7 @@ public static class BritainStoryChecks
         Register("solen-hive", CheckSolenHive);
         Register("cove-rune", CheckCoveRune);
         Register("island-travel", CheckIslandTravel);
+        Register("destard-travel", CheckDestardTravel);
         Register("hythloth-travel", CheckHythlothTravel);
         Register("hythloth-pet-stairs", CheckHythlothPetStairs);
         Register("pet-combat-range", CheckPetCombatRange);
@@ -591,6 +592,57 @@ public static class BritainStoryChecks
             foreach (var exit in exits)
                 linked |= exit.PointDest == passage.Location;
             Require(linked, $"Deceit's exit did not follow the relocated entrance at {passage.Location}");
+        }
+    }
+
+    private static void CheckDestardTravel()
+    {
+        var map = Map.Trammel;
+        var legacy = new List<Teleporter>();
+        var passages = World.Items.Values.OfType<CampaignDungeonStair>().Where(item => item.Map == map
+            && item.Name == "a passage through Destard" && (item.Y is 1007 or 2636)).ToArray();
+        Require(passages.Length == 6, "Destard should have three entrance lanes and three matching exits");
+
+        for (int lane = 0; lane < 3; lane++)
+        {
+            var oldOutside = new Point3D(1175 + lane, 2635, 0);
+            var inside = new Point3D(5242 + lane, 1007, 0);
+            var stock = new Teleporter(inside, map);
+            var oldExit = new CampaignDungeonStair(oldOutside);
+            stock.MoveToWorld(oldOutside, map);
+            oldExit.MoveToWorld(inside, map);
+            legacy.AddRange([stock, oldExit]);
+        }
+
+        var player = new PlayerMobile { Body = 0x190, Player = true };
+        try
+        {
+            CampaignDungeonRoutes.Install();
+            Require(legacy.All(item => item.Deleted) && passages.All(item => !item.Deleted),
+                "Reinstalling routes should remove old Destard lanes and retain the new ones");
+
+            for (int lane = 0; lane < 3; lane++)
+            {
+                var outside = new Point3D(1175 + lane, 2636, 0);
+                var approach = new Point3D(outside.X, 2637, outside.Z);
+                var inside = new Point3D(5242 + lane, 1007, 0);
+                var entrance = passages.Single(item => item.Location == outside && item.PointDest == inside);
+                var exit = passages.Single(item => item.Location == inside && item.PointDest == outside);
+                Require(map.CanFit(outside, 16, checkMobiles: false) && map.CanFit(inside, 16, checkMobiles: false),
+                    $"Destard lane at {outside} or {inside} is blocked");
+
+                player.MoveToWorld(approach, map);
+                entrance.OnDoubleClick(player);
+                Require(player.Location == inside, $"Could not click Destard's entrance from {approach}");
+                exit.OnDoubleClick(player);
+                Require(player.Location == outside, $"Destard's exit did not land clear of the entrance at {outside}");
+            }
+        }
+        finally
+        {
+            foreach (var item in legacy)
+                item.Delete();
+            player.Delete();
         }
     }
 

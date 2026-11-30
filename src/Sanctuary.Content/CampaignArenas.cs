@@ -19,7 +19,7 @@ internal static class CampaignArenas
     private static readonly TimeSpan IdleReset = TimeSpan.FromSeconds(20);
 
     internal sealed class Arena(string dungeon, Point3D door, Point3D origin, DungeonProfile profile, int bossLevel,
-        MonsterDifficulty difficulty, CampaignProgress victory, int floor, Point3D? formerDoor = null)
+        MonsterDifficulty difficulty, CampaignProgress victory, int floor, Point3D? formerDoor = null, int vitalLife = 0)
     {
         internal readonly string Dungeon = dungeon;
         internal Point3D Door = door;
@@ -30,6 +30,8 @@ internal static class CampaignArenas
         internal readonly MonsterDifficulty Difficulty = difficulty;
         internal readonly CampaignProgress Victory = victory;
         internal readonly int Floor = floor;
+        // The mandatory campaign bosses use fixed hit points; every other stat stays on the Normal profile.
+        internal readonly int VitalLife = vitalLife;
         internal string Name => Victory switch
         {
             CampaignProgress.SkeletonKing => "Leoric",
@@ -61,18 +63,20 @@ internal static class CampaignArenas
             new("campaign-skeleton-king", "crypt-sentinel", "King Leoric", MonsterArchetype.Tank, "Britannia campaign", 32, 37,
                 CampaignBossAppearance.Leoric, 0x48D, new(30, 25, 10, 55, 50, 15)), 40,
             MonsterDifficulty.Normal, CampaignProgress.SkeletonKing, WorldDecorationGraphics.ThroneRoomFloor,
-            formerDoor: new Point3D(6099, 158, -22)),
+            formerDoor: new Point3D(6099, 158, -22), vitalLife: 4000),
         new("Deceit", new(5276, 667, 6), new(WorldDecorationGraphics.MausoleumX, WorldDecorationGraphics.MausoleumY, 0),
             new("campaign-lazarus", "cinder-hierophant", "Lazarus", MonsterArchetype.Caster, "Britannia campaign", 52, 52,
                 CampaignBossAppearance.Lazarus, 0x44B, new(30, 45, 65, 30, 50, 60)), 55,
-            MonsterDifficulty.Nightmare, CampaignProgress.Lazarus, 0x051C, formerDoor: new Point3D(5305, 654, 0)),
+            MonsterDifficulty.Normal, CampaignProgress.Lazarus, 0x051C, formerDoor: new Point3D(5305, 654, 0), vitalLife: 10000),
         new("Destard", new(5190, 1010, 0), DiabloCave.Origin,
             new("campaign-diablo", "cinder-hierophant", "Diablo", MonsterArchetype.Caster, "Britannia campaign", 62, 72,
                 CampaignBossAppearance.Diablo, 0x165, new(70, 70, 85, 45, 65, 60)), 65,
-            MonsterDifficulty.Hell, CampaignProgress.Diablo, 0x051D, formerDoor: new Point3D(5150, 810, -8))
+            MonsterDifficulty.Normal, CampaignProgress.Diablo, 0x051D, formerDoor: new Point3D(5150, 810, -8), vitalLife: 25000)
     ];
 
     internal static DungeonProfile Profile(string id) => All.FirstOrDefault(a => a.Profile.Id == id)?.Profile;
+    // Fixed campaign-boss hit points, looked up by the boss profile id (0 = use the computed profile life).
+    internal static int VitalLife(string profileId) => All.FirstOrDefault(a => a.Profile.Id == profileId)?.VitalLife ?? 0;
     internal static Arena At(Map map, Point3D point) => map == Map.Trammel
         ? All.FirstOrDefault(a => a.Bounds.Contains(point) && Math.Abs(a.Origin.Z - point.Z) < 16)
         : null;
@@ -465,6 +469,10 @@ public partial class CampaignBoss : EncounterCreature
             ChampionKind.Champion, [], EliteAura.None, profile.Name, Random.Shared);
         ApplyAppearance(arena);
     }
+
+    // The mandatory campaign bosses have fixed hit points; every other stat (damage, resists, leech) stays Normal.
+    protected override int AdjustEncounterLife(int life) =>
+        CampaignArenas.VitalLife(Dungeon.Id) is var vital && vital > 0 ? vital : life;
 
     internal void ApplyAppearance(CampaignArenas.Arena arena)
     {

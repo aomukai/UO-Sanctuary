@@ -91,7 +91,7 @@ public static class SorceressEffects
     {
         Profiles = new(); EventSink.WorldSave += Profiles.Prune;
         ClassCombatHooks.SkillMissileHit = MissileHit;
-        ClassCombatHooks.CreatureEffectsEnded = actor => { Profiles.Clear(actor); PaladinAuras.Clear(actor);HolyShields.Clear(actor); SkillHealth.Clear(actor); };
+        ClassCombatHooks.CreatureEffectsEnded = actor => { Profiles.Clear(actor); PaladinAuras.Clear(actor);HolyShields.Clear(actor); SkillHealth.Clear(actor); NpcUoCombat.EndEffects(actor); };
     }
     public static bool IsArmor(CombatAbility ability) => ability is CombatAbility.FrozenArmor or CombatAbility.ShiverArmor or CombatAbility.ChillingArmor;
     public static ColdArmorState Armor(Mobile actor) => MagePetBuffs.Armor(actor) ?? (Profiles?.Find(actor)?.Armor is { } armor && armor.UntilUtc > TimedEffects.Now ? armor : null);

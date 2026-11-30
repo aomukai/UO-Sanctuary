@@ -9,7 +9,11 @@ using Server.Mobiles;
 
 namespace Sanctuary;
 
-public sealed record AssassinBuffState(uint Owner,CombatAbility Ability,int Rank,int Velocity,int AttackRate,DateTime UntilUtc,int ElementResistance=0,int PhysicalResistance=0,int CurseResistance=0,int Fade=0);
+public sealed record AssassinBuffState(uint Owner,CombatAbility Ability,int Rank,int Velocity,int AttackRate,DateTime UntilUtc,int ElementResistance=0,int PhysicalResistance=0,int CurseResistance=0,int Fade=0)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiabloClass? ItemClass { get; init; }
+}
 public sealed class AssassinBuffProfiles:GenericPersistence
 {
     private AssassinBuffState[] _snapshot;
@@ -27,8 +31,8 @@ public static class AssassinBuffs
     public static void Configure(){Profiles=new();EventSink.WorldSave+=Prune;}
     public static void Initialize()=>Timer.StartTimer(TimeSpan.FromMilliseconds(40),TimeSpan.FromMilliseconds(40),Prune);
     internal static AssassinBuffState State(Mobile owner)=>owner is{Alive:true,Deleted:false}
-        && ClassCreation.Profiles.TryGet(owner.Serial,out var profile) && profile.Class==DiabloClass.Assassin
-        && _states.TryGetValue(owner.Serial.Value,out var state) && state.UntilUtc>TimedEffects.Now?state:null;
+        && _states.TryGetValue(owner.Serial.Value,out var state) && state.UntilUtc>TimedEffects.Now
+        && ClassCreation.Profiles.TryGet(owner.Serial,out var profile) && profile.Class==(state.ItemClass??DiabloClass.Assassin)?state:null;
     public static int Velocity(Mobile owner)=>State(owner)?.Velocity??0;
     public static int AttackRate(Mobile owner)=>State(owner)?.AttackRate??0;
     public static int CurseResistance(Mobile owner)=>owner is AssassinShadowBody shadow&&GeneratedNpcLiveResources.Handles(shadow)
@@ -45,12 +49,13 @@ public static class AssassinBuffs
         for(int i=2;i<=4;i++){if(values.Eval("aurastatcalc"+i)!=resistance){throw new NotSupportedException("Fade elemental channels diverged from the pinned model");}}
         return new(owner,values.Ability,values.Rank,0,0,until,resistance,(int)values.Eval("aurastatcalc6"),(int)values.Eval("aurastatcalc5"),(int)values.Eval("passivecalc1"));
     }
-    internal static void Cast(PlayerMobile owner,SkillValues values)
+    internal static void Cast(PlayerMobile owner,SkillValues values,DateTime? itemProcAt=null)
     {
         // Source do18 clears state group2, including the same state, before
         // applying the new rank. Quickness and Fade share this slot;
         // Venom is independent and has no entry in this group.
-        var at=TimedEffects.Now;var next=Capture(owner.Serial.Value,values,at);
+        var at=itemProcAt??TimedEffects.Now;var next=Capture(owner.Serial.Value,values,at) with
+        {ItemClass=itemProcAt.HasValue?NamedChargeSpells.CasterClass(owner):null};
         _states[owner.Serial.Value]=next;Refresh(owner);
         AssassinShadowVisuals.Cast(owner,next.Ability,next.UntilUtc,at);
     }
@@ -68,7 +73,7 @@ public static class AssassinBuffs
         {
             var owner=World.FindMobile((Serial)pair.Key);
             if(pair.Value.UntilUtc<=now || owner is not{Alive:true,Deleted:false}
-                || !ClassCreation.Profiles.TryGet((Serial)pair.Key,out var profile) || profile.Class!=DiabloClass.Assassin)
+                || !ClassCreation.Profiles.TryGet((Serial)pair.Key,out var profile) || profile.Class!=(pair.Value.ItemClass??DiabloClass.Assassin))
             {
                 _states.Remove(pair.Key);Refresh(owner);
                 AssassinShadowVisuals.End(pair.Key,owner,pair.Value.Ability,pair.Value.UntilUtc<=now);
@@ -82,10 +87,11 @@ public static class AssassinBuffs
         if(states==null || states.Length>1000000){throw new InvalidDataException("Missing Assassin buffs");}
         _states.Clear();foreach(var state in states)
         {
-            if(state==null || state.Owner==0 || !((Serial)state.Owner).IsMobile || state.Ability is not(CombatAbility.BurstOfSpeed or CombatAbility.Fade) || state.Rank is <1 or >255)
+            if(state==null || state.Owner==0 || !((Serial)state.Owner).IsMobile || state.Ability is not(CombatAbility.BurstOfSpeed or CombatAbility.Fade) || state.Rank is <1 or >255
+                || state.ItemClass is {} itemClass && (state.Ability!=CombatAbility.Fade || !Enum.IsDefined(itemClass)))
             {throw new InvalidDataException("Invalid Assassin buff identity");}
             var row=SkillMechanics.For(state.Ability);var values=new SkillValues(row,key=>key==row.SourceKey?state.Rank:0,_=>0,1);
-            var expected=Capture(state.Owner,values,DateTime.UnixEpoch);
+            var expected=Capture(state.Owner,values,DateTime.UnixEpoch) with{ItemClass=state.ItemClass};
             if(state with{UntilUtc=expected.UntilUtc}!=expected || !_states.TryAdd(state.Owner,state))
             {throw new InvalidDataException("Assassin buff escaped its source values");}
         }

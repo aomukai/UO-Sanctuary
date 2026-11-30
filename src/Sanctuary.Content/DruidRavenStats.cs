@@ -36,12 +36,12 @@ internal static class DruidRavenStats
         if(blind!=-1){throw new NotSupportedException("Unsupported Raven signed blind property");}
         return new(values.Rank,basis.Level,spawn.Life256,basis.Defense,basis.Attack,pierce,blind);
     }
-    internal static RavenBirth Capture(PlayerMobile owner)
+    internal static RavenBirth Capture(PlayerMobile owner, SkillValues itemValues=null)
     {
         if(owner is not{Alive:true,Deleted:false} || !ClassCreation.Profiles.TryGet(owner.Serial,out var profile)
-            || profile.Class!=DiabloClass.Druid || SkillMechanics.Rank(owner,CombatAbility.Raven)<1)
+            || itemValues==null&&(profile.Class!=DiabloClass.Druid || SkillMechanics.Rank(owner,CombatAbility.Raven)<1))
         {throw new InvalidOperationException("Raven needs a live learned Druid owner");}
-        return Birth(SkillMechanics.Values(owner,CombatAbility.Raven),SummonDifficulties.For(owner),true,
+        return Birth(itemValues??SkillMechanics.Values(owner,CombatAbility.Raven),SummonDifficulties.For(owner),true,
             name=>name=="item_pierce_damage_immunity"?ClassGear.Bonus(owner,"pierce-immunity-damage")
                 :throw new NotSupportedException("Unmapped inherited Raven stat: "+name));
     }

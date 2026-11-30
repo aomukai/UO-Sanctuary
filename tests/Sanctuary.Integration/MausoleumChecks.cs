@@ -18,9 +18,37 @@ public static class MausoleumChecks
     public static void Configure() => ConsoleInputHandler.RegisterCommand("mausoleum-check", "Exercise the Deceit finale",
         args => Core.LoopContext.Post(() =>
         {
-            try { Check(args); LogFactory.GetLogger(typeof(MausoleumChecks)).Information("mausoleum-check: passed"); }
-            catch (Exception ex) { LogFactory.GetLogger(typeof(MausoleumChecks)).Error(ex, "mausoleum-check: failed"); }
+            if (args == "timing")
+                FixtureNetwork.Connected("mausoleum-check", network =>
+                {
+                    var player = new PlayerMobile { Blessed = true };
+                    var account = FixtureNetwork.Authenticate(network, player, "mausoleum-timing-");
+                    try
+                    {
+                        var hall = ArchbishopLazarus.Hall;
+                        player.MoveToWorld(hall.Entry, Map.Trammel);
+                        ((ArchbishopLazarus)hall.Boss).Challenge(player);
+                        _startingLocation = hall.Entry;
+                        Report(() => { Check("guards"); Check("circuit"); });
+                    }
+                    finally
+                    {
+                        player.NetState = null;
+                        network.Mobile = null;
+                        network.Account = null;
+                        account[0] = null;
+                        account.Delete();
+                        player.Delete();
+                    }
+                });
+            else Report(() => Check(args));
         }));
+
+    private static void Report(Action check)
+    {
+        try { check(); LogFactory.GetLogger(typeof(MausoleumChecks)).Information("mausoleum-check: passed"); }
+        catch (Exception ex) { LogFactory.GetLogger(typeof(MausoleumChecks)).Error(ex, "mausoleum-check: failed"); }
+    }
 
     private static void Check(string stage)
     {
@@ -28,6 +56,41 @@ public static class MausoleumChecks
         var map = Map.Trammel;
 
         void Require(bool ok, string detail) { if (!ok) throw new InvalidOperationException(detail); }
+
+        if (stage == "scaling")
+        {
+            var expectedLife = new[] { 4000, 10000, 25000 };
+            foreach (var (arena, life) in CampaignArenas.All.Zip(expectedLife))
+            {
+                CampaignArenas.EnsureBoss(arena);
+                Require(arena.Difficulty == MonsterDifficulty.Normal && arena.Boss.HitsMax == life,
+                    $"{arena.Name} did not have its normal profile and {life} HP");
+            }
+            foreach (var grade in Enum.GetValues<EncounterGrade>())
+            foreach (var champion in Enum.GetValues<ChampionKind>())
+            {
+                int normal = EncounterProfiles.LifePermille(grade, champion, MonsterDifficulty.Normal);
+                int nightmare = EncounterProfiles.LifePermille(grade, champion, MonsterDifficulty.Nightmare);
+                int hell = EncounterProfiles.LifePermille(grade, champion, MonsterDifficulty.Hell);
+                Require(normal < nightmare && nightmare < hell, $"{grade}/{champion} HP did not rise with difficulty");
+            }
+            return;
+        }
+
+        if (stage == "old-life" || stage == "old-life-reload")
+        {
+            var leoric = CampaignArenas.All[0];
+            if (stage == "old-life")
+            {
+                CampaignArenas.EnsureBoss(leoric);
+                leoric.Boss.SetHits(4060);
+                leoric.Boss.Hits = 2000;
+                Require(leoric.Boss.HitsMaxSeed == 4060, "could not seed a legacy maximum");
+            }
+            else
+                Require(leoric.Boss is { HitsMax: 4000, Hits: 2000 }, "saved Leoric did not restore the new maximum and injured HP");
+            return;
+        }
 
         if (stage == "reload")
         {
@@ -183,8 +246,12 @@ public static class MausoleumChecks
             }
             guards[0].Kill();
             Require(boss.FallenGuards == 1 && boss.Blessed && boss.Stop == -1, "first death opened ward");
+            var landedAt = Core.Now;
             guards[1].Kill();
             Require(boss.Stop == 0 && !boss.Blessed && boss.InRange(LazarusMausoleum.Circle(hall, 0), 1), $"first teleport: mask {boss.FallenGuards}, stop {boss.Stop}, blessed {boss.Blessed}, location {boss.Location}, player {player.Location} alive {player.Alive} hidden {player.Hidden}");
+            Require(boss.NextSummon == landedAt.AddSeconds(20), "first summon is not twenty seconds from landing");
+            boss.Advance(boss.NextSummon.AddMilliseconds(-1));
+            Require(!boss.Warded(ResistanceType.Fire), "guardian appeared before the summoning deadline");
             player.MoveToWorld(hall.Offset(9, 53), map);
         }
         else if (stage == "circuit")
@@ -192,9 +259,16 @@ public static class MausoleumChecks
             for (int i = 0; i < 5; i++)
             {
                 var element = LazarusMausoleum.Circles[i].Element;
-                if (boss.NextSummon != DateTime.MaxValue) boss.Advance(boss.NextSummon);
+                if (boss.NextSummon != DateTime.MaxValue)
+                {
+                    var summonedAt = boss.NextSummon.AddSeconds(2);
+                    boss.Advance(summonedAt);
+                    Require(boss.NextTravel == summonedAt.AddSeconds(30), "a delayed summon shortened the guardian window");
+                }
                 Require(boss.Stop == i && boss.Warded(element), $"missing guardian for {i}");
                 Require(NamedElements.Resistance(player, boss, "mag", 30) < 100, "unrelated magic ward");
+                boss.Advance(boss.NextTravel.AddMilliseconds(-1));
+                Require(boss.Stop == i, "Lazarus teleported before the guardian window ended");
                 boss.Advance(boss.NextTravel);
             }
             Require(boss.Stop == 0 && boss.Warded(ResistanceType.Fire), "surviving guardian on second circuit");

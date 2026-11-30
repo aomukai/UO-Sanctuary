@@ -40,7 +40,10 @@ public partial class IronGolemBody:SkeletonGuardian
     public override bool CanRegenStam=>false;
     public override Poison PoisonImmune=>null;
     public override bool BleedImmune=>false;
-    public override bool Permitted(PlayerMobile owner)=>ClassCreation.Profiles.Histories(owner.Serial)
+    public override DiabloClass SummonClass => Prepared?.Recipe.ItemCasterClass ?? base.SummonClass;
+    public override bool Permitted(PlayerMobile owner)=>Prepared?.Recipe.ItemCasterClass is {} casterClass
+        ?ClassCreation.Profiles.HasHistory(owner.Serial,casterClass)
+        :ClassCreation.Profiles.Histories(owner.Serial)
         .Any(x=>x.Profile.Class==DiabloClass.Necromancer&&x.Ranks.GetValueOrDefault("necromancer.irongolem")>0);
     public IronGolemBody()
     {Name="Iron Golem";Body=14;Hue=0x835;BaseSoundID=-1;CantWalk=true;ControlSlots=0;AIObject?.AITimer.Stop();SetHits(306);SetDamage(0,0);}
@@ -68,10 +71,10 @@ public partial class IronGolemBody:SkeletonGuardian
         SetResistance(ResistanceType.Physical,0);SetResistance(ResistanceType.Fire,n.Fire);SetResistance(ResistanceType.Cold,n.Cold);
         SetResistance(ResistanceType.Energy,n.Lightning);SetResistance(ResistanceType.Poison,n.Poison);
     }
-    internal static IronGolemBody CreatePrepared(PlayerMobile owner,Item original,Point3D point,Action<IronGolemBody> configure=null)
+    internal static IronGolemBody CreatePrepared(PlayerMobile owner,Item original,Point3D point,Action<IronGolemBody> configure=null,SkillValues itemValues=null)
     {
         if(owner?.Map==null||owner.Map==Map.Internal||!owner.Map.CanSpawnMobile(point)){throw new ArgumentException("Iron Golem needs a legal world point");}
-        var recipe=IronGolemBodyRecipes.Capture(owner,original);
+        var recipe=IronGolemBodyRecipes.Capture(owner,original,itemValues);
         // Preflight every difficulty before transferring the original.
         foreach(var difficulty in new[]{MonsterDifficulty.Normal,MonsterDifficulty.Nightmare,MonsterDifficulty.Hell}){IronGolemBodyRecipes.Build(recipe,difficulty);}
         var difficultyNow=SummonDifficulties.For(owner);var numbers=IronGolemBodyRecipes.Build(recipe,difficultyNow);

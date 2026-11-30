@@ -13,7 +13,13 @@ namespace Sanctuary;
 
 internal sealed record NecromancerSpellFlight(long Id,uint Owner,int Map,int Z,CombatAbility Ability,int Rank,
     double X,double Y,double Vx,double Vy,int VelocityFp8,int Frame,int Frames,int Minimum256,int Maximum256,
-    FirestormModifiers Modifiers,SlowMissilePayload Slow,ulong Seed,SourceStepTrace Steps,DateTime NextUtc,uint LastCollider=0,string Fault=null,long Cast=0,uint Flags=33,int Activation=0,GuidedFlight Guided=null,int ElementFrames=0,int RadialIndex=-1);
+    FirestormModifiers Modifiers,SlowMissilePayload Slow,ulong Seed,SourceStepTrace Steps,DateTime NextUtc,uint LastCollider=0,string Fault=null,long Cast=0,uint Flags=33,int Activation=0,GuidedFlight Guided=null,int ElementFrames=0,int RadialIndex=-1)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiabloClass? ItemClass { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? DeathFacet { get; init; }
+}
 internal sealed record NecromancerSpellLease(long Cast,uint Target,DateTime UntilUtc);
 internal sealed record NecromancerSpellSave(NecromancerSpellFlight[] Flights,long NextId,NecromancerSpellLease[] Leases=null);
 public sealed class NecromancerSpellProfiles:GenericPersistence
@@ -84,12 +90,12 @@ internal static class NecromancerSpellMissiles
     }
     internal static (int Min,int Max) Endpoints(SkillValues values,int mastery,SlowMissilePayload slow)
     {Route(values);return DruidFirestorm.Endpoints(values,mastery,slow);}
-    private static PlayerMobile Owner(uint id)=>World.FindMobile((Serial)id) is PlayerMobile{Alive:true,Deleted:false} p
-        &&ClassCreation.Profiles.TryGet(p.Serial,out var profile)&&profile.Class==DiabloClass.Necromancer?p:null;
-    private static NecromancerSpellFlight Prepare(PlayerMobile owner,Point3D point,SkillValues values,DateTime at,FanRay? ray=null,long? id=null,long cast=0,Mobile target=null,int radialIndex=-1,Point3D? origin=null)
+    private static PlayerMobile Owner(uint id, DiabloClass? itemClass = null)=>World.FindMobile((Serial)id) is PlayerMobile{Alive:true,Deleted:false} p
+        &&ClassCreation.Profiles.TryGet(p.Serial,out var profile)&&profile.Class==(itemClass??DiabloClass.Necromancer)?p:null;
+    private static NecromancerSpellFlight Prepare(PlayerMobile owner,Point3D point,SkillValues values,DateTime at,FanRay? ray=null,long? id=null,long cast=0,Mobile target=null,int radialIndex=-1,Point3D? origin=null,DiabloClass? itemClass=null)
     {
         Route(values);
-        if(Owner(owner.Serial.Value)!=owner||owner.Map==null||owner.Map==Map.Internal||at.Kind!=DateTimeKind.Utc
+        if(Owner(owner.Serial.Value,itemClass)!=owner||owner.Map==null||owner.Map==Map.Internal||at.Kind!=DateTimeKind.Utc
             ||point.X<=0||point.Y<=0||point.X>=owner.Map.Width||point.Y>=owner.Map.Height)
         {throw new NotSupportedException("Unsupported spell flight owner/aim");}
         bool nova=Nova(values.Ability),explosion=Explosion(values.Ability);var start=origin??owner.Location;var slow=AmazonSlowMissiles.Capture(owner,!nova);var ends=Endpoints(values,NamedElements.MasteryPercent(owner,Poison(values.Ability)?"pois":"mag"),slow);
@@ -100,7 +106,7 @@ internal static class NecromancerSpellMissiles
         var guided=spirit?BoneSpiritGuidance.Capture(owner,target,point,velocity):null;
         var s=new NecromancerSpellFlight(id??checked(_nextId+1),owner.Serial.Value,owner.Map.MapID,start.Z,values.Ability,values.Rank,
             start.X,start.Y,vector.X,vector.Y,velocity,0,guided?.Remaining??(explosion?60:nova?30:teeth?50:40),ends.Min,ends.Max,DruidFirestorm.Modifiers(owner),slow,
-            SourceRandom.InitLow(SeedLow()),new([new(start.X*2,start.Y*2)]),at.AddMilliseconds(40),teeth||nova?owner.Serial.Value:0,Cast:cast,Flags:(uint)flags,Activation:ray?.ActivationFrame??0,Guided:guided,ElementFrames:Poison(values.Ability)?values.DurationFrames:0,RadialIndex:radialIndex);Validate(s);return s;
+            SourceRandom.InitLow(SeedLow()),new([new(start.X*2,start.Y*2)]),at.AddMilliseconds(40),teeth||nova?owner.Serial.Value:0,Cast:cast,Flags:(uint)flags,Activation:ray?.ActivationFrame??0,Guided:guided,ElementFrames:Poison(values.Ability)?values.DurationFrames:0,RadialIndex:radialIndex){ItemClass=itemClass};Validate(s);return s;
     }
     private static long Commit(NecromancerSpellFlight s){Flights.Add(s.Id,s);_nextId=s.Id;return s.Id;}
     internal static long Create(PlayerMobile owner,Point3D point,SkillValues values,DateTime at,Mobile target=null)=>Commit(Prepare(owner,point,values,at,target:target));
@@ -113,7 +119,7 @@ internal static class NecromancerSpellMissiles
     }
     internal static long[] CreateFan(PlayerMobile owner,Point3D point,SkillValues values,DateTime at)
     {var fan=PrepareFan(owner,point,values,at);return fan.Select(Commit).ToArray();}
-    private static NecromancerSpellFlight[] PrepareRing(PlayerMobile owner,SkillValues values,DateTime at)
+    internal static NecromancerSpellFlight[] PrepareRing(PlayerMobile owner,SkillValues values,DateTime at,DiabloClass? itemClass=null)
     {
         Route(values);if(!Nova(values.Ability)){throw new NotSupportedException("Expected Poison Nova ring");}
         if(SpellHelper.IsTown(owner.Location,owner)){throw new NotSupportedException("Poison Nova cannot be cast in town");}
@@ -121,37 +127,47 @@ internal static class NecromancerSpellMissiles
         return Enumerable.Range(0,64).Select(i=>
         {
             var direction=FrozenOrbs.Direction(i);
-            return Prepare(owner,owner.Location,values,at,new FanRay(direction.X,direction.Y,7,0),checked(cast+i),cast,radialIndex:i);
+            return Prepare(owner,owner.Location,values,at,new FanRay(direction.X,direction.Y,7,0),checked(cast+i),cast,radialIndex:i,itemClass:itemClass);
         }).ToArray();
     }
+    internal static void CommitDeathRing(PlayerMobile owner,NecromancerSpellFlight[] ring,Point3D origin,Guid token,DateTime at)
+    {
+        long cast=checked(_nextId+1);
+        foreach(var flight in ring)
+            Commit(flight with { Cast=cast, Id=cast+flight.RadialIndex, DeathFacet=token, NextUtc=at.AddMilliseconds(40) });
+        NecromancerPoisonVisuals.Release(owner.Map,origin,true);
+    }
     internal static long[] CreateRing(PlayerMobile owner,SkillValues values,DateTime at)=>PrepareRing(owner,values,at).Select(Commit).ToArray();
-    private static NecromancerSpellFlight[] PrepareClouds(PlayerMobile owner,Point3D point,SkillValues values,DateTime at)
+    private static NecromancerSpellFlight[] PrepareClouds(PlayerMobile owner,Point3D point,SkillValues values,DateTime at,DiabloClass? itemClass=null)
     {
         Route(values);if(!Explosion(values.Ability)){throw new NotSupportedException("Expected Poison Explosion clouds");}
         if(SpellHelper.IsTown(point,owner)){throw new NotSupportedException("Poison Explosion cannot be cast in town");}
         long first=checked(_nextId+1);
-        return PoisonCloudGeometry.Pattern(2,0,0).Select((ray,i)=>Prepare(owner,point,values,at,ray,checked(first+i),radialIndex:i,origin:point)).ToArray();
+        return PoisonCloudGeometry.Pattern(2,0,0).Select((ray,i)=>Prepare(owner,point,values,at,ray,checked(first+i),radialIndex:i,origin:point,itemClass:itemClass)).ToArray();
     }
     internal static long[] CreateClouds(PlayerMobile owner,Point3D point,SkillValues values,DateTime at)=>PrepareClouds(owner,point,values,at).Select(Commit).ToArray();
-    internal static bool ReleaseClouds(PlayerMobile owner,Corpse corpse,SkillValues values)
+    internal static bool ReleaseClouds(PlayerMobile owner,Corpse corpse,SkillValues values,Func<bool> spendCharge=null,DateTime? itemProcAt=null)
     {
         if(!CorpseCastTargets.Usable(owner,CombatAbility.PoisonExplosion,corpse)){return false;}
         NecromancerSpellFlight[] prepared;
-        try{prepared=PrepareClouds(owner,corpse.Location,values,TimedEffects.Now);}
+        try{prepared=PrepareClouds(owner,corpse.Location,values,itemProcAt??TimedEffects.Now,
+            spendCharge!=null||itemProcAt.HasValue?NamedChargeSpells.CasterClass(owner):null);}
         catch(NotSupportedException e){owner.SendMessage(0x22,e.Message);return false;}
-        if(!NecromancerEffects.Pay(owner,values.Mana256)){return false;}
+        if(!itemProcAt.HasValue&&!(spendCharge?.Invoke()??NecromancerEffects.Pay(owner,values.Mana256))){return false;}
         if(CorpseSkillRules.Profiles.Find(corpse) is{} row){CorpseSkillRules.Profiles.Store(row with{NoSelect=true});}
         var origin = corpse.Location;
         NecromancerCombat.Consume(corpse);foreach(var s in prepared){Commit(s);}
         NecromancerPoisonVisuals.Release(owner.Map, origin, false);
         return true;
     }
-    internal static bool Release(PlayerMobile owner,Point3D point,SkillValues values,Mobile target=null)
+    internal static bool Release(PlayerMobile owner,Point3D point,SkillValues values,Mobile target=null,DateTime? itemProcAt=null)
     {
         NecromancerSpellFlight[] prepared;
-        try{prepared=Nova(values.Ability)?PrepareRing(owner,values,TimedEffects.Now):Teeth(values.Ability)?PrepareFan(owner,point,values,TimedEffects.Now):[Prepare(owner,point,values,TimedEffects.Now,target:target)];}
+        var at=itemProcAt??TimedEffects.Now;
+        var itemClass=itemProcAt.HasValue?NamedChargeSpells.CasterClass(owner):null;
+        try{prepared=Nova(values.Ability)?PrepareRing(owner,values,at,itemClass):Teeth(values.Ability)?PrepareFan(owner,point,values,at):[Prepare(owner,point,values,at,target:target,itemClass:itemClass)];}
         catch(NotSupportedException e){owner.SendMessage(0x22,e.Message);return false;}
-        if(!NecromancerEffects.Pay(owner,values.Mana256)){return false;}
+        if(!itemProcAt.HasValue&&!NecromancerEffects.Pay(owner,values.Mana256)){return false;}
         foreach(var s in prepared){Commit(s);}
         if (Nova(values.Ability))
         {
@@ -191,7 +207,9 @@ internal static class NecromancerSpellMissiles
     }
     private static void Advance(NecromancerSpellFlight s,bool? actions,DateTime at)
     {
-        var owner=Owner(s.Owner);if(owner==null||owner.Map!=Map.Internal&&owner.Map?.MapID!=s.Map){Flights.Remove(s.Id);return;}
+        using var deathContext=RainbowFacetProcs.Enter(s.DeathFacet);
+        var owner=s.DeathFacet.HasValue?RainbowFacetProcs.Owner(s.Owner,s.Map,s.ItemClass):Owner(s.Owner,s.ItemClass);
+        if(owner==null||owner.Map!=Map.Internal&&owner.Map?.MapID!=s.Map){Flights.Remove(s.Id);return;}
         bool spirit=Spirit(s.Ability);if(spirit){s=BoneSpiritGuidance.Steer(owner,s);}
         int frame=s.Frame+1;var next=s with{Frame=frame,NextUtc=s.NextUtc.AddMilliseconds(40),Guided=s.Guided is{} guidance?guidance with{Remaining=guidance.Remaining-1}:null};
         if(s.Fault!=null||owner.Map==Map.Internal||!(actions??owner.NetState is{Running:true}))
@@ -210,7 +228,7 @@ internal static class NecromancerSpellMissiles
             foreach(var candidate in map.GetMobilesInRange<Mobile>(new Point3D((cell.X+1)/2,(cell.Y+1)/2,s.Z),3))
             {
                 if(candidate.Serial.Value==s.LastCollider||Delayed(s,candidate.Serial.Value)||candidate is not{Alive:true,Deleted:false,Blessed:false}
-                    ||Math.Abs(candidate.Z-s.Z)>=16||!ClassCombat.IsHostile(owner,candidate)||!owner.CanBeHarmful(candidate,false)
+                    ||Math.Abs(candidate.Z-s.Z)>=16||!ClassCombat.IsHostile(owner,candidate)
                     ||SpellHelper.IsTown(candidate.Location,owner)){continue;}
                 int size=candidate is BaseCreature creature?CreatureProfiles.For(creature).Traits.Size??2:2;
                 if(CombatHitboxes.SourceTouches(Explosion(s.Ability)?2:1,size,cell.X-candidate.X*2,cell.Y-candidate.Y*2)){return candidate;}
@@ -348,7 +366,8 @@ internal static class NecromancerSpellMissiles
     private static void Validate(NecromancerSpellFlight s)
     {
         bool teeth=s!=null&&Teeth(s.Ability),spirit=s!=null&&Spirit(s.Ability),nova=s!=null&&Nova(s.Ability),explosion=s!=null&&Explosion(s.Ability);int frames=explosion?60:nova?30:teeth?50:40;
-        if(s==null||s.Id<=0||!((Serial)s.Owner).IsMobile||s.Map<0||s.Map>=Map.Maps.Length||Map.Maps[s.Map]==null||Map.Maps[s.Map]==Map.Internal
+        if(s==null||s.ItemClass is {} itemClass && (!Enum.IsDefined(itemClass) || !(nova || spirit || explosion || s.Ability==CombatAbility.BoneSpear))
+            ||s.Id<=0||!((Serial)s.Owner).IsMobile||s.Map<0||s.Map>=Map.Maps.Length||Map.Maps[s.Map]==null||Map.Maps[s.Map]==Map.Internal
             ||s.Z is <-128 or >127||s.Ability is not(CombatAbility.BoneSpear or CombatAbility.Teeth or CombatAbility.BoneSpirit or CombatAbility.PoisonNova or CombatAbility.PoisonExplosion)||s.Rank is <1 or >255||s.Frame<0
             ||(spirit?!BoneSpiritGuidance.Valid(s):s.Frame>=frames||s.Frames!=frames||s.Guided!=null)
             ||s.Cast<0||teeth&&(s.Cast<=0||s.Cast>s.Id||s.Flags!=2080||s.Activation!=0)||nova&&(s.Cast<=0||s.Cast>s.Id||s.Flags!=7||s.Activation!=0||s.RadialIndex is <0 or >63||s.ElementFrames!=50||s.VelocityFp8!=2304||s.Slow.VelocityPercent!=100)

@@ -25,11 +25,11 @@ public static class ReviveEncounterFacetChecks
     private static void Register(string name,Action action)=>ConsoleInputHandler.RegisterCommand(name,"Original encounter Revives follow facet difficulty without rerolling",_=>Core.LoopContext.Post(()=>
     {try{action();Log.Information("{Name}: passed",name);}catch(Exception e){Log.Error(e,"{Name}: failed",name);}}));
     private static Spawn Identity(EncounterCreature b)=>new(b.ProfileId,b.BaseLevel,b.Difficulty,b.Grade,b.RolledLife,b.RolledAttack,b.RolledDefense,string.Join(',',b.Modifiers));
-    private static PlayerMobile Owner()
+    private static PlayerMobile Owner(int column=7040)
     {
         var p=PoisonDaggerChecks.Owner();p.Name="PoisonDaggerFixtureReviveEncounter";p.RawInt=200;
         MagePetBuffChecks.Train(p,"necromancer.revive",20);MagePetBuffChecks.Train(p,"necromancer.skeletonmastery",20);
-        FixtureSpace.Corridor(p,7040,40,3700);return p;
+        FixtureSpace.Corridor(p,column,40,3700);return p;
     }
     private static (EncounterCreature Actor,Corpse Corpse,Spawn Spawn) Create(PlayerMobile p,MonsterDifficulty difficulty,bool minion)
     {
@@ -54,7 +54,8 @@ public static class ReviveEncounterFacetChecks
     private static void Facets(MonsterDifficulty other)=>SummonDifficulties.SetFacets([new(Map.Trammel.MapID,MonsterDifficulty.Normal),new(Map.Felucca.MapID,other)]);
     private static void Expect(EncounterCreature b,ReviveNativeState birth,Spawn spawn,int before,int oldMaximum,MonsterDifficulty difficulty)
     {
-        var row=ReviveNativeActivation.State(b);var source=birth.Setup.LifePlan;
+        var row=ReviveNativeActivation.State(b);var source=birth?.Setup.LifePlan;
+        Require(row!=null&&source!=null,"The encounter fixture lost its active source-based Revive");
         var life=ReviveLife.Calculate(source.Source,new(b.Serial.Value,source.OriginalLevel,difficulty,
             CorpseBaseSnapshots.Base256(source.Source,difficulty,source.OriginalLevel),source.Seed),source.CasterLevel,source.MasteryRank);
         Require(ReviveFacets.Issue(b)==null&&row.Difficulty==difficulty&&row.FacetPlan?.Life==life,"Encounter Revive did not acquire requested facet projection");
@@ -80,25 +81,45 @@ public static class ReviveEncounterFacetChecks
     }
     private static void Check()
     {
-        var previous=SummonDifficulties.Facets();var p=Owner();Facets(MonsterDifficulty.Nightmare);
+        var previous=SummonDifficulties.Facets();
         try
         {
-            var scenes=(from d in Enum.GetValues<MonsterDifficulty>()from minion in new[]{false,true}select Create(p,d,minion)).ToArray();
-            var actors=scenes.Select(s=>s.Actor).ToArray();var spawns=scenes.Select(s=>s.Spawn).ToArray();var births=actors.Select(ReviveNativeActivation.State).ToArray();
-            foreach(var b in actors){SkillHealth.SetBalance256(b,SkillHealth.Maximum256(b)*2/3+17);}
-            Move(p,actors,births,spawns,Map.Felucca,MonsterDifficulty.Nightmare);
-            Facets(MonsterDifficulty.Hell);Move(p,actors,births,spawns,Map.Felucca,MonsterDifficulty.Hell);
-            Move(p,actors,births,spawns,Map.Trammel,MonsterDifficulty.Normal);
-            SkillHealth.SetBalance256(actors[0],1);Move(p,actors,births,spawns,Map.Felucca,MonsterDifficulty.Hell);
-            NecromancerEffects.SetMana256(p,22784);Require(NecromancerEffects.ManaBalance256(p)==22784,"Saved owner mana preparation");p.Internalize();
-            File.WriteAllText(Manifest,JsonSerializer.Serialize(new Saved(p.Serial.Value,actors.Select(ReviveNativeActivation.State).ToArray(),spawns,
-                actors.Select(SkillHealth.Balance256).ToArray(),scenes.Select(s=>s.Corpse.Serial.Value).ToArray(),22784)));
+            // Rank 20 supports three Revives per owner. Keep all six difficulty/grade cases.
+            var ordinary = CheckOwner(Owner(), minion: false);
+            var minions = CheckOwner(Owner(7090), minion: true);
+            File.WriteAllText(Manifest, JsonSerializer.Serialize(new[] { ordinary, minions }));
         }
         finally{SummonDifficulties.SetFacets(previous);}
     }
+    private static Saved CheckOwner(PlayerMobile p, bool minion)
+    {
+        Facets(MonsterDifficulty.Nightmare);
+        var scenes = Enum.GetValues<MonsterDifficulty>().Select(difficulty => Create(p, difficulty, minion)).ToArray();
+        var actors = scenes.Select(s => s.Actor).ToArray();
+        var spawns = scenes.Select(s => s.Spawn).ToArray();
+        var births = actors.Select(ReviveNativeActivation.State).ToArray();
+        foreach (var actor in actors)
+            SkillHealth.SetBalance256(actor, SkillHealth.Maximum256(actor) * 2 / 3 + 17);
+        Move(p, actors, births, spawns, Map.Felucca, MonsterDifficulty.Nightmare);
+        Facets(MonsterDifficulty.Hell);
+        Move(p, actors, births, spawns, Map.Felucca, MonsterDifficulty.Hell);
+        Move(p, actors, births, spawns, Map.Trammel, MonsterDifficulty.Normal);
+        SkillHealth.SetBalance256(actors[0], 1);
+        Move(p, actors, births, spawns, Map.Felucca, MonsterDifficulty.Hell);
+        NecromancerEffects.SetMana256(p, 22784);
+        Require(NecromancerEffects.ManaBalance256(p) == 22784, "Saved owner mana preparation");
+        p.Internalize();
+        return new Saved(p.Serial.Value, actors.Select(ReviveNativeActivation.State).ToArray(), spawns,
+            actors.Select(SkillHealth.Balance256).ToArray(), scenes.Select(s => s.Corpse.Serial.Value).ToArray(), 22784);
+    }
     private static void Reload()
     {
-        var s=JsonSerializer.Deserialize<Saved>(File.ReadAllText(Manifest));var p=World.FindMobile((Serial)s.Owner)as PlayerMobile;
+        foreach (var saved in JsonSerializer.Deserialize<Saved[]>(File.ReadAllText(Manifest)))
+            CheckReloadedOwner(saved);
+    }
+    private static void CheckReloadedOwner(Saved s)
+    {
+        var p=World.FindMobile((Serial)s.Owner)as PlayerMobile;
         Require(p!=null,"Original owner missing on reload");
         Require(NecromancerEffects.ManaBalance256(p)==s.Mana,$"Original owner mana changed on reload:{s.Mana}->{NecromancerEffects.ManaBalance256(p)}");
         for(int i=0;i<s.Actors.Length;i++)

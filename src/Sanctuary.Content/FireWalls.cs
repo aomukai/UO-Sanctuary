@@ -50,12 +50,12 @@ internal static class FireWalls
         int frames=NecromancerSummons.Formula("firewallmaker","Range",values);if(frames!=7+2*values.Rank){throw new NotSupportedException("Unsupported maker lifetime");}
         return new(point,values.Rank,frames,Requests(owner.X*2,owner.Y*2,point.X*2,point.Y*2,values.Rank),at);
     }
-    internal static bool Release(PlayerMobile owner,Serial selected,Point3D point,SkillValues values)
+    internal static bool Release(PlayerMobile owner,Serial selected,Point3D point,SkillValues values,Func<bool> spendCharge=null)
     {
         if(!ValidAim(owner,selected,point,out var aim)||!FireGround.Ready(owner,CombatAbility.FireWall)){return false;}
         var prepared=Prepare(owner,aim,values,TimedEffects.Now);
-        if(!NecromancerEffects.Pay(owner,values.Mana256)){return false;}
-        FireGround.CommitWall(owner,prepared);FireGround.Delay(owner,CombatAbility.FireWall,prepared.At);owner.PlaySound(SorceressVisuals.CastSound(CombatAbility.FireWall));return true;
+        if(!(spendCharge?.Invoke()??NecromancerEffects.Pay(owner,values.Mana256))){return false;}
+        FireGround.CommitWall(owner,prepared,spendCharge!=null?NamedChargeSpells.CasterClass(owner):null);FireGround.Delay(owner,CombatAbility.FireWall,prepared.At);owner.PlaySound(SorceressVisuals.CastSound(CombatAbility.FireWall));return true;
     }
     internal static bool Valid(FirePatch p)=>p.FireWallModifiers==null||p.BlazeModifiers==null&&p.MeteorModifiers==null&&p.Ability==CombatAbility.FireWall&&p.NpcCaster==0
         &&p.SkillRank is >=1 and <=255&&p.Size==1&&p.DamageRate==41&&p.FireWallModifiers.Potion>=0&&p.X*2==Math.Floor(p.X*2)&&p.Y*2==Math.Floor(p.Y*2)
@@ -68,25 +68,25 @@ internal static class FireWalls
 public static partial class FireGround
 {
     private static readonly HashSet<long> _loadedWallMakers=new(),_loadedWallFields=new();
-    internal static void CommitWall(PlayerMobile owner,PreparedFireWall prepared)
+    internal static void CommitWall(PlayerMobile owner,PreparedFireWall prepared,DiabloClass? itemClass=null)
     {
         foreach(var r in prepared.Requests)
         {
-            if(r.Missile==69){AddWallField(owner,r.Rank,r.X/2.0,r.Y/2.0,prepared.Point.Z,prepared.At);continue;}
+            if(r.Missile==69){AddWallField(owner,r.Rank,r.X/2.0,r.Y/2.0,prepared.Point.Z,prepared.At,itemClass);continue;}
             int dx=r.AimX-r.X,dy=r.AimY-r.Y;if(dx==0&&dy==0){dx=dy=1;} // Complete factory same-point nudge; modern equivalence remains open.
             var v=MissileVectors.VelocityFp8(dx,dy,2304);long id=checked(++_nextId);
             var motion=new FireWallMotion(2304,0,prepared.Frames,false,new([new(r.X,r.Y)]));
             var maker=new FireMaker(id,owner.Serial.Value,r.Rank,owner.Map.MapID,r.X/2.0,r.Y/2.0,prepared.Point.Z,v.X,v.Y,0,0,r.X,r.Y,
-                prepared.At.AddMilliseconds(prepared.Frames*40L),prepared.At.AddMilliseconds(40)){Motion=motion};
+                prepared.At.AddMilliseconds(prepared.Frames*40L),prepared.At.AddMilliseconds(40)){ItemClass=itemClass,Motion=motion};
             if(!FireWalls.Valid(maker)){throw new NotSupportedException("Invalid Fire Wall maker");}_makers.Add(id,maker);
         }
     }
-    private static FirePatch AddWallField(PlayerMobile owner,int rank,double x,double y,int z,DateTime at)
+    private static FirePatch AddWallField(PlayerMobile owner,int rank,double x,double y,int z,DateTime at,DiabloClass? itemClass=null)
     {
         var values=SkillMechanics.Values(owner,CombatAbility.FireWall,rank);var mods=DruidFirestorm.Modifiers(owner);
         var ends=DruidFirestorm.Endpoints(values,mods.FireMastery,AmazonSlowMissiles.Capture(owner,false));long id=checked(++_nextId);
         var p=new FirePatch(id,owner.Serial.Value,CombatAbility.FireWall,owner.Map.MapID,x,y,z,ends.Min,ends.Max,41,at.AddMilliseconds(3600),at.AddMilliseconds(40),1)
-            {SkillRank=rank,FireWallModifiers=mods,Seed=SourceRandom.InitLow(Blazes.SeedLow())};
+            {ItemClass=itemClass,SkillRank=rank,FireWallModifiers=mods,Seed=SourceRandom.InitLow(Blazes.SeedLow())};
         if(!FireWalls.Valid(p)){throw new NotSupportedException("Invalid Fire Wall field");}_patches.Add(id,p);return p;
     }
     // Dedicated model clock advances this actual controller without advancing
@@ -104,7 +104,7 @@ public static partial class FireGround
     }
     private static FirePatch TickWallMaker(FireMaker m,DateTime at,bool? actions)
     {
-        var owner=Owner(m.Owner);var motion=m.Motion;
+        var owner=Owner(m.Owner,m.ItemClass);var motion=m.Motion;
         if(owner==null||owner.Map!=Map.Internal&&owner.Map?.MapID!=m.Map){_makers.Remove(m.Id);_loadedWallMakers.Remove(m.Id);return null;}
         if(_loadedWallMakers.Remove(m.Id)||owner.Map==Map.Internal||!(actions??owner.NetState is{Running:true}))
         {
@@ -116,7 +116,7 @@ public static partial class FireGround
         if(SpellHelper.IsTown(point,owner)){_makers.Remove(m.Id);return null;}
         FirePatch child=null;
         foreach(var request in MoltenBoulderPackets.Trail(true,true,true,true,69,motion.CellChanged?8:0,m.CellX,m.CellY,m.Rank,1).Requests)
-        {child=AddWallField(owner,request.Rank,request.X/2.0,request.Y/2.0,m.Z,m.NextUtc);}
+        {child=AddWallField(owner,request.Rank,request.X/2.0,request.Y/2.0,m.Z,m.NextUtc,m.ItemClass);}
         double x=m.X+m.Dx,y=m.Y+m.Dy;var steps=SourceMissileSteps.Advance(m.X,m.Y,m.Dx,m.Dy,motion.Steps);
         bool blocked=x<=0||y<=0||x>=owner.Map.Width||y>=owner.Map.Height;
         foreach(var c in steps.Cells)

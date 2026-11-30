@@ -17,6 +17,7 @@ Level 99 is the class cap. Cumulative XP requirements are half the previous curv
 | Control | Action |
 | --- | --- |
 | Left-click or hold ground / enemy | Move or approach and use the left action |
+| Alt + left-click | Force Move straight toward the clicked tile, stopping at obstacles. Change the key in Options → Hotkeys. |
 | Shift + left-click or hold | Use the left action in place |
 | Right-click or hold | Use the right action |
 | S / F1–F12 | Assign / use a quick skill |

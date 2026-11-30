@@ -35,6 +35,8 @@ public static class PotionRestoration
         var row = PotionBeltCatalog.Potion(potion.Kind, potion.Tier);
         bool life = row.Kind is RestorationKind.Healing or RestorationKind.InstantHealing or RestorationKind.Rejuvenation;
         bool mana = row.Kind is RestorationKind.Mana or RestorationKind.InstantMana or RestorationKind.Rejuvenation;
+        if (life && !mana && NpcUoCombat.Mortal(player))
+            return false;
         if (row.Kind != RestorationKind.CombatBuff && (!life || SkillHealth.Full(player)) && (!mana || player.Mana >= player.ManaMax)) { return false; }
         if (row.Kind == RestorationKind.CombatBuff)
         {

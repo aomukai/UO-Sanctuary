@@ -11,6 +11,8 @@ using Server.Accounting;
 using Server.Engines.Craft;
 using Server.Logging;
 using Server.Mobiles;
+using Server.Network;
+using Server.Targeting;
 
 namespace Sanctuary.Integration;
 
@@ -19,14 +21,33 @@ public static class NamedGearChecks
     private static readonly ILogger _log = LogFactory.GetLogger(typeof(NamedGearChecks));
     private static string Manifest => Path.Join(Core.BaseDirectory, "named-gear-checks.json");
     private sealed record SavedItem(uint Serial, string State, string Name);
-    private sealed record Saved(uint Owner, SavedItem[] Items);
+    private sealed record SavedSummon(uint Serial, string Type, int Rank, DateTime? Expires = null);
+    private sealed record SavedWolf(uint Owner, uint Pet, int Rank);
+    private sealed record Saved(uint Owner, SavedItem[] Items, uint Summoner, SavedSummon[] Summons, SavedWolf Wolf, uint Lich);
     private sealed class FirstRoll(int quality = 0) : Random
     {
         public override int Next(int max) => max == 100000 ? quality : 0;
         public override int Next(int min, int max) => min;
     }
+    private sealed class SetDropRoll : Random
+    {
+        private int _draw;
+        public override int Next(int max) => ++_draw == 2 ? max - 1 : 0; // Skip Unique, then take Set.
+        public override int Next(int min, int max) => min;
+    }
+    private sealed class SetTicket(int ticket) : Random
+    {
+        public override int Next(int max) => Math.Min(ticket, max - 1);
+    }
     public static void Configure()
-    { Register("named-gear-check", Check); Register("named-gear-reload-check", Reload); }
+    {
+        Register("named-gear-check", Check); Register("named-gear-reload-check", Reload);
+        Register("named-streams-check", () => FixtureNetwork.Connected("named-streams-result", network =>
+        {
+            try { GrantedStreams(network); _log.Information("named-streams-result: passed"); }
+            catch (Exception error) { _log.Error(error,"named-streams-result: failed"); }
+        }));
+    }
     private static void Register(string command, Action action) => ConsoleInputHandler.RegisterCommand(command,
         "Disposable named gear eligibility, effect and persistence checks", _ => Core.LoopContext.Post(() =>
         { try { action(); _log.Information("{Command}: passed", command); } catch (Exception e) { _log.Error(e, "{Command}: failed", command); } }));
@@ -69,7 +90,8 @@ public static class NamedGearChecks
                 wearer.AddItem(new Backpack());
                 var characterClass = requiredClass switch
                 { "ama" => DiabloClass.Amazon, "sor" => DiabloClass.Sorceress, "pal" => DiabloClass.Paladin,
-                    "bar" => DiabloClass.Barbarian, "dru" => DiabloClass.Druid, "ass" => DiabloClass.Assassin, _ => DiabloClass.Necromancer };
+                    "bar" => DiabloClass.Barbarian, "dru" => DiabloClass.Druid, "ass" => DiabloClass.Assassin,
+                    "war" => DiabloClass.Warlock, _ => DiabloClass.Necromancer };
                 ClassCreation.Profiles.Assign(wearer, characterClass); ClassCreation.Profiles.AdvanceLevel(wearer, 99);
                 FixtureSpace.Place(wearer, new Point3D(5550, 1151, 0), Map.Trammel);
                 wearer.RawStr = wearer.RawDex = wearer.RawInt = 1000; wearers.Add(requiredClass, wearer);
@@ -90,10 +112,17 @@ public static class NamedGearChecks
             copy.Delete();
             Require(EquipmentEconomy.EssenceRange(state.Roll.Rarity) is { }, "No named salvage range");
             Require(EquipmentInsurance.Cost(item) > 0, "No named insurance price: " + definition.Id + " " + item.GetType().Name + " " + item.LootType);
+            if (definition.Id == "unique/135")
+            {
+                var charge = NamedGear.Charges(item).First();
+                Require(NamedGear.ChangeCharges(item, charge, -1), "Could not consume a saved Spellsteel charge");
+            }
             saved.Add(new(item.Serial.Value, State(item), item.Name));
         }
         Require(saved.Count > 0, "No named items available");
-        SetEffects(); SkillRanks(); Insurance(); Upkeep(); Statuses(); SharedStatuses(); Maintenance(); DamageToMana(); ThrowingWithoutAmmo(); Control(); StaminaDrain(); RestInPeace(); FireRanks(); Projectiles(); SetVisuals(); FadeVisual(); BloodVisual(); Combat(); Elements(); MagicPierce(); NamedLifecycleChecks.Check(); LegacyMigration(); Acquisition();
+        SetEffects(); PairedSet(); CompletedSets(); SetLoot(); uint lich = TrangOul(); SkillRanks(); DirectGrants(); RandomSkillGrant(); ChargedSpells(); ExpandedItemEffects();
+        WarlockItemProcs(); GrimoireDrops(); var wolf = Wolfhowl(); Sling(); Medusa(); AmplifyOnStriking(); EnchantWhenStruck();
+        Insurance(); Upkeep(); Statuses(); SharedStatuses(); Maintenance(); DamageToMana(); ThrowingWithoutAmmo(); Control(); StaminaDrain(); RestInPeace(); FireRanks(); Projectiles(); SetVisuals(); FadeVisual(); BloodVisual(); Combat(); Elements(); MagicPierce(); NamedLifecycleChecks.Check(); LegacyMigration(); Acquisition();
         File.WriteAllText(Path.Join(Core.BaseDirectory, "named-availability.json"), JsonSerializer.Serialize(report));
         string destination = Environment.GetEnvironmentVariable("SANCTUARY_NAMED_AVAILABILITY");
         if (!string.IsNullOrEmpty(destination)) { File.WriteAllText(destination, JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true })); }
@@ -117,7 +146,8 @@ public static class NamedGearChecks
                 InputHashes = inputs, Definitions = report
             }, new JsonSerializerOptions { WriteIndented = true }) + "\n");
         }
-        File.WriteAllText(Manifest, JsonSerializer.Serialize(new Saved(p.Serial.Value, saved.ToArray())));
+        var summons = ChargedSummons();
+        File.WriteAllText(Manifest, JsonSerializer.Serialize(new Saved(p.Serial.Value, saved.ToArray(), summons.Owner, summons.Pets, wolf, lich)));
         _log.Information("Named factory checked {Count} available definitions", saved.Count);
     }
     private static void EquipAppearance(Item item, PlayerMobile wearer, string id)
@@ -171,6 +201,1006 @@ public static class NamedGearChecks
             "Unequip retained set stats");
         foreach (var item in items) { item.Delete(); }
     }
+    private static void PairedSet()
+    {
+        var player = GearWearer(DiabloClass.Barbarian);
+        try
+        {
+            var first = (BaseWeapon)Named("Bul-Kathos' Sacred Charge", player);
+            var second = (BaseWeapon)Named("Bul-Kathos' Tribal Guardian", player);
+            Require(player.EquipItem(first) && NamedGear.SetBonus(player, "allskills") == 0, "Single Bul-Kathos piece");
+            Require(player.EquipItem(second) && WeaponHands.Pair(player) == new WeaponPair(first, second)
+                && NamedGear.SetBonus(player, "allskills") == 2 && !WeaponHands.TwoHanded(first),
+                "Both Bul-Kathos swords should be active as a Barbarian pair");
+            player.Backpack.DropItem(second);
+            Require(NamedGear.SetBonus(player, "allskills") == 0 && WeaponHands.TwoHanded(first),
+                "Taking off one sword should remove the full-set bonus and restore two-handed damage");
+        }
+        finally { player.Delete(); }
+    }
+
+    private static Item SetPiece(PlayerMobile owner, int id, bool equip = true)
+    {
+        var item = NamedGear.Create($"piece/{id}", 99, new FirstRoll(), true);
+        owner.Backpack.DropItem(item);
+        if (equip)
+            Require(owner.EquipItem(item), $"Set piece {id} would not equip");
+        return item;
+    }
+
+    private static void SetLoot()
+    {
+        var mapped = NamedGear.Catalog.Item("piece/88");
+        var missing = NamedGear.Catalog.Items.Where(item => item.Rarity == "Set" && NamedGear.Available(item.Id)
+            && !GearDrops.HasEquipment(item.BaseCode)).ToArray();
+        Require(missing.Any(item => item.Id == "piece/139"), "Horazon's Secrets unexpectedly has a direct base loot route");
+        var drawn = Enumerable.Range(0, missing.Sum(item => item.SelectionWeight))
+            .Select(ticket => GearDrops.FromSetRoll(mapped, 99, new SetTicket(ticket))).Distinct().ToArray();
+        Require(drawn.ToHashSet().SetEquals(missing), "Some set pieces had no regular loot route");
+        Require(GearDrops.FromSetRoll(mapped, 99, new SetTicket(int.MaxValue)) == mapped,
+            "The direct base's set item was displaced on every roll");
+        int lowLevel = mapped.QualityLevel;
+        Require(missing.Any(item => item.QualityLevel > lowLevel) && Enumerable.Range(0, missing.Sum(item => item.SelectionWeight))
+            .All(ticket => GearDrops.FromSetRoll(mapped, lowLevel, new SetTicket(ticket)).QualityLevel <= lowLevel),
+            "The set pool ignored the drop level");
+
+        var drop = GearDrops.Generate(GearDrops.Base(mapped.BaseCode), 99, 0, new SetDropRoll(), [0, 1024, 0, 0]);
+        Require(drop != null && ClassGear.State(drop) is { Roll.Rarity: GearRarity.Set, Identified: false } state
+            && missing.Any(item => item.Id == state.NamedItemId), "A normal Set roll did not deliver an unmapped piece");
+        drop.Delete();
+    }
+
+    private static void CompletedSets()
+    {
+        var amazon = GearWearer(DiabloClass.Amazon);
+        var cow = GearWearer(DiabloClass.Barbarian);
+        var warlock = GearWearer(DiabloClass.Warlock);
+        var attacker = new SolenEncounter("RedWorker") { CantWalk = true };
+        try
+        {
+            FixtureSpace.Corridor(amazon, 6190, 20, 3380);
+            FixtureSpace.Corridor(cow, 6190, 20, 3390);
+            FixtureSpace.Corridor(warlock, 6190, 20, 3400);
+
+            SetPiece(amazon, 94);
+            SetPiece(amazon, 91);
+            Require(!NamedGear.SetProcFields(amazon).Any(), "M'avina's Nova unlocked on two pieces");
+            var third = SetPiece(amazon, 90);
+            SetPiece(amazon, 92);
+            SetPiece(amazon, 93);
+            var nova = NamedGear.SetProcFields(amazon).Single();
+            Require(nova.Stat == 198 && nova.Value == 10 && (nova.Packed & ushort.MaxValue) == (48 << 6) + 15,
+                "M'avina's three-piece Nova lost its trigger, chance or level");
+            ClassGear.Refresh(amazon);
+            PlayerItemProcs.InitializeActor(amazon, SuccessfulProcSeed(10, 10));
+            NecromancerEffects.SetMana256(amazon, 0);
+            using (PlayerItemProcWorld.Candidate(amazon))
+            {
+                attacker.MoveToWorld(new(amazon.X + 2, amazon.Y, amazon.Z), amazon.Map);
+                var at = TimedEffects.Now;
+                PlayerItemProcWorld.ReceiveWeaponHit(attacker, amazon, false, at);
+                var ticket = PlayerItemProcWorld.CaptureMissile(amazon, attacker, at);
+                Require(ticket != null, "M'avina's set did not subscribe to missile damage");
+                ticket.Dispatch("domissiledamage", new(0, 0, 0, 0, ResultFlags: 4, HitFlags: 32));
+                var flights = SorceressSpellMissiles.Snapshot().Flights.Where(flight => flight.Owner == amazon.Serial.Value).ToArray();
+                Require(flights.Any(flight => flight.Ability == CombatAbility.GlacialSpike && flight.Rank == 3)
+                    && flights.Count(flight => flight.Ability == CombatAbility.Nova && flight.Rank == 15) == 64
+                    && NecromancerEffects.ManaBalance256(amazon) == 0, "M'avina's on-hit and when-struck spells failed");
+            }
+            amazon.Backpack.DropItem(third);
+            amazon.Backpack.DropItem(amazon.Items.Single(item => ClassGear.State(item)?.NamedItemId == "piece/92"));
+            amazon.Backpack.DropItem(amazon.Items.Single(item => ClassGear.State(item)?.NamedItemId == "piece/93"));
+            Require(!NamedGear.SetProcFields(amazon).Any(), "M'avina's Nova survived below three pieces");
+
+            SetPiece(cow, 117);
+            SetPiece(cow, 118);
+            Require(!NamedGear.SetProcFields(cow).Any(), "Cow King's Static Field unlocked early");
+            var hooves = SetPiece(cow, 119);
+            ClassGear.Refresh(cow);
+            PlayerItemProcs.InitializeActor(cow, SuccessfulProcSeed(18, 25));
+            attacker.MoveToWorld(new(cow.X + 2, cow.Y, cow.Z), cow.Map);
+            int before = SkillHealth.Balance256(attacker);
+            using (PlayerItemProcWorld.Candidate(cow))
+                PlayerItemProcWorld.ReceiveWeaponHit(attacker, cow, true, TimedEffects.Now);
+            Require(SkillHealth.Balance256(attacker) < before, "Cow King's full set did not cast Static Field when struck");
+            cow.Backpack.DropItem(hooves);
+            Require(!NamedGear.SetProcFields(cow).Any(), "Cow King's Static Field survived losing a piece");
+
+            var countenance = SetPiece(warlock, 135);
+            for (int id = 136; id <= 138; id++)
+                SetPiece(warlock, id);
+            Require(!NamedGear.SetSpells(warlock, countenance).Any(), "Horazon granted Enchant early");
+            var secrets = SetPiece(warlock, 139);
+            var enchant = NamedGear.SetSpells(warlock, countenance).Single();
+            Require(enchant is { Ability: CombatAbility.Enchant, Rank: 30, UsesMana: true }, "Wrong Horazon Enchant grant");
+            NecromancerEffects.SetMana256(warlock, warlock.ManaMax * 256);
+            CastCharge(warlock, countenance, enchant, warlock.Serial, warlock.Location);
+            Require(SorceressEffects.Enchantment(warlock)?.Rank == 30, "Horazon did not cast level 30 Enchant");
+            warlock.Backpack.DropItem(secrets);
+            Require(!NamedGear.SetSpells(warlock, countenance).Any(), "Horazon still granted Enchant after unequip");
+        }
+        finally
+        {
+            attacker.Delete();
+            amazon.Delete();
+            cow.Delete();
+            warlock.Delete();
+        }
+    }
+
+    private static uint TrangOul()
+    {
+        var owner = GearWearer(DiabloClass.Necromancer);
+        FixtureSpace.Corridor(owner, 6190, 20, 3410);
+        var guise = SetPiece(owner, 85);
+        Require(!NamedGear.SetSpells(owner, guise).Any(), "Trang-Oul granted a spell from only one piece");
+        var aim = new Point3D(owner.X + 2, owner.Y, owner.Z);
+        foreach (var (id, ability, rank) in new[] { (86, CombatAbility.Fireball, 18), (87, CombatAbility.FireWall, 13), (88, CombatAbility.Meteor, 10) })
+        {
+            SetPiece(owner, id);
+            var spell = NamedGear.SetSpells(owner, guise).Last();
+            Require(spell.Ability == ability && spell.Rank == rank, "Wrong Trang-Oul partial grant");
+            NecromancerEffects.SetMana256(owner, owner.ManaMax * 256);
+            CastCharge(owner, guise, spell, Serial.Zero, aim);
+        }
+        Require(NamedElements.MasteryPercent(owner, "fire") == 0 && owner.BodyMod == 0, "Trang-Oul's full bonus activated early");
+        var girdle = SetPiece(owner, 89);
+        ClassGear.Refresh(owner);
+        Require(owner.BodyMod == 749 && SkillMechanics.Rank(owner, CombatAbility.FireMastery) == 3
+            && NamedElements.MasteryPercent(owner, "fire") > 0, "Trang-Oul's complete form or Fire Mastery did not apply");
+
+        owner.Backpack.DropItem(girdle);
+        ClassGear.Refresh(owner);
+        Require(owner.BodyMod == 0 && owner.HueMod == -1 && NamedElements.MasteryPercent(owner, "fire") == 0,
+            "Trang-Oul's full bonus survived unequip");
+        Require(owner.EquipItem(girdle), "Trang-Oul could not re-equip its final piece");
+        ClassGear.Refresh(owner);
+        owner.Kill();
+        Require(!owner.Alive && owner.Body.IsGhost && owner.BodyMod == 0, "Trang-Oul prevented the native ghost form");
+        owner.Delete();
+
+        var saved = GearWearer(DiabloClass.Necromancer);
+        new Account("trang-oul-" + Guid.NewGuid().ToString("N"), Guid.NewGuid().ToString("N"))[0] = saved;
+        for (int id = 85; id <= 89; id++)
+            SetPiece(saved, id);
+        ClassGear.Refresh(saved);
+        Require(saved.BodyMod == 749, "Trang-Oul save fixture did not transform");
+        return saved.Serial.Value;
+    }
+
+    private static PlayerMobile GearWearer(DiabloClass characterClass)
+    {
+        var wearer = new PlayerMobile { Body = 0x190, Player = true, Name = "NamedGearWearer" };
+        wearer.AddItem(new Backpack());
+        ClassCreation.Profiles.Assign(wearer, characterClass);
+        ClassCreation.Profiles.AdvanceLevel(wearer, 99);
+        FixtureSpace.Place(wearer, new(5550, 1151, 0), Map.Trammel);
+        wearer.RawStr = wearer.RawDex = wearer.RawInt = 1000;
+        return wearer;
+    }
+
+    private static void ChargedSpells()
+    {
+        var owner = GearWearer(DiabloClass.Barbarian);
+        FixtureSpace.Corridor(owner, 6190, 20, 3430);
+        var target = PoisonDaggerChecks.Target(owner);
+        target.MoveToWorld(new(owner.X + 5, owner.Y, owner.Z), owner.Map);
+        try
+        {
+            NecromancerEffects.SetMana256(owner, 0);
+            int mana = NecromancerEffects.ManaBalance256(owner);
+            var enchant = Named("Demonlimb", owner);
+            owner.Use(enchant);
+            Require(owner.Target == null, "An unequipped Unique opened its spell target");
+            Require(owner.EquipItem(enchant), "Demon Limb did not equip");
+            var enchantCharge = NamedGear.Charges(enchant).Single();
+            owner.Use(enchant);
+            Require(owner.Target != null, "Double-clicking equipped Demon Limb did not open its spell target");
+            owner.Target.Invoke(owner, owner);
+            var session = ClassCombat.For(owner);
+            Require(session.PendingNamedCharge != null && ClassCombat.ResolveAction(owner, session.EffectAt)
+                && NamedGear.Charges(enchant).Single().Current == enchantCharge.Current - 1,
+                "Demon Limb Enchant did not spend one charge through normal use");
+            enchant.Delete();
+
+            var steel = Named("Spellsteel", owner);
+            Require(owner.EquipItem(steel), "Spellsteel did not equip");
+            var starting = NamedGear.Charges(steel).ToDictionary(charge => charge.Ability);
+            Require(starting.Count == 4 && starting[CombatAbility.Teleport].Capacity == 20
+                && starting[CombatAbility.Firestorm].Rank == 12, "Spellsteel source charge capacities/ranks changed");
+
+            var teleport = starting[CombatAbility.Teleport];
+            session.NextAction = Core.TickCount;
+            Require(!NamedChargeSpells.Begin(owner, steel, teleport, Serial.Zero, owner.Location, Core.TickCount),
+                "An invalid Teleport started");
+            var landing = new Point3D(owner.X + 2, owner.Y, owner.Z);
+            Require(NamedChargeSpells.Begin(owner, steel, teleport, Serial.Zero, landing, Core.TickCount),
+                "Spellsteel Teleport did not start");
+            ClassCombat.Stop(owner);
+            Require(!ClassCombat.ResolveAction(owner, session.EffectAt) && NamedGear.Charges(steel).Contains(teleport),
+                "Interrupting Teleport consumed a charge");
+            CastCharge(owner, steel, teleport, Serial.Zero, landing);
+            Require(owner.Location == landing, "Spellsteel did not teleport the wearer");
+            CastCharge(owner, steel, starting[CombatAbility.Decrepify], target.Serial, target.Location);
+            CastCharge(owner, steel, starting[CombatAbility.HolyBolt], target.Serial, target.Location);
+            CastCharge(owner, steel, starting[CombatAbility.Firestorm], Serial.Zero, target.Location);
+            var bolt = HolyBolts.Snapshot().Single(flight => flight.Owner == owner.Serial.Value);
+            HolyBoltFlights.Tick(bolt.NextUtc, true);
+            Require(HolyBolts.Snapshot().Any(flight => flight.Id == bolt.Id && flight.Frame == 1
+                && flight.ItemClass == DiabloClass.Barbarian), "Holy Bolt did not travel for a non-Paladin");
+            var emitter = DruidFirestorm.Snapshot().Emitters.First(flight => flight.Owner == owner.Serial.Value);
+            DruidFirestorm.Tick(emitter.NextUtc, true);
+            Require(DruidFirestorm.Snapshot().Emitters.Any(flight => flight.Id == emitter.Id && flight.Frame == 1
+                && flight.ItemClass == DiabloClass.Barbarian), "Firestorm did not advance for a non-Druid");
+            Require(NamedGear.Charges(steel).All(charge => charge.Current == starting[charge.Ability].Current - 1),
+                "Spellsteel did not spend one independent charge from each cast");
+
+            owner.Backpack.DropItem(steel);
+            var skill = EquipmentRepairs.Skill(steel).Value;
+            owner.Skills[skill].Cap = 120;
+            owner.Skills[skill].Base = 120;
+            ClassProfessions.Profiles.Confirm(owner, skill);
+            RepairChecks.Workshop(owner);
+            BaseTool tool = skill == SkillName.Fletching ? new FletcherTools() : new RepairHammer();
+            owner.Backpack.DropItem(tool);
+            var quote = EquipmentRepairs.Quote(owner, steel, tool, durability: false, charges: 1, chargeKey: teleport.Key);
+            Require(quote is { RestoreCharges: 1 } && quote.Costs.Single().Type == typeof(MagicEssence),
+                "Charged Unique did not use the wand recharge cost");
+            foreach (var cost in quote.Costs)
+            {
+                var resource = cost.Type.CreateInstance<Item>();
+                resource.Amount = cost.Amount;
+                owner.Backpack.DropItem(resource);
+            }
+            Require(EquipmentRepairs.Commit(quote, out _) && !EquipmentRepairs.Commit(quote, out _)
+                && NamedGear.Charges(steel).All(charge => charge.Current == starting[charge.Ability].Current
+                    - (charge.Ability == CombatAbility.Teleport ? 0 : 1)), "Recharge changed a different spell or accepted a stale quote");
+            owner.MoveToWorld(landing, target.Map);
+            session.NextAction = Core.TickCount;
+            var remaining = NamedGear.Charges(steel).Single(charge => charge.Ability == CombatAbility.Teleport);
+            Require(NamedGear.ChangeCharges(steel, remaining, -remaining.Current) && owner.EquipItem(steel)
+                && !NamedChargeSpells.Begin(owner, steel, remaining with { Current = 0 }, Serial.Zero, new(landing.X + 1, landing.Y, landing.Z), Core.TickCount),
+                "An exhausted charge pool allowed a cast");
+            steel.Delete();
+
+            foreach (var name in new[] { "Sureshrill Frost", "Nord's Tenderizer", "Hexfire" })
+            {
+                var item = Named(name, owner);
+                Require(owner.EquipItem(item), $"Charged {name} did not equip");
+                var charge = NamedGear.Charges(item).Single();
+                CastCharge(owner, item, charge, Serial.Zero, target.Location);
+                Require(NamedGear.Charges(item).Single().Current == charge.Current - 1,
+                    $"{name} did not consume its charge");
+                item.Delete();
+            }
+            var orb = FrozenOrbs.Snapshot().Single(projectile => projectile.Owner == owner.Serial.Value);
+            FrozenOrbs.Advance(owner, orb.NextUtc, true);
+            Require(FrozenOrbs.Snapshot().Any(projectile => projectile.Owner == owner.Serial.Value
+                && projectile.Kind == FrozenKind.Bolt && projectile.ItemClass == DiabloClass.Barbarian),
+                "Charged Frozen Orb did not emit its bolts");
+            var storm = Blizzards.Snapshot().Storms.Single(effect => effect.Owner == owner.Serial.Value);
+            Blizzards.Advance(owner, storm.NextUtc, true);
+            Require(Blizzards.Snapshot().Storms.Any(effect => effect.Id == storm.Id && effect.Frame == 1
+                && effect.ItemClass == DiabloClass.Barbarian), "Charged Blizzard did not advance");
+            var heads = Hydras.Snapshot().Heads.Where(head => head.Owner == owner.Serial.Value).ToArray();
+            Require(heads.Length > 0, "Charged Hydra did not spawn");
+            Hydras.Advance(owner, heads[0].Source.NextUtc, true);
+            Require(Hydras.Snapshot().Heads.Any(head => head.Owner == owner.Serial.Value
+                && head.Source.ItemClass == DiabloClass.Barbarian), "Charged Hydra could not retain its non-Sorceress caster");
+            var mesh = Named("Arachnid Mesh", owner);
+            Require(owner.EquipItem(mesh), "Arachnid Mesh did not equip");
+            CastCharge(owner, mesh, NamedGear.Charges(mesh).Single(), Serial.Zero, owner.Location);
+            Venoms.Prune();
+            Require(Venoms.State(owner) is { ItemClass: DiabloClass.Barbarian, Rank: 3 },
+                "Charged Venom did not stay active on a non-Assassin");
+            Require(NecromancerEffects.ManaBalance256(owner) == mana, "A charged spell spent player mana");
+        }
+        finally { target.Delete(); owner.Delete(); }
+    }
+
+    private static void CastCharge(PlayerMobile owner, Item item, NamedCharge charge, Serial selected, Point3D point)
+    {
+        var session = ClassCombat.For(owner);
+        session.NextAction = Core.TickCount;
+        Require(NamedChargeSpells.Begin(owner, item, charge, selected, point, Core.TickCount)
+            && ClassCombat.ResolveAction(owner, session.EffectAt), $"Could not cast charged {charge.Ability}");
+    }
+
+    private static (uint Owner, SavedSummon[] Pets) ChargedSummons()
+    {
+        var owner = GearWearer(DiabloClass.Amazon);
+        new Account("named-charged-summons", Guid.NewGuid().ToString("N"))[0] = owner;
+        FixtureSpace.Corridor(owner, 6210, 28, 3530);
+        NecromancerEffects.SetMana256(owner, 0);
+        var start = owner.Location;
+        Point3D Spot(int dx) => new(start.X + dx,start.Y,start.Z);
+        Item Equip(string name)
+        {
+            var item = Named(name, owner);
+            Require(owner.EquipItem(item), $"Could not equip {name} for its summon charge");
+            return item;
+        }
+        void Summon(Item item, CombatAbility ability, Point3D point, Serial target=default)
+        {
+            var charge = NamedGear.Charges(item).Single(pool=>pool.Ability==ability);
+            CastCharge(owner,item,charge,target,point);
+            Require(NamedGear.Charges(item).Single(pool=>pool.Ability==ability).Current==charge.Current-1,
+                $"{ability} did not spend one charge");
+        }
+
+        var metalgrid = Equip("Metalgrid");
+        var original = new Longsword();
+        ClassGear.Profiles.Convert(original,99,GearRarity.Normal,new Random(441));
+        original.MoveToWorld(Spot(2),owner.Map);
+        var ironCharge = NamedGear.Charges(metalgrid).Single(pool=>pool.Ability==CombatAbility.IronGolem);
+        var action = ClassCombat.For(owner);
+        action.NextAction = Core.TickCount;
+        Require(NamedChargeSpells.Begin(owner,metalgrid,ironCharge,original.Serial,original.Location,Core.TickCount),
+            "Metalgrid would not target a metal item on the ground");
+        owner.Backpack.DropItem(original);
+        Require(!ClassCombat.ResolveAction(owner,action.EffectAt) && NamedGear.Charges(metalgrid).Contains(ironCharge)
+            && original.Parent==owner.Backpack,"Metalgrid consumed an item or charge after the target was moved");
+        original.MoveToWorld(Spot(2),owner.Map);
+        Summon(metalgrid,CombatAbility.IronGolem,original.Location,original.Serial);
+        var iron = NecromancerGolems.For(owner).OfType<IronGolemBody>().Single();
+        Require(original.Parent==iron && iron.Prepared.Recipe.Rank==22 && iron.Permitted(owner)
+            && PersistentMinions.Active(owner,iron),"Metalgrid did not keep the exact metal original or its charged owner and rank");
+
+        var bloodmoon = Equip("Bloodmoon");
+        Summon(bloodmoon,CombatAbility.BloodGolem,Spot(4));
+        var blood = NecromancerGolems.For(owner).OfType<BloodGolemWorldBody>().Single();
+        Require(iron.Deleted && original.Deleted && blood.CapturedValues.Rank==15 && blood.CapturedHardRank==0
+            && blood.Permitted(owner) && PersistentMinions.Active(owner,blood),"Bloodmoon failed to replace the golem or granted hard points");
+        owner.Backpack.DropItem(bloodmoon);
+        Require(blood.Permitted(owner) && PersistentMinions.Active(owner,blood),"Blood Golem disappeared when Bloodmoon was unequipped");
+
+        var peace = Equip("Nature's Peace");
+        Summon(peace,CombatAbility.OakSage,Spot(2));
+        var oak = DruidSpirits.Oaks(owner).Single();
+        Require(oak.Prepared.Birth.Rank==5 && DruidOakAuras.Pulse(oak,TimedEffects.Now),"Nature's Peace did not summon an active Oak Sage");
+        owner.Backpack.DropItem(peace);
+        var wisp = Equip("Wisp");
+        Summon(wisp,CombatAbility.HeartOfWolverine,Spot(3));
+        var heart = DruidSpirits.Hearts(owner).Single();
+        Require(oak.Deleted && DruidWolverineAuras.Pulse(heart,TimedEffects.Now),"Wisp did not replace the prior spirit or apply its aura");
+        Summon(wisp,CombatAbility.SpiritOfBarbs,Spot(3));
+        var barbs = DruidSpirits.Barbs(owner).Single();
+        Require(heart.Deleted && barbs.Prepared.Birth.Rank==7,"Wisp's Spirit of Barbs used the wrong roster slot or skill rank");
+        owner.Backpack.DropItem(wisp);
+
+        var carrion = Equip("Carrion Wind");
+        Summon(carrion,CombatAbility.PoisonCreeper,Spot(5));
+        var vine = owner.AllFollowers.OfType<DruidCreeperBody>().Single();
+        Require(vine.Prepared.Snapshot.Birth.Rank==21 && PersistentMinions.Active(owner,vine),"Carrion Wind lost its charged Poison Creeper rank or owner");
+        var cranebeak = Equip("Cranebeak");
+        Summon(cranebeak,CombatAbility.Raven,Spot(7));
+        var raven = DruidRavens.For(owner).Single();
+        Require(raven.Prepared.Birth.Rank==8 && PersistentMinions.Active(owner,raven),"Cranebeak lost the Raven birth rank or owner");
+        Summon(cranebeak,CombatAbility.Raven,Spot(7));
+        Require(DruidRavens.For(owner).Single()==raven,"Cranebeak stacked another flock instead of renewing the current one");
+        owner.Backpack.DropItem(cranebeak);
+
+        var bow = Equip("Bloodraven's Charge");
+        var corpse = ReviveCastChecks.Die(owner);
+        var revived = ReviveOriginals.Find(corpse);
+        Summon(bow,CombatAbility.Revive,corpse.Location,corpse.Serial);
+        Require(ReviveNativeActivation.State(revived)?.Setup.Rank==5 && revived.ControlMaster==owner
+            && PersistentMinions.Active(owner,revived), "Blood Raven's Charge did not revive the original monster");
+        Require(NecromancerEffects.ManaBalance256(owner)==0,"A charged summon spent mana");
+        owner.Backpack.DropItem(bow);
+        var returned = TombReaver(owner);
+
+        return (owner.Serial.Value, new[]
+        {
+            new SavedSummon(blood.Serial.Value,blood.GetType().Name,15),
+            new SavedSummon(barbs.Serial.Value,barbs.GetType().Name,7),
+            new SavedSummon(vine.Serial.Value,vine.GetType().Name,21),
+            new SavedSummon(raven.Serial.Value,raven.GetType().Name,8),
+            new SavedSummon(revived.Serial.Value,revived.GetType().Name,5),
+            new SavedSummon(returned.Serial.Value,returned.GetType().Name,1,PersistentMinions.Profiles.Find(returned).ExpiresUtc)
+        });
+    }
+
+    private static ReturnedSkeleton TombReaver(PlayerMobile owner)
+    {
+        var weapon = Named("Tomb Reaver", owner);
+        Require(owner.EquipItem(weapon) && ClassGear.Bonus(owner,"reanimate") == 10,
+            "Tomb Reaver did not supply its equipped reanimation chance");
+        var victim = new Skeleton();
+        victim.MoveToWorld(new(owner.X+1,owner.Y,owner.Z),owner.Map);
+        victim.AIObject?.AITimer.Stop();
+        Corpse corpse = null;
+        var hook = ClassLootHooks.CreatureDied;
+        ClassLootHooks.CreatureDied = (actor, container) =>
+        {
+            if (actor == victim && container is Corpse body)
+            {
+                corpse = body;
+                CorpseSkillRules.Capture(actor, corpse);
+                RewardLife.Process(actor, corpse, new FirstRoll());
+                corpse.DropItem(new Gold(1));
+            }
+            hook?.Invoke(actor, container);
+        };
+        try
+        {
+            owner.DoHarmful(victim,true);
+            victim.Damage(victim.Hits+1,owner);
+            CombatDamage.Finish(victim,owner);
+        }
+        finally { ClassLootHooks.CreatureDied = hook; }
+        var returned = owner.AllFollowers.OfType<ReturnedSkeleton>().SingleOrDefault();
+        Require(corpse is { SanctuaryConsumed: true } && corpse.GetAmount(typeof(Gold)) >= 1
+            && returned is { Alive: true, NoKillAwards: true } && returned.ControlMaster == owner
+            && PersistentMinions.Profiles.Find(returned)?.ExpiresUtc > TimedEffects.Now.AddSeconds(50)
+            && PersistentMinions.Active(owner,returned),
+            "Tomb Reaver's kill did not leave loot and one temporary allied Returned");
+        Require(ReturnedSkeleton.TryRaise(new(victim,corpse,owner,1,0,0), new FirstRoll()) == null,
+            "Tomb Reaver raised the same corpse twice");
+        owner.Backpack.DropItem(weapon);
+        Require(ClassGear.Bonus(owner,"reanimate") == 0 && returned.Permitted(owner),
+            "Tomb Reaver still triggered out of the backpack or retired an existing Returned");
+        return returned;
+    }
+
+    private static void ExpandedItemEffects()
+    {
+        var owner = GearWearer(DiabloClass.Barbarian);
+        FixtureSpace.Corridor(owner, 6180, 20, 3540);
+        var enemy = new SolenEncounter("RedWorker") { CantWalk = true };
+        enemy.MoveToWorld(new(owner.X + 1, owner.Y, owner.Z), owner.Map);
+        var hit = PlayerBasicContact.HitRoll;
+        var block = SourceBlocking.BlockRoll;
+        try
+        {
+            foreach (int id in BalanceCatalog.Read<int>("named-combat-proc-skills"))
+                Require(NamedItemProcs.RequireSkill(id).Id == id, "Invalid item spell route " + id);
+            NecromancerEffects.SetMana256(owner, 0);
+
+            foreach (var (name, ability, rank) in new[]
+            {
+                ("Witherstring", CombatAbility.MagicArrow, 3),
+                ("Rimeraven", CombatAbility.ExplodingArrow, 3)
+            })
+            {
+                var bow = Named(name, owner);
+                Require(owner.EquipItem(bow), $"Could not equip {name}");
+                var point = new Point3D(owner.X + 4, owner.Y, owner.Z);
+                var action = ClassCombat.For(owner);
+                action.NextAction = Core.TickCount;
+                Require(ClassCombat.Perform(owner, CombatAbility.BasicAttack, null, point, Core.TickCount)
+                    && ClassCombat.ResolveAction(owner, action.EffectAt),
+                    $"{name} did not launch its intrinsic arrow from Basic Attack.");
+                Require(WeaponMissiles.Snapshot().Flights.Any(flight => flight.Owner == owner.Serial.Value
+                    && flight.Ability == ability && flight.SkillRank == rank), $"Wrong intrinsic missile for {name}.");
+                WeaponMissiles.Cancel(owner);
+                bow.Delete();
+            }
+
+            var moonfall = Named("Moonfall", owner);
+            Require(owner.EquipItem(moonfall), "Moonfall did not equip");
+            var meteorCharge = NamedGear.Charges(moonfall).Single();
+            CastCharge(owner, moonfall, meteorCharge, Serial.Zero, new(owner.X + 4, owner.Y, owner.Z));
+            Require(FireGround.Snapshot().Meteors.Any(m => m.Owner == owner.Serial.Value
+                && m.ItemClass == DiabloClass.Barbarian && m.Rank == meteorCharge.Rank)
+                && NamedGear.Charges(moonfall).Single().Current == meteorCharge.Current - 1,
+                "Charged Meteor lost its rank, owner, or charge count");
+            moonfall.Delete();
+
+            var axe = Named("Coldkill", owner);
+            Require(owner.EquipItem(axe), "Coldkill did not equip");
+            PlayerItemProcs.InitializeActor(owner, SuccessfulProcSeed(10, 10));
+            PlayerBasicContact.HitRoll = () => 0;
+            SourceBlocking.BlockRoll = n => n - 1;
+            using var enabled = PlayerItemProcWorld.Candidate(owner);
+            var session = ClassCombat.For(owner);
+            session.NextAction = Core.TickCount;
+            Require(ClassCombat.Perform(owner, CombatAbility.BasicAttack, enemy, enemy.Location, Core.TickCount)
+                && ClassCombat.ResolveAction(owner, session.EffectAt), "Coldkill attack failed");
+            Require(SorceressSpellMissiles.Snapshot().Flights.Any(flight => flight.Owner == owner.Serial.Value
+                && flight.Ability == CombatAbility.IceBlast && flight.Rank == 10
+                && flight.PlayerItemClass == DiabloClass.Barbarian), "On-striking Ice Blast did not fire at the saved rank");
+            Require(EliteCombat.Damage(enemy, owner, physical: 12, weapon: true) > 0
+                && SorceressSpellMissiles.Snapshot().Flights.Count(flight => flight.Owner == owner.Serial.Value
+                    && flight.Ability == CombatAbility.FrostNova && flight.Rank == 5
+                    && flight.PlayerItemClass == DiabloClass.Barbarian) == 64,
+                "When-struck Frost Nova did not emit its full ring");
+            axe.Delete();
+
+            var azurewrath = NamedGear.Create("unique/301", 99, new FirstRoll(), identified: true);
+            owner.Backpack.DropItem(azurewrath);
+            Require(owner.EquipItem(azurewrath), "Azurewrath did not equip");
+            PaladinAuras.TrackEquipmentAura(owner);
+            PaladinAuras.TickEquipmentAuras(TimedEffects.Now, true);
+            Require(PaladinAuras.Effect(owner, CombatAbility.Sanctuary) is { Rank: >= 10 and <= 13 }
+                && NecromancerEffects.ManaBalance256(owner) == 0,
+                "Azurewrath did not supply its rolled Sanctuary aura without mana");
+            owner.Backpack.DropItem(azurewrath);
+            ClassGear.Refresh(owner);
+            Require(PaladinAuras.Effect(owner, CombatAbility.Sanctuary) == null, "Azurewrath aura remained after unequip");
+
+            var widowmaker = NamedGear.Create("unique/331",99,new FirstRoll(),identified:true);
+            owner.Backpack.DropItem(widowmaker);
+            Require(owner.EquipItem(widowmaker), "Widowmaker did not equip");
+            var grant = NamedChargeSpells.Activations(widowmaker).Single();
+            Require(grant is { Ability: CombatAbility.GuidedArrow, UsesMana: true }
+                && !NamedGear.Charges(widowmaker).Any(), "Widowmaker's granted arrow was treated as a charge pool");
+            var aim = new Point3D(owner.X+4,owner.Y,owner.Z);
+            session.NextAction = Core.TickCount;
+            Require(!NamedChargeSpells.Begin(owner,widowmaker,grant,Serial.Zero,aim,Core.TickCount),
+                "Widowmaker used Guided Arrow without enough mana");
+            NecromancerEffects.SetMana256(owner,owner.ManaMax*256);
+            int before = NecromancerEffects.ManaBalance256(owner);
+            owner.Use(widowmaker);
+            Require(owner.Target != null,"Widowmaker did not offer Guided Arrow through item use");
+            owner.Target.Invoke(owner,enemy);
+            Require(session.PendingNamedCharge != null, "Widowmaker's target did not start the cast");
+            Require(ClassCombat.ResolveAction(owner,session.EffectAt), "Widowmaker's cast did not release");
+            Require(WeaponMissiles.Snapshot().Flights.Any(flight => flight.Owner == owner.Serial.Value
+                    && flight.Ability == CombatAbility.GuidedArrow && flight.SkillRank == grant.Rank)
+                && NecromancerEffects.ManaBalance256(owner) == before-SkillMechanics.Values(owner,CombatAbility.GuidedArrow,grant.Rank).Mana256,
+                "Widowmaker failed to cast the granted Guided Arrow at its rolled rank and mana cost");
+        }
+        finally
+        {
+            PlayerBasicContact.HitRoll = hit;
+            SourceBlocking.BlockRoll = block;
+            WeaponMissiles.Cancel(owner);
+            SorceressSpellMissiles.Cancel(owner);
+            FireGround.Cancel(owner);
+            enemy.Delete();
+            owner.Delete();
+        }
+    }
+
+    private static void WarlockItemProcs()
+    {
+        var owner = GearWearer(DiabloClass.Barbarian);
+        FixtureSpace.Corridor(owner, 6180, 20, 3540);
+        var enemy = new GoatmanNpcContactChecks.Recipient { CantWalk = true, NoKillAwards = true };
+        enemy.SetHits(30000);
+        enemy.Hits = enemy.HitsMax;
+        enemy.MoveToWorld(new(owner.X + 1, owner.Y, owner.Z), owner.Map);
+        enemy.AIObject?.AITimer.Stop();
+        var hit = PlayerBasicContact.HitRoll;
+        var block = SourceBlocking.BlockRoll;
+        var observed = PlayerItemProcWorld.Observed;
+        var visits = new List<PlayerProcWorldVisit>();
+        try
+        {
+            var ring = NamedGear.Create("unique/416", 99, new FirstRoll(), true);
+            var amulet = NamedGear.Create("unique/417", 99, new FirstRoll(), true);
+            var dagger = new Dagger();
+            ClassGear.Profiles.Convert(dagger, 99, GearRarity.Normal, new Random(173));
+            owner.Backpack.DropItem(dagger);
+            Require(owner.EquipItem(dagger), "Could not equip Warlock proc fixture weapon");
+            string[] codes = ["extra-mag", "dmg%", "extra-fire", "extra-cold", "extra-ltng", "extra-pois"];
+            var definition = NamedGear.Catalog.Item("unique/416");
+            var (key, property) = NamedPropertyRuntime.Templates(definition).Single(p => p.Property.Code == "magdam-rand");
+            var roll = ClassGear.State(ring).NamedProperties.Single(p => p.Key == key);
+            Require(roll is { Maximum: 0, Value: 3 } && NamedGear.Bonus(ring, "extra-mag") == 3,
+                "Opalvein's first random damage bonus did not reach normal equipment bonuses");
+            for (int choice = 0; choice < codes.Length; choice++)
+            {
+                var selected = roll with { Maximum = choice, Value = choice == 1 ? 20 : 3 };
+                NamedPropertyRuntime.Validate(property, selected);
+                Require(codes.Count(code => NamedPropertyRuntime.Bonus(property, selected, code, 99) != 0) == 1
+                    && NamedPropertyRuntime.Bonus(property, selected, codes[choice], 99) == selected.Value,
+                    "Opalvein projected a damage bonus from the wrong saved branch");
+            }
+
+            NecromancerEffects.SetMana256(owner, 0);
+            PlayerBasicContact.HitRoll = () => 0;
+            SourceBlocking.BlockRoll = n => n - 1;
+            using var enabled = PlayerItemProcWorld.Candidate(owner);
+            PlayerItemProcWorld.Observed = visit =>
+            {
+                if (visit.Owner == owner.Serial.Value) { visits.Add(visit); }
+            };
+            var session = ClassCombat.For(owner);
+            PlayerItemProcs.InitializeActor(owner, SuccessfulProcSeed(2, 4));
+            foreach (var item in new[] { ring, amulet })
+            {
+                owner.Backpack.DropItem(item);
+                Require(owner.EquipItem(item), "Warlock proc item did not equip");
+                ClassGear.Refresh(owner);
+                Require(PlayerItemProcs.Provider(item.Serial.Value) != null, $"{item.Name} did not enroll");
+                session.NextAction = Core.TickCount;
+                Require(ClassCombat.Perform(owner, CombatAbility.BasicAttack, enemy, enemy.Location, Core.TickCount)
+                    && ClassCombat.ResolveAction(owner, session.EffectAt), "Warlock item proc attack failed");
+                owner.Backpack.DropItem(item);
+            }
+            Require(FlameWaveWorld.For(owner).Length == 1 && MiasmaChainWorld.For(owner).Length == 1,
+                $"Expected one Flame Wave and one Miasma Chain from attacks: {JsonSerializer.Serialize(visits)}");
+            var wave = FlameWaveWorld.For(owner).Single();
+            var chain = MiasmaChainWorld.For(owner).Single();
+            Require(wave.Birth is { ItemCasterClass: DiabloClass.Barbarian, Numbers.Rank: 15 }
+                && chain.Birth is { ItemCasterClass: DiabloClass.Barbarian, Numbers.Rank: 19 }
+                && NecromancerEffects.ManaBalance256(owner) == 0,
+                "Warlock item proc did not use its saved rank and caster class without mana");
+            var waveAdvance = FlameWaveWorld.TickPrepared(wave.CreatedUtc.AddMilliseconds(1000), true, owner.Serial.Value);
+            var chainAdvance = MiasmaChainWorld.TickPrepared(chain.CreatedUtc.AddMilliseconds(540), true, owner.Serial.Value);
+            var cloudAdvance = MiasmaChainWorld.TickPrepared(chain.CreatedUtc.AddMilliseconds(580), true, owner.Serial.Value);
+            Require(waveAdvance is { Fault: null, HeadContacts: > 0 }
+                && chainAdvance is { Fault: null, DirectDamaged: > 0 } && cloudAdvance is { Fault: null, Clouds: > 0 },
+                $"Warlock item effects lost damage or cloud generation: {waveAdvance} {chainAdvance} {cloudAdvance}");
+        }
+        finally
+        {
+            PlayerBasicContact.HitRoll = hit;
+            SourceBlocking.BlockRoll = block;
+            PlayerItemProcWorld.Observed = observed;
+            FlameWaveWorld.Clear(owner);
+            MiasmaWorld.Clear(owner);
+            enemy.Delete();
+            owner.Delete();
+        }
+    }
+
+    private static SavedWolf Wolfhowl()
+    {
+        var owner = GearWearer(DiabloClass.Barbarian);
+        FixtureSpace.Corridor(owner, 6180, 20, 3540);
+        var enemy = new SolenEncounter("RedWorker") { CantWalk = true };
+        enemy.MoveToWorld(new(owner.X+1,owner.Y,owner.Z),owner.Map);
+        enemy.AIObject?.AITimer.Stop();
+        var hit = DruidChargedAttacks.HitRoll;
+        var block = SourceBlocking.BlockRoll;
+        bool keep = false;
+        try
+        {
+            var helm = Named("Wolfhowl", owner);
+            Require(owner.EquipItem(helm), "Wolfhowl did not equip on a Barbarian");
+            var activations = NamedChargeSpells.Activations(helm).ToArray();
+            var wolf = activations.Single(a => a.Ability == CombatAbility.SummonDireWolf);
+            var form = activations.Single(a => a.Ability == CombatAbility.Werewolf);
+            var rage = activations.Single(a => a.Ability == CombatAbility.FeralRage);
+            int lycan = NamedChargeSpells.GrantRank(owner,CombatAbility.Lycanthropy);
+            Require(activations.Length == 3 && lycan is >= 3 and <= 6
+                && ClassCreation.Profiles.GetRank(owner.Serial,"druid.werewolf") == 0
+                && SkillMechanics.Rank(owner,CombatAbility.Werewolf) == form.Rank,
+                "Wolfhowl grants did not expose the two active abilities and the passive");
+            NecromancerEffects.SetMana256(owner,0);
+            CastCharge(owner,helm,wolf,Serial.Zero,new(owner.X+3,owner.Y,owner.Z));
+            var body = DruidDireWolves.For(owner).Single();
+            Require(body.Prepared.Snapshot.Birth.Rank == wolf.Rank && body.Permitted(owner)
+                && PersistentMinions.Active(owner,body) && NecromancerEffects.ManaBalance256(owner) == 0
+                && NamedGear.Charges(helm).Single().Current == wolf.Current-1,
+                "Wolfhowl Dire Wolf did not keep the charged rank/ownership or consumed mana");
+            NecromancerEffects.SetMana256(owner,owner.ManaMax * 256);
+            CastCharge(owner,helm,form,Serial.Zero,owner.Location);
+            Require(DruidPlayerForms.State(owner) is { ItemClass: DiabloClass.Barbarian } state
+                && state.Form.Rank == form.Rank && state.Form.LycanthropyRank == lycan,
+                "Wolfhowl did not shift or use the Lycanthropy bonus");
+            var weapon = new Dagger();
+            ClassGear.Profiles.Convert(weapon,99,GearRarity.Normal,new Random(173));
+            owner.Backpack.DropItem(weapon);
+            Require(owner.EquipItem(weapon), "Wolfhowl fixture weapon");
+            DruidChargedAttacks.HitRoll = () => 0;
+            SourceBlocking.BlockRoll = count => count-1;
+            CastCharge(owner,helm,rage,enemy.Serial,enemy.Location);
+            Require(DruidAttackCharges.State(owner,CombatAbility.FeralRage) != null,
+                "Feral Rage did not apply its on-hit build-up outside the Druid class");
+            owner.Backpack.DropItem(helm);
+            ClassGear.Refresh(owner);
+            Require(DruidPlayerForms.State(owner) == null && DruidAttackCharges.State(owner,CombatAbility.FeralRage) == null
+                && SkillMechanics.Rank(owner,CombatAbility.Werewolf) == 0 && !body.Deleted,
+                "Unequipping Wolfhowl did not remove its form and skills or caused the paid wolf to disappear");
+            new Account("named-wolfhowl",Guid.NewGuid().ToString("N"))[0] = owner;
+            keep = true;
+            return new(owner.Serial.Value,body.Serial.Value,wolf.Rank);
+        }
+        finally
+        {
+            DruidChargedAttacks.HitRoll = hit;
+            SourceBlocking.BlockRoll = block;
+            DruidPlayerForms.Clear(owner);
+            enemy.Delete();
+            if (!keep) { owner.Delete(); }
+        }
+    }
+
+    private static void Sling()
+    {
+        var owner = GearWearer(DiabloClass.Amazon);
+        try
+        {
+            owner.MoveToWorld(CombatPractice.FindFloor(Map.Trammel,1382,1495),Map.Trammel);
+            var ring = Named("Sling",owner);
+            owner.Use(ring);
+            Require(TownPortals.For(owner) == null && owner.EquipItem(ring), "Sling opened a portal in the backpack or did not equip");
+            int mana=NecromancerEffects.ManaBalance256(owner);
+            owner.Use(ring);
+            var pair=TownPortals.For(owner);
+            Require(pair != null && ring.Parent == owner && NecromancerEffects.ManaBalance256(owner) == mana
+                && !NamedGear.Charges(ring).Any(), "Sling did not use the normal two-way portal as a reusable spell");
+            owner.MoveToWorld(pair.Field.Location,pair.Field.Map);
+            Require(TownPortals.Travel(owner,pair.Field) && TownPortals.Travel(owner,pair.Town)
+                && TownPortals.For(owner) == null && pair.Field.Deleted && pair.Town.Deleted, "Sling did not follow the standard return trip");
+        }
+        finally { TownPortals.Close(owner.Serial); owner.Delete(); }
+    }
+
+    private static void Medusa()
+    {
+        var owner=GearWearer(DiabloClass.Barbarian);
+        FixtureSpace.Corridor(owner,6180,20,3540);
+        var enemy=new GoatmanNpcContactChecks.Recipient { CantWalk=true, NoKillAwards=true };
+        enemy.SetHits(30000);
+        enemy.Hits=enemy.HitsMax;
+        enemy.MoveToWorld(new(owner.X+2,owner.Y,owner.Z),owner.Map);
+        enemy.AIObject?.AITimer.Stop();
+        try
+        {
+            var shield=Named("Medusa's Gaze",owner);
+            Require(owner.EquipItem(shield), "Medusa's Gaze did not equip");
+            int health=SkillHealth.Balance256(enemy);
+            owner.Kill();
+            var flights=SorceressSpellMissiles.Snapshot().Flights.Where(f => f.Owner==owner.Serial.Value).ToArray();
+            Require(!owner.Alive && flights.Length==64 && flights.All(f => f is
+                { PlayerDeathNova:true, PlayerItemClass:DiabloClass.Barbarian, Ability:CombatAbility.Nova, Rank:44 }),
+                "Medusa's Gaze did not release its level 44 Nova on death");
+            SorceressSpellMissiles.Tick(flights[0].NextUtc.AddMilliseconds(600),true);
+            Require(SkillHealth.Balance256(enemy)<health, "Medusa's death Nova did not damage the nearby enemy");
+        }
+        finally { SorceressSpellMissiles.Cancel(owner); enemy.Delete(); owner.Delete(); }
+    }
+
+    private static void GrantedStreams(NetState network)
+    {
+        var owner=GearWearer(DiabloClass.Barbarian);
+        FixtureSpace.Corridor(owner,6180,20,3540);
+        var account=FixtureNetwork.Authenticate(network,owner,"named-streams-");
+        try
+        {
+            foreach(var (name, ability) in new[] { ("Flamebellow",CombatAbility.Inferno), ("Frostwind",CombatAbility.ArcticBlast) })
+            {
+                var item=Named(name,owner);
+                Require(owner.EquipItem(item), $"{name} did not equip");
+                NecromancerEffects.SetMana256(owner,owner.ManaMax*256);
+                int mana=NecromancerEffects.ManaBalance256(owner);
+                var point=new Point3D(owner.X+5,owner.Y,owner.Z);
+                owner.Use(item);
+                Require(owner.Target != null, $"{name} did not prompt for aim through item use");
+                owner.Target.Invoke(owner,new LandTarget(point,owner.Map));
+                var cast=PlayerInfernoModes.State(owner);
+                Require(cast is { } && cast.Ability==ability && cast.Grant==item && NecromancerEffects.ManaBalance256(owner)<mana,
+                    $"{name} did not begin its mana-funded channel");
+                PlayerInfernoModes.Advance(owner,cast.EpochUtc.AddMilliseconds(760));
+                int rank=SkillMechanics.Rank(owner,ability);
+                bool emitted=ability==CombatAbility.Inferno
+                    ? SorceressSpellMissiles.Snapshot().Flights.Any(f => f.Owner==owner.Serial.Value
+                        && f.Ability==ability && f.PlayerItemClass==DiabloClass.Barbarian && f.Rank==rank)
+                    : DruidArcticStream.Snapshot().Missiles.Any(f => f.Owner==owner.Serial.Value
+                        && f.ItemClass==DiabloClass.Barbarian && f.Rank==rank);
+                Require(emitted, $"{name} did not emit the granted stream");
+                owner.Backpack.DropItem(item);
+                PlayerInfernoModes.Advance(owner,cast.EpochUtc.AddMilliseconds(800));
+                Require(PlayerInfernoModes.State(owner)==null && SkillMechanics.Rank(owner,ability)==0,
+                    $"{name} retained its channel or skill after unequip");
+            }
+        }
+        finally
+        {
+            PlayerInfernoModes.Cancel(owner);
+            SorceressSpellMissiles.Cancel(owner);
+            network.Mobile=null; owner.NetState=null;
+            account.Delete();
+            owner.Delete();
+        }
+    }
+
+    private static void DirectGrants()
+    {
+        int[] ids = [16, 17, 20, 35, 66, 108, 111, 131, 152, 154, 169, 172, 191, 194, 310, 350, 361, 368, 389, 414];
+        foreach (int id in ids)
+        {
+            var definition = NamedGear.Catalog.Item($"unique/{id}");
+            var skills = NamedPropertyRuntime.Templates(definition).Where(template => template.Property.Code == "skill")
+                .Select(template => (template.Key, Skill: SkillMechanics.All.Single(skill =>
+                    string.Equals(skill.SourceKey, template.Property.Parameter?.ToString(), StringComparison.OrdinalIgnoreCase)
+                    || skill.SourceId.ToString() == template.Property.Parameter?.ToString()))).ToArray();
+            var wearer = GearWearer(skills[0].Skill.CharacterClass);
+            try
+            {
+                var item = NamedGear.Create(definition.Id, 99, new Random(id), true);
+                EquipAppearance(item, wearer, definition.Id);
+                Require(wearer.EquipItem(item), $"Could not wear {definition.Name} on its skill's class");
+                var rolls = ClassGear.State(item).NamedProperties;
+                foreach (var (key, skill) in skills)
+                {
+                    Require(ClassCreation.Profiles.GetRank(wearer.Serial, skill.TalentId) == 0
+                        && SkillMechanics.Rank(wearer, skill.Ability) >= rolls.Single(roll => roll.Key == key).Value,
+                        $"Missing unlearned {skill.TalentId} from {definition.Name}");
+                }
+                if (id == 414)
+                    Require(WarlockCombat.Available(wearer, CombatAbility.BindDemon) && BindDemonPrepared.Capture(wearer).HardRank == 0,
+                        "Bloodpact Shard should enable Bind Demon without allocating hard points");
+                wearer.Backpack.DropItem(item);
+                foreach (var (_, skill) in skills)
+                    Require(SkillMechanics.Rank(wearer, skill.Ability) == 0, $"{definition.Name} kept granting {skill.TalentId} after removal");
+            }
+            finally { wearer.Delete(); }
+        }
+    }
+
+    private static void GrimoireDrops()
+    {
+        var lazarus=new ArchbishopLazarus(CampaignArenas.All.Single(arena=>arena.IsLazarus));
+        var queen=new SolenEncounter(SolenRole.RedQueen);
+        var wrong=new WrongEncounter("Glokurg");
+        var warlock=GearWearer(DiabloClass.Warlock);
+        var outsider=GearWearer(DiabloClass.Barbarian);
+        try
+        {
+            Require(GrimoireEquipment.Eligible(lazarus,50)&&!GrimoireEquipment.Eligible(lazarus,49)
+                &&!GrimoireEquipment.Eligible(queen,50)&&!GrimoireEquipment.Eligible(wrong,58),
+                "Grimoire loot did not honor Super Unique and level boundaries");
+            var normal=NamedGear.Catalog.Item("unique/135");
+            var basis=GearDrops.Base(normal.BaseCode);
+            int[] unique=[1024,0,0,0];
+            var book=GearDrops.Generate(basis,50,0,new FirstRoll(),unique,includeGrimoires:true);
+            Require(book is WarlockGrimoire && ClassGear.State(book) is { Identified:false, Roll.ItemLevel:50 },
+                "The eligible existing Unique roll did not produce a Grimoire at level 50");
+            book?.Delete();
+            var normalItem=GearDrops.Generate(basis,50,0,new FirstRoll(),unique);
+            Require(normalItem is not WarlockGrimoire,"Grimoires escaped the boss pool");
+            normalItem?.Delete();
+
+            var wrath=Named("Measured Wrath",warlock);
+            outsider.Backpack.DropItem(wrath);
+            Require(!outsider.EquipItem(wrath),"Another class could equip a Warlock book");
+            warlock.Backpack.DropItem(wrath);
+            Require(warlock.EquipItem(wrath)&&SkillMechanics.Rank(warlock,CombatAbility.RingOfFire)>0,
+                "Measured Wrath failed to grant Ring of Fire to a Warlock");
+            FixtureSpace.Corridor(warlock,6180,20,3540);
+            var enemy=new SolenEncounter("RedWorker"){CantWalk=true};
+            enemy.MoveToWorld(new(warlock.X+1,warlock.Y,warlock.Z),warlock.Map);
+            try
+            {
+                NecromancerEffects.SetMana256(warlock,0);
+                ClassGear.Refresh(warlock);
+                using var candidate=PlayerItemProcWorld.Candidate(warlock);
+                PlayerItemProcs.InitializeActor(warlock,SuccessfulProcSeed(5));
+                PlayerItemProcWorld.ReceiveWeaponHit(enemy,warlock,false,TimedEffects.Now);
+                Require(RingOfFireWorld.Snapshot().Flights.Any(f=>f.Owner==warlock.Serial.Value)
+                    &&NecromancerEffects.ManaBalance256(warlock)==0,"Measured Wrath's reactive Ring of Fire did not cast for free");
+            }
+            finally { RingOfFireWorld.Clear(warlock); enemy.Delete(); }
+        }
+        finally { lazarus.Delete(); queen.Delete(); wrong.Delete(); warlock.Delete(); outsider.Delete(); }
+    }
+
+    private static void RandomSkillGrant()
+    {
+        var wearer = GearWearer(DiabloClass.Sorceress);
+        try
+        {
+            var robe = NamedGear.Create("unique/358", 99, new FirstRoll(), true);
+            var template = NamedGear.Catalog.Item("unique/358").Properties.Single(p => p.Code == "skill-rand");
+            var roll = ClassGear.State(robe).NamedProperties.Single(p => p.Key == "p/" + template.Slot);
+            Require(roll.Value == 3 && roll.Maximum == SkillMechanics.For(CombatAbility.FireBolt).SourceId
+                && NamedGear.PropertyText(template, roll, 99) == "+3 to Fire Bolt (Sorceress only)",
+                "Ormus' Robes lost its random skill choice or tooltip");
+            wearer.Backpack.DropItem(robe);
+            Require(wearer.EquipItem(robe) && SkillMechanics.Rank(wearer, CombatAbility.FireBolt) == 3
+                && SkillMechanics.Rank(wearer, CombatAbility.Warmth) == 0, "Ormus' Robes did not grant only the saved skill");
+        }
+        finally { wearer.Delete(); }
+
+        var warlock = GearWearer(DiabloClass.Warlock);
+        try
+        {
+            var boots = NamedGear.Create("unique/413", 99, new FirstRoll(), true);
+            var tree = ClassGear.State(boots).NamedProperties.Single(p => p.Key == "p/1");
+            var skills = BalanceCatalog.Read<NamedSkillBinding>("named-skill-bindings");
+            string selected = skills.First(skill => skill.SourceTab == tree.Maximum).TalentId;
+            Require(tree.Value == 1 && tree.Maximum == 21 && ClassCreation.Profiles.TryTrain(warlock.Serial, selected, out _),
+                "Wraithstep tree or trained skill fixture");
+            Require(NamedSkills.Rank(warlock, selected) == 1, "Unequipped Wraithstep granted a rank");
+            warlock.Backpack.DropItem(boots);
+            Require(warlock.EquipItem(boots) && NamedSkills.Rank(warlock, selected) == 2,
+                "Wraithstep did not increase the learned skill in its rolled tree");
+            string unlearned = skills.First(skill => skill.SourceTab == tree.Maximum && skill.TalentId != selected).TalentId;
+            Require(NamedSkills.Rank(warlock, unlearned) == 0, "Wraithstep unlocked an unlearned skill");
+        }
+        finally { warlock.Delete(); }
+    }
+
+    private static void AmplifyOnStriking()
+    {
+        var wearer = HellslayerChecks.Owner(DiabloClass.Barbarian, 3450);
+        var target = HellslayerChecks.Target(wearer);
+        var neighbor = HellslayerChecks.Target(wearer, 2);
+        var rabbit = new Rabbit();
+        rabbit.MoveToWorld(new(wearer.X + 1, wearer.Y + 1, wearer.Z), wearer.Map);
+        var hit = PlayerBasicContact.HitRoll;
+        var block = SourceBlocking.BlockRoll;
+        try
+        {
+            var dagger = new Dagger();
+            ClassGear.Profiles.Convert(dagger, 99, GearRarity.Normal, new Random(173));
+            wearer.Backpack.DropItem(dagger);
+            Require(wearer.EquipItem(dagger), "Could not equip the striking fixture's weapon");
+            var item = Named("Atma's Scarab", wearer);
+            Require(wearer.EquipItem(item), "Could not equip Atma's Scarab");
+            ClassGear.Refresh(wearer);
+            Require(PlayerItemProcs.Provider(item.Serial.Value) != null, "Atma's Scarab did not enroll");
+            PlayerItemProcs.InitializeActor(wearer, SuccessfulProcSeed(5));
+            PlayerBasicContact.HitRoll = () => 0;
+            SourceBlocking.BlockRoll = n => n - 1;
+            NecromancerEffects.SetMana256(wearer, 0);
+            using var enabled = PlayerItemProcWorld.Candidate(wearer);
+            Require(ClassCombat.Perform(wearer, CombatAbility.BasicAttack, target, target.Location, Core.TickCount)
+                && ClassCombat.ResolveAction(wearer, ClassCombat.For(wearer).EffectAt), "Atma's Scarab strike");
+            Require(NecromancerEffects.Curse(target) is { Ability: CombatAbility.AmplifyDamage, Rank: 2 }
+                && NecromancerEffects.Curse(neighbor) is { Ability: CombatAbility.AmplifyDamage, Rank: 2 }
+                && NecromancerEffects.Curse(rabbit) == null && NecromancerEffects.ManaBalance256(wearer) == 0,
+                "Atma's Scarab did not use its actual rank, hostile area, or free cast");
+        }
+        finally
+        {
+            PlayerBasicContact.HitRoll = hit;
+            SourceBlocking.BlockRoll = block;
+            ClassCombat.Stop(wearer);
+            rabbit.Delete();
+            neighbor.Delete();
+            target.Delete();
+            wearer.Delete();
+        }
+    }
+
+    private static ulong SuccessfulProcSeed(params int[] chances)
+    {
+        for (int n = 0; n < 10000; n++)
+        {
+            ulong seed = SourceRandom.InitLow(n), sample = seed;
+            if (chances.All(chance => SourceRandom.Roll(ref sample) % 100 < chance))
+                return seed;
+        }
+        throw new InvalidOperationException("No successful item proc from the fixture seed range");
+    }
+
+    private static void EnchantWhenStruck()
+    {
+        var wearer = HellslayerChecks.Owner(DiabloClass.Barbarian, 3470);
+        wearer.RawStr = 1000;
+        var attacker = new SolenEncounter("RedWorker") { CantWalk = true };
+        attacker.MoveToWorld(new(wearer.X + 1, wearer.Y, wearer.Z), wearer.Map);
+        try
+        {
+            var armor = Named("Immortal King's Soul Cage", wearer);
+            Require(wearer.EquipItem(armor), "Could not equip Soul Cage");
+            ClassGear.Refresh(wearer);
+            PlayerItemProcs.InitializeActor(wearer, SuccessfulProcSeed(5, 12));
+            NecromancerEffects.SetMana256(wearer, 0);
+            using var enabled = PlayerItemProcWorld.Candidate(wearer);
+            Require(EliteCombat.Damage(attacker, wearer, fire: 12) > 0 && SorceressEffects.Enchantment(wearer) == null,
+                "A non-weapon spell triggered Soul Cage's Enchant");
+            Require(EliteCombat.Damage(attacker, wearer, physical: 12, weapon: true) > 0
+                && SorceressEffects.Enchantment(wearer) is { Rank: 5, Max256: > 0 } effect
+                && effect.Caster == wearer.Serial.Value && NecromancerEffects.ManaBalance256(wearer) == 0,
+                "A weapon hit did not trigger Soul Cage's self Enchant at its saved rank");
+
+            wearer.Backpack.DropItem(armor);
+            var gloves = Named("Immortal King's Forge", wearer);
+            Require(wearer.EquipItem(gloves), "Could not equip Forge");
+            ClassGear.Refresh(wearer);
+            Require(EliteCombat.Damage(attacker, wearer, physical: 12, weapon: true, ranged: true) > 0,
+                "Charged Bolt when struck ranged fixture");
+            var bolts = SorceressSpellMissiles.Snapshot().Flights.Where(f => f.Owner == wearer.Serial.Value).ToArray();
+            int count = (int)SkillMechanics.Values(wearer, CombatAbility.ChargedBolt, 4).Eval("calc1");
+            Require(bolts.Length == count && bolts.All(f => f is { Ability: CombatAbility.ChargedBolt, Rank: 4, PlayerItemClass: DiabloClass.Barbarian })
+                && NecromancerEffects.ManaBalance256(wearer) == 0, "Forge did not fire the saved-rank Charged Bolts for a Barbarian");
+        }
+        finally
+        {
+            SorceressSpellMissiles.Cancel(wearer);
+            attacker.Delete();
+            wearer.Delete();
+        }
+    }
+
     private static void SkillRanks()
     {
         var p = Player();
@@ -824,6 +1854,26 @@ public static class NamedGearChecks
         NamedLifecycleChecks.Reload(); ReloadCorpse(); ReloadSetVisuals(); ReloadFade();
         var saved = JsonSerializer.Deserialize<Saved>(File.ReadAllText(Manifest));
         Require(World.FindMobile((Serial)saved.Owner) is PlayerMobile, "Named owner vanished");
+        var lich = World.FindMobile((Serial)saved.Lich) as PlayerMobile;
+        Require(lich != null, "Trang-Oul wearer vanished");
+        ClassGear.Refresh(lich);
+        Require(lich.BodyMod == 749 && NamedElements.MasteryPercent(lich, "fire") > 0,
+            "Trang-Oul did not restore its complete-set bonuses from saved equipment");
+        Require(World.FindMobile((Serial)saved.Wolf.Owner) is PlayerMobile wolfOwner
+            && World.FindMobile((Serial)saved.Wolf.Pet) is DruidDireWolfBody wolf && wolf.ControlMaster==wolfOwner
+            && wolf.Prepared.Snapshot.Birth.Rank == saved.Wolf.Rank && wolf.Permitted(wolfOwner)
+            && PersistentMinions.Active(wolfOwner,wolf), "Wolfhowl's Dire Wolf lost its rank or Barbarian owner on reload");
+        var summoner = World.FindMobile((Serial)saved.Summoner) as PlayerMobile;
+        Require(summoner != null, "Charged summon owner vanished");
+        foreach (var expected in saved.Summons)
+        {
+            var pet = World.FindMobile((Serial)expected.Serial) as BaseCreature;
+            int rank = pet is SkeletonGuardian guardian ? guardian.Rank : ReviveNativeActivation.State(pet)?.Setup.Rank ?? 0;
+            Require(pet != null && pet.GetType().Name==expected.Type && rank==expected.Rank && pet.ControlMaster==summoner
+                && PersistentMinions.Profiles.Find(pet)?.ExpiresUtc == expected.Expires
+                && PersistentMinions.Active(summoner,pet) && PersistentMinions.Permitted(summoner,pet,DiabloClass.Amazon),
+                $"Saved minion {expected.Type} lost its ownership, rank, expiry, or class");
+        }
         foreach (var row in saved.Items)
         {
             var item = World.FindItem((Serial)row.Serial);

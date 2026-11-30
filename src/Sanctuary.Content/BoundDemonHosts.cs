@@ -66,7 +66,7 @@ internal static class BoundDemonHosts
         if(result is<1 or>int.MaxValue-255){throw new NotSupportedException("Buffed bound demon life exceeds source range");}return(int)result;
     }
     private static bool Trained(PlayerMobile owner)=>ClassCreation.Profiles.TryGet(owner.Serial,out var p)&&p.Class==DiabloClass.Warlock
-        ?ClassCreation.Profiles.GetRank(owner.Serial,"warlock.binddemon")>0
+        ?SkillMechanics.Rank(owner,CombatAbility.BindDemon)>0
         :ClassCreation.Profiles.Histories(owner.Serial).Any(h=>h.Profile.Class==DiabloClass.Warlock&&h.Ranks.TryGetValue("warlock.binddemon",out var rank)&&rank>0);
     private sealed class NativeBehavior(BaseCreature actor):IPersistentMinion
     {

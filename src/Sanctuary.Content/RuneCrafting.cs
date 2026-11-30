@@ -165,6 +165,7 @@ public static class RuneCrafting
             output.SetQuality(quality);
             q.Owner.Backpack.DropItem(output);
             q.Owner.SendMessage($"You crafted {CraftTransactions.QualityName(quality)} {output.Name}.");
+            RainbowFacet.Award(q.Owner,q.Skill,random);
         }
         else { output.Delete(); q.Owner.SendMessage("Rune crafting failed: the mould, half the bark rounded up, and a pen use were spent. Crafted-tool saving applies."); }
         q.Recipe.GetSuccessChance(q.Owner, null, DefInscription.CraftSystem, true, out _);

@@ -23,7 +23,8 @@ public enum SkeletonAppearance : byte
     FireGolem,
     PlainSkeleton,
     Valkyrie,
-    Spiderling
+    Spiderling,
+    SmallCorpse
 }
 
 public static class SummonBodyAppearance
@@ -54,6 +55,7 @@ public static class SkeletonAppearanceProtocol
     public const ushort SubCommand = 0xFE;
     public const byte Version = 1;
     public const int Length = 11;
+    public const float SmallBodyScale = 0.50f;
 
     public static SkeletonAppearance For(bool mage, int hardRank) => (mage, hardRank) switch
     {

@@ -247,11 +247,16 @@ public enum CombatAbility : byte
     EnhancedEntropy = 239,
     Apocalypse = 240,
     Abyss = 241,
+    TownPortal = 242, // Item activation only. Outside the class skill mask.
 }
 public readonly record struct ClassAbility(CombatAbility Ability, string TalentId, string Name,
     DiabloClass Class, bool Passive, bool Left, bool Right);
 public static class ClassAbilities
 {
+    public static bool NecromancerCurse(CombatAbility ability) => ability is CombatAbility.AmplifyDamage or CombatAbility.DimVision
+        or CombatAbility.Weaken or CombatAbility.IronMaiden or CombatAbility.Terror or CombatAbility.Confuse
+        or CombatAbility.LifeTap or CombatAbility.Attract or CombatAbility.Decrepify or CombatAbility.LowerResist;
+
     public static bool AllyTarget(CombatAbility value) => value is CombatAbility.Consume or CombatAbility.Enchant or CombatAbility.HolyBolt or CombatAbility.BoneWall or CombatAbility.BonePrison;
     public static bool ItemTarget(CombatAbility value) => value==CombatAbility.IronGolem;
     public static bool CorpseTarget(CombatAbility value) => value is CombatAbility.Revive or CombatAbility.CorpseExplosion or CombatAbility.PoisonExplosion or CombatAbility.FindPotion or CombatAbility.FindItem or CombatAbility.GrimWard or CombatAbility.Engorge;
@@ -505,7 +510,12 @@ public static class ClassAbilities
         new(CombatAbility.Abyss, "warlock.abyss", "Abyss", DiabloClass.Warlock, false, true, true),
     ];
     public static ClassAbility? Find(CombatAbility value) => value is >= (CombatAbility)2 and < (CombatAbility)Count ? Skills[(int)value - 2] : null;
-    public static string Label(CombatAbility value) => value == CombatAbility.BasicAttack ? "Attack" : Find(value)?.Name ?? "None";
+    public static string Label(CombatAbility value) => value switch
+    {
+        CombatAbility.BasicAttack => "Attack",
+        CombatAbility.TownPortal => "Town Portal",
+        _ => Find(value)?.Name ?? "None"
+    };
     public static bool DemonSummon(CombatAbility ability) =>
         ability is CombatAbility.SummonGoatman or CombatAbility.SummonTainted or CombatAbility.SummonDefiler;
 }

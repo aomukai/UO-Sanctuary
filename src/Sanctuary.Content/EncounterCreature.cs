@@ -332,6 +332,7 @@ public partial class EncounterCreature : GraveyardUndead
 
     protected const int InfernoRange = 5;
     protected bool SpellInProgress => _shot.Running || _inferno.Running;
+    internal bool EncounterSpellInProgress => SpellInProgress;
 
     protected bool BeginInferno(Mobile target)
     {

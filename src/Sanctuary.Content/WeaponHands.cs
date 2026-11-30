@@ -43,9 +43,10 @@ public static class WeaponHands
         if(weapon==null || ClassGear.Broken(weapon) || ClassGear.Slot(weapon)!=GearSlot.Weapon
             || ClassGear.State(weapon) is not{Identified:true} state || ClassGear.Base(weapon) is not{} basis
             || GargoyleBows.Matches(weapon) || state.CraftedEquipment || state.Runes.Length!=0 || state.MaterialRolls.Length!=0){return false;}
-        // Pure source one-handed bases and Barbarian one/two-handed swords.
-        return !basis.TwoHanded || basis.OneOrTwoHanded && ClassItemTypes.Is(basis.Type,"swor");
+        return CanUseInBarbarianPair(basis);
     }
+    internal static bool CanUseInBarbarianPair(NormalBase basis) =>
+        !basis.TwoHanded || basis.OneOrTwoHanded && ClassItemTypes.Is(basis.Type, "swor");
     internal static bool Claw(BaseWeapon weapon)=>weapon!=null && !ClassGear.Broken(weapon)
         && ClassGear.Slot(weapon)==GearSlot.Weapon && ClassGear.State(weapon) is{Identified:true}
         && ClassGear.Base(weapon) is{TwoHanded:false} basis && ClassItemTypes.Is(basis.Type,"h2h");

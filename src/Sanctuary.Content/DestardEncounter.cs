@@ -18,6 +18,8 @@ internal enum DestardRole
 public partial class DestardEncounter : EncounterCreature
 {
     private const int BlackHue = 0x455;
+    internal const string HatchlingName = "a corrupted hatchling";
+    internal const int HatchlingBody = 12;
     private static readonly Dictionary<DestardRole, DungeonProfile> _roster = new()
     {
         [DestardRole.Wyvern] = Species(DestardRole.Wyvern, "a wyvern", 55, 57, 62, poison: 75),
@@ -27,7 +29,7 @@ public partial class DestardEncounter : EncounterCreature
         [DestardRole.EnslavedDragon] = Species(DestardRole.EnslavedDragon, "an enslaved dragon", 60, 62, 12, MonsterArchetype.Tank, fire: 75),
         [DestardRole.Wyrm] = Species(DestardRole.Wyrm, "a wyrm", 61, 63, 49, MonsterArchetype.Tank, cold: 75),
         [DestardRole.Archdaemon] = Species(DestardRole.Archdaemon, "an archdaemon", 62, 64, 9, MonsterArchetype.Caster),
-        [DestardRole.CorruptedHatchling] = Species(DestardRole.CorruptedHatchling, "a corrupted hatchling", 20, 20, 12),
+        [DestardRole.CorruptedHatchling] = Species(DestardRole.CorruptedHatchling, HatchlingName, 20, 20, HatchlingBody),
         [DestardRole.DaemonSpawn] = Species(DestardRole.DaemonSpawn, "a daemon spawn", 20, 20, 776)
     };
     private static readonly Dictionary<string, DestardRole> _roles =
@@ -36,6 +38,7 @@ public partial class DestardEncounter : EncounterCreature
     [SerializableField(0)] private bool _alternate;
     private long _nextSpell;
     private int _spellGeneration;
+    private bool _liberationSpoken;
 
     internal static DungeonProfile FindSpecies(string id) => _roles.TryGetValue(id, out var role) ? _roster[role] : null;
     internal DestardRole Role => _roles[Dungeon.Id];
@@ -160,12 +163,38 @@ public partial class DestardEncounter : EncounterCreature
         base.StopCombatActions();
     }
 
+    private (string Speaker, string Line) LiberationSpeech() => _roles.GetValueOrDefault(Dungeon.Id) switch
+    {
+        DestardRole.EnslavedDrake => ("destard.enslaved_drake", "Free… at last."),
+        DestardRole.EnslavedDragon => ("destard.enslaved_dragon", "The voice… is gone."),
+        _ => default
+    };
+
+    public override void OnHitsChange(int oldValue)
+    {
+        base.OnHitsChange(oldValue);
+        if (Hits == HitsMax)
+            _liberationSpoken = false;
+        if (_liberationSpoken || Hits <= 0 || Hits >= oldValue || Hits > (HitsMax + 3) / 4
+            || Map == null || Map == Map.Internal)
+            return;
+
+        var (speaker, line) = LiberationSpeech();
+        if (line == null)
+            return;
+        _liberationSpoken = true;
+        AuthoredWriting.Bark(this, speaker + ".liberation", speaker, line, AuthoredWriting.LiberationHue());
+    }
+
     public override void OnDeath(Container corpse)
     {
-        if (Role == DestardRole.EnslavedDrake)
-            PublicOverheadMessage(MessageType.Regular, 0x59, false, "Free… at last.");
-        if (Role == DestardRole.EnslavedDragon)
-            PublicOverheadMessage(MessageType.Regular, 0x59, false, "The voice… is gone.");
+        // A lethal hit can skip the low-health line. The corpse still has a visible overhead anchor.
+        if (!_liberationSpoken && corpse is { Deleted: false })
+        {
+            var (_, line) = LiberationSpeech();
+            if (line != null)
+                corpse.PublicOverheadMessage(MessageType.Emote, AuthoredWriting.LiberationHue(), false, line);
+        }
         base.OnDeath(corpse);
     }
 }

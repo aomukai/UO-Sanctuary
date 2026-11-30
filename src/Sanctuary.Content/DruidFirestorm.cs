@@ -13,10 +13,19 @@ namespace Sanctuary;
 internal sealed record FirestormEmitter(long Id,uint Owner,int Map,int Rank,int Z,int OriginX,int OriginY,
     double X,double Y,double Vx,double Vy,int VelocityFp8,bool Charged,int Ordinal,Point2D[] Path,int Next,
     int CellX,int CellY,int Frame,DateTime NextUtc)
-{public string MotionAdapter{get;init;}="native-shared-q12-charged-v1";public bool CellChanged{get;init;}}
+{
+    public string MotionAdapter{get;init;}="native-shared-q12-charged-v1";
+    public bool CellChanged{get;init;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiabloClass? ItemClass { get; init; }
+}
 public sealed record FirestormModifiers(int Potion,int FireMastery,int ColdMastery,int LightningMastery,int PoisonMastery);
 internal sealed record FirestormPatch(long Id,uint Owner,int Map,int Rank,int X,int Y,int Z,int Min256,int Max256,
-    FirestormModifiers Modifiers,ulong Seed,DateTime UntilUtc,DateTime NextUtc);
+    FirestormModifiers Modifiers,ulong Seed,DateTime UntilUtc,DateTime NextUtc)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiabloClass? ItemClass { get; init; }
+}
 internal sealed record FirestormSave(FirestormEmitter[] Emitters,FirestormPatch[] Patches,long NextId);
 public sealed class FirestormProfiles:GenericPersistence
 {
@@ -37,8 +46,8 @@ public static class DruidFirestorm
     public static FirestormProfiles Profiles{get;private set;}
     public static void Configure()=>Profiles=new();
     public static void Initialize()=>Timer.StartTimer(TimeSpan.FromMilliseconds(40),TimeSpan.FromMilliseconds(40),()=>Tick(TimedEffects.Now));
-    private static PlayerMobile Owner(uint serial)=>World.FindMobile((Serial)serial) is PlayerMobile{Alive:true,Deleted:false} p
-        && ClassCreation.Profiles.TryGet(p.Serial,out var profile) && profile.Class==DiabloClass.Druid?p:null;
+    private static PlayerMobile Owner(uint serial,DiabloClass? itemClass=null)=>World.FindMobile((Serial)serial) is PlayerMobile{Alive:true,Deleted:false} p
+        && ClassCreation.Profiles.TryGet(p.Serial,out var profile) && profile.Class==(itemClass??DiabloClass.Druid)?p:null;
     private static bool Fighting(PlayerMobile p,int map,bool? actions)=>p!=null && p.Map!=null && p.Map!=Map.Internal && p.Map.MapID==map
         && (actions??p.NetState is{Running:true});
     internal static FirestormSave Snapshot()
@@ -59,11 +68,22 @@ public static class DruidFirestorm
         var session=ClassCombat.For(owner);var point=session.PendingPoint;
         if(!DruidCombat.Available(owner,CombatAbility.Firestorm) || !FireGround.Ready(owner,CombatAbility.Firestorm)
             || !DruidGroundCasting.Aim(owner,session.PendingTarget,ref point,true)){return false;}
-        var values=SkillMechanics.Values(owner,CombatAbility.Firestorm);FirestormEmitter[] prepared;
-        try{prepared=Prepare(owner,point,values,TimedEffects.Now);}
+        return ReleaseAt(owner,point,SkillMechanics.Values(owner,CombatAbility.Firestorm),null);
+    }
+    internal static bool ReleaseCharge(PlayerMobile owner,Point3D point,SkillValues values,Func<bool> spendCharge)
+    {
+        return FireGround.Ready(owner,CombatAbility.Firestorm) && DruidGroundCasting.Ground(owner,point)
+            && ReleaseAt(owner,point,values,spendCharge);
+    }
+    internal static bool ItemProc(PlayerMobile owner,Point3D point,SkillValues values,DateTime at)
+        => DruidGroundCasting.Ground(owner,point) && ReleaseAt(owner,point,values,null,at);
+    private static bool ReleaseAt(PlayerMobile owner,Point3D point,SkillValues values,Func<bool> spendCharge,DateTime? itemProcAt=null)
+    {
+        FirestormEmitter[] prepared;
+        try{prepared=Prepare(owner,point,values,itemProcAt??TimedEffects.Now,spendCharge==null&&!itemProcAt.HasValue?null:NamedChargeSpells.CasterClass(owner));}
         catch(NotSupportedException){owner.SendMessage(0x22,"Firestorm cannot be used in this context yet.");return false;}
-        if(prepared.Length==0 || !NecromancerEffects.Pay(owner,values.Mana256)){return false;}
-        Commit(prepared);FireGround.Delay(owner,CombatAbility.Firestorm);
+        if(prepared.Length==0 || !itemProcAt.HasValue&&!(spendCharge?.Invoke()??NecromancerEffects.Pay(owner,values.Mana256))){return false;}
+        Commit(prepared);if(!itemProcAt.HasValue){FireGround.Delay(owner,CombatAbility.Firestorm);}
         DruidFireVisuals.FirestormRelease(owner);
         return true;
     }
@@ -74,9 +94,9 @@ public static class DruidFirestorm
         _pool=_pool with{NextId=prepared[^1].Id,Emitters=emitters};return prepared.Select(x=>x.Id).ToArray();
     }
     internal static long[] Create(PlayerMobile owner,Point3D aim,SkillValues values,DateTime at)=>Commit(Prepare(owner,aim,values,at));
-    private static FirestormEmitter[] Prepare(PlayerMobile owner,Point3D aim,SkillValues values,DateTime at)
+    private static FirestormEmitter[] Prepare(PlayerMobile owner,Point3D aim,SkillValues values,DateTime at,DiabloClass? itemClass=null)
     {
-        if(owner==null || Owner(owner.Serial.Value)!=owner || owner.Map==null || owner.Map==Map.Internal || at.Kind!=DateTimeKind.Utc
+        if(owner==null || Owner(owner.Serial.Value,itemClass)!=owner || owner.Map==null || owner.Map==Map.Internal || at.Kind!=DateTimeKind.Utc
             || values.Ability!=CombatAbility.Firestorm || values.Rank is <1 or >255)
         {throw new NotSupportedException("Unsupported Firestorm supplier");}
         int Field(string key)=>NecromancerSummons.Source("firestormmaker",key);
@@ -98,7 +118,7 @@ public static class DruidFirestorm
             var path=plan.Charged?ChargedBolts.Path(init.Seed,ChargedBolts.Heading(dx,dy),init.Distance):[];
             var vector=MissileVectors.VelocityFp8(dx,dy,velocity);long id=checked(_pool.NextId+index+1);
             var state=new FirestormEmitter(id,owner.Serial.Value,owner.Map.MapID,values.Rank,owner.Z,owner.X,owner.Y,
-                owner.X,owner.Y,vector.X,vector.Y,velocity,plan.Charged,plan.Ordinal,path,1,owner.X*2,owner.Y*2,0,at.AddMilliseconds(40));
+                owner.X,owner.Y,vector.X,vector.Y,velocity,plan.Charged,plan.Ordinal,path,1,owner.X*2,owner.Y*2,0,at.AddMilliseconds(40)){ItemClass=itemClass};
             Validate(state);prepared[index++]=state;
         }
         ValidateFieldRoute();return prepared;
@@ -131,7 +151,7 @@ public static class DruidFirestorm
         var values=SkillMechanics.Values(owner,CombatAbility.Firestorm,maker.Rank);var mods=Modifiers(owner);
         var ends=Endpoints(values,mods.FireMastery,AmazonSlowMissiles.Capture(owner,true));long id=checked(_pool.NextId+1);
         var patch=new FirestormPatch(id,maker.Owner,maker.Map,maker.Rank,x,y,maker.Z,ends.Min,ends.Max,mods,
-            SourceRandom.InitLow(SeedLow()),at.AddMilliseconds(15*40),at.AddMilliseconds(40));Validate(patch);
+            SourceRandom.InitLow(SeedLow()),at.AddMilliseconds(15*40),at.AddMilliseconds(40)){ItemClass=maker.ItemClass};Validate(patch);
         _pool=_pool with{NextId=id,Patches=_pool.Patches.Add(id,patch)};
     }
     internal static bool CellBlocked(Map map,int z,double x,double y,int cx,int cy)
@@ -152,7 +172,7 @@ public static class DruidFirestorm
     }
     private static void Advance(FirestormEmitter s,bool? actions)
     {
-        var owner=Owner(s.Owner);int frame=s.Frame+1;var next=s with{Frame=frame,NextUtc=s.NextUtc.AddMilliseconds(40)};
+        var owner=Owner(s.Owner,s.ItemClass);int frame=s.Frame+1;var next=s with{Frame=frame,NextUtc=s.NextUtc.AddMilliseconds(40)};
         if(owner==null || owner.Map!=Map.Internal && owner.Map?.MapID!=s.Map){_pool=_pool with{Emitters=_pool.Emitters.Remove(s.Id)};return;}
         // Both current rows have Town=0/SrcTown=0. Their own location
         // ends the missile in town; the caster entering town does not.
@@ -177,7 +197,7 @@ public static class DruidFirestorm
     }
     private static void Burn(FirestormPatch s,bool? actions)
     {
-        var owner=Owner(s.Owner);
+        var owner=Owner(s.Owner,s.ItemClass);
         if(owner==null || s.NextUtc>=s.UntilUtc || owner.Map!=Map.Internal && owner.Map?.MapID!=s.Map)
         {_pool=_pool with{Patches=_pool.Patches.Remove(s.Id)};return;}
         if(owner.Map!=Map.Internal && SpellHelper.IsTown(new Point3D((s.X+1)/2,(s.Y+1)/2,s.Z),owner))
@@ -211,7 +231,7 @@ public static class DruidFirestorm
     private static void Validate(FirestormEmitter s)
     {
         if(s==null){throw new InvalidDataException("Missing Firestorm emitter");}Common(s.Id,s.Owner,s.Map,s.Rank,s.Z,s.NextUtc);
-        if(s.Frame is <0 or >=40 || s.Ordinal is <0 or >1 || s.VelocityFp8 is <1 or >1536 || s.MotionAdapter!="native-shared-q12-charged-v1"
+        if(s.ItemClass is {} itemClass && !Enum.IsDefined(itemClass) || s.Frame is <0 or >=40 || s.Ordinal is <0 or >1 || s.VelocityFp8 is <1 or >1536 || s.MotionAdapter!="native-shared-q12-charged-v1"
             || !double.IsFinite(s.X+s.Y+s.Vx+s.Vy) || Math.Abs(s.Vx)>1 || Math.Abs(s.Vy)>1 || s.X<0 || s.Y<0 || s.X>=Map.Maps[s.Map].Width || s.Y>=Map.Maps[s.Map].Height
             || s.OriginX<=0 || s.OriginY<=0 || s.OriginX>=Map.Maps[s.Map].Width || s.OriginY>=Map.Maps[s.Map].Height || s.Path==null || s.Path.Length!=(s.Charged?21:0) || s.Next<1 || s.Charged && s.Next>s.Path.Length
             || s.CellX!=(int)Math.Floor(s.X*2+.5) || s.CellY!=(int)Math.Floor(s.Y*2+.5))
@@ -222,7 +242,7 @@ public static class DruidFirestorm
     private static void Validate(FirestormPatch s)
     {
         if(s==null){throw new InvalidDataException("Missing Firestorm field");}Common(s.Id,s.Owner,s.Map,s.Rank,s.Z,s.NextUtc);
-        if(s.X<=0 || s.Y<=0 || s.X>=Map.Maps[s.Map].Width*2 || s.Y>=Map.Maps[s.Map].Height*2 || s.Min256<0 || s.Max256<s.Min256
+        if(s.ItemClass is {} itemClass && !Enum.IsDefined(itemClass) || s.X<=0 || s.Y<=0 || s.X>=Map.Maps[s.Map].Width*2 || s.Y>=Map.Maps[s.Map].Height*2 || s.Min256<0 || s.Max256<s.Min256
             || s.Modifiers==null || s.Modifiers.Potion<0 || s.UntilUtc.Kind!=DateTimeKind.Utc || s.NextUtc>s.UntilUtc || s.UntilUtc-s.NextUtc>TimeSpan.FromMilliseconds(14*40))
         {throw new InvalidDataException("Invalid Firestorm field state");}
     }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Server.Mobiles;
 
@@ -28,20 +29,29 @@ public static class NamedSkills
     public static bool Supported(NamedProperty property) => !property.SourceEnabled || property.Code switch
     {
         "skill" => property.Parameter is { } param && _bySource.TryGetValue(param.ToString(), out var skill) && _working.Contains(skill.TalentId),
+        "skill-rand" => NamedPropertyRuntime.Supported(property) &&
+            Enumerable.Range(property.SourceMin.Value, property.SourceMax.Value - property.SourceMin.Value + 1)
+                .All(id => _bySource.ContainsKey(id.ToString(CultureInfo.InvariantCulture))),
         "skilltab" => NamedPropertyRuntime.Parameter(property) is >= 0 and < 24,
         _ => true
     };
-    internal static (string Skill, string CharacterClass) Description(NamedProperty property)
+    private static NamedSkillBinding DirectGrant(NamedProperty property, NamedPropertyRoll roll) => property.Code switch
     {
-        if (property.Code == "skill" && property.Parameter is { } parameter
-            && _bySource.TryGetValue(parameter.ToString(), out var binding))
+        "skill" when property.Parameter is { } parameter => _bySource.GetValueOrDefault(parameter.ToString()),
+        "skill-rand" or "roguesbow-affix1" => _bySource.GetValueOrDefault(roll.Maximum.ToString(CultureInfo.InvariantCulture)),
+        _ => null
+    };
+
+    internal static (string Skill, string CharacterClass) Description(NamedProperty property, NamedPropertyRoll roll = default)
+    {
+        if (DirectGrant(property, roll) is { } binding)
         {
             string name = Enum.TryParse<DiabloClass>(binding.CharacterClass, out var ownerClass)
                 && TalentCatalog.TryGet(ownerClass, binding.TalentId, out var talent) ? talent.Name : binding.SourceKey;
             return (name, binding.CharacterClass);
         }
-        int tab = NamedPropertyRuntime.Parameter(property);
-        if (property.Code == "skilltab" && tab is >= 0 and < 24)
+        int tab = property.Code == "skilltab-war" ? roll.Maximum : NamedPropertyRuntime.Parameter(property);
+        if (property.Code is "skilltab" or "skilltab-war" && tab is >= 0 and < 24)
         {
             var characterClass = Enum.Parse<DiabloClass>(new[] { "Amazon", "Sorceress", "Necromancer", "Paladin", "Barbarian", "Druid", "Assassin", "Warlock" }[tab / 3]);
             return (TalentCatalog.ForClass(characterClass).Trees[tab % 3].Name, characterClass.ToString());
@@ -51,22 +61,30 @@ public static class NamedSkills
     public static int Rank(PlayerMobile player, string talentId, int baseline = -1)
     {
         if (baseline < 0) { baseline = ClassCreation.Profiles.GetRank(player.Serial, talentId); }
-        if (!_byTalent.TryGetValue(talentId, out var talent)
-            || !ClassCreation.Profiles.TryGet(player.Serial, out var profile) || profile.Class.ToString() != talent.CharacterClass)
-        { return baseline; }
+        if (!_byTalent.TryGetValue(talentId, out var talent) || !ClassCreation.Profiles.TryGet(player.Serial, out var profile))
+            return baseline;
+        var ability = SkillMechanics.Source(talent.SourceKey).Ability;
+        int oskill = NamedChargeSpells.GrantRank(player,ability);
+        bool native = profile.Class.ToString() == talent.CharacterClass;
+        if (!native && oskill == 0)
+            return baseline;
+        if (native)
+            oskill = Math.Min(oskill,3);
+        else
+            baseline = 0;
         var weapon = CombatTiming.Equipped(player);
-        int direct = ClassEquipment.StarterClass(weapon) == profile.Class && ClassGear.Active(player, weapon)
-            && ClassAbilities.Find(ClassEquipment.StarterAbility(profile.Class))?.TalentId == talentId ? 1 : 0;
+        int direct = oskill + (native && ClassEquipment.StarterClass(weapon) == profile.Class && ClassGear.Active(player, weapon)
+            && ClassAbilities.Find(ClassEquipment.StarterAbility(profile.Class))?.TalentId == talentId ? 1 : 0);
         int general = 0;
         foreach (var value in NamedGear.ActiveProperties(player))
         {
             var property = value.Property;
-            if (property.Code == "skill" && property.Parameter is { } parameter
-                && _bySource.TryGetValue(parameter.ToString(), out var grant) && grant.TalentId == talentId)
+            if (native && DirectGrant(property, value.Roll)?.TalentId == talentId)
             { direct += value.Roll.Value; }
-            else if (property.Code == "allskills" || property.Code == talent.ClassCode
-                || property.Code == "fireskill" && talent.Element == "fire"
-                || property.Code == "skilltab" && NamedPropertyRuntime.Parameter(property) == talent.SourceTab)
+            else if (property.Code == "allskills" || property.Code == "fireskill" && talent.Element == "fire"
+                || native && (property.Code == talent.ClassCode
+                    || property.Code == "skilltab" && NamedPropertyRuntime.Parameter(property) == talent.SourceTab
+                    || property.Code == "skilltab-war" && value.Roll.Maximum == talent.SourceTab))
             { general += value.Roll.Value; }
         }
         // General +skills raises learned/granted skills without spending points

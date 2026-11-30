@@ -104,7 +104,9 @@ internal static class CampaignActors
         if (line == null && BritanniaCampaign.TownsEmpty(player)
             && BritanniaCampaign.Has(player, CampaignProgress.FireIslandPassage))
         {
-            line = "The king is gravely ill. Blackthorn too, now. Most folk have gone to ground. There must be one last source of this evil. A dungeon, perhaps, as before. I wish I could tell thee more.";
+            line = "The king is gravely ill. Blackthorn too, now. Most folk have gone to ground. " +
+                "There must be one last source of this evil. A dungeon, perhaps, as before. I wish I could tell thee more. " +
+                "The others are meeting at the Bountiful Harvest Inn in New Haven. I cannot leave my post, even with no one left to guard.";
             portrait = NpcPortrait.GeoffreyExhausted;
         }
         if (line == null)
@@ -174,7 +176,7 @@ internal static class CampaignActors
                 [new("Iolo", 1)], new("Jaana", PortraitProtocol.JaanaPortrait)),
             new("I would look in Wrong. A place may keep its doors barred long after the gaolers have fled. What if something is still inside?",
                 [new("At the door", 2)], Iolo.Voice),
-            new("The tavern door opens and Dupre steps in. Thy guesses are as good as mine, but consider Destard. Dragons and wyrms dwell there, and they suffer no lesser foe to live among them. What could make even those beasts afraid?",
+            new("The tavern door opens and Dupre steps in. “Thy guesses are as good as mine, but consider Destard. Dragons and wyrms dwell there, and they suffer no lesser foe to live among them. What could make even those beasts afraid?”",
                 [new("Iolo", 3)], new("Dupre", (ushort)NpcPortrait.Dupre)),
             new("Destard? I don't know. I would still wager on Wrong.", [new("Jaana", 4)], Iolo.Voice),
             new("Dupre has a point. If evil has settled among such creatures, it had to be stronger than they are. I would begin in Destard.", [],

@@ -58,7 +58,7 @@ public static class ItemStateChecks
     {
         var reader = new BufferReader(Serialize());
         var writer = new BufferWriter(new byte[1024 * 1024], true);
-        Require(reader.ReadInt() == 7, "Expected gear version 7");
+        Require(reader.ReadInt() == 9, "Expected gear version 9");
         writer.Write(outputVersion);
         int migrations = reader.ReadInt();
         writer.Write(migrations);
@@ -103,6 +103,8 @@ public static class ItemStateChecks
             int namedSockets = reader.ReadInt(), properties = reader.ReadInt();
             for (int j = 0; j < properties; j++)
             { reader.ReadString(); reader.ReadInt(); reader.ReadInt(); if(reader.ReadBool()){reader.ReadInt();} }
+            reader.ReadByte(); // Starter class was added in version 8.
+            reader.ReadBool(); // Gambled marker was added in version 9.
             // A real pre-v6 world could not contain named gear. Omit those
             // rows from this synthetic old-world payload; callers restore
             // the complete current snapshot after checking migration.

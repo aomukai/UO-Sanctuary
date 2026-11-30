@@ -29,27 +29,31 @@ internal static class MiasmaChainWorld
     internal static MiasmaChainState[] For(Mobile p)=>Snapshot().Where(n=>n.Owner==p.Serial.Value).ToArray();
     internal static void Clear(Mobile p)
     {foreach(var n in For(p)){Links=Links.Remove(n.Id);}foreach(var n in Stamps().Where(n=>n.Owner==p.Serial.Value)){Makers=Makers.Remove(n.Id);}}
-    private static PlayerMobile Owner(uint id)=>World.FindMobile((Serial)id)is PlayerMobile{Alive:true,Deleted:false} p
-        &&ClassCreation.Profiles.TryGet(p.Serial,out var c)&&c.Class==DiabloClass.Warlock?p:null;
+    private static PlayerMobile Owner(uint id,DiabloClass? itemCasterClass=null)=>World.FindMobile((Serial)id)is PlayerMobile{Alive:true,Deleted:false} p
+        &&ClassCreation.Profiles.TryGet(p.Serial,out var c)&&c.Class==(itemCasterClass??DiabloClass.Warlock)?p:null;
     private static Point3D Point(double x,double y,int z)=>new((int)Math.Round(x),(int)Math.Round(y),z);
-    internal static bool Aim(PlayerMobile p,Serial selected,ref Point3D point)
+    internal static bool Aim(PlayerMobile p,Serial selected,ref Point3D point,DiabloClass? itemCasterClass=null)
     {
-        if(p?.Map==null||Owner(p.Serial.Value)!=p||!MiasmaWorld.Fighting(p,p.Map.MapID)||!ShapeRestrictions.Allowed(p,CombatAbility.MiasmaChain)){return false;}
+        if(p?.Map==null||Owner(p.Serial.Value,itemCasterClass)!=p||!MiasmaWorld.Fighting(p,p.Map.MapID,itemCasterClass.HasValue?true:null)||!ShapeRestrictions.Allowed(p,CombatAbility.MiasmaChain)){return false;}
         if(selected!=Serial.Zero&&(World.FindMobile(selected)is not BaseCreature t||!MiasmaWorld.Enemy(p,t,p.Z))){return false;}
         return LobProjectiles.Aim(p,selected,ref point)&&MiasmaWorld.LinkLength(p.X,p.Y,point.X,point.Y)<=40;
     }
-    internal static long ReleasePrepared(PlayerMobile p,Serial selected,Point3D point,DateTime at)
+    internal static long ReleasePrepared(PlayerMobile p,Serial selected,Point3D point,DateTime at,SkillValues itemValues=null)
     {
         if(at.Kind!=DateTimeKind.Utc||at<=DateTime.UnixEpoch){throw new ArgumentException("Chain clock must be UTC");}
-        if(!Aim(p,selected,ref point)){return 0;}var birth=MiasmaChainBirths.Capture(p);
-        if(!NecromancerEffects.CanPay(p,birth.Numbers.Mana256)){return 0;}
-        if(selected!=Serial.Zero){TaintedFireBallMissiles.RequireOrdinaryRecipient(p,World.FindMobile(selected));}
+        if(!Aim(p,selected,ref point,itemValues==null?null:NamedChargeSpells.CasterClass(p))){return 0;}var birth=MiasmaChainBirths.Capture(p,itemValues);
+        if(itemValues==null&&!NecromancerEffects.CanPay(p,birth.Numbers.Mana256)){return 0;}
+        if(selected!=Serial.Zero)
+        {
+            try { TaintedFireBallMissiles.RequireOrdinaryRecipient(p,World.FindMobile(selected)); }
+            catch (NotSupportedException) when (itemValues != null) { return 0; }
+        }
         MiasmaChainRequest request=null;var result=MiasmaChainLaunch.Run(new(p.Serial.Value,0,true,p.X*2,p.Y*2,399,birth.Numbers.Rank,0),
-            new(()=>true,()=>MiasmaChainLaunch.PinnedMaker(SkillMechanics.Values(p,CombatAbility.MiasmaChain)),()=>(true,point.X*2,point.Y*2),_=>{},r=>{request=r;return true;}));
+            new(()=>true,()=>MiasmaChainLaunch.PinnedMaker(itemValues??SkillMechanics.Values(p,CombatAbility.MiasmaChain)),()=>(true,point.X*2,point.Y*2),_=>{},r=>{request=r;return true;}));
         if(result.Result!=1||request==null){return 0;}long id=MiasmaWorld.NextIdentity;
         var n=new MiasmaChainState(id,p.Serial.Value,p.Map.MapID,p.Z,selected.Value,point.X,point.Y,p.X,p.Y,true,false,birth,
             SourceRandom.InitLow(SeedLow()),new([new(p.X*2,p.Y*2)]),at,at.AddMilliseconds(40),at.AddMilliseconds(40),at.AddMilliseconds(40+birth.Numbers.LinkFrames*40L));Validate(n);
-        if(!NecromancerEffects.Pay(p,birth.Numbers.Mana256)){return 0;}
+        if(itemValues==null&&!NecromancerEffects.Pay(p,birth.Numbers.Mana256)){return 0;}
         foreach(var old in For(p).OrderBy(n=>n.CreatedUtc).ThenBy(n=>n.Id).Take(Math.Max(0,For(p).Length-birth.Numbers.MaximumChains+1)))
         {Retire(old,p,at);} // Paid oldest-first replacement;already emitted clouds keep their own clocks.
         MiasmaWorld.CommitIdentity(id);Links=Links.Add(id,n);MiasmaVisuals.Cast(p,true);return id;
@@ -135,7 +139,7 @@ internal static class MiasmaChainWorld
         while(true)
         {
             var n=Links.Values.Where(n=>(!onlyOwner.HasValue||n.Owner==onlyOwner)&&n.NextUtc<=at).OrderBy(n=>n.NextUtc).ThenBy(n=>n.Id).FirstOrDefault();if(n==null){break;}
-            var p=Owner(n.Owner);if(p==null||at>=n.UntilUtc){Retire(n,p,at);continue;}
+            var p=Owner(n.Owner,n.Birth.ItemCasterClass);if(p==null||at>=n.UntilUtc){Retire(n,p,at);continue;}
             if(!MiasmaWorld.Fighting(p,n.Map,actions)||Math.Abs(p.Z-n.Z)>=16)
             {
                 long frames=(at-n.NextUtc).Ticks/TimeSpan.FromMilliseconds(40).Ticks+1;
@@ -152,7 +156,7 @@ internal static class MiasmaChainWorld
         }
         foreach(var n in Snapshot().Where(n=>(!onlyOwner.HasValue||n.Owner==onlyOwner)&&!n.Maker&&n.NextStampUtc<=at))
         {
-            var p=Owner(n.Owner);if(p==null){Links=Links.Remove(n.Id);continue;}if(!MiasmaWorld.Fighting(p,n.Map,actions)||Math.Abs(p.Z-n.Z)>=16){continue;}
+            var p=Owner(n.Owner,n.Birth.ItemCasterClass);if(p==null){Links=Links.Remove(n.Id);continue;}if(!MiasmaWorld.Fighting(p,n.Map,actions)||Math.Abs(p.Z-n.Z)>=16){continue;}
             var end=End(n,p);if(!ClearSegment(p.Map,p.X,p.Y,end.X,end.Y,n.Z)){Retire(n,p,at);continue;}
             long id=MiasmaWorld.NextIdentity;ulong seed=n.Seed;ulong child=SourceRandom.InitLow(unchecked((int)SourceRandom.Roll(ref seed)));
             var stamp=new MiasmaChainStamp(id,n.Id,n.Owner,n.Map,n.Z,p.X,p.Y,end.X,end.Y,n.Birth,child,at,at.AddMilliseconds(40));Validate(stamp);
@@ -162,7 +166,7 @@ internal static class MiasmaChainWorld
         }
         foreach(var n in Stamps().Where(n=>(!onlyOwner.HasValue||n.Owner==onlyOwner)&&n.NextUtc<=at))
         {
-            var p=Owner(n.Owner);Makers=Makers.Remove(n.Id);
+            var p=Owner(n.Owner,n.Birth.ItemCasterClass);Makers=Makers.Remove(n.Id);
             if(p==null||at>=n.NextUtc.AddMilliseconds(n.Birth.Numbers.Shape.LifetimeFrames*40L)){continue;}
             MiasmaWorld.ChainCloud(n);clouds++;
         }

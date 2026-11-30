@@ -30,13 +30,19 @@ internal static class PlayerItemProcs
     public static void Configure()=>_=new PlayerItemProcProfiles();
     private static ItemPropertyCreationState Copy(ItemPropertyCreationState state)=>state with{ItemBase=(EquipmentStatValue[])state.ItemBase.Clone(),Properties=(EquipmentStatValue[])state.Properties.Clone()};
     internal static PlayerProcItem Provider(uint item)=>Providers.TryGetValue(item,out var p)?p with{State=Copy(p.State)}:null;
+    internal static bool Qualified(EquipmentStatValue stat)
+    {
+        int skill = (ushort)stat.Packed >> 6;
+        return OriginalItemProcProjection.Qualified(stat)
+            || stat.Value > 0 && (stat.Packed & 63) > 0 && NamedItemProcs.Supports(stat.Stat, skill);
+    }
     private static void Validate(PlayerProcItem item)
     {
         if(item is not{State:{ItemBase.Length:0,Properties:not null}}||!((Serial)item.Item).IsItem||item.Body is<0 or>10
             ||item.State.Ethereal||!item.State.HasProperties&&item.State.Properties.Length!=0
             ||item.State.Properties.Select(v=>v.Packed).Distinct().Count()!=item.State.Properties.Length
-            ||item.State.Properties.Any(v=>v.Stat is not(195 or 196 or 198 or 201)||v.Value<=0||((ushort)v.Packed>>6)!=47||(v.Packed&63)==0))
-        {throw new InvalidDataException("Player proc provider needs its complete explicit Fire Ball event-only fields");}
+            ||item.State.Properties.Any(v=>!Qualified(v)))
+        {throw new InvalidDataException("Player proc provider needs its qualified event fields");}
     }
     internal static void Register(Item item,int body,ItemPropertyCreationState state,bool refresh=true)
     {
@@ -48,9 +54,25 @@ internal static class PlayerItemProcs
     }
     internal static bool RegisterOriginal(Item original)
     {
-        var fields=OriginalItemProcProjection.Capture(original);
-        if(fields.Events.Properties.Length==0){return false;}
-        Register(original,fields.Full.Body,fields.Events,refresh:false);return true;
+        var properties = EquipmentIntrinsicProperties.For(original).Where(entry => entry.Property.Code != "death-skill" && NamedPropertyRuntime.ProcArguments(entry.Property)).ToArray();
+        if (properties.Length == 0)
+            return false;
+
+        // Set bonuses stay on the equipped gear path. This graph subscribes only the item's own events.
+        int body = IronGolemItems.Metadata(ClassGear.State(original).BaseCode).Body1;
+        var values = new EquipmentStatValues(_ => body, _ => null, _ => null, (_, _, _, _, _) => { });
+        var graph = new ItemPropertyCreationContext(original, values, default, false, false, false, SourceRandom.InitLow(0), []);
+        var omissions = EquipmentRawProperties.ProjectRecorded(original, graph.Unit, values, default, false, false, false, properties);
+        if (omissions.Length != 0)
+            throw new InvalidDataException("Named player proc fields could not be projected");
+
+        var snapshot = graph.Capture();
+        Register(original, body, snapshot with
+        {
+            HasProperties = graph.Unit.Stats.Last != null,
+            Properties = graph.Unit.Stats.Last?.BaseValues ?? []
+        }, refresh: false);
+        return true;
     }
     internal static void InitializeActor(PlayerMobile owner,ulong seed)
     {
@@ -59,8 +81,10 @@ internal static class PlayerItemProcs
         Owners.Add(owner.Serial.Value,new(owner.Serial.Value,seed,[],new(true,0,[])));Refresh(owner);
     }
     internal static bool Initialized(PlayerMobile owner)=>owner!=null&&Owners.ContainsKey(owner.Serial.Value);
-    internal static bool ActiveProvider(PlayerMobile owner)=>owner is{Alive:true,Deleted:false}
-        &&owner.Items.Any(i=>Providers.ContainsKey(i.Serial.Value)&&ClassGear.Active(owner,i));
+    internal static bool ActiveProvider(PlayerMobile owner, int? eventStat = null) => owner is { Alive: true, Deleted: false }
+        && (owner.Items.Any(item => Providers.TryGetValue(item.Serial.Value, out var provider) && ClassGear.Active(owner, item)
+            && (eventStat == null || provider.State.Properties.Any(value => value.Stat == eventStat)))
+            || NamedGear.SetProcFields(owner).Any(field => eventStat == null || field.Stat == eventStat));
     private static PlayerItemProcGraph Require(PlayerMobile owner)
     {
         if(owner==null||!Owners.TryGetValue(owner.Serial.Value,out var saved)){throw new NotSupportedException("Player item procs need explicit initialized source RNG");}
@@ -79,7 +103,7 @@ internal static class PlayerItemProcs
         bool uninterruptible,DateTime at,Func<NpcItemMissileRequest,NpcItemSpellAllocation> allocate,bool? actions=null,int procBonus=0)
     {
         ArgumentNullException.ThrowIfNull(allocate);
-        if(phase is not("domeleeattack"or"domissileattack"or"domeleedamage"or"domissiledamage"or"damagedinmelee"or"damagedbymissile")||at.Kind!=DateTimeKind.Utc)
+        if(phase is not("domeleeattack"or"domissileattack"or"domeleedamage"or"domissiledamage"or"damagedinmelee"or"damagedbymissile"or"kill")||at.Kind!=DateTimeKind.Utc)
         {throw new NotSupportedException("Player proc host needs its exact qualified source phase and UTC frame");}
         var graph=Require(owner);graph.Refresh();
         if(World.Loading||owner is not{Alive:true,Deleted:false}||owner.Map==null||owner.Map==Map.Internal||SpellHelper.IsTown(owner.Location,owner)

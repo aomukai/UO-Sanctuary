@@ -17,6 +17,9 @@ public sealed record HeavenStrike(long Id,uint Owner,uint Target,int Map,int Ran
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public HeavenCapture Captured{get;init;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiabloClass? ItemClass { get; init; }
+
 }
 public sealed class HeavenFistProfiles:GenericPersistence
 {
@@ -76,10 +79,20 @@ public static class HeavenFists
     }
     public static void Cast(PlayerMobile owner,Mobile target,SkillValues values)
         =>Commit(Prepare(owner,target,values,HeavenFistDamage.Prepare(owner,target,values)));
-    internal static HeavenStrike Prepare(PlayerMobile owner,Mobile target,SkillValues values,PreparedHeavenDamage damage)
+    internal static bool ItemProc(PlayerMobile owner, Mobile target, SkillValues values, DateTime at)
+    {
+        if (target is not { Alive: true, Deleted: false } || !ClassCombat.IsHostile(owner,target)
+            || !HeavenFistDamage.Supported(owner,target,out _))
+            return false;
+
+        Commit(Prepare(owner,target,values,HeavenFistDamage.Prepare(owner,target,values),at));
+        return true;
+    }
+    internal static HeavenStrike Prepare(PlayerMobile owner,Mobile target,SkillValues values,PreparedHeavenDamage damage,DateTime? itemProcAt=null)
     {
         var f=new HeavenStrike(checked(_next+1),owner.Serial.Value,target.Serial.Value,owner.Map.MapID,values.Rank,target.X,target.Y,target.Z,
-            damage.Minimum256,damage.Maximum256,TimedEffects.Now.AddMilliseconds(400)){Captured=damage.Capture};Validate(f);return f;
+            damage.Minimum256,damage.Maximum256,(itemProcAt??TimedEffects.Now).AddMilliseconds(400))
+            {Captured=damage.Capture,ItemClass=itemProcAt.HasValue?NamedChargeSpells.CasterClass(owner):null};Validate(f);return f;
     }
     internal static void Commit(HeavenStrike f)
     {
@@ -107,7 +120,7 @@ public static class HeavenFists
         {
             if(!_strikes.TryGetValue(id,out var strike)){continue;}
             var owner=World.FindMobile((Serial)strike.Owner) as PlayerMobile;
-            if(owner is not{Alive:true,Deleted:false} || !ClassCreation.Profiles.TryGet(owner.Serial,out var profile) || profile.Class!=DiabloClass.Paladin
+            if(owner is not{Alive:true,Deleted:false} || !ClassCreation.Profiles.TryGet(owner.Serial,out var profile) || profile.Class!=(strike.ItemClass??DiabloClass.Paladin)
                 || owner.Map!=Map.Internal && (owner.Map.MapID!=strike.Map || SpellHelper.IsTown(owner.Location,owner)))
             {_strikes.Remove(id);continue;}
             if(strike.ImpactUtc>now){continue;}
@@ -152,7 +165,7 @@ public static class HeavenFists
         }
         foreach(var target in targets)
         {if(strike.Captured==null){HolyBolts.CastSecondaryLegacy(owner,origin,target.Location,values,strike.ImpactUtc);}
-            else{HolyBolts.CastSecondary(owner,origin,target.Location,values,strike.ImpactUtc);}}
+            else{HolyBolts.CastSecondary(owner,origin,target.Location,values,strike.ImpactUtc,strike.ItemClass);}}
         PaladinSpellVisuals.HeavenBurst(origin, owner.Map);
     }
     public static void CaptureDeath(BaseCreature target,Corpse corpse)
@@ -164,7 +177,7 @@ public static class HeavenFists
     public static HeavenStrike[] Snapshot()=>new List<HeavenStrike>(_strikes.Values).ToArray();
     private static void Validate(HeavenStrike f)
     {
-        if(f==null||f.Id<=0||f.Owner==0||f.Target==0||f.Rank<1||f.Min256<0||f.Max256<f.Min256
+        if(f==null||f.ItemClass is {} itemClass && (!Enum.IsDefined(itemClass)||f.Captured==null)||f.Id<=0||f.Owner==0||f.Target==0||f.Rank<1||f.Min256<0||f.Max256<f.Min256
             ||f.Captured is{} c&&(f.Rank>255||!((Serial)f.Owner).IsMobile||!((Serial)f.Target).IsMobile||f.Corpse!=0&&!((Serial)f.Corpse).IsItem
                 ||f.Map<0||f.Map>=Map.Maps.Length||Map.Maps[f.Map]==null||Map.Maps[f.Map]==Map.Internal||f.X<=0||f.Y<=0||f.X>=Map.Maps[f.Map].Width||f.Y>=Map.Maps[f.Map].Height
                 ||f.Z is <-128 or >127||f.ImpactUtc.Kind!=DateTimeKind.Utc||c.Modifiers==null||c.Modifiers.Potion!=0||c.Slow.VelocityPercent!=100||c.Slow.DamagePercent is <0 or >100))

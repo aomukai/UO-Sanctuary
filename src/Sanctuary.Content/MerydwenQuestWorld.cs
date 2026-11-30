@@ -15,6 +15,11 @@ internal static partial class MerydwenQuest
 {
     internal static readonly Point3D BucsLanding = new(2743, 2165, -2);
     private static readonly Point3D NujelmLanding = new(3789, 1279, 0);
+    private static readonly Point3D DeraneChair = new(3772, 1127, 20);
+    // The two arches are in the east wall at X=3777. Start on the room side.
+    private static readonly Rectangle2D DeraneRoom = new(3768, 1126, 9, 9);
+    private static readonly (Point3D At, Direction Facing)[] DeraneGuardPosts =
+        [(new(3775, 1127, 20), Direction.Down), (new(3775, 1133, 20), Direction.Right)];
     private static MerydwenStoryNpc _silas, _derane;
     private static NujelmResident[] _deraneGuards = [];
 
@@ -25,11 +30,10 @@ internal static partial class MerydwenQuest
         (MerydwenRole.ReturnCaptain, new(3791, 1278, 0)),
         (MerydwenRole.Silas, new(3772, 1222, 0)),
         (MerydwenRole.Ovummutt, new(3665, 1074, 0)),
-        (MerydwenRole.Derane, new(3779, 1135, 20))
+        (MerydwenRole.Derane, DeraneChair)
     ];
     private static readonly (NujelmRole Role, Point3D Location)[] _residents =
     [
-        (NujelmRole.Guard, new(3778, 1135, 20)), (NujelmRole.Guard, new(3780, 1135, 20)),
         (NujelmRole.Auctioneer, new(3665, 1085, 0)), (NujelmRole.Driver, new(3663, 1074, 0)),
         (NujelmRole.Driver, new(3663, 1086, 0)), (NujelmRole.Driver, new(3670, 1111, 0)),
         (NujelmRole.Driver, new(3730, 1212, 0)), (NujelmRole.Driver, new(3790, 1274, 0)),
@@ -49,7 +53,8 @@ internal static partial class MerydwenQuest
         var speakers = World.Mobiles.Values.OfType<MerydwenStoryNpc>().ToLookup(npc => npc.Role);
         foreach (var (role, anchor) in _speakers)
         {
-            var at = TownMarkets.Floor(map, anchor, occupied, mobile: false, sameLevel: true);
+            var at = role == MerydwenRole.Derane ? anchor
+                : TownMarkets.Floor(map, anchor, occupied, mobile: false, sameLevel: true);
             occupied.Add((map, at));
             var npc = speakers[role].FirstOrDefault(existing => !existing.Deleted);
             if (npc == null)
@@ -57,16 +62,19 @@ internal static partial class MerydwenQuest
                 npc = new MerydwenStoryNpc(role);
                 npc.MoveToWorld(at, map);
             }
-            else if ((role is MerydwenRole.Broker or MerydwenRole.OutboundCaptain) && (npc.Map != map || npc.Location != at))
+            else if ((role is MerydwenRole.Broker or MerydwenRole.OutboundCaptain or MerydwenRole.Derane)
+                && (npc.Map != map || npc.Location != at))
                 npc.MoveToWorld(at, map);
             if (role == MerydwenRole.Silas)
                 _silas = npc;
             else if (role == MerydwenRole.Derane)
+            {
                 _derane = npc;
+                npc.Direction = Direction.South;
+            }
         }
 
         var residents = World.Mobiles.Values.OfType<NujelmResident>().ToLookup(npc => npc.Home);
-        var guards = new List<NujelmResident>();
         foreach (var (role, anchor) in _residents)
         {
             var at = TownMarkets.Floor(map, anchor, occupied, mobile: false, sameLevel: true);
@@ -77,10 +85,22 @@ internal static partial class MerydwenQuest
                 npc = new NujelmResident(role, at);
                 npc.MoveToWorld(at, map);
             }
-            if (role == NujelmRole.Guard)
-                guards.Add(npc);
         }
-        _deraneGuards = guards.ToArray();
+        var savedGuards = residents.SelectMany(group => group).Where(npc => npc.Role == NujelmRole.Guard)
+            .OrderBy(npc => npc.Serial.Value).ToArray();
+        _deraneGuards = new NujelmResident[DeraneGuardPosts.Length];
+        for (int i = 0; i < DeraneGuardPosts.Length; i++)
+        {
+            var (at, facing) = DeraneGuardPosts[i];
+            var guard = i < savedGuards.Length ? savedGuards[i] : new NujelmResident(NujelmRole.Guard, at);
+            guard.Home = at;
+            guard.Direction = facing;
+            if (guard.Map != map || guard.Location != at)
+                guard.MoveToWorld(at, map);
+            _deraneGuards[i] = guard;
+        }
+        foreach (var extra in savedGuards.Skip(DeraneGuardPosts.Length))
+            extra.Delete();
 
         InstallSign(map, new(3663, 1085, 0), "Nujel’m slave market");
         InstallSign(map, new(3664, 1074, 0), "Slave pens");
@@ -203,9 +223,12 @@ internal static partial class MerydwenQuest
     {
         if (role is MerydwenRole.OutboundCaptain or MerydwenRole.ReturnCaptain && PassagePaid(player))
             return true;
+        var stage = Stage(player);
+        if (role == MerydwenRole.Derane)
+            return InDeraneRoom(player)
+                && (stage == MerydwenStage.Complete || stage == MerydwenStage.Confront && Present(player) != null);
         if (Present(player) == null)
             return false;
-        var stage = Stage(player);
         return role switch
         {
             MerydwenRole.Broker => stage == MerydwenStage.Broker,
@@ -213,7 +236,6 @@ internal static partial class MerydwenQuest
             MerydwenRole.Silas => stage is MerydwenStage.Tavern or MerydwenStage.Witness
                 || SilasReady(player, DateTime.UtcNow),
             MerydwenRole.Ovummutt => stage is >= MerydwenStage.Witness and <= MerydwenStage.Confront,
-            MerydwenRole.Derane => stage == MerydwenStage.Confront,
             _ => false
         };
     }
@@ -230,9 +252,15 @@ internal static partial class MerydwenQuest
             case MerydwenRole.Silas: OpenSilas(player, npc); break;
             case MerydwenRole.Ovummutt when Stage(player) == MerydwenStage.Witness: OpenWitness(player, npc); break;
             case MerydwenRole.Ovummutt: Show(player, npc, "Derane bought the house at the north-eastern edge of town."); break;
+            case MerydwenRole.Derane when Stage(player) == MerydwenStage.Complete:
+                Show(player, npc, "Leave me alone, Avatar. Don’t come back.");
+                break;
             case MerydwenRole.Derane: OpenDerane(player, npc); break;
         }
     }
+
+    private static bool InDeraneRoom(PlayerMobile player) =>
+        player.Map == Map.Trammel && player.Z is >= 20 and < 24 && DeraneRoom.Contains(player.Location);
 }
 
 [SerializationGenerator(0)]

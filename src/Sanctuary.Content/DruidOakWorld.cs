@@ -38,9 +38,10 @@ internal static class DruidOakWorld
         if(p.X<=0 || p.Y<=0 || p.X>=map.Width*2 || p.Y>=map.Height*2){throw new InvalidDataException("Oak pose outside facet");}
         SourceActorMotion.Advance(s.Motion with{Flags=s.Motion.Flags&~0x20},(_,_)=>throw new InvalidOperationException());
     }
-    internal static DruidOakBody Create(PlayerMobile owner,Point3D point,DateTime at,ulong seed,CombatAbility ability=CombatAbility.OakSage)
+    internal static DruidOakBody Create(PlayerMobile owner,Point3D point,DateTime at,ulong seed,CombatAbility ability=CombatAbility.OakSage,
+        SkillValues itemValues=null)
     {
-        var body=DruidOakBody.CreatePrepared(owner,point,at,ability);
+        var body=DruidOakBody.CreatePrepared(owner,point,at,ability,itemValues);
         try
         {
             int first=NecromancerSummons.Source(body.SourceMonsterId,"aidel",body.SummonDifficulty);
@@ -174,7 +175,7 @@ internal static class DruidOakWorld
         if(body.ControlMaster is not PlayerMobile{Alive:true,Deleted:false} owner || owner.Serial.Value!=prepared.Owner){body.Delete();return;}
         if(!actions || !PersistentMinions.Active(owner,body) || !body.Permitted(owner) || owner.Map==null || owner.Map==Map.Internal)
         {
-            if(!PersistentMinions.Active(owner,body)||!body.Permitted(owner)){PersistentMinions.ParkClass(owner,DiabloClass.Druid);}else{PersistentMinions.Suspend(owner);}
+            if(!PersistentMinions.Active(owner,body)||!body.Permitted(owner)){PersistentMinions.ParkClass(owner,body.SummonClass);}else{PersistentMinions.Suspend(owner);}
             s=body.Prepared.Controller;long frames=(at-s.NextUtc).Ticks/TimeSpan.FromMilliseconds(40).Ticks+1;
             Store(body,Park(s with{Frame=checked(s.Frame+(int)frames),NextUtc=s.NextUtc.AddMilliseconds(frames*40)}));return;
         }

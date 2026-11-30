@@ -92,10 +92,11 @@ public static class EncounterTreasure
         }
         if (creature is DestardEncounter destard)
         {
+            bool paragon = destard.Grade == EncounterGrade.Champion;
             if (destard.Role is DestardRole.CorruptedHatchling or DestardRole.DaemonSpawn)
-                return "Act 2 H2H B";
+                return paragon ? "Act 2 Champ B" : "Act 2 H2H B";
 
-            string kind = destard.Dungeon.Archetype == MonsterArchetype.Caster ? "Cast" : "H2H";
+            string kind = paragon ? "Champ" : destard.Dungeon.Archetype == MonsterArchetype.Caster ? "Cast" : "H2H";
             return $"Act 1 (H) {kind} A";
         }
         if (creature is WrongEncounter)
@@ -152,9 +153,9 @@ public static class EncounterTreasure
     }
 
     internal static void AwardRequiredGear(RewardLife life, EncounterCreature creature, Random random) =>
-        life.Corpse.DropItem(RollEquipment(Root(creature), life.Level, life.MagicFind, random));
+        life.Corpse.DropItem(RollEquipment(Root(creature), life.Level, life.MagicFind, random, GrimoireEquipment.Eligible(creature,life.Level)));
 
-    internal static Item RollEquipment(string name, int level, int magicFind, Random random)
+    internal static Item RollEquipment(string name, int level, int magicFind, Random random, bool includeGrimoires=false)
     {
         int[] factors = new int[4];
         while (_classes.TryGetValue(name, out var row))
@@ -174,7 +175,7 @@ public static class EncounterTreasure
         }
         var basis = GearDrops.SelectBase(name, random, equipmentOnly: true);
         // A Set or Unique quality roll can fail when the selected base lacks a named item.
-        return GearDrops.Generate(basis, level, magicFind, random, factors)
+        return GearDrops.Generate(basis, level, magicFind, random, factors, includeGrimoires:includeGrimoires)
             ?? GearDrops.GenerateMagic(basis, level, random);
     }
     internal static IReadOnlyList<EncounterDrop> Roll(EncounterCreature creature, Random random)
@@ -237,7 +238,7 @@ public static class EncounterTreasure
             }
             var item = AlchemyRestoratives.Drop(drop.Leaf) ?? GearDrops.Generate(
                 GearDrops.SelectBase(drop.Leaf, random, equipmentOnly: dedicated), life.Level, life.MagicFind, random, drop.Factors,
-                fallbackNamed: dedicated, bowCarrier: life.BowCarrier);
+                fallbackNamed: dedicated, bowCarrier: life.BowCarrier, includeGrimoires:GrimoireEquipment.Eligible(creature,life.Level));
             if (item != null) { life.Corpse.DropItem(item); }
         }
         if (creature is CoveEncounter { Orc: true })

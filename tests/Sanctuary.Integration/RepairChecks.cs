@@ -21,7 +21,8 @@ public static class RepairChecks
         public override int Next(int maximum) => (_roll++ switch { 0 => save, 1 => lose, _ => saveTool }) ? 0 : maximum - 1;
         public override int Next(int minimum, int maximum) => maximum - 1;
     }
-    private sealed record Saved(uint Player, uint Item, uint Wand, string Quote, int Capacity, uint Tool, uint Repaired, int RepairedMaximum);
+    private sealed record Saved(uint Player, uint Item, uint Wand, string Quote, int Capacity, uint Tool, uint Repaired, int RepairedMaximum,
+        uint ThrowingWeapon, int ThrowingQuantity, uint Fletcher, string ThrowingQuote);
     private static string Pathname => Path.Join(Core.BaseDirectory, "repair-check.json");
     public static void Configure()
     {
@@ -273,7 +274,7 @@ public static class RepairChecks
         }
         Workshop(smith);
         var wood = players[SkillName.Fletching]; var fletcher = tools[SkillName.Fletching];
-        ThrowingRefills(wood, fletcher);
+        var throwing = ThrowingRefills(wood, fletcher);
         var wand = new HealWand(); wood.Backpack.DropItem(wand);
         int capacity = EquipmentRepairs.Capacity(wand); wand.ConsumeCharge(wood);
         Require(wand.Charges == capacity - 1, "Native charge consumer did not spend charge");
@@ -316,15 +317,19 @@ public static class RepairChecks
         Damage(sword, 4, 15);
         var persisted = EquipmentRepairs.Quote(smith, sword, hammer);
         Damage(wand, 0, 12);
+        var throwingQuote = EquipmentRepairs.Quote(wood, throwing, fletcher, durability: false, charges: -1);
+        Require(throwingQuote is { RestoreCharges: 1 } && throwing.HitPoints == throwing.MaxHitPoints,
+            "Could not quote a refill for an undamaged throwing weapon");
         File.WriteAllText(Pathname, JsonSerializer.Serialize(new Saved(smith.Serial.Value, sword.Serial.Value, wand.Serial.Value,
             JsonSerializer.Serialize(persisted.Costs.Select(c => new { Type = c.Type.Name, c.Amount })), capacity, hammer.Serial.Value,
-            retained.Serial.Value, 19)));
+            retained.Serial.Value, 19, throwing.Serial.Value, NamedAmmunition.Remaining(throwing), fletcher.Serial.Value,
+            JsonSerializer.Serialize(throwingQuote.Costs.Select(c => new { Type = c.Type.Name, c.Amount })))));
         File.WriteAllText(Path.Join(Core.BaseDirectory, "Data/Sanctuary/Balance/repairs.json"),
             JsonSerializer.Serialize(new[] { EquipmentRepairs.Settings with
             { Tiers = EquipmentRepairs.Settings.Tiers.Select(t => t with { Min = t.Min + 10, Max = t.Max + 10 }).ToArray() } }));
         _logger.Information("Repair cohort: {Count} durable recipe identities; all tiers, rarities, skill boundaries, NPC routes and charge transactions passed", repaired);
     }
-    private static void ThrowingRefills(PlayerMobile worker, BaseTool tool)
+    private static BaseWeapon ThrowingRefills(PlayerMobile worker, BaseTool tool)
     {
         ClearResources(worker);
         var item = (BaseWeapon)NamedGear.Create("unique/335", 99, new Random(43)); worker.Backpack.DropItem(item);
@@ -353,12 +358,25 @@ public static class RepairChecks
             && EquipmentRepairs.Commit(quote, out result, new Rolls(false, true)) && NamedAmmunition.Remaining(item) == capacity
             && item.HitPoints == hits && item.MaxHitPoints == maximum, "NPC refill failed or changed durability");
         Require(EquipmentRepairs.Quote(worker, item, vendor: vendor, durability: false, charges: -1) == null, "Full throwing weapon accepted refill");
-        item.Delete(); ClearResources(worker); Workshop(worker);
+        ClearResources(worker); Workshop(worker);
+        Damage(item, maximum - 1, maximum);
+        Require(NamedAmmunition.Consume(item, now) && NamedAmmunition.Consume(item, now), "Could not prepare combined refill");
+        var repairOnly = EquipmentRepairs.Quote(worker, item, tool);
+        var combined = EquipmentRepairs.Quote(worker, item, tool, charges: 1);
+        int uses = tool.UsesRemaining;
+        Require(combined is { Durability: true, RestoreCharges: 1 } && combined.Costs.SequenceEqual(repairOnly.Costs),
+            "Combined throwing repair and refill billed the repair bundle twice");
+        Fund(worker, combined);
+        Require(EquipmentRepairs.Commit(combined, out _, new Rolls(false, false)) && item.HitPoints == maximum
+            && NamedAmmunition.Remaining(item) == capacity - 1 && tool.UsesRemaining == uses - 1,
+            "Combined throwing repair and refill failed");
+        ClearResources(worker);
         var ethereal = NamedGear.Create("unique/386", 99, new Random(2)); worker.Backpack.DropItem(ethereal);
         Require(NamedGear.Ethereal(ethereal), "Ethereal refill fixture changed");
         NamedAmmunition.Consume(ethereal, now);
         Require(EquipmentRepairs.Quote(worker, ethereal, tool, durability: false, charges: -1) == null,
             "Ethereal throwing weapon bypassed ordinary repair restrictions"); ethereal.Delete();
+        return item;
     }
     private static void Reload()
     {
@@ -375,5 +393,13 @@ public static class RepairChecks
             && GearDetails.Read(World.FindItem((Serial)saved.Repaired)).MaximumDurability == saved.RepairedMaximum
             && GearDetails.Read(World.FindItem((Serial)saved.Repaired)).Durability == saved.RepairedMaximum,
             "Saved charge capacity/durability changed");
+        var throwing = World.FindItem((Serial)saved.ThrowingWeapon);
+        var fletcher = (BaseTool)World.FindItem((Serial)saved.Fletcher);
+        var wood = (PlayerMobile)fletcher.RootParent;
+        Workshop(wood);
+        var throwingQuote = EquipmentRepairs.Quote(wood, throwing, fletcher, durability: false, charges: -1);
+        Require(NamedAmmunition.Remaining(throwing) == saved.ThrowingQuantity && throwingQuote is { RestoreCharges: 1 }
+            && JsonSerializer.Serialize(throwingQuote.Costs.Select(c => new { Type = c.Type.Name, c.Amount })) == saved.ThrowingQuote,
+            "Saved throwing quantity or full-durability refill quote changed");
     }
 }

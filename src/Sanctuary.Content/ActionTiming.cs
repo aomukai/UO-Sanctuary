@@ -98,6 +98,13 @@ public static class CombatTiming
     public static int Fcr(PlayerMobile from) => Math.Clamp(AosAttributes.GetValue(from, AosAttribute.CastSpeed), 0, 10000);
     public static ActionTiming For(PlayerMobile from, CombatAbility ability, BaseWeapon weapon = null)
     {
+        var timing = BaseTiming(from, ability, weapon);
+        int slow = WeaponAttack(ability) ? 0 : NpcUoCombat.CastingSlow(from);
+        return slow == 0 ? timing : new((timing.Frames * (100 + slow) + 99) / 100,
+            (timing.EffectFrame * (100 + slow) + 99) / 100);
+    }
+    private static ActionTiming BaseTiming(PlayerMobile from, CombatAbility ability, BaseWeapon weapon)
+    {
         if(DruidFormAttacks.Active(from)&&!WeaponAttack(ability)&&DruidCombat.Handles(ability))
         {return DruidFormCastClock.Calculate(DruidPlayerForms.State(from).Form.Ability,Fcr(from));}
         if(ability==CombatAbility.Fury&&DruidPlayerForms.State(from)?.Form.Ability==CombatAbility.Werewolf&&DruidFormAttacks.Supported(from)){return DruidFury.Timing(from);}

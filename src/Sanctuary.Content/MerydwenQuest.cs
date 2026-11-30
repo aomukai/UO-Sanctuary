@@ -16,6 +16,7 @@ internal static partial class MerydwenQuest
         bool PassagePaid, byte Scenes, MerydwenStage AbandonedFrom);
     private static QuestProfiles _profiles;
     private static readonly HashSet<Serial> _dungeonVisits = [];
+    private static readonly HashSet<Serial> _deraneRoomVisits = [];
     private static readonly Dictionary<Serial, DateTime> _silasTimers = [];
 
     public static void Configure()
@@ -31,9 +32,14 @@ internal static partial class MerydwenQuest
                         && DungeonPlayerScaling.Contains(player.Map, player.Location, player.Region))
                         _dungeonVisits.Add(player.Serial);
                     ScheduleSilas(player);
+                    TryStartDeraneScene(player);
                 });
         };
-        EventSink.Disconnected += player => _dungeonVisits.Remove(player.Serial);
+        EventSink.Disconnected += player =>
+        {
+            _dungeonVisits.Remove(player.Serial);
+            _deraneRoomVisits.Remove(player.Serial);
+        };
     }
 
     public static void Initialize() => ClassMapHooks.LocationChanged += OnMove;
@@ -113,8 +119,13 @@ internal static partial class MerydwenQuest
 
     private static void OnMove(Mobile mobile)
     {
-        if (mobile is not PlayerMobile { Alive: true, NetState.Running: true } player
-            || player.Map == null || player.Map == Map.Internal || Stage(player) != MerydwenStage.Deferred)
+        if (mobile is not PlayerMobile { Alive: true, NetState.Running: true } player)
+            return;
+        if (!InDeraneRoom(player))
+            _deraneRoomVisits.Remove(player.Serial);
+        else
+            TryStartDeraneScene(player);
+        if (player.Map == null || player.Map == Map.Internal || Stage(player) != MerydwenStage.Deferred)
             return;
         if (!DungeonPlayerScaling.Contains(player.Map, player.Location, player.Region))
         {
@@ -131,6 +142,15 @@ internal static partial class MerydwenQuest
                     companion.PrivateOverheadMessage(MessageType.Regular, 0x30, false,
                         "Don’t forget our business in Nujel’m, darling.", connection);
             });
+    }
+
+    private static bool TryStartDeraneScene(PlayerMobile player)
+    {
+        if (!StatNetwork.SupportsCurrentProtocol(player) || !ValidDeraneScene(player, _derane)
+            || !_deraneRoomVisits.Add(player.Serial))
+            return false;
+        OpenDerane(player, _derane);
+        return true;
     }
 
     private static bool Abandon(PlayerMobile player, MerydwenStage expected)

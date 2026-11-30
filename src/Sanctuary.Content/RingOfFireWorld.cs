@@ -44,9 +44,13 @@ internal static class RingOfFireWorld
     private static bool Ready(long cast,uint target,DateTime at)=>!_leases.TryGetValue((cast,target),out var lease)||lease.UntilUtc<=at;
     private static void Lease(long cast,uint target,DateTime at)=>_leases[(cast,target)]=new(cast,target,at.AddMilliseconds(440));
     internal static long CreatePaid(PlayerMobile owner,SkillValues values,DateTime at,Func<RingOfFireLaunchRequest,bool> allocate=null)
+        => Create(owner,values,at,allocate,false);
+    internal static long CreateItemProc(PlayerMobile owner,SkillValues values,DateTime at)
+        => Create(owner,values,at,null,true);
+    private static long Create(PlayerMobile owner,SkillValues values,DateTime at,Func<RingOfFireLaunchRequest,bool> allocate,bool itemProc)
     {
         if(!Owner(owner)||owner.Map==null||owner.Map==Map.Internal||values?.Ability!=CombatAbility.RingOfFire||at.Kind!=DateTimeKind.Utc
-            ||at<=DateTime.UnixEpoch||at>DateTime.MaxValue.AddMilliseconds(-440)||MinionSafeAreas.Contains(owner)||!NecromancerEffects.CanPay(owner,values.Mana256)){return 0;}
+            ||at<=DateTime.UnixEpoch||at>DateTime.MaxValue.AddMilliseconds(-440)||MinionSafeAreas.Contains(owner)||!itemProc&&!NecromancerEffects.CanPay(owner,values.Mana256)){return 0;}
         var birth=RingOfFireDamage.Birth(values,DruidFirestorm.Modifiers(owner));
         // Native host has no equivalent opaque unit+12c field;zero is explicit
         // in the candidate projection. Failed allocation publishes nothing.
@@ -58,7 +62,7 @@ internal static class RingOfFireWorld
             var s=new RingOfFireFlight(checked(cast+staged.Count),cast,owner.Serial.Value,motion,birth,SourceRandom.InitLow(SeedLow()),null,owner.Serial.Value,at.AddMilliseconds(40));
             Validate(s);staged.Add(s);
         }
-        if(!NecromancerEffects.Pay(owner,values.Mana256)){return 0;}
+        if(!itemProc&&!NecromancerEffects.Pay(owner,values.Mana256)){return 0;}
         foreach(var s in staged){_flights=_flights.Add(s.Id,s);}_nextId=staged[^1].Id;return cast;
     }
     private static bool Draws(RingOfFireMotionState motion)

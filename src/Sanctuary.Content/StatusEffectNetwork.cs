@@ -38,9 +38,9 @@ public static class StatusEffectNetwork
             return;
         session.NextPoll = tick + 300;
 
-        var target = VisibleEnemy(player, World.FindMobile(selected))
-            ?? VisibleEnemy(player, World.FindMobile(ClassCombat.For(player).Target))
-            ?? VisibleEnemy(player, player.Combatant);
+        var target = VisibleTarget(player, World.FindMobile(selected))
+            ?? VisibleTarget(player, World.FindMobile(ClassCombat.For(player).Target))
+            ?? VisibleTarget(player, player.Combatant);
         var targetId = target?.Serial ?? Serial.Zero;
         string targetName = target?.Name ?? "";
         var now = TimedEffects.TimeAt(tick);
@@ -78,7 +78,8 @@ public static class StatusEffectNetwork
         session.Last = entries.ToArray();
     }
 
-    private static Mobile VisibleEnemy(PlayerMobile player, Mobile candidate) =>
+    private static Mobile VisibleTarget(PlayerMobile player, Mobile candidate) =>
         player.Alive && candidate != null && player.InRange(candidate, 18) && Math.Abs(player.Z - candidate.Z) < 16
-        && ClassCombat.IsHostile(player, candidate) && player.InLOS(candidate) ? candidate : null;
+        && (ClassCombat.IsHostile(player, candidate) || ClassCombat.CanTargetHostileOrWild(player, candidate))
+        && player.InLOS(candidate) ? candidate : null;
 }

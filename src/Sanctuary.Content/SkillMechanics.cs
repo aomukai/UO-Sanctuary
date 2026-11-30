@@ -60,7 +60,14 @@ public static class SkillMechanics
         ClassCreation.Profiles.TryGet(owner.Serial, out var profile);
         foreach (var row in _abilities.Values)
         {
-            if (row.CharacterClass != profile?.Class) { continue; }
+            if (row.CharacterClass != profile?.Class)
+            {
+                if (row.Ability == ability && rankOverride.HasValue)
+                    effective[row.SourceKey] = rankOverride.Value;
+                else if (NamedChargeSpells.RankedGrant(row.Ability))
+                    effective[row.SourceKey] = NamedSkills.Rank(owner,row.TalentId);
+                continue;
+            }
             effective[row.SourceKey] = row.Ability == ability && rankOverride.HasValue ? rankOverride.Value
                 : row.Ability == CombatAbility.Teeth ? ClassCombat.TeethRank(owner) : NamedSkills.Rank(owner, row.TalentId);
             learned[row.SourceKey] = ClassCreation.Profiles.GetRank(owner.Serial, row.TalentId);

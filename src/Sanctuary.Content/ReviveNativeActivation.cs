@@ -19,7 +19,11 @@ public sealed record ReviveNativeSetup(int Rank,int MaximumLife,int Life,int Man
     [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string EquipmentIncomingProfile=null,
     [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string EquipmentGraphProfile=null,
     [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string EquipmentSwingProfile=null,
-    [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool NativeCombat=false);
+    [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool NativeCombat=false)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiabloClass? ItemCasterClass { get; init; }
+}
 public sealed record ReviveNativeState(uint Actor,uint Owner,ReviveOriginalState Original,ReviveNativeSetup Setup,long Order,MonsterDifficulty Difficulty,int? SavedLife256=null,ReviveFacetPlan FacetPlan=null);
 public sealed class ReviveNativeProfiles:GenericPersistence
 {
@@ -121,6 +125,7 @@ public static class ReviveNativeActivation
         ?row with{SavedLife256=SkillHealth.Balance256(actor)}:row).ToArray();
     private static bool ValidSetup(ReviveNativeSetup setup)
         =>setup is{Rank:>0 and <=255,MaximumLife:>0,Life:>0,Mana:>=0,Stamina:>=0}&&setup.Life<=setup.MaximumLife
+            &&(setup.ItemCasterClass==null || Enum.IsDefined(setup.ItemCasterClass.Value) && setup.Rank<=63)
             &&(!setup.NativeCombat||setup.LifePlan==null)
             &&(setup.LifePlan!=null?setup.MaximumLife==(setup.LifePlan.Maximum256+255L)/256&&setup.Life==setup.MaximumLife:setup.MaximumLife<=65000);
     private static void Validate(ReviveNativeState row)
@@ -157,8 +162,9 @@ public static class ReviveNativeActivation
             :ClassCreation.Profiles.Histories(owner.Serial).Any(h=>h.Profile.Class==DiabloClass.Necromancer&&h.Ranks.GetValueOrDefault("necromancer.revive")>0);
     private sealed class NativeBehavior(BaseCreature actor):IPersistentMinion
     {
-        public DiabloClass SummonClass=>DiabloClass.Necromancer;
-        public bool Permitted(PlayerMobile owner)=>State(actor) is{} row&&row.Owner==owner.Serial.Value&&Trained(owner)
+        public DiabloClass SummonClass=>State(actor)?.Setup.ItemCasterClass??DiabloClass.Necromancer;
+        public bool Permitted(PlayerMobile owner)=>State(actor) is{} row&&row.Owner==owner.Serial.Value
+            &&(row.Setup.ItemCasterClass is {} casterClass?ClassCreation.Profiles.HasHistory(owner.Serial,casterClass):Trained(owner))
             &&(owner.Map==null||owner.Map==Map.Internal||SummonDifficulties.For(owner)==row.Difficulty);
         public void SuspendActions(){ReviveSwings.Cancel(actor,true);if(actor is GraveyardUndead undead){undead.StopCombatActions();}actor.AIObject?.AITimer.Stop();actor.Blessed=true;}
         public void ResumeActions(){if(CanAct(actor)){actor.Blessed=false;actor.AIObject?.AITimer.Start();}}
@@ -166,13 +172,15 @@ public static class ReviveNativeActivation
     private static IPersistentMinion Behavior(BaseCreature actor)=>State(actor)!=null?new NativeBehavior(actor):null;
     internal static bool CanAct(BaseCreature actor)=>actor is{Alive:true,Deleted:false}&&actor.ControlMaster is PlayerMobile{Alive:true,Deleted:false,NetState:not null} owner
         &&owner.Map==actor.Map&&actor.Map!=Map.Internal&&!MinionSafeAreas.ShouldPark(owner,actor)&&PersistentMinions.Active(owner,actor)&&Behavior(actor).Permitted(owner);
-    internal static bool CommitPrepared(PlayerMobile owner,Corpse corpse,Point3D destination,ReviveAiStatus status,ReviveNativeSetup setup,out BaseCreature actor,out string issue)
+    internal static bool CommitPrepared(PlayerMobile owner,Corpse corpse,Point3D destination,ReviveAiStatus status,ReviveNativeSetup setup,out BaseCreature actor,out string issue,Func<bool> spend=null)
     {
         actor=null;issue="The original corpse is not ready for native activation.";
-        if(owner is not{Alive:true,Deleted:false,Map:not null}||owner.Map==Map.Internal||!Trained(owner)
-            ||!ClassCreation.Profiles.TryGet(owner.Serial,out var profile)||profile.Class!=DiabloClass.Necromancer
-            ||!ValidSetup(setup)
-            ||setup.Rank!=SkillMechanics.Rank(owner,CombatAbility.Revive)||owner.Followers>owner.FollowersMax
+        if(owner is not{Alive:true,Deleted:false,Map:not null}||owner.Map==Map.Internal
+            ||!ClassCreation.Profiles.TryGet(owner.Serial,out var profile)||!ValidSetup(setup)
+            ||(setup.ItemCasterClass is {} itemClass
+                ? spend==null || profile.Class!=itemClass
+                : !Trained(owner) || profile.Class!=DiabloClass.Necromancer || setup.Rank!=SkillMechanics.Rank(owner,CombatAbility.Revive))
+            ||owner.Followers>owner.FollowersMax
             ||!CorpseSkillRules.UsableForRevive(owner,corpse,SkeletonPets.Range)){return false;}
         var original=ReviveOriginals.Find(corpse);
         var saved=ReviveOriginals.State(corpse);
@@ -200,6 +208,17 @@ public static class ReviveNativeActivation
         var row=new ReviveNativeState(original.Serial.Value,owner.Serial.Value,saved,setup,checked(NextOrder+1),SummonDifficulties.For(owner));Validate(row);
         int slots=original.ControlSlots,maximum=original.HitsMaxSeed;bool noRewards=original.NoKillAwards,tamable=original.Tamable;bool detached=false;
         var home=original.Home;var homeMap=original.HomeMap;var waypoint=original.CurrentWayPoint;
+        var oldCorpseState=CorpseSkillRules.Profiles.Find(corpse);
+        bool reserved=false;
+        void Rollback()
+        {
+            if(reserved){CorpseSkillRules.Profiles.Store(oldCorpseState);}
+            ReviveEquipmentDefenses.Clear(original);States.Remove(row.Actor);ReviveEquipmentLife.Forget(row.Actor);NpcEquipmentRandom.Forget(row.Actor);original.AIObject?.AITimer.Stop();original.SetControlMaster(null);original.ControlSlots=slots;
+            original.Home=home;original.HomeMap=homeMap;original.CurrentWayPoint=waypoint;
+            original.HitsMaxSeed=maximum;original.NoKillAwards=noRewards;original.Tamable=tamable;original.Hits=original.Mana=original.Stam=0;
+            SkillHealth.Clear(original);
+            if(detached){ReviveOriginals.ReattachAfterFailedActivation(corpse,original,saved);}
+        }
         try
         {
             // Bind while still inactive, then detach before any corpse cleanup.
@@ -213,30 +232,42 @@ public static class ReviveNativeActivation
             if(setup.LifePlan!=null){SkillHealth.SetBalance256(original,SkillHealth.Maximum256(original));}
             original.Combatant=null;original.FocusMob=null;original.ControlTarget=null;original.MoveToWorld(destination,owner.Map);
             if(!CorpseSkillRules.Reserve(corpse)){throw new InvalidOperationException("Original corpse reservation changed during native activation");}
+            reserved=true;
+            if(spend!=null&&!spend())
+            {
+                Rollback();
+                issue="The charge is unavailable.";
+                return false;
+            }
         }
         catch
         {
-            ReviveEquipmentDefenses.Clear(original);States.Remove(row.Actor);ReviveEquipmentLife.Forget(row.Actor);NpcEquipmentRandom.Forget(row.Actor);original.AIObject?.AITimer.Stop();original.SetControlMaster(null);original.ControlSlots=slots;
-            original.Home=home;original.HomeMap=homeMap;original.CurrentWayPoint=waypoint;
-            original.HitsMaxSeed=maximum;original.NoKillAwards=noRewards;original.Tamable=tamable;original.Hits=original.Mana=original.Stam=0;
-            SkillHealth.Clear(original);
-            if(detached){ReviveOriginals.ReattachAfterFailedActivation(corpse,original,saved);}
+            Rollback();
             throw;
         }
         var history=CorpseSkillRules.Profiles.Find(corpse);CorpseSkillRules.Profiles.Store(history with{UnitReactivated=true});
         NextOrder=row.Order;BattleCommand.Track(original);PersistentMinions.Profiles.Track(original);
         original.IssueOrder(OrderType.Guard,null);NecromancerCombat.Consume(corpse);
-        Prune(owner,NecromancerArmyLimits.ForRank(CombatAbility.Revive,setup.Rank));
+        Prune(owner,profile.Class,NecromancerArmyLimits.ForRank(CombatAbility.Revive,setup.Rank));
         if(owner.NetState==null){PersistentMinions.Suspend(owner);}else{Behavior(original).ResumeActions();}
         MinionSafeAreas.Enforce(original);actor=original;issue=null;return true;
     }
-    private static void Prune(PlayerMobile owner,int maximum)
+    private static ReviveNativeState[] Owned(PlayerMobile owner,DiabloClass characterClass)
+        => Snapshot().Where(s=>s.Owner==owner.Serial.Value&&(s.Setup.ItemCasterClass??DiabloClass.Necromancer)==characterClass
+            &&World.FindMobile((Serial)s.Actor) is BaseCreature{Alive:true,Deleted:false} actor&&actor.ControlMaster==owner).ToArray();
+    private static void Prune(PlayerMobile owner,DiabloClass characterClass,int maximum)
     {
-        var owned=Snapshot().Where(s=>s.Owner==owner.Serial.Value&&World.FindMobile((Serial)s.Actor) is BaseCreature{Alive:true,Deleted:false} actor&&actor.ControlMaster==owner).ToArray();
+        var owned=Owned(owner,characterClass);
         foreach(var old in owned.Take(Math.Max(0,owned.Length-maximum)))
         {if(World.FindMobile((Serial)old.Actor) is BaseCreature actor){UndeadSummonVisuals.Depart(actor);actor.Delete();}States.Remove(old.Actor);ReviveEquipmentLife.Forget(old.Actor);NpcEquipmentRandom.Forget(old.Actor);}
     }
-    internal static void Enforce(PlayerMobile owner)=>Prune(owner,NecromancerArmyLimits.For(owner,CombatAbility.Revive));
+    internal static void Enforce(PlayerMobile owner)
+    {
+        if(!ClassCreation.Profiles.TryGet(owner.Serial,out var profile)){return;}
+        var newest=Owned(owner,profile.Class).LastOrDefault();
+        int rank=newest?.Setup.ItemCasterClass!=null?newest.Setup.Rank:SkillMechanics.Rank(owner,CombatAbility.Revive);
+        Prune(owner,profile.Class,NecromancerArmyLimits.ForRank(CombatAbility.Revive,rank));
+    }
     internal static void AfterLoad()
     {
         Tick();foreach(var row in Snapshot())

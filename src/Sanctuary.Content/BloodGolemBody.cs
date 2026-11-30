@@ -44,6 +44,12 @@ public partial class BloodGolemBody:NecromancerMinion,ISourceLifeMaximum,ISource
         if(ability!=CombatAbility.BloodGolem){throw new ArgumentException("Blood Golem body requires Blood Golem");}
         NecromancerBloodBirth.Require(owner);_bloodBirth=null;base.Prepare(owner,ability);SkillHealth.SetBalance256(this,SkillHealth.Maximum256(this));
     }
+    internal void PrepareFromItem(PlayerMobile owner, SkillValues values)
+    {
+        _bloodBirth = null;
+        PrepareCore(owner, CombatAbility.BloodGolem, values);
+        SkillHealth.SetBalance256(this, SkillHealth.Maximum256(this));
+    }
     internal override void RefreshDifficulty(){_bloodBirth=null;base.RefreshDifficulty();}
     public override void OnAfterDelete(){NpcEquipmentRandom.Forget(this);base.OnAfterDelete();}
     [AfterDeserialization]private void AfterBloodLoad(){_bloodBirth=null;ResetLifeRecovery();}

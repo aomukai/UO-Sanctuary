@@ -56,8 +56,42 @@ public static class AmazonBow
         var session=ClassCombat.For(owner);var target=World.FindMobile(session.PendingTarget);
         var point=ClassCombat.IsHostile(owner,target)?target.Location:session.PendingPoint;
         if(!Aim(owner,point)){return false;}
-        var values=SkillMechanics.Values(owner,ability);bool multiple=ability==CombatAbility.MultipleShot;
-        if(ability==CombatAbility.MagicArrow && !NecromancerEffects.CanPay(owner,values.Mana256)){return false;}
+        return Launch(owner, target, point, SkillMechanics.Values(owner, ability), learned: true);
+    }
+    internal static bool IntrinsicArrow(PlayerMobile owner, out CombatAbility ability, out int rank)
+    {
+        ability = CombatAbility.None;
+        rank = 0;
+        var weapon = CombatTiming.Equipped(owner);
+        if (!BowAmmunition.WeaponAllowed(owner, weapon))
+            return false;
+
+        rank = NamedGear.Bonus(weapon, "explosivearrow", ClassStats.Level(owner));
+        if (rank > 0)
+            ability = CombatAbility.ExplodingArrow;
+        else if ((rank = NamedGear.Bonus(weapon, "magicarrow", ClassStats.Level(owner))) > 0)
+            ability = CombatAbility.MagicArrow;
+        return rank > 0;
+    }
+    internal static bool ReleaseIntrinsic(PlayerMobile owner, Mobile target, Point3D point, CombatAbility ability, int rank)
+    {
+        if (!Aim(owner, point))
+            return false;
+        try { BowMissileContact.Require(owner, ability); }
+        catch (NotSupportedException error) { owner.SendMessage(0x22, error.Message); return false; }
+        return Launch(owner, target, point, SkillMechanics.UnsynergizedValues(ability, rank, ClassStats.Level(owner)), learned: false);
+    }
+    internal static bool ReleaseCharge(PlayerMobile owner, Mobile target, Point3D point, SkillValues values, Func<bool> spend)
+    {
+        if (!BowLaunch.WeaponAllowed(owner) || !Aim(owner,point) || !FireGround.Ready(owner,values.Ability))
+            return false;
+        return Launch(owner,target,point,values,learned:false,spendCharge:spend);
+    }
+    private static bool Launch(PlayerMobile owner, Mobile target, Point3D point, SkillValues values, bool learned, Func<bool> spendCharge=null)
+    {
+        var ability = values.Ability;
+        bool multiple=ability==CombatAbility.MultipleShot;
+        if(learned && ability==CombatAbility.MagicArrow && !NecromancerEffects.CanPay(owner,values.Mana256)){return false;}
         int dx=(int)((point.X-owner.X)*SkillGeometry.SubtilesPerTile),dy=(int)((point.Y-owner.Y)*SkillGeometry.SubtilesPerTile);
         string missile=multiple?(BowAmmunition.AmmoType(owner,CombatTiming.Equipped(owner))==typeof(Arrow)?"multipleshotarrow":"multipleshotbolt"):ability==CombatAbility.ExplodingArrow?"explodingarrow":ability==CombatAbility.IceArrow?"icearrow":ability==CombatAbility.FreezingArrow?"freezingarrow":ability==CombatAbility.ImmolationArrow?"immolationarrow":ability==CombatAbility.GuidedArrow?"guidedarrow":ability==CombatAbility.FireArrow?"firearrow":ability==CombatAbility.ColdArrow?"coldarrow":"magicarrow";
         var rays=multiple?FanGeometry.Create(dx,dy,(int)values.Eval("calc1"),(int)values.Eval("calc3"),(int)values.Eval("calc2"))
@@ -80,8 +114,10 @@ public static class AmazonBow
         }
         if(created==0){return false;}
         pierce?.Commit();
-        if(ability==CombatAbility.MagicArrow && !NecromancerEffects.Pay(owner,values.Mana256)){throw new InvalidOperationException("Bow release lost validated mana within one event");}
-        FireGround.Delay(owner,ability);
+        if(learned && ability==CombatAbility.MagicArrow && !NecromancerEffects.Pay(owner,values.Mana256)){throw new InvalidOperationException("Bow release lost validated mana within one event");}
+        if (spendCharge != null && !spendCharge())
+            throw new InvalidOperationException("Bow charge changed during synchronous release.");
+        if (learned || spendCharge != null) { FireGround.Delay(owner,ability); }
         AmazonBowEffects.Release(owner, ability);
         return true;
     }

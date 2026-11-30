@@ -6,7 +6,7 @@ namespace Sanctuary;
 
 public static class DruidFormCasting
 {
-    internal sealed record Pending(CombatAbility Ability,DruidPlayerForm Before);
+    internal sealed record Pending(CombatAbility Ability,DruidPlayerForm Before,Item Grant=null);
     internal static Func<PlayerMobile,CombatAbility,DateTime,bool> Apply=DruidPlayerForms.ApplyPrepared;
     internal static bool Handles(CombatAbility ability)=>ability is CombatAbility.Werewolf or CombatAbility.Werebear;
     internal static bool Transition(PlayerMobile owner,CombatAbility ability)
@@ -30,7 +30,9 @@ public static class DruidFormCasting
         var timing=DruidFormCastClock.Calculate(before?.Form.Ability??CombatAbility.None,CombatTiming.Fcr(owner));
         if(!SkillCombat.Begin(owner,ability,Serial.Zero,owner.Location,now,
             (p,_,_,_)=>p.Map!=null&&p.Map!=Map.Internal&&Transition(p,ability),requireMana:before==null,timing:timing)){return false;}
-        ClassCombat.For(owner).Transform=new(ability,before);return true;
+        var grant=ClassCreation.Profiles.GetRank(owner.Serial,SkillMechanics.For(ability).TalentId)>0
+            ?null:NamedChargeSpells.GrantItem(owner,ability);
+        ClassCombat.For(owner).Transform=new(ability,before,grant);return true;
     }
     internal static bool Release(PlayerMobile owner,CombatAbility ability,long now)
     {
@@ -55,7 +57,9 @@ public static class DruidFormCasting
             // Current lost-mana behavior is unresolved. Refuse that branch
             // explicitly instead of importing the legacy ignored-debit quirk.
             if(!NecromancerEffects.CanPay(owner,values.Mana256)){return false;}
-            if(!Apply(owner,ability,TimedEffects.Now)){return false;}
+            if (!(pending.Grant==null ? Apply(owner,ability,TimedEffects.Now)
+                : NamedChargeSpells.HasGrant(owner,pending.Grant,ability) && DruidPlayerForms.ApplyForm(owner,ability,TimedEffects.Now,pending.Grant)))
+                return false;
             if(!NecromancerEffects.Pay(owner,values.Mana256))
             {DruidPlayerForms.Clear(owner,present:false);throw new InvalidOperationException("Form payment changed inside one server turn");}
             DruidFormEffects.Transform(owner,ability,entering:true);

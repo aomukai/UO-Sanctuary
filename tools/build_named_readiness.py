@@ -21,6 +21,8 @@ def require(ok, why):
 
 
 def revisit(reason):
+    if reason == 'Named Grimoire loot and equip support':
+        return 'Give named Grimoires a loot item, off-hand slot rules, identification, and save support.'
     if reason == 'No reviewed equipment appearance':
         return 'Review representation, slot/activation rules and client art; jewels need their socket consumers too.'
     if reason == 'Set has unavailable pieces':
@@ -116,31 +118,36 @@ def validate_definitions(audit, root=ROOT):
 def render(audit):
     rows = sorted(audit['Definitions'], key=lambda r: (r['Rarity'], int(r['Id'].split('/')[1])))
     ready = Counter(r['Rarity'] for r in rows if r['Available'])
-    excluded = [r for r in rows if r['BaseCode'] in {'cm1', 'cm2', 'cm3'}]
-    blocked = [r for r in rows if not r['Available'] and r not in excluded and r['SourceAvailability'] == 'SpawnableDefinition']
+    excluded = [r for r in rows if r['BaseCode'] in {'cm1', 'cm2', 'cm3'}
+                or 'Quest artifacts are excluded by project policy' in r['Reasons']]
+    crafted = [r for r in rows if 'Available from master Inscription' in r['Reasons']]
+    blocked = [r for r in rows if not r['Available'] and r not in excluded and r not in crafted
+               and r['SourceAvailability'] == 'SpawnableDefinition']
     inactive = [r for r in rows if not r['Available'] and r not in excluded and r['SourceAvailability'] != 'SpawnableDefinition']
     reasons = Counter(reason for r in blocked for reason in r['Reasons'])
-    lines = ['# Named-item runtime readiness and return list', '',
-             'Generated from the real native factory/eligibility fixture. This records staged acquisition eligibility; '
-             'it does not certify deployment or every gameplay path. Every source definition appears in the runtime audit, '
-             'and every deferred definition is listed below. Excluded charms remain in the source audit only. Rebuild with `python3 tools/build_named_readiness.py`; verify with `--check`.', '',
-             f"Currently eligible: **{ready['Unique']} Unique variants and {ready['Set']} Set pieces**. "
-             f'**{len(blocked)} source-spawnable definitions remain held**; {len(inactive)} other source records retain their source/quest/recipe restrictions. '
-             f'{len(excluded)} charm definitions are intentionally excluded, with no implementation or class-return task.', '',
-             'Unavailable outcomes keep their original weight: empty drops or refunded gambles, without replacement rolls. '
-             'A Set stays held until all its pieces and bonuses can work. '
-             'The [spell/skill prerequisite list](deferred-named-skills.md) gives the exact source skills and delivery systems.', '',
-             '## Required revisit during class work', '',
-             '1. Implement the named spell/skill and its proc, aura, charge or cross-class delivery system; learning a spell alone does not complete these dependencies.',
-             '2. Review visual needs for every returning skill/item. Custom imagegen art is approved where needed; track icons, effects, directional frames, client resource integration and in-game verification.',
-             '3. Recheck every affected item and whole set below, including socketable jewels, dual wielding, transformations, source groups and non-spell effects.',
-             '4. Run the native named fixture, export a fresh runtime audit and regenerate both return lists. Stale input hashes fail verification.',
-             '5. Verify acquisition → identification → equip/bonuses → durability/socket changes → trade/wardrobe → death/recovery → save/reload before enabling the definition.', '',
-             'Class integration contract: consume `NamedSkills.Rank` and shared damage, defence, status and control APIs. '
-             'Ranged skills use the ammo-free attack path and share the pierce budget. Corpse skills must honor Rest in Peace. '
-             'Recheck actual-life-loss damage-to-mana when Energy Shield or another mitigation layer is introduced.', '',
-             '## Outstanding blocker inventory', '', 'A definition may have several blockers. These include shared item mechanics as well as class skills.', '',
-             '| Blocker | Definitions | Return requirement |', '| --- | ---: | --- |']
+    unique_work = [r for r in blocked if r['Rarity'] == 'Unique']
+    quests = sum('Quest-only base requires its quest acquisition path' in row['Reasons'] for row in unique_work)
+    facets = sum(row['Name'] == 'Rainbow Facet' for row in unique_work)
+    grimoires = sum('Named Grimoire loot and equip support' in row['Reasons'] for row in unique_work)
+    effects = len(unique_work) - quests - facets - grimoires
+    unique_summary = ', '.join(f'{n} {label}' for n,label in [
+        (quests,'quest items'), (facets,'Rainbow Facets'), (grimoires,'Grimoires'),
+        (effects,'items with unfinished effects')] if n)
+    set_work = [r for r in blocked if r['Rarity'] == 'Set']
+    skill_rows = {row['id']: row for row in json.loads(
+        (ROOT / 'data/Sanctuary/Balance/named-skill-backlog.json').read_text())['items']}
+    lines = ['# Named-item readiness', '',
+             f"**{ready['Unique']} Uniques and {ready['Set']} Set pieces are enabled.** "
+             f"**{len(unique_work)} Uniques and {len(set_work)} Set pieces still need work.**", '',
+             *(([f'The remaining Uniques include {unique_summary}.', '']) if unique_summary else []),
+             f'{len(crafted)} Rainbow Facet variants come from successful rune recipes at 120 Inscription.', '',
+             f'{len(inactive)} source records are inactive, incomplete, or recipe-only. '
+             f'{len(excluded)} Charm and quest artifact definitions are excluded by project policy.', '',
+             'Use [Uniques still to finish](#uniques-still-to-finish) for the per-item checklist and '
+             '[remaining spell details](deferred-named-skills.md) for the source skills. '
+             'The availability counts come from the server factory fixture. '
+             'Regenerate with `python3 tools/build_named_readiness.py`.', '',
+             '## Outstanding blocker inventory', '', '| Blocker | Definitions | Return requirement |', '| --- | ---: | --- |']
     def workstream(reason):
         code = reason.split(': ', 1)[-1]
         if code in {'skill', 'skilltab', 'war', 'skilltab-war', 'allskills', 'fireskill', 'oskill', 'skill-rand', 'randclassskill',
@@ -168,8 +175,8 @@ def render(audit):
              '| Workstream | Held definitions | Remaining gates |', '| --- | ---: | --- |']
     descriptions = {
         'Class skills and effect delivery': 'Implement each listed skill/effect and its proc, aura, charge or cross-class delivery. A rank bonus alone does not complete these paths.',
-        'Equipment, sockets and appearance': 'Rainbow Facet socket delivery; dual wielding; vampire form; held Warlock/quest gear representations. The item rows identify each dependency.',
-        'Source groups, restrictions and unresolved data': 'Saved random source-group choices, six quest-only acquisition paths, Warlock prerequisites and unresolved source data. Never invent missing definitions.',
+        'Equipment, sockets and appearance': 'The item rows identify the remaining equipment and appearance dependencies, including vampire form.',
+        'Source groups, restrictions and unresolved data': 'The item rows identify unresolved source data, saved source-group choices, or restrictions that still need implementation.',
         'Whole-set dependency gate': 'These are dependent partner pieces, not separate mechanics. Release the whole set after all pieces and bonuses work.',
     }
     for name, group in sorted(groups.items()):
@@ -178,10 +185,32 @@ def render(audit):
     location = lines.index('## Outstanding blocker inventory')
     lines[location:location] = board + ['']
     lines += [f'| {reason} | {count} | {revisit(reason)} |' for reason, count in sorted(reasons.items())]
-    for title, group in [('Source-spawnable items to complete', blocked), ('Restricted or inactive source records', inactive)]:
-        lines += ['', '## ' + title, '', '| ID | Item | Remaining prerequisites |', '| --- | --- | --- |']
+    for title, group in [('Uniques still to finish', unique_work),
+                         ('Set pieces still to finish', set_work),
+                         ('Restricted or inactive source records', inactive)]:
+        lines += ['', '## ' + title, '', '| ID | Item | What still needs work |', '| --- | --- | --- |']
         for row in group:
-            lines.append(f"| {row['Id']} | {row['Name'].replace('|', '/')} | {'; '.join(row['Reasons']).replace('|', '/')} |")
+            details = []
+            for reason in row['Reasons']:
+                if reason.startswith('Effect: '):
+                    code = reason.removeprefix('Effect: ')
+                    matches = [dep for dep in skill_rows.get(row['Id'], {}).get('dependencies', []) if dep['code'] == code]
+                    label = {'charged': 'Charged cast', 'oskill': 'Equipment-granted skill',
+                             'att-skill': 'On attack', 'hit-skill': 'On striking', 'gethit-skill': 'When struck',
+                             'kill-skill': 'On kill', 'death-skill': 'On death', 'levelup-skill': 'On level-up',
+                             'skill': 'Skill bonus', 'aura': 'Equipped aura'}.get(code)
+                    names = sorted({skill['name'] for match in matches for skill in match['skills']})
+                    if label and names:
+                        details.append(f"{label} for {', '.join(names)}")
+                        continue
+                    if code == 'magdam-rand':
+                        details.append('Save the rolled physical, magic, fire, cold, lightning, or poison damage bonus')
+                        continue
+                    if code == 'reanimate':
+                        details.append('Spawn and own a temporary allied reanimation on kill')
+                        continue
+                details.append(reason)
+            lines.append(f"| {row['Id']} | {row['Name'].replace('|', '/')} | {'<br>'.join(details).replace('|', '/')} |")
     lines += ['', '## Eligible definitions', '', '| ID | Item | Rarity |', '| --- | --- | --- |']
     lines += [f"| {r['Id']} | {r['Name'].replace('|', '/')} | {r['Rarity']} |" for r in rows if r['Available']]
     return '\n'.join(lines) + '\n'

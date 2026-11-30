@@ -23,7 +23,10 @@ internal static class SanctuaryStatusEffects
     internal static void Collect(List<Entry> entries, Mobile actor, DateTime now, bool onTarget)
     {
         if (actor is { Alive: true, Deleted: false })
+        {
             new Collector(entries, actor, now, onTarget).Collect();
+            NpcUoCombat.CollectStatuses(entries, actor, now, onTarget);
+        }
     }
 
     private sealed class Collector(List<Entry> entries, Mobile actor, DateTime now, bool onTarget)

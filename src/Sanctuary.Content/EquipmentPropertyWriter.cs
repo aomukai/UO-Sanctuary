@@ -214,8 +214,26 @@ internal static class EquipmentRawProperties
         {throw new NotSupportedException("Numeric projection requires an intact identified original and an unattached item graph");}
         var target=new Target(unit,values,basis,weapon,armor,throwable);var omissions=new List<EquipmentPropertyOmission>();
         int mode=state.NamedItemId==null?0:state.Roll.Rarity==GearRarity.Unique?3:4;
-        foreach(var (property,roll) in properties)
+        foreach(var entry in properties)
         {
+            var (property, roll) = entry;
+            if (property.Code == "magdam-rand")
+            {
+                NamedPropertyRuntime.Validate(property, roll);
+                (property, roll) = NamedPropertyRuntime.DamageChoice(property, roll);
+            }
+            if (property.Code is "skill-rand" or "roguesbow-affix1")
+            {
+                NamedPropertyRuntime.Validate(property, roll);
+                ItemSingleSkillProperty.Apply(EquipmentPropertyWriter.Plan("skill"), new(roll.Value, roll.Value, roll.Maximum), target);
+                continue;
+            }
+            if (property.Code == "skilltab-war")
+            {
+                NamedPropertyRuntime.Validate(property, roll);
+                CurrentTreePropertyWriter.Apply(EquipmentPropertyWriter.Plan("skilltab"), new(roll.Value, roll.Value, roll.Maximum), target);
+                continue;
+            }
             var plan=EquipmentPropertyWriter.Plan(property.Code);
             // Saved class/element-skill rolls reuse the already verified func21
             // writer. The original191-plan kernel catalogue stays immutable.

@@ -6,7 +6,7 @@ using Server.Mobiles;
 using Server.Spells;
 namespace Sanctuary;
 
-internal sealed record PlayerItemFireBallBirth(DiabloClass Class,Point3D Origin,ulong Seed);
+internal sealed record PlayerItemSpellBirth(DiabloClass Class, Point3D Origin, ulong Seed);
 
 internal static partial class SorceressSpellMissiles
 {

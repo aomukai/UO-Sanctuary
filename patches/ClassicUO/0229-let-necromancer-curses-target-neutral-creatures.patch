@@ -1,0 +1,107 @@
+diff --git a/src/ClassicUO.Client/Game/ClassCombatClient.cs b/src/ClassicUO.Client/Game/ClassCombatClient.cs
+--- a/src/ClassicUO.Client/Game/ClassCombatClient.cs
++++ b/src/ClassicUO.Client/Game/ClassCombatClient.cs
+@@ -158,11 +158,26 @@
+     }
+     public static bool Hostile(Mobile target) => target != null && !target.IsDead && !target.IsDestroyed && _hostiles.Contains(target.Serial);
+ 
++    private static bool SpellTarget(CombatAbility ability, Mobile target) =>
++        Hostile(target) || ClassAbilities.NecromancerCurse(ability)
++        && target is { IsDead: false, IsDestroyed: false, NameStyle: MobileNameStyle.Neutral or MobileNameStyle.Hostile };
++
++    private static bool HasCurseBinding()
++    {
++        if (ClassAbilities.NecromancerCurse(Left) || ClassAbilities.NecromancerCurse(Right))
++            return true;
++        for (int slot = 0; slot < SkillBindingProtocol.Slots; slot++)
++            if (ClassAbilities.NecromancerCurse(ClassSkillBindingsClient.Quick(slot)))
++                return true;
++        return false;
++    }
++
+     public static void BeginSelection() => _selectionFallback = null;
+ 
+     public static void ConsiderSelectionFallback(Mobile mobile, Microsoft.Xna.Framework.Rectangle bounds)
+     {
+-        if (!Enabled || !Hostile(mobile) || mobile.World.TargetManager.IsTargeting
++        if (!Enabled || !(Hostile(mobile) || SpellTarget(CombatAbility.AmplifyDamage, mobile) && HasCurseBinding())
++            || mobile.World.TargetManager.IsTargeting
+             || mobile.World.CustomHouseManager != null || Client.Game.UO.GameCursor.ItemHold.Enabled
+             || bounds.Width <= 0 || bounds.Height <= 0)
+         {
+@@ -354,7 +369,11 @@
+         StopMovement(world);
+         _target = 0;
+         _lastPath = Time.Ticks - PursuitUpdateMs;
+-        if (Hostile(target))
++        if (ClassAbilities.NecromancerCurse(Left) && SpellTarget(Left, target))
++        {
++            Send(CombatRequest.Cast, target.Serial, Left, target.X, target.Y, target.Z);
++        }
++        else if (Hostile(target))
+         {
+             world.TargetManager.LastAttack = target.Serial;
+             Send(CombatRequest.Attack, target.Serial);
+@@ -399,6 +418,8 @@
+             ClassSkillBindingsClient.Use(slot, ability, 0, world.Player.X, world.Player.Y, world.Player.Z);
+             return true;
+         }
++        if (ClassAbilities.NecromancerCurse(ability) && SelectedObject.Object is Mobile mobile && !SpellTarget(ability, mobile))
++            return true;
+         if (!ClassBeltClient.TryAim(world, out var x, out var y, out var z)) { return false; }
+         uint target = ClassAbilities.DemonSummon(ability)
+             || ability is CombatAbility.CorpseExplosion or CombatAbility.PoisonExplosion or CombatAbility.FindItem
+@@ -438,7 +459,7 @@
+         }
+         else if (SelectedObject.Object is Mobile target)
+         {
+-            if (Hostile(target) || ClassAbilities.AllyTarget(ability) && target != world.Player && Ally(target))
++            if (SpellTarget(ability, target) || ClassAbilities.AllyTarget(ability) && target != world.Player && Ally(target))
+             {
+                 Send(CombatRequest.Cast, target.Serial, ability, target.X, target.Y, target.Z);
+             }
+@@ -473,7 +494,7 @@
+         }
+         if (obj is Mobile mobile)
+         {
+-            if (Hostile(mobile) || ClassAbilities.AllyTarget(Left) && mobile != world.Player && Ally(mobile))
++            if (SpellTarget(Left, mobile) || ClassAbilities.AllyTarget(Left) && mobile != world.Player && Ally(mobile))
+             {
+                 Select(world, mobile);
+                 return true;
+@@ -561,7 +582,7 @@
+             {
+                 Send(CombatRequest.HoldAttack, ability: _attackAbility);
+             }
+-            else if (SelectedObject.Object is Mobile enemy && (Hostile(enemy) || ClassAbilities.AllyTarget(_attackAbility) && enemy != world.Player && Ally(enemy)))
++            else if (SelectedObject.Object is Mobile enemy && (SpellTarget(_attackAbility, enemy) || ClassAbilities.AllyTarget(_attackAbility) && enemy != world.Player && Ally(enemy)))
+             {
+                 Send(CombatRequest.HoldAttack, enemy.Serial, _attackAbility, enemy.X, enemy.Y, enemy.Z);
+             }
+@@ -822,7 +843,7 @@
+         var obj = SelectedObject.Object;
+         bool groundAim = ClassAbilities.DemonSummon(Right)
+             || Right is CombatAbility.Teleport or CombatAbility.CorpseExplosion or CombatAbility.PoisonExplosion or CombatAbility.FindItem;
+-        if (obj is Mobile mobile && !Hostile(mobile) && Right != CombatAbility.Raven
++        if (obj is Mobile mobile && !SpellTarget(Right, mobile) && Right != CombatAbility.Raven
+             && !groundAim && !ClassAbilities.SkeletonSummon(Right)
+             && !ClassAbilities.SelfTarget(Right) && !(ClassAbilities.AllyTarget(Right) && (Ally(mobile) || mobile == world.Player)))
+         {
+@@ -903,7 +924,7 @@
+         if (_heldUnit != 0)
+         {
+             var unit = world.Mobiles.Get(_heldUnit);
+-            if (!Hostile(unit) && !(ClassAbilities.AllyTarget(_heldAbility) && (Ally(unit) || unit == world.Player)))
++            if (!SpellTarget(_heldAbility, unit) && !(ClassAbilities.AllyTarget(_heldAbility) && (Ally(unit) || unit == world.Player)))
+             {
+                 EndRightHold();
+                 return;
+@@ -912,7 +933,7 @@
+             return;
+         }
+         if (_heldAbility != CombatAbility.Raven && SelectedObject.Object is Mobile friendly
+-            && !Hostile(friendly) && !ClassAbilities.AllyTarget(_heldAbility))
++            && !SpellTarget(_heldAbility, friendly) && !ClassAbilities.AllyTarget(_heldAbility))
+         {
+             EndRightHold();
+             return;

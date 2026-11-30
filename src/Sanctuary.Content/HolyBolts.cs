@@ -17,6 +17,8 @@ public sealed record HolyBoltFlight(long Id,uint Owner,int Map,int Rank,double X
     public HolyBoltCapture Captured{get;init;}
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public HolyBoltMotion Motion{get;init;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiabloClass? ItemClass { get; init; }
 }
 public sealed class HolyBoltProfiles:GenericPersistence
 {
@@ -65,7 +67,7 @@ public static class HolyBolts
         }
         return(Damage(false),Damage(true));
     }
-    public static void CastSecondary(PlayerMobile owner,Point3D origin,Point3D aim,SkillValues values,DateTime at)
+    public static void CastSecondary(PlayerMobile owner,Point3D origin,Point3D aim,SkillValues values,DateTime at,DiabloClass? itemClass=null)
     {
         HolyBoltDamage.Route(values);int dx=aim.X-origin.X,dy=aim.Y-origin.Y;if(dx==0&&dy==0){dx=dy=1;}
         var slow=AmazonSlowMissiles.Capture(owner,true);var mods=DruidFirestorm.Modifiers(owner) with{Potion=0};
@@ -73,7 +75,7 @@ public static class HolyBolts
         var velocity=MissileVectors.VelocityFp8(dx,dy,speed);long id=checked(_next+1);
         var f=new HolyBoltFlight(id,owner.Serial.Value,owner.Map.MapID,values.Rank,origin.X,origin.Y,origin.Z,velocity.X,velocity.Y,
             0,slow.Damage256(damage.Min),slow.Damage256(damage.Max),0,at.AddMilliseconds(Frames*40),at.AddMilliseconds(40),CombatAbility.FistOfTheHeavens)
-            {Captured=new(mods,slow),Motion=new(speed,SourceRandom.InitLow(HolyBoltFlights.SeedLow()),new([new(origin.X*2,origin.Y*2)]))};
+            {Captured=new(mods,slow),ItemClass=itemClass,Motion=new(speed,SourceRandom.InitLow(HolyBoltFlights.SeedLow()),new([new(origin.X*2,origin.Y*2)]))};
         HolyBoltFlights.Validate(f);_flights.Add(id,f);_next=id;
     }
     internal static void CastSecondaryLegacy(PlayerMobile owner,Point3D origin,Point3D aim,SkillValues values,DateTime at)
@@ -86,7 +88,7 @@ public static class HolyBolts
             0,damage.Min,damage.Max,0,at.AddMilliseconds(NecromancerSummons.Source("fistoftheheavensbolt","Range")*40),at,CombatAbility.FistOfTheHeavens));
     }
     private static int Sample(int min,int max)=>min+(max>min?Roll(max-min):0);
-    public static void Cast(PlayerMobile owner,Point3D aim,SkillValues values)
+    public static void Cast(PlayerMobile owner,Point3D aim,SkillValues values,bool itemCast=false)
     {
         HolyBoltDamage.Route(values);
         int dx=aim.X-owner.X,dy=aim.Y-owner.Y;if(dx==0 && dy==0){dx=dy=1;}
@@ -97,7 +99,7 @@ public static class HolyBolts
         var velocity=MissileVectors.VelocityFp8(dx,dy,speed);
         var now=TimedEffects.Now;long id=++_next;
         var flight=new HolyBoltFlight(id,owner.Serial.Value,owner.Map.MapID,values.Rank,owner.X,owner.Y,owner.Z,velocity.X,velocity.Y,
-            0,ends.Min,ends.Max,0,now.AddMilliseconds(Frames*40),now.AddMilliseconds(40)){Captured=new(modifiers,slow),
+            0,ends.Min,ends.Max,0,now.AddMilliseconds(Frames*40),now.AddMilliseconds(40)){Captured=new(modifiers,slow),ItemClass=itemCast?NamedChargeSpells.CasterClass(owner):null,
             Motion=new(speed,SourceRandom.InitLow(HolyBoltFlights.SeedLow()),new([new(owner.X*2,owner.Y*2)]))};
         HolyBoltFlights.Validate(flight);_flights.Add(id,flight);
         PaladinSpellVisuals.BoltRelease(owner);
@@ -134,7 +136,7 @@ public static class HolyBolts
         if (SkillHealth.Balance256(target) < before) { PaladinSpellVisuals.BoltContact(owner, point, map, now); }
     }
     private static PlayerMobile Owner(HolyBoltFlight flight)=>World.FindMobile((Serial)flight.Owner) is PlayerMobile {Alive:true,Deleted:false} owner
-        && ClassCreation.Profiles.TryGet(owner.Serial,out var profile) && profile.Class==DiabloClass.Paladin
+        && ClassCreation.Profiles.TryGet(owner.Serial,out var profile) && profile.Class==(flight.ItemClass??DiabloClass.Paladin)
         && (owner.Map==Map.Internal || owner.Map.MapID==flight.Map && !SpellHelper.IsTown(owner.Location,owner))?owner:null;
     private static void Tick()
     {

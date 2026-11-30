@@ -85,9 +85,38 @@ public static class RuneChecks
             }
         }
         player.Skills.Inscribe.Base = 120;
+        FacetBonus(player,pen);
         Failures(player, pen, bark); MixedBark(player); Rejections(player, other); GainChecks(player);
         File.WriteAllText(Manifest, JsonSerializer.Serialize(saved)); player.Delete();
         _logger.Information("Rune coverage: 360 tier/stat/quality outputs, 720 saved identities, mixed bark, failure costs, capacity, replay and native gain boundaries passed");
+    }
+    private sealed class FacetRolls(int chance,int variant=0,double success=0) : Random
+    {
+        private int _percentageRolls;
+        public override double NextDouble()=>success;
+        public override int Next(int max)=>max==8?variant:max==100&&_percentageRolls++>0?chance:99;
+        public override int Next(int min,int max)=>min;
+    }
+    private static void FacetBonus(PlayerMobile player,ScribesPen pen)
+    {
+        int Count()=>player.Backpack.Items.OfType<RainbowFacet>().Count();
+        int initial=Count();
+        player.Skills.Inscribe.Base=119.9;
+        Require(Act(RuneCrafting.Quote(player,pen,Mould(player,1)),new FacetRolls(0))&&Count()==initial,
+            "An inscription skill below 120 awarded a Facet");
+        player.Skills.Inscribe.Base=120;
+        Require(Act(RuneCrafting.Quote(player,pen,Mould(player,8)),new FacetRolls(0,success:1))&&Count()==initial,
+            "A failed rune recipe awarded a Facet");
+        int runes=player.Backpack.Items.OfType<InscribedRune>().Count();
+        for(int ticket=0;ticket<100;ticket++)
+            Require(Act(RuneCrafting.Quote(player,pen,Mould(player,1)),new FacetRolls(ticket)), "Master rune craft was rejected");
+        Require(Count()==initial+1&&player.Backpack.Items.OfType<InscribedRune>().Count()==runes+100,
+            "The 1% Facet bonus took the rune's place or awarded an incorrect number");
+        foreach(var row in RuneCrafting.Recipes)
+            Require(Act(RuneCrafting.Quote(player,pen,Mould(player,row.Tier)),new FacetRolls(0,row.Tier-1)),
+                "One of the rune tiers could not award a Facet");
+        Require(Count()==initial+9&&player.Backpack.Items.OfType<RainbowFacet>().Select(f=>f.Roll.Variant).Distinct().Count()==8,
+            "Master Inscription did not select all eight Facets");
     }
     private static void Failures(PlayerMobile player, ScribesPen pen, Runebark bark)
     {

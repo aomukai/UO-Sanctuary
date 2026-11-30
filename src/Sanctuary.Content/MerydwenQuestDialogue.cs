@@ -217,8 +217,11 @@ internal static partial class MerydwenQuest
     private static void OpenWitness(PlayerMobile player, Mobile witness) =>
         ScriptedDialogue.Show(player, witness,
         [
-            new("Derane is here. He hired thugs and slave hunters and bought a house on the north-eastern edge of town. I helped carry his furniture and chests into it.", [new("How do you know it was him?", 1)]),
-            new("They spoke freely while we carried the chests. Men who buy people seldom wonder whether we have ears.", [new("What happened to the old owner?", 2)]),
+            new("Can I help you?", [new("Silas sent us.", 1)]),
+            new("Silas Venn? At least he remembered my name. Why do you want to know about Edgar Derane?", [new("Let Merydwen answer", 2)]),
+            new("I have business with the man. It’d be better for you if you didn’t know the details.", [new("Hear Ovummutt out", 3)], _merydwen),
+            new("I understand. Derane bought a house on the north-eastern edge of town. He’s hired thugs and slave hunters. I helped carry his furniture and chests into the house.", [new("How do you know it was him?", 4)]),
+            new("They spoke freely while we carried the chests. Men who buy people seldom wonder whether we have ears.", [new("What happened to the old owner?", 5)]),
             new("He had debts. They say Derane paid them off and bought the house for a pittance. The old man disappeared suddenly. I knew him, and I’m glad he’s gone.", [new("Speak to Merydwen", 0, (owner, _) =>
             {
                 if (Advance(owner, MerydwenStage.Witness, MerydwenStage.Decision) && Present(owner) is { } companion
@@ -234,7 +237,8 @@ internal static partial class MerydwenQuest
         {
             new("Let’s confront him", 0, (owner, npc) =>
             {
-                if (expected == MerydwenStage.Confront || Advance(owner, expected, MerydwenStage.Confront))
+                if ((expected == MerydwenStage.Confront || Advance(owner, expected, MerydwenStage.Confront))
+                    && !TryStartDeraneScene(owner))
                     Show(owner, npc, "His house is at the north-eastern edge of town. Come with me.", _merydwen);
             }),
             new("Later", 0, (owner, npc) =>
@@ -265,8 +269,14 @@ internal static partial class MerydwenQuest
             player.SendMessage("Merydwen: Fine. I’ll sort this out alone.");
     }
 
+    private static bool ValidDeraneScene(PlayerMobile player, Mobile derane) =>
+        player is { Alive: true, NetState.Running: true } && InDeraneRoom(player)
+        && derane is { Alive: true, Deleted: false } && derane.Map == player.Map && player.CanSee(derane)
+        && Stage(player) == MerydwenStage.Confront && Present(player) != null;
+
     private static void OpenDerane(PlayerMobile player, Mobile derane)
     {
+        _deraneRoomVisits.Add(player.Serial);
         foreach (var guard in _deraneGuards)
             if (!guard.Deleted && player.NetState is { Running: true } connection && player.CanSee(guard))
                 guard.PrivateOverheadMessage(MessageType.Emote, 0x3B2, false, "*reaches for his sword*", connection);
@@ -287,6 +297,6 @@ internal static partial class MerydwenQuest
                 if (Advance(owner, MerydwenStage.Confront, MerydwenStage.Complete))
                     Show(owner, npc, "Right, darling. I’m ready for whatever comes next, as long as it isn’t boring.", _merydwen);
             })], _merydwen)
-        ], canReply: ValidScene);
+        ], canReply: ValidDeraneScene);
     }
 }

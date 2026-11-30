@@ -29,12 +29,13 @@ internal static class Meteors
         return new(0,owner.Serial.Value,values.Rank,owner.Map.MapID,point.X,point.Y,point.Z,ends.Min,ends.Max,SkillGeometry.Tiles(values.Eval("aurarangecalc")),at.AddMilliseconds(2400))
             {MeteorModifiers=mods};
     }
-    internal static bool Release(PlayerMobile owner,Serial selected,Point3D point,SkillValues values)
+    internal static bool Release(PlayerMobile owner,Serial selected,Point3D point,SkillValues values,Func<bool> spendCharge=null,DateTime? itemProcAt=null)
     {
-        if(!ValidAim(owner,selected,point,out var aim)||!FireGround.Ready(owner,CombatAbility.Meteor)){return false;}
-        var at=TimedEffects.Now;var prepared=Prepare(owner,aim,values,at);
-        if(!NecromancerEffects.Pay(owner,values.Mana256)){return false;}
-        FireGround.CommitMeteor(owner,prepared);FireGround.Delay(owner,CombatAbility.Meteor,at);return true;
+        if(!ValidAim(owner,selected,point,out var aim)||!itemProcAt.HasValue&&!FireGround.Ready(owner,CombatAbility.Meteor)){return false;}
+        var at=itemProcAt??TimedEffects.Now;var prepared=Prepare(owner,aim,values,at) with
+        {ItemClass=spendCharge!=null||itemProcAt.HasValue?NamedChargeSpells.CasterClass(owner):null};
+        if(!itemProcAt.HasValue&&!(spendCharge?.Invoke()??NecromancerEffects.Pay(owner,values.Mana256))){return false;}
+        FireGround.CommitMeteor(owner,prepared);if(!itemProcAt.HasValue){FireGround.Delay(owner,CombatAbility.Meteor,at);}return true;
     }
     internal static PreparedMonsterDamagePacket Roll(MeteorDrop meteor,ref ulong seed)
     {
@@ -60,7 +61,7 @@ internal static class Meteors
             ||packet.StunFrames!=0||packet.ColdFrames!=0||packet.HitClass!=0||packet.HitClassActive||packet.Magic256!=0||packet.Cold256!=0||packet.Lightning256!=0||packet.Poison256!=0)
         {throw new NotSupportedException(reason??"Unsupported Meteor area packet");}
         var metadata=NativeMonsterReturn.Metadata(target);NativeMonsterReturn.Session(target);
-        var services=new InstantSpellNpcDamage(owner,target,metadata,mods,at,"Meteor",()=>TelekinesisCombat.DefenderRoll());
+        var services=new InstantSpellNpcDamage(owner,target,metadata,mods,at,"Meteor",()=>TelekinesisCombat.DefenderRoll(),retainedSource:RainbowFacetProcs.RetainedSource);
         return PreparedMonsterDamage.ReleaseMissile(owner,target,packet,new(NamedCombat.Elite(target),()=>false,()=>metadata.Velocity,()=>false),
             _=>throw new InvalidOperationException("Meteor has no timed stun"),services,at);
     }
@@ -95,7 +96,8 @@ public static partial class FireGround
             if (!_meteors.TryGetValue(meteor.Id, out var pending) || !ReferenceEquals(pending, meteor)
                 || caster.Map != map || TimedEffects.Now >= pending.ImpactUtc) { return; }
             bool active = meteor.NpcCaster == 0
-                ? Owner(meteor.Owner)?.NetState is { Running: true }
+                ? (meteor.DeathFacet.HasValue ? caster.Alive==false && caster.NetState is { Running:true }
+                    : Owner(meteor.Owner,meteor.ItemClass)?.NetState is { Running: true })
                 : NpcSource(meteor.NpcCaster, meteor.Owner, meteor.Map, null) == caster;
             if (active) { Effects.PlaySound(point, map, SpellEffectSounds.MeteorDescent); }
         });
@@ -118,7 +120,9 @@ public static partial class FireGround
     }
     private static FirePatch[] TickPreparedMeteor(MeteorDrop m,bool? actions)
     {
-        _meteors.Remove(m.Id);bool missed=_missedMeteors.Remove(m.Id);var owner=Owner(m.Owner);
+        _meteors.Remove(m.Id);bool missed=_missedMeteors.Remove(m.Id);
+        using var deathContext=RainbowFacetProcs.Enter(m.DeathFacet);
+        var owner=m.DeathFacet.HasValue?RainbowFacetProcs.Owner(m.Owner,m.Map,m.ItemClass):Owner(m.Owner,m.ItemClass);
         if(missed||owner==null||owner.Map==Map.Internal||owner.Map?.MapID!=m.Map||!(actions??owner.NetState is{Running:true})){return [];}
         var center=new Point3D(m.X,m.Y,m.Z);if(SpellHelper.IsTown(center,owner)){return [];}
         ulong seed=m.Seed;var packet=Meteors.Roll(m,ref seed);
@@ -127,7 +131,7 @@ public static partial class FireGround
             if(!Meteors.Supported(owner,target,out string reason)){SourceFireFields.Gap(reason);return;}
             Meteors.Deliver(owner,(BaseCreature)target,packet,m.MeteorModifiers,m.ImpactUtc);
         });
-        var children=new List<FirePatch>();var values=SkillMechanics.Values(owner,CombatAbility.Meteor,m.Rank);var mods=DruidFirestorm.Modifiers(owner);
+        var children=new List<FirePatch>();var values=SkillMechanics.Values(owner,CombatAbility.Meteor,m.Rank);var mods=RainbowFacetProcs.Modifiers(owner);
         var ends=DruidFirestorm.Endpoints(MeteorFireDamage256(values,false),MeteorFireDamage256(values,true),mods.FireMastery,SlowMissilePayload.Normal);
         int frames=30+15*(m.Rank-1);
         foreach(var offset in MeteorOffsets())
@@ -137,7 +141,7 @@ public static partial class FireGround
             // does not suppress the remaining source producer requests.
             if(x<=0||y<=0||x>=owner.Map.Width||y>=owner.Map.Height||SpellHelper.IsTown(point,owner)||!owner.Map.CanFit(point,1,false,false,false)){continue;}
             var p=new FirePatch(checked(++_nextId),m.Owner,CombatAbility.Meteor,m.Map,x,y,m.Z,ends.Min,ends.Max,41,m.ImpactUtc.AddMilliseconds(frames*40L),m.ImpactUtc.AddMilliseconds(40),2)
-                {SkillRank=m.Rank,MeteorModifiers=mods,Seed=SourceRandom.InitLow(Blazes.SeedLow())};
+                {ItemClass=m.ItemClass,DeathFacet=m.DeathFacet,SkillRank=m.Rank,MeteorModifiers=mods,Seed=SourceRandom.InitLow(Blazes.SeedLow())};
             if(!Meteors.Valid(p)){throw new NotSupportedException("Invalid Meteor field");}_patches.Add(p.Id,p);children.Add(p);
         }
         PresentMeteorImpact(center, owner.Map);

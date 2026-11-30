@@ -7,11 +7,20 @@ using Server.Spells;
 
 namespace Sanctuary;
 
-public sealed record BlazeState(DateTime UntilUtc, int Rank, int Speed, int Map, int X, int Y, int Z);
+public sealed record BlazeState(DateTime UntilUtc, int Rank, int Speed, int Map, int X, int Y, int Z)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiabloClass? ItemClass { get; init; }
+}
 public sealed record FirePatch(long Id, uint Owner, CombatAbility Ability, int Map, double X, double Y, int Z,
     int Min256, int Max256, int DamageRate, DateTime UntilUtc, DateTime NextUtc, int Size = 1)
 {
     public int SkillRank{get;init;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiabloClass? ItemClass { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? DeathFacet { get; init; }
+
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public PhoenixNpcSource PhoenixNpc{get;init;}
     public uint NpcCaster{get;init;}
@@ -30,6 +39,9 @@ public sealed record FireMaker(long Id, uint Owner, int Rank, int Map, double X,
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public FireWallMotion Motion{get;init;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiabloClass? ItemClass { get; init; }
+
 }
 public sealed record FireCooldown(uint Owner, CombatAbility Ability, DateTime UntilUtc);
 public sealed record MeteorDrop(long Id, uint Owner, int Rank, int Map, int X, int Y, int Z,
@@ -39,6 +51,10 @@ public sealed record MeteorDrop(long Id, uint Owner, int Rank, int Map, int X, i
     public ulong Seed{get;init;}
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public FirestormModifiers MeteorModifiers{get;init;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiabloClass? ItemClass { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? DeathFacet { get; init; }
 }
 public sealed record FireGroundSave(FirePatch[] Patches, FireMaker[] Makers, FireCooldown[] Cooldowns, MeteorDrop[] Meteors = null);
 
@@ -111,7 +127,7 @@ public static partial class FireGround
     {
         long id=++_nextId;
         _patches.Add(id,new(id,owner.Serial.Value,CombatAbility.ImmolationArrow,owner.Map.MapID,x,y,z,minimum,maximum,
-            NecromancerSummons.Source("immolationfire","DamageRate"),at.AddMilliseconds(frames*40L),at.AddMilliseconds(40),1){SkillRank=rank});
+            NecromancerSummons.Source("immolationfire","DamageRate"),at.AddMilliseconds(frames*40L),at.AddMilliseconds(40),1){SkillRank=rank,ItemClass=NamedChargeSpells.CasterClass(owner)});
     }
     internal static void AddFists(PlayerMobile owner,int rank,double x,double y,int z,int minimum,int maximum,DateTime at)
     {
@@ -155,8 +171,8 @@ public static partial class FireGround
         _patches.Add(id, new(id, owner.Serial.Value, ability, owner.Map.MapID, x, y, z, min, max,
             NecromancerSummons.Source(key, "DamageRate"), now.AddMilliseconds(frames * 40), now.AddMilliseconds(40), NecromancerSummons.Source(key, "Size", 1)));
     }
-    private static PlayerMobile Owner(uint serial,DiabloClass characterClass=DiabloClass.Sorceress) => World.FindMobile((Serial)serial) is PlayerMobile { Alive: true, Deleted: false } player
-        && ClassCreation.Profiles.TryGet(player.Serial, out var profile) && profile.Class == characterClass ? player : null;
+    private static PlayerMobile Owner(uint serial,DiabloClass? characterClass=null) => World.FindMobile((Serial)serial) is PlayerMobile { Alive: true, Deleted: false } player
+        && ClassCreation.Profiles.TryGet(player.Serial, out var profile) && profile.Class == (characterClass??DiabloClass.Sorceress) ? player : null;
     private static bool SourceField(FirePatch patch)=>patch.Ability is CombatAbility.ImmolationArrow or CombatAbility.FistsOfFire or CombatAbility.PhoenixStrike
         ||patch.Ability==CombatAbility.Blaze&&patch.BlazeModifiers!=null||patch.Ability==CombatAbility.FireWall&&patch.FireWallModifiers!=null||patch.Ability==CombatAbility.Meteor&&patch.MeteorModifiers!=null;
     public static void Cancel(Mobile owner)
@@ -286,7 +302,7 @@ public static partial class FireGround
                 if(_patches.TryGetValue(patch.Id,out var npcNext)&&npcNext.NextUtc<=at){queue.Enqueue((npcNext.Id,0),(npcNext.NextUtc,npcNext.Id));}
                 continue;
             }
-            var owner=Owner(patch.Owner,patch.Ability==CombatAbility.ImmolationArrow?DiabloClass.Amazon:DiabloClass.Assassin);
+            var owner=Owner(patch.Owner,patch.ItemClass??(patch.Ability==CombatAbility.ImmolationArrow?DiabloClass.Amazon:DiabloClass.Assassin));
             if(owner==null || patch.NextUtc>=patch.UntilUtc || owner.Map!=Map.Internal && (owner.Map.MapID!=patch.Map || SpellHelper.IsTown(owner.Location,owner)))
             {_patches.Remove(patch.Id);continue;}
             if(patch.Ability==CombatAbility.PhoenixStrike && (owner.Map==Map.Internal || !(allowActions??owner.NetState is{Running:true})))

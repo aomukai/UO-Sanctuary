@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using Server;
 using Server.Accounting;
 using Server.Gumps;
@@ -113,6 +114,15 @@ public static class StatUiChecks
                 try
                 {
                     ClassCreation.Profiles.Assign(player, characterClass);
+                    var empty = new Dictionary<string, int>();
+                    foreach (var talent in TalentCatalog.ForClass(characterClass).Trees.SelectMany(tree => tree.Skills))
+                    {
+                        var skill = SkillMechanics.All.First(entry => entry.TalentId == talent.Id);
+                        var first = new Dictionary<string, int> { [talent.Id] = 1 };
+                        var preview = TalentDetails.Preview(player, skill, empty, first);
+                        if (Encoding.UTF8.GetByteCount(preview) > ClassGumpProtocol.MaxPreviewBytes)
+                            throw new InvalidOperationException($"Rank-one preview is too large for {talent.Id}");
+                    }
                     ClassCreation.Profiles.AdvanceLevel(player, 99);
                     foreach (var tree in TalentCatalog.ForClass(characterClass).Trees)
                     foreach (var talent in tree.Skills)
@@ -123,6 +133,8 @@ public static class StatUiChecks
                         var draft = new Dictionary<string, int> { [talent.Id] = 1 };
                         var next = new Dictionary<string, int> { [talent.Id] = TalentCatalog.MaxRank };
                         string preview = TalentDetails.Preview(player, skill, draft, next);
+                        if (Encoding.UTF8.GetByteCount(preview) > ClassGumpProtocol.MaxPreviewBytes)
+                            throw new InvalidOperationException($"Rank preview is too large for {talent.Id}");
                         if (skill.Ability == CombatAbility.SummonTainted
                             && (!preview.Contains("Fireball dmg\t5–7\t", StringComparison.Ordinal)
                                 || !preview.Contains("Life\t", StringComparison.Ordinal)
@@ -134,6 +146,33 @@ public static class StatUiChecks
                     }
                 }
                 finally { player.Delete(); }
+            }
+        });
+        Register("mage-preview", player =>
+        {
+            var profiles = ClassCreation.Profiles;
+            var mage = SkillMechanics.For(CombatAbility.RaiseSkeletalMage);
+            var mastery = SkillMechanics.For(CombatAbility.SkeletonMastery);
+            var talents = TalentCatalog.ForClass(DiabloClass.Necromancer).Trees.SelectMany(tree => tree.Skills).ToArray();
+            int index = Array.FindIndex(talents, talent => talent.Id == mage.TalentId);
+            TalentGump.DisplayTo(player);
+            var gump = player.FindGump<TalentGump>();
+            string locked = gump?.Preview(player, index, new string('A', ClassGumpProtocol.SkillCount));
+            var draft = new Dictionary<string, int> { [mage.TalentId] = 4 };
+            var nextMage = new Dictionary<string, int> { [mage.TalentId] = 5 };
+            var nextMastery = new Dictionary<string, int>(draft) { [mastery.TalentId] = 1 };
+            string comparison = TalentDetails.Preview(player, mage, draft, nextMage);
+            string synergy = TalentDetails.Preview(player, mastery, draft, nextMastery);
+            var (incoming, _) = TalentSynergies.For(mage.TalentId);
+            string[] masteryLife = synergy.Split('\n').Single(row => row.StartsWith("Mage life\t")).Split('\t');
+            if (profiles.AvailablePoints(player.Serial) != 0 || locked == null || !locked.Contains("Mages\t0\t1")
+                || !locked.Contains("Fire bolt damage\t—\t") || !comparison.Contains("Cold / fire bolts\t1\t3")
+                || !comparison.Contains("Mage defense\t") || !comparison.Contains("Charged bolt damage\t")
+                || masteryLife[1] == masteryLife[2] || !incoming.Contains("Skeleton Mastery · defense, life, spell damage")
+                || !incoming.Contains("Summon Resist · elemental resistance")
+                || profiles.GetRank(player.Serial, mage.TalentId) != 0)
+            {
+                throw new InvalidOperationException($"Unexpected mage comparison. {locked}\n{comparison}\n{synergy}");
             }
         });
         Register("draft", player =>

@@ -6,14 +6,14 @@ namespace Sanctuary;
 
 // Shared wire layout,bindings,lease and original-body controller. Supplied
 // preparation skips only learned admission;it still checks the actual saved
-// binding,class,hard training,source and ordinary player-action conditions.
+// binding, class, available skill rank, source and ordinary player-action conditions.
 internal static class BindDemonInput
 {
     internal static bool BoundPrepared(PlayerMobile owner,int source)
     {
         if(source is<1 or>=CombatProtocol.ChannelSources||!ClassProfessions.Ready(owner)||owner.Target!=null
             ||!ClassCreation.Profiles.TryGet(owner.Serial,out var profile)||profile.Class!=DiabloClass.Warlock
-            ||ClassCreation.Profiles.GetRank(owner.Serial,"warlock.binddemon")<1){return false;}
+            ||SkillMechanics.Rank(owner,CombatAbility.BindDemon)<1){return false;}
         return (source==1?SkillBindings.Instance.Get(owner).Right:SkillBindings.Instance.GetQuick(owner.Serial,DiabloClass.Warlock,source-2))==CombatAbility.BindDemon;
     }
     internal static void Pose(PlayerMobile owner)

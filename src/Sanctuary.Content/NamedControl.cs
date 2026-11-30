@@ -13,7 +13,8 @@ public static class NamedControl
 {
     public static void Configure()
     {
-        ClassCombatHooks.ControlThink = creature => Think(creature) || NecromancerEffects.Think(creature);
+        ClassCombatHooks.ControlThink = creature => Think(creature) || NecromancerEffects.Think(creature)
+            || WildCurseCombat.Think(creature) || NpcUoCombat.Think(creature);
         ClassCombatHooks.TargetAllowed = (actor, target) => !PaladinConversion.Friendly(actor,target)
             && TargetAllowed(actor, target) && NecromancerEffects.TargetAllowed(actor, target);
         ClassCombatHooks.RunningStaminaCost = RunningCost;

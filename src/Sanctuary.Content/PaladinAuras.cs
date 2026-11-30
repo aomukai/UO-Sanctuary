@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
@@ -130,7 +131,8 @@ public static class PaladinAuras
         int frames=Math.Max(5,(int)values.Eval("perdelay")),cost=provided?0:values.Mana256;
         if(ability==CombatAbility.Sanctuary)
         {
-            PaladinSanctuary.Pulse(owner,values,now);
+            if (!_equippedSanctuary.TryGetValue(owner.Serial.Value,out var equipped) || values.Rank >= equipped.Rank)
+                PaladinSanctuary.Pulse(owner,values,now);
             if(owner is{Alive:true,Deleted:false}){_emitters[owner.Serial.Value]=new(owner.Serial.Value,ability,now.AddMilliseconds(frames*40));}
             return;
         }
@@ -267,6 +269,68 @@ public static class PaladinAuras
         PaladinVigor.Refresh(actor);
         // Recipient stat lists on other actors retain their remaining source lifetime.
     }
+    private sealed record EquippedSanctuary(uint Item, int Rank, DateTime NextUtc);
+    private static readonly Dictionary<uint, EquippedSanctuary> _equippedSanctuary = new();
+
+    internal static void TrackEquipmentAura(PlayerMobile owner)
+    {
+        if (World.Loading)
+            return;
+
+        Item provider = null;
+        int rank = 0;
+        foreach (var item in owner.Items)
+        {
+            if (!ClassGear.Active(owner,item))
+                continue;
+            int candidate = NamedGear.IntrinsicProperties(item).Where(entry => entry.Property.Code == "aura"
+                && entry.Property.Parameter?.ToString() == "Sanctuary").Sum(entry => entry.Roll.Value);
+            if (candidate > rank)
+            {
+                provider = item;
+                rank = candidate;
+            }
+        }
+        uint id = owner.Serial.Value;
+        if (_equippedSanctuary.TryGetValue(id,out var previous))
+        {
+            if (provider?.Serial.Value == previous.Item && rank == previous.Rank)
+                return;
+            RemoveEquipmentAura(id,previous);
+        }
+        if (provider != null)
+            _equippedSanctuary[id] = new(provider.Serial.Value,rank,TimedEffects.Now);
+    }
+
+    private static void RemoveEquipmentAura(uint owner, EquippedSanctuary previous)
+    {
+        _equippedSanctuary.Remove(owner);
+        var key = (owner,CombatAbility.Sanctuary);
+        if (_leases.TryGetValue(key,out var equipped) && equipped.ProviderOrder == previous.Item)
+            RemoveLease(key);
+    }
+
+    internal static void TickEquipmentAuras(DateTime now, bool? actions = null)
+    {
+        foreach (var (id, aura) in _equippedSanctuary.ToArray())
+        {
+            if (World.FindMobile((Serial)id) is not PlayerMobile { Alive:true,Deleted:false } owner
+                || World.FindItem((Serial)aura.Item) is not { Deleted:false } item || !ClassGear.Active(owner,item))
+            {
+                RemoveEquipmentAura(id,aura);
+                continue;
+            }
+            if (aura.NextUtc > now || owner.Map == null || owner.Map == Map.Internal || !(actions ?? owner.NetState is { Running:true }))
+                continue;
+
+            var values = SkillMechanics.UnsynergizedValues(CombatAbility.Sanctuary,aura.Rank,ClassStats.Level(owner));
+            _equippedSanctuary[id] = aura with { NextUtc = now.AddMilliseconds(Math.Max(5,values.Eval("perdelay"))*40) };
+            if (!_emitters.TryGetValue(id,out var learned) || learned.Ability != CombatAbility.Sanctuary
+                || SkillMechanics.Rank(owner,CombatAbility.Sanctuary) < aura.Rank)
+                PaladinSanctuary.Pulse(owner,values,now,aura.Item);
+        }
+    }
+
     private static void Tick()
     {
         var now=TimedEffects.Now; _expired.Clear();
@@ -293,6 +357,7 @@ public static class PaladinAuras
             if (emitter.NextUtc>now) { continue; }
             Pulse(owner,emitter.Ability,now); // No offline/lag catch-up burst.
         }
+        TickEquipmentAuras(now);
     }
     private static void SelectionChangedOrClear(Mobile actor, CombatAbility ability)
     { bool suppressed=ManaSuppressed(actor);_emitters.Remove(actor.Serial.Value); RemoveLease((actor.Serial.Value,ability));if(ability==CombatAbility.Vigor){PaladinVigor.Refresh(actor);}if(suppressed){actor.CheckStatTimers();} }

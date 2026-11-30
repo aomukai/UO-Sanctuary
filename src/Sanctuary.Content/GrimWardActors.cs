@@ -15,7 +15,11 @@ namespace Sanctuary;
 internal sealed record GrimWardSpecies(string Source,bool Large,bool Small);
 internal enum WardPhase{Start,Body,End}
 internal sealed record GrimWardActor(uint Marker,uint Owner,uint Corpse,int Map,Point3D Origin,int StartClass,int BodyClass,
-    int StartFrames,int Rank,int FindPotion,int Level,DateTime BornUtc,WardPhase Phase,int LastPulse=-1);
+    int StartFrames,int Rank,int FindPotion,int Level,DateTime BornUtc,WardPhase Phase,int LastPulse=-1)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiabloClass? ItemClass { get; init; }
+}
 public sealed class GrimWardProfiles:GenericPersistence
 {
     public GrimWardProfiles():base("SanctuaryGrimWards",243){}
@@ -46,10 +50,10 @@ internal static class GrimWardActors
         &&SpellHelper.CheckTown(owner.Location,owner)&&SpellHelper.CheckTown(corpse.Location,owner);
     private static SkillValues Values(GrimWardActor s)=>new(SkillMechanics.For(CombatAbility.GrimWard),
         k=>k=="Grim Ward"?s.Rank:0,k=>k=="Find Potion"?s.FindPotion:0,s.Level);
-    internal static GrimWardActor CreatePrepared(PlayerMobile owner,Corpse corpse,SkillValues context,DateTime at)
+    internal static GrimWardActor CreatePrepared(PlayerMobile owner,Corpse corpse,SkillValues context,DateTime at,bool itemCast=false)
     {
         if(!Target(owner,corpse)||context?.Ability!=CombatAbility.GrimWard||context.Rank is <1 or >255||at.Kind!=DateTimeKind.Utc
-            ||ClassCreation.Profiles.TryGet(owner.Serial,out var profile)!=true||profile.Class!=DiabloClass.Barbarian)
+            ||ClassCreation.Profiles.TryGet(owner.Serial,out var profile)!=true||!itemCast&&profile.Class!=DiabloClass.Barbarian)
         {return null;}
         int hard=checked((int)context.Reference("skill","Find Potion","blvl"));
         if(hard is <0 or >255){throw new NotSupportedException("Ward hard-point context out of range");}
@@ -73,7 +77,7 @@ internal static class GrimWardActors
                 var origin=Ground(new(spawn.X,spawn.Y))??throw new NotSupportedException("Ward lost its accepted ground");
                 var marker=new Static(0x1B7A){Name="Grim Ward startup",Movable=false};marker.MoveToWorld(origin,map);
                 created=new(marker.Serial.Value,owner.Serial.Value,corpse.Serial.Value,map.MapID,origin,spawn.Missile,spawn.Missile+1,
-                    spawn.Missile==249?5:8,context.Rank,hard,profile.Level,at,WardPhase.Start);
+                    spawn.Missile==249?5:8,context.Rank,hard,profile.Level,at,WardPhase.Start){ItemClass=itemCast?profile.Class:null};
                 _states=_states.Add(marker.Serial.Value,created);return unchecked((int)marker.Serial.Value);
             },_=>{},_=>{if(!CorpseSkillRules.Reserve(corpse)){throw new InvalidOperationException("Ward lost corpse reservation");}},_=>{},
             null,null,null,null,null);
@@ -97,7 +101,7 @@ internal static class GrimWardActors
         _states=_states.Remove(s.Marker).Add(next.Marker,next);start.Delete();return next;
     }
     private static bool Fighting(GrimWardActor s,PlayerMobile owner)=>AssassinTrapRoster.Fighting(s.Owner)&&owner.Map?.MapID==s.Map
-        &&ClassCreation.Profiles.TryGet(owner.Serial,out var p)&&p.Class==DiabloClass.Barbarian;
+        &&ClassCreation.Profiles.TryGet(owner.Serial,out var p)&&p.Class==(s.ItemClass??DiabloClass.Barbarian);
     internal static void Tick(DateTime at)
     {
         if(World.Loading){return;}
@@ -142,7 +146,7 @@ internal static class GrimWardActors
         var next=ImmutableDictionary<uint,GrimWardActor>.Empty;
         foreach(var s in states??throw new InvalidDataException("Missing Ward actor states"))
         {
-            if(s==null||!((Serial)s.Marker).IsItem||!((Serial)s.Corpse).IsItem||!((Serial)s.Owner).IsMobile||s.Marker==s.Corpse
+            if(s==null||s.ItemClass is {} itemClass && !Enum.IsDefined(itemClass)||!((Serial)s.Marker).IsItem||!((Serial)s.Corpse).IsItem||!((Serial)s.Owner).IsMobile||s.Marker==s.Corpse
                 ||s.Map<0||s.Map>=Map.Maps.Length||Map.Maps[s.Map]==null||Map.Maps[s.Map]==Map.Internal
                 ||s.Origin.X<0||s.Origin.Y<0||s.Origin.X>=Map.Maps[s.Map].Width||s.Origin.Y>=Map.Maps[s.Map].Height
                 ||s.StartClass is not(249 or 252 or 255)||s.BodyClass!=s.StartClass+1||s.StartFrames!=(s.StartClass==249?5:8)

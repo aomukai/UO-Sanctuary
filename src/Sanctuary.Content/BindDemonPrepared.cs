@@ -34,8 +34,8 @@ internal static class BindDemonPrepared
     internal static BindDemonSuppliers Capture(PlayerMobile owner)
     {
         if(owner is not{Alive:true,Deleted:false}||!ClassCreation.Profiles.TryGet(owner.Serial,out var profile)||profile.Class!=DiabloClass.Warlock
-            ||ClassCreation.Profiles.GetRank(owner.Serial,"warlock.binddemon")<1)
-        {throw new InvalidOperationException("Bind Demon suppliers need a living trained Warlock");}
+            ||SkillMechanics.Rank(owner,CombatAbility.BindDemon)<1)
+        {throw new InvalidOperationException("Bind Demon suppliers need a living Warlock with an available Bind Demon rank");}
         return Capture(SkillMechanics.Values(owner,CombatAbility.BindDemon),name=>name=="item_pierce_damage_immunity"?ClassGear.Bonus(owner,"pierce-immunity-damage")
             :throw new NotSupportedException("Unmapped inherited Bind Demon stat: "+name));
     }

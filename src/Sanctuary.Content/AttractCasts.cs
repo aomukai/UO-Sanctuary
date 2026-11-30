@@ -18,7 +18,10 @@ internal static class AttractCasts
         &&SpellHelper.CheckTown(target.Location,target);
     internal static bool Apply(PlayerMobile owner,Mobile target,int rank)
     {
-        if(rank is<1 or>255||target is not BaseCreature selected||!Eligible(owner,selected)){return false;}
+        if (rank is < 1 or > 255 || target is not BaseCreature selected || !(Eligible(owner, selected)
+            || WildCurseCombat.CanTurnHostile(owner, selected) && NecromancerCurseCasts.WildAiEligible(selected)
+            && SpellHelper.CheckTown(selected.Location, selected)))
+            return false;
         if(EliteAuras.Curses.Unknown(selected.Serial,TimedEffects.Now))
         {Log.Warning("Attract legacy elite-curse replacement is unsupported: {Target}",selected.Serial.Value);return false;}
         var values=SkillMechanics.Values(owner,CombatAbility.Attract,rank);DateTime at=TimedEffects.Now;

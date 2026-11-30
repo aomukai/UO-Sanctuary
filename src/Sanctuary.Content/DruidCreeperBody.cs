@@ -13,6 +13,8 @@ internal sealed record CreeperBodyState(uint Owner,CreeperSnapshot Snapshot,Mons
 {
     public string Profile{get;init;}="prepared-noRatio-life-and-owner-v1";
     public CreeperWorldState Controller{get;init;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiabloClass? ItemCasterClass { get; init; }
 }
 
 // Approved Sanctuary rule: vines stay vulnerable in every action mode.
@@ -33,8 +35,10 @@ public partial class DruidCreeperBody:SkeletonGuardian,ISourceLifeMaximum
         }
     }
     internal string SavedText=>_saved;
-    public override DiabloClass SummonClass=>DiabloClass.Druid;
-    public override bool Permitted(PlayerMobile owner)=>ClassCreation.Profiles.Histories(owner.Serial)
+    public override DiabloClass SummonClass=>Prepared?.ItemCasterClass??DiabloClass.Druid;
+    public override bool Permitted(PlayerMobile owner)=>Prepared?.ItemCasterClass is {} casterClass
+        ? ClassCreation.Profiles.HasHistory(owner.Serial,casterClass)
+        : ClassCreation.Profiles.Histories(owner.Serial)
         .Any(x=>x.Profile.Class==DiabloClass.Druid && x.Ranks.GetValueOrDefault("druid.poisoncreeper")>0);
     public override bool CanRegenStam=>false;
     public override bool UsesNativeSummonTimer=>false;
@@ -69,6 +73,7 @@ public partial class DruidCreeperBody:SkeletonGuardian,ISourceLifeMaximum
         try
         {
             if(state?.Snapshot?.Birth is not{Rank:>=1 and <=255,Level:>=1 and <=329,Pierce:0}
+                || state.ItemCasterClass is {} casterClass && !Enum.IsDefined(casterClass)
                 || !((Serial)state.Owner).IsMobile || state.Difficulty is <MonsterDifficulty.Normal or >MonsterDifficulty.Hell
                 || state.NextRecoveryUtc.Kind!=DateTimeKind.Utc || state.NextRecoveryUtc==DateTime.MaxValue
                 || state.Profile!="prepared-noRatio-life-and-owner-v1"
@@ -81,16 +86,17 @@ public partial class DruidCreeperBody:SkeletonGuardian,ISourceLifeMaximum
     }
     internal void RestorePrepared(CreeperBodyState state)
     {Validate(state);var copy=state.Controller is{} c?state with{Controller=DruidCreeperWorld.Copy(c)}:state;string json=JsonSerializer.Serialize(copy);_prepared=copy;_saved=json;}
-    internal static DruidCreeperBody CreatePrepared(PlayerMobile owner,Point3D point,DateTime at)
+    internal static DruidCreeperBody CreatePrepared(PlayerMobile owner,Point3D point,DateTime at,SkillValues itemValues=null)
     {
         // Source footprint0does not reserve a mobile's space. Native16height/
         // surface geometry remains the declared terrain projection.
         if(at.Kind!=DateTimeKind.Utc || at>DateTime.MaxValue.AddMilliseconds(-40) || owner?.Map==null || owner.Map==Map.Internal
             || !PetGroundWorld.ZeroFootprint(owner.Map,point))
         {throw new ArgumentException("Creeper needs a legal prepared ground point and UTC clock");}
-        var snapshot=DruidCreeperStats.Capture(owner);
+        var snapshot=DruidCreeperStats.Capture(owner,itemValues);
         if(snapshot.Birth.Pierce!=0){throw new NotSupportedException("Creeper poison-sunder consumer remains unverified");}
-        var state=new CreeperBodyState(owner.Serial.Value,snapshot,SummonDifficulties.For(owner),at.AddMilliseconds(40));
+        var state=new CreeperBodyState(owner.Serial.Value,snapshot,SummonDifficulties.For(owner),at.AddMilliseconds(40))
+        {ItemCasterClass=itemValues==null?null:NamedChargeSpells.CasterClass(owner)};
         Validate(state);var body=new DruidCreeperBody();
         try
         {
@@ -122,7 +128,7 @@ public partial class DruidCreeperBody:SkeletonGuardian,ISourceLifeMaximum
         long frames=(at-state.NextRecoveryUtc).Ticks/TimeSpan.FromMilliseconds(40).Ticks+1;
         var next=state.NextRecoveryUtc.AddTicks(checked(frames*TimeSpan.FromMilliseconds(40).Ticks));
         if(!PersistentMinions.Active(owner,this) || !Permitted(owner))
-        {PersistentMinions.ParkClass(owner,DiabloClass.Druid);RestorePrepared(Prepared with{NextRecoveryUtc=next});return;}
+        {PersistentMinions.ParkClass(owner,SummonClass);RestorePrepared(Prepared with{NextRecoveryUtc=next});return;}
         if(!actions || owner.Map==null || owner.Map==Map.Internal)
         {PersistentMinions.Suspend(owner);RestorePrepared(Prepared with{NextRecoveryUtc=next});return;}
         if(Map==Map.Internal){PersistentMinions.Resume(owner);}

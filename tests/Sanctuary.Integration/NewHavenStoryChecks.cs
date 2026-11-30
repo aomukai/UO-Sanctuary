@@ -49,6 +49,39 @@ public static class NewHavenStoryChecks
 
     public static void Configure()
     {
+        Register("elin-greetings", () =>
+        {
+            var player = new PlayerMobile();
+            try
+            {
+                var guard = World.Mobiles.Values.OfType<ArrivalGuard>().Single();
+                var profiles = ClassCreation.Profiles;
+                profiles.Assign(player, DiabloClass.Necromancer);
+                Require(guard.DialogueFor(player)[0].Replies.Any(reply => reply.Text == "Iolo"),
+                    "Elin did not introduce Iolo to a new arrival");
+
+                Require(profiles.MeetIolo(player.Serial), "Could not record the meeting with Iolo");
+                Greeting("Good day, traveller.");
+
+                Require(profiles.AdvanceLevel(player, Iolo.RequiredLevel) && profiles.UnlockNewHavenGate(player.Serial)
+                    && profiles.RecordNewHavenDeparture(player.Serial), "Could not record departure from New Haven");
+                BritanniaCampaign.Record(player, CampaignProgress.SkeletonKing);
+                Greeting("Welcome back to New Haven, traveller.");
+
+                BritanniaCampaign.Record(player, CampaignProgress.Lazarus);
+                Greeting("Welcome back. Thy friends await thee at the Bountiful Harvest Inn.");
+
+                BritanniaCampaign.Record(player, CampaignProgress.Diablo);
+                Greeting("Good to see thee, Avatar.");
+
+                void Greeting(string expected)
+                {
+                    Require(guard.DialogueFor(player) is [{ Replies.Length: 0 } node] && node.Line == expected,
+                        $"Elin did not give the greeting for this stage: {expected}");
+                }
+            }
+            finally { player.Delete(); }
+        });
         Register("public-facets", () =>
         {
             var player = new PlayerMobile();
