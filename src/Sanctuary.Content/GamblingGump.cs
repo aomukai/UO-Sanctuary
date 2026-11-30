@@ -44,28 +44,32 @@ public sealed class GamblingGump : DynamicGump
     }
     protected override void BuildLayout(ref DynamicGumpBuilder b)
     {
-        b.AddPage(); b.AddBackground(0, 0, 555, 450, 5054);
-        b.AddLabel(20, 18, 0x481, "Tavern gambling"); b.AddButton(510, 18, 4017, 4019, 0);
-        b.AddLabel(340, 18, 0x47E, $"Stock page {_page + 1}/2");
-        b.AddLabel(20, 48, 0x47E, "Choose a base. Reveal its tier and properties after purchase.");
-        b.AddLabel(20, 72, 0x47E, "An unavailable named item refunds the stake, without a new roll.");
+        b.AddPage();
+        b.AddBackground(0, 0, 555, 450, 5054);
+        b.AddLabel(22, 16, 0x481, "Tavern gambling");
+        b.AddLabel(418, 16, 0x481, $"Page {_page + 1} of 2");
+        b.AddButton(510, 14, 4017, 4019, 0);
+        b.AddLabel(22, 54, 0x481, "Tier and properties are revealed after purchase.");
+        b.AddLabel(73, 82, 0x35, "Item");
+        b.AddLabel(334, 82, 0x35, "Stake");
+        b.AddImageTiled(22, 101, 511, 1, 2624);
         for (int i = _page * 7, row = 0; i < _stock.Length && row < 7; i++, row++)
         {
-            int y = 105 + row * 40;
+            int y = 106 + row * 40;
+            b.AddImageTiled(22, y + 34, 511, 1, 2624);
             var offer = _stock[i];
             if (offer == null) { continue; }
-            string name = offer.Variant.Name;
-            if (name.Length > 32) { name = name[..29] + "..."; }
-            b.AddItem(20, y, offer.Variant.Graphic);
-            b.AddLabel(80, y + 6, 0x481, name);
-            b.AddLabel(340, y + 6, 0x47E, $"{offer.Price} gold");
-            b.AddButton(490, y + 6, 4005, 4007, 100 + i);
+            b.AddImageTiled(22, y + 1, 40, 32, 2624);
+            b.AddItem(24, y + 1, offer.Variant.Graphic);
+            b.AddLabelCropped(73, y + 7, 240, 20, 0x481, offer.Variant.Name);
+            b.AddLabel(334, y + 7, 0x481, $"{offer.Price:N0} gold");
+            b.AddButton(448, y + 5, 4005, 4007, 100 + i);
+            b.AddLabel(483, y + 5, 0x34, "Gamble");
         }
-        b.AddLabel(20, 389, 0x47E, "Backpack first. Bank fallback on purchases of 2,000+ gold.");
-        b.AddButton(20, 420, 4005, 4007, 1); b.AddLabel(55, 420, 0x481, "Refresh stock");
-        if (_page > 0) { b.AddButton(170, 420, 4005, 4007, 2); b.AddLabel(205, 420, 0x481, "Previous"); }
-        if (_page < 1) { b.AddButton(305, 420, 4005, 4007, 3); b.AddLabel(340, 420, 0x481, "Next"); }
-        b.AddButton(450, 420, 4005, 4007, 0); b.AddLabel(485, 420, 0x481, "Leave");
+        b.AddLabel(22, 389, 0x481, "Backpack first. Bank fallback on purchases of 2,000+ gold.");
+        b.AddButton(22, 410, 4005, 4007, 1); b.AddLabel(57, 410, 0x481, "Refresh stock");
+        if (_page > 0) { b.AddButton(170, 410, 4005, 4007, 2); b.AddLabel(205, 410, 0x481, "Previous"); }
+        if (_page < 1) { b.AddButton(305, 410, 4005, 4007, 3); b.AddLabel(340, 410, 0x481, "Next"); }
     }
     public override void OnResponse(NetState sender, in RelayInfo info)
     {

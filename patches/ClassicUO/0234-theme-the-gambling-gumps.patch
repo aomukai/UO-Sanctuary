@@ -1,0 +1,37 @@
+diff --git a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryWorkshopTheme.cs b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryWorkshopTheme.cs
+--- a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryWorkshopTheme.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryWorkshopTheme.cs
+@@ -39,6 +39,8 @@
+     private const uint MountMarket = 0x6031E3F5;
+     private const uint MountListingPrice = 0xD102092E;
+     private const uint CorpseEscrow = 0x02570348;
++    private const uint Gambling = 0x5541378A;
++    private const uint RegionalGambling = 0xADA71DEC;
+ 
+     private const ushort Cream = 0x0481, Gold = 0x0035;
+     private const uint Divider = 0xFF486581, Panel = 0xFF292D42, Input = 0xFFBBD5E4, Text = 0xD9F0FFFF;
+@@ -49,7 +51,8 @@
+             Moongate or Craft or CraftItem or MakersMark or ProfessionChoice or ProfessionTraining or Profession
+             or ProfessionTool or Inscription or EquipmentCraft or RuneCraft or Processing or Socket or Jewellery
+             or Essence or Survey or Repair or Alchemy or GemUpgrade or GemInsertion or Meal or TreasureKey
+-            or FortificationCraft or Carpentry or MountConfirmation or MountMarket or MountListingPrice or CorpseEscrow))
++            or FortificationCraft or Carpentry or MountConfirmation or MountMarket or MountListingPrice or CorpseEscrow
++            or Gambling or RegionalGambling))
+             return;
+ 
+         var children = gump.Children.ToArray();
+@@ -77,6 +80,14 @@
+                     Replace(gump, tile, new Line(tile.X, tile.Y, tile.Width, tile.Height,
+                         tile.Width == 1 || tile.Height <= 22 ? Divider : Panel) { AcceptMouseInput = false });
+                     break;
++                case StaticPic item when gump.ServerSerial is Gambling or RegionalGambling && item.Width > 0 && item.Height > 0:
++                    float scale = Math.Min(1f, Math.Min(36f / item.Width, 32f / item.Height));
++                    item.Width = Math.Max(1, (int)(item.Width * scale));
++                    item.Height = Math.Max(1, (int)(item.Height * scale));
++                    item.X += (36 - item.Width) / 2;
++                    item.Y += (32 - item.Height) / 2;
++                    item.AcceptMouseInput = false;
++                    break;
+                 case Label label when !label.IsDisposed && (label.Hue is 0x0482 or 0x047F or 0x0481):
+                     label.Hue = label.Y <= 22 && label.X < 55 ? Gold : Cream;
+                     break;

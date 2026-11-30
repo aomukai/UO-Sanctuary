@@ -192,6 +192,18 @@ Use stable GUIDs for bundled spawners. For existing saves, check whether the ins
 
 The Yew passage opens directly for elves and via the mayor’s permission for others. Heartwood has shopkeepers, a banker, a healer, named residents, and Nightwind’s authored role. Its services and characters have separate placements. [Residents](../src/Sanctuary.Content/HeartwoodTown.cs) · [Passage](../src/Sanctuary.Content/YewStory.cs) · [Nightwind](../src/Sanctuary.Content/Nightwind.cs)
 
+## Tokuno endgame plan
+
+| Area | Difficulty | Encounter scaling |
+| --- | --- | --- |
+| Tokuno outdoors | Nightmare | Players 3 |
+| Tokuno mines | Hell | Players 5 |
+| Fan Dancer Dungeon | Hell | Players 5 |
+
+The mines and Fan Dancer Dungeon both count as Tokuno for the bounty. Designated surface and dungeon enemies will drop the same stackable `TokunoFinger` currency. Ronin and ninja are planned sources.
+
+Place Shigemori in town during the Tokuno content pass. His exchange gambles level 60–99 gear for fingers or gold after 50 lifetime finger turn-ins. He pays 200 gold per finger, and the current shop prices use the same rate. An offer that costs 10 fingers therefore costs 2,000 gold, exactly what those fingers would pay on turn-in. Playtesting can inform separate adjustments to the drop rate, finger prices, and gold prices. [Shigemori](../src/Sanctuary.Content/Shigemori.cs) · [Exchange rules](../src/Sanctuary.Content/RegionalGambling.cs)
+
 ## Dungeons
 
 Dungeon encounters use players 5 for life, experience, and treasure-table NoDrop odds. Sanctuary applies the same scaling to native dungeon creatures through their existing stat and reward profiles.

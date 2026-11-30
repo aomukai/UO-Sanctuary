@@ -41,12 +41,14 @@ public static class RegionalGamblingChecks
         ClassCreation.Profiles.AdvanceLevel(player, 99);
         var jaana = new MayorJaana();
         var queen = new DestardQueen();
+        var shigemori = new Shigemori();
         jaana.MoveToWorld(player.Location, player.Map);
         queen.MoveToWorld(player.Location, player.Map);
+        shigemori.MoveToWorld(player.Location, player.Map);
 
         try
         {
-            foreach (var shop in new[] { RegionalGambling.Cove, RegionalGambling.Destard })
+            foreach (var shop in new[] { RegionalGambling.Cove, RegionalGambling.Destard, RegionalGambling.Tokuno })
             foreach (var category in Enum.GetValues<BountyGearCategory>())
             foreach (int level in new[] { 1, 17, 30, 44, 60, 99 })
             {
@@ -98,6 +100,8 @@ public static class RegionalGamblingChecks
             Require(Buy(queen, destard, hornOffer, BountyPayment.Trophies) == GambleResult.Purchased
                 && player.Backpack.GetAmount(typeof(DaemonHorn)) == 1, "Horns debited incorrectly");
             Require(cove.TurnIns(player) == 50 && destard.TurnIns(player) == 50, "A gear payment changed turn-in credit");
+            CheckTokuno(player, shigemori);
+            CheckLegacyProfiles(player);
             var bought = player.Backpack.Items.Where(ClassGear.Converted).ToArray();
             VerifyGear(player, bought);
             File.WriteAllLines(GearManifest, bought.Select(item => item.Serial.Value.ToString()));
@@ -121,7 +125,85 @@ public static class RegionalGamblingChecks
         {
             jaana.Delete();
             queen.Delete();
+            shigemori.Delete();
         }
+    }
+
+    private static void CheckTokuno(PlayerMobile player, Shigemori shigemori)
+    {
+        var shop = RegionalGambling.Tokuno;
+        const BountyGearCategory category = BountyGearCategory.Weapons;
+        var offer = Gambling.RegionalStock(shop, category, 99, new Random(17)).First();
+        var pack = player.Backpack;
+        int originalGold = pack.GetAmount(typeof(Gold));
+        Require(shop.ItemLevels(1) == (60, 64) && shop.ItemLevels(99) == (94, 99)
+            && shop.GoldPrice(20) == 4000 && PortraitProtocol.IsNpcPortrait(shigemori.Portrait),
+            "Tokuno range, price or portrait differed");
+        Require(Buy(offer, BountyPayment.Gold) == GambleResult.Invalid, "Tokuno opened before turn-ins");
+
+        WithDialogueConnection(player, () =>
+        {
+            shigemori.BeginConversation(player);
+            Choose("Exchange for Items");
+            Require(Page(player).Line.Contains("opens after 50 fingers"), "Missing Tokuno unlock instructions");
+            Pay(49);
+            Require(!shop.Unlocked(player) && shop.TurnIns(player) == 49 && Gold() == originalGold + 9800,
+                "Tokuno unlocked early or paid the wrong bounty");
+            Pay(1);
+            Require(shop.Unlocked(player) && shop.TurnIns(player) == 50 && Gold() == originalGold + 10000
+                && Page(player).Line.Contains("earned a wager") && pack.GetAmount(typeof(TokunoFinger)) == 0,
+                "Tokuno did not unlock after 50 fingers");
+        });
+
+        Require(Buy(offer with { ItemLevel = 100 }, BountyPayment.Gold) == GambleResult.Invalid
+            && Buy(offer, BountyPayment.Trophies) == GambleResult.NoFunds, "Tokuno accepted an invalid level or trophy payment");
+        Require(Buy(offer, BountyPayment.Gold) == GambleResult.Purchased
+            && Gold() == originalGold + 10000 - shop.GoldPrice(offer.Price), "Tokuno gold debited incorrectly");
+        pack.DropItem(new TokunoFinger { Amount = offer.Price + 2 });
+        int beforeFingerBuy = Gold();
+        Require(Buy(offer, BountyPayment.Trophies) == GambleResult.Purchased
+            && pack.GetAmount(typeof(TokunoFinger)) == 2 && Gold() == beforeFingerBuy && shop.TurnIns(player) == 50,
+            "Tokuno trophy payment debited the wrong currency or changed turn-in credit");
+
+        void Pay(int count)
+        {
+            pack.DropItem(new TokunoFinger { Amount = count });
+            shigemori.BeginConversation(player);
+            Choose("Exchange for Gold");
+        }
+
+        void Choose(string choice) => Page(player).Replies.Single(r => r.Text == choice).Select(player, shigemori);
+        int Gold() => pack.GetAmount(typeof(Gold));
+        GambleResult Buy(GambleOffer item, BountyPayment payment) =>
+            Gambling.BuyRegional(player, shigemori, shop, category, item, 99, payment, new GamblingChecks.Roll());
+    }
+
+    private static void CheckLegacyProfiles(PlayerMobile player)
+    {
+        var profiles = Gambling.Profiles;
+        var current = new BufferWriter(new byte[4096], true);
+        profiles.Serialize(current);
+        try
+        {
+            foreach (int version in new[] { 0, 1 })
+            {
+                var legacy = new BufferWriter(new byte[128], true);
+                legacy.Write(version);
+                legacy.Write(1);
+                legacy.Write("fixture-tavern");
+                legacy.Write(player.Serial.Value);
+                if (version == 1)
+                {
+                    legacy.Write(1);
+                    legacy.Write(player.Serial.Value);
+                    legacy.Write(42L);
+                }
+                profiles.Deserialize(new BufferReader(legacy.Buffer[..(int)legacy.Position]));
+                Require(profiles.At("fixture-tavern") == player.Serial && profiles.TokunoTurnIns(player) == 0
+                    && profiles.CoveTurnIns(player) == (version == 1 ? 42 : 0), $"Gambling save version {version} migrated incorrectly");
+            }
+        }
+        finally { profiles.Deserialize(new BufferReader(current.Buffer[..(int)current.Position])); }
     }
 
     private static void Reload()
@@ -129,18 +211,22 @@ public static class RegionalGamblingChecks
         var player = World.Mobiles.Values.OfType<PlayerMobile>().Single(p => p.Name == Patron);
         player.MoveToWorld(_point, Map.Trammel);
         Require(RegionalGambling.Cove.TurnIns(player) == 50 && RegionalGambling.Destard.TurnIns(player) == 50
-            && RegionalGambling.Cove.Unlocked(player) && RegionalGambling.Destard.Unlocked(player), "Bounty unlock lost on reload");
+            && RegionalGambling.Cove.Unlocked(player) && RegionalGambling.Destard.Unlocked(player)
+            && RegionalGambling.Tokuno.TurnIns(player) == 50 && RegionalGambling.Tokuno.Unlocked(player),
+            "Bounty unlock lost on reload");
+        Require(player.Backpack.GetAmount(typeof(TokunoFinger)) == 2, "Tokuno fingers lost on reload");
         VerifyGear(player, File.ReadAllLines(GearManifest)
             .Select(line => World.FindItem((Serial)uint.Parse(line))).ToArray());
     }
 
     private static void VerifyGear(PlayerMobile player, Item[] gear)
     {
-        Require(gear.Length == 3 && gear.All(item => item?.Parent == player.Backpack
+        Require(gear.Length == 5 && gear.All(item => item?.Parent == player.Backpack
             && ClassGear.State(item) is { Gambled: true, Identified: true }),
             "Purchased gear flags missing");
         Require(gear.Count(item => ClassGear.State(item).Roll.ItemLevel is >= 25 and <= 30) == 1
-            && gear.Count(item => ClassGear.State(item).Roll.ItemLevel is >= 55 and <= 60) == 2,
+            && gear.Count(item => ClassGear.State(item).Roll.ItemLevel is >= 55 and <= 60) == 2
+            && gear.Count(item => ClassGear.State(item).Roll.ItemLevel is >= 94 and <= 99) == 2,
             "Purchased gear escaped its region");
         var tool = new TinkerTools();
         player.Backpack.DropItem(tool);

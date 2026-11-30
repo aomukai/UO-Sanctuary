@@ -31,6 +31,8 @@ internal static class RegionalGambling
         CoveGoldPerEar, 5, 30, player => Gambling.Profiles.CoveTurnIns(player));
     internal static readonly RegionalGambleShop Destard = new("Destard bounty exchange", typeof(DaemonHorn), "horns",
         DestardBounty.GoldPerHorn, 30, 60, player => DestardBounty.For(player)?.Horns ?? 0);
+    internal static readonly RegionalGambleShop Tokuno = new("Tokuno bounty exchange", typeof(TokunoFinger), "fingers",
+        200, 60, 99, player => Gambling.Profiles.TokunoTurnIns(player));
 
     internal static readonly ScriptedDialogue.Reply ExchangeItems =
         new("Exchange for Items", 0, (player, speaker) => Open(player, (ConversationNpc)speaker),
@@ -40,6 +42,7 @@ internal static class RegionalGambling
     {
         MayorJaana => Cove,
         DestardQueen => Destard,
+        Shigemori => Tokuno,
         _ => null
     };
 
