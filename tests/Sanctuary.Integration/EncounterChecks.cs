@@ -52,7 +52,8 @@ public static class EncounterChecks
         c.Grade, c.Champion, string.Join(',', c.Modifiers), c.Aura, c.GroupLeader);
     private static void Check()
     {
-        Profiles(); Immunities(); Modifiers(); Auras(); Projectiles(); Death(); LethalDeathEffects(); Navigation(); RewardsAndSave();
+        Profiles(); Immunities(); DestardChecks.CheckParagonStats();
+        Modifiers(); Auras(); Projectiles(); Death(); LethalDeathEffects(); Navigation(); RewardsAndSave();
     }
     private static void Profiles()
     {
@@ -121,18 +122,37 @@ public static class EncounterChecks
         } } }
         var ghost = Create(grade: EncounterGrade.Champion, champion: ChampionKind.Ghostly);
         Require(ghost.PhysicalResistance == 80, "Ghostly did not set physical resistance to 80"); ghost.Delete();
-        foreach (var difficulty in Enum.GetValues<MonsterDifficulty>())
+        var lifeScales = new[]
         {
-            var ordinary = Create(grade: EncounterGrade.Ordinary, difficulty: difficulty);
-            var champion = Create(grade: EncounterGrade.Champion, difficulty: difficulty);
-            var berserker = Create(grade: EncounterGrade.Champion, champion: ChampionKind.Berserker, difficulty: difficulty);
-            var possessed = Create(grade: EncounterGrade.Champion, champion: ChampionKind.Possessed, difficulty: difficulty);
-            Require(berserker.HitsMax == Math.Min(65000, berserker.RolledLife * new[] { 750, 625, 500 }[(int)difficulty] / 1000 * 3)
-                && possessed.HitsMax == Math.Min(65000, possessed.RolledLife * new[] { 6, 5, 4 }[(int)difficulty] * 3)
-                && champion.HitsMax > berserker.HitsMax && berserker.DamageMin > champion.DamageMin,
-                "Champion variant life/offense differs from source grade formulas");
+            (MonsterDifficulty.Normal, Ordinary: 1000, Champion: 3000, Berserker: 750, Possessed: 6000),
+            (MonsterDifficulty.Nightmare, Ordinary: 1500, Champion: 4500, Berserker: 1125, Possessed: 9000),
+            (MonsterDifficulty.Hell, Ordinary: 2000, Champion: 6000, Berserker: 1500, Possessed: 12000)
+        };
+        foreach (var (difficulty, ordinaryLife, championLife, berserkerLife, possessedLife) in lifeScales)
+        {
+            // Level 62 keeps Possessed health below the cap on all three difficulties.
+            const string profile = "crypt-sentinel-60";
+            var ordinary = Create(profile, grade: EncounterGrade.Ordinary, difficulty: difficulty);
+            var champion = Create(profile, grade: EncounterGrade.Champion, difficulty: difficulty);
+            var berserker = Create(profile, grade: EncounterGrade.Champion, champion: ChampionKind.Berserker, difficulty: difficulty);
+            var possessed = Create(profile, grade: EncounterGrade.Champion, champion: ChampionKind.Possessed, difficulty: difficulty);
+            CheckLife(ordinary, ordinaryLife);
+            CheckLife(champion, championLife);
+            CheckLife(berserker, berserkerLife);
+            CheckLife(possessed, possessedLife);
+            Require(berserker.DamageMin > champion.DamageMin, $"Berserker damage bonus missing on {difficulty}");
             EliteAuras.Amplify(possessed, TimeSpan.FromMinutes(1)); Require(!EliteAuras.Curses.Active(possessed.Serial, TimedEffects.Now), "Possessed accepted Amplify Damage");
             ordinary.Delete(); champion.Delete(); berserker.Delete(); possessed.Delete();
+        }
+        var capped = Create(grade: EncounterGrade.Champion, champion: ChampionKind.Possessed);
+        Require(capped.HitsMax == 65000, "High-level Possessed health escaped the native cap");
+        capped.Delete();
+
+        static void CheckLife(EncounterCreature creature, int permille)
+        {
+            int expected = creature.RolledLife * permille / 1000 * 3;
+            Require(creature.HitsMax == expected,
+                $"{creature.Difficulty} {creature.Grade}/{creature.Champion} HP: expected {expected}, got {creature.HitsMax}");
         }
     }
     private static void Modifiers()
@@ -178,16 +198,22 @@ public static class EncounterChecks
     private static void Auras()
     {
         var player = Player(); var ally = Create(grade: EncounterGrade.Minion, at: new Point3D(_point.X, _point.Y + 1, 0));
+        var deceitAlly = new DeceitEncounter(DeceitRole.DevoutFollower);
+        deceitAlly.MoveToWorld(ally.Location, ally.Map);
+        deceitAlly.AIObject.AITimer.Stop();
         try
         {
             foreach (var aura in Enum.GetValues<EliteAura>())
             {
                 if (aura == EliteAura.None) { continue; }
-                var first = Create(mods: [EliteModifier.AuraEnchanted], aura: aura);
-                var second = Create(mods: [EliteModifier.AuraEnchanted], aura: aura, at: new Point3D(_point.X, _point.Y - 1, 0));
-                int level = EliteAuras.Level(aura is EliteAura.Conviction or EliteAura.HolyFreeze ? player : ally, aura,
-                    aura is EliteAura.Conviction or EliteAura.HolyFreeze);
+                var first = CreateEmitter(aura, _point);
+                var second = CreateEmitter(aura, new Point3D(_point.X, _point.Y - 1, 0));
+                bool hostile = aura is EliteAura.Conviction or EliteAura.HolyFreeze;
+                Mobile recipient = hostile ? player : aura == EliteAura.Vigor ? deceitAlly : ally;
+                int level = EliteAuras.Level(recipient, aura, hostile);
                 Require(level == EliteAuras.SkillLevel(first), $"Aura not exposed to intended target: {aura}");
+                if (aura == EliteAura.Vigor)
+                    Require(EliteAuras.Level(ally, aura, false) == 0, "Deceit Vigor reached a monster outside its faction");
                 if (aura == EliteAura.BlessedAim) { Require(ClassStats.AttackRating(ally) > CreatureProfiles.AttackRating(ally), "Blessed Aim did not affect hit checks"); }
                 if (aura == EliteAura.Fanaticism) { Require(EliteAuras.Speed(ally) > 0 && ally.NormalStats.Attack1.DurationMs < ally.Basis.AttackMs, "Fanaticism did not accelerate attacks"); }
                 if (aura == EliteAura.Might) { Require(EliteAuras.DamageBonus(ally) > 0, "Might did not affect attacks"); }
@@ -205,14 +231,24 @@ public static class EncounterChecks
                     Require(player.Hits < before && before - player.Hits <= max, $"Aura pulse missing or stacked from duplicate emitters: {aura}, loss={before-player.Hits}, max={max}");
                 }
                 first.Delete();
-                Require(EliteAuras.Level(aura is EliteAura.Conviction or EliteAura.HolyFreeze ? player : ally, aura,
-                    aura is EliteAura.Conviction or EliteAura.HolyFreeze) == level, "Deleting one emitter removed another's aura");
+                Require(EliteAuras.Level(recipient, aura, hostile) == level, "Deleting one emitter removed another's aura");
                 second.Delete(); EliteAuras.Tick();
-                Require(EliteAuras.Level(ally, aura, false) == 0 && EliteAuras.Level(player, aura, true) == 0, "Deleted aura persisted");
+                Require(EliteAuras.Level(recipient, aura, hostile) == 0 && EliteAuras.Level(player, aura, true) == 0, "Deleted aura persisted");
                 player.Hits = player.HitsMax;
             }
         }
-        finally { ally.Delete(); player.Delete(); }
+        finally { deceitAlly.Delete(); ally.Delete(); player.Delete(); }
+
+        static EncounterCreature CreateEmitter(EliteAura aura, Point3D point)
+        {
+            if (aura != EliteAura.Vigor)
+                return Create(mods: [EliteModifier.AuraEnchanted], aura: aura, at: point);
+            var cultist = new DeceitEncounter(DeceitRole.CultistEnslaver, level: 43);
+            cultist.MoveToWorld(point, Map.Trammel);
+            cultist.AIObject.AITimer.Stop();
+            EliteAuras.Observe(cultist);
+            return cultist;
+        }
     }
     private static void Projectiles()
     {

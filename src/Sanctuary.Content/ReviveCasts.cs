@@ -27,7 +27,7 @@ internal static class ReviveCasts
             actor is EncounterCreature{Grade:EncounterGrade.Unique},
             actor is EncounterCreature{Grade:EncounterGrade.SuperUnique},false,true);
     }
-    internal static bool Plan(PlayerMobile owner,Corpse corpse,out ReviveNativeSetup setup,out ReviveAiStatus status,out string issue,bool preparedNative=false)
+    internal static bool Plan(PlayerMobile owner,Corpse corpse,out ReviveNativeSetup setup,out ReviveAiStatus status,out string issue,bool preparedNative=false,SkillValues itemValues=null)
     {
         setup=null;status=default;issue="That corpse is unavailable for Revive.";
         if(!CorpseSkillRules.UsableForRevive(owner,corpse,SkeletonPets.Range))
@@ -56,18 +56,19 @@ internal static class ReviveCasts
             {issue="This monster still has unsupported guild or spawner ownership.";return false;}
             if(!owner.Map.CanSpawnMobile(corpse.Location))
             {issue="There is no safe space to revive this monster at its corpse.";return false;}
-            setup=SourceSetup(owner,corpse,actor,saved,captured,status,preparedNative);
-            int rank=SkillMechanics.Rank(owner,CombatAbility.Revive);
-            if(rank<=0){issue="You have not learned Revive.";return false;}
+            int rank=itemValues?.Rank??SkillMechanics.Rank(owner,CombatAbility.Revive);
+            setup=SourceSetup(owner,corpse,actor,saved,captured,status,preparedNative,itemValues?.Rank);
+            if(rank<=0 || itemValues!=null && (itemValues.Ability!=CombatAbility.Revive || rank>63)){issue="You have not learned Revive.";return false;}
             int life=Math.Clamp(captured.MaximumHits,1,65000);
             setup??=new(rank,life,life,Math.Min(captured.Mana,actor.ManaMax),Math.Min(captured.Stamina,actor.StamMax),NativeCombat:true);
+            if(itemValues!=null){setup=setup with{ItemCasterClass=NamedChargeSpells.CasterClass(owner)};}
             issue=null;return true;
         }
         catch(Exception e)when(e is NotSupportedException or InvalidDataException or OverflowException or ArgumentException)
         {setup=null;issue=e.Message;return false;}
     }
     private static ReviveNativeSetup SourceSetup(PlayerMobile owner,Corpse corpse,BaseCreature actor,ReviveOriginalState saved,
-        ReviveBeforeDeathState captured,ReviveAiStatus status,bool preparedNative)
+        ReviveBeforeDeathState captured,ReviveAiStatus status,bool preparedNative,int? itemRank)
     {
         if(saved.NativeOnly||captured.EligibilityIssue!=null||!CreatureProfiles.Variant(actor).Enabled){return null;}
         if(NativeCorpseSources.ForSource(CorpseSkillRules.Profiles.Find(corpse)?.Source)is{} native
@@ -76,7 +77,7 @@ internal static class ReviveCasts
         {
             var unit=SourceCorpseIdentity.For(corpse);
             if(!unit.SpeciesAllowsRevive||!unit.AllowsRevivedAi(status)){return null;}
-            var setup=ReviveLife.Setup(owner,corpse,captured.Mana,captured.Stamina) with{RegenerationRate=ReviveRegeneration.Rate(unit.Snapshot.Source)};
+            var setup=ReviveLife.Setup(owner,corpse,captured.Mana,captured.Stamina,itemRank) with{RegenerationRate=ReviveRegeneration.Rate(unit.Snapshot.Source)};
             if(ReviveBeforeDeath.Equipment(captured).Length==0){return setup;}
             setup=ReviveSwings.Prepare(setup,saved);
             ReviveEquipmentDefenses.RequireBody(actor);ReviveEquipmentIncoming.RequireBody(actor);
@@ -86,15 +87,15 @@ internal static class ReviveCasts
         catch(Exception e)when(e is NotSupportedException or OverflowException or ArgumentException)
         {return null;}
     }
-    internal static bool Release(PlayerMobile owner,Corpse corpse,bool preparedNative=false)
+    internal static bool Release(PlayerMobile owner,Corpse corpse,bool preparedNative=false,SkillValues itemValues=null,Func<bool> spend=null)
     {
-        if(!Plan(owner,corpse,out var setup,out var status,out var issue,preparedNative))
+        if(!Plan(owner,corpse,out var setup,out var status,out var issue,preparedNative,itemValues))
         {owner.SendMessage(0x22,issue);return false;}
-        int mana=SkillMechanics.Values(owner,CombatAbility.Revive).Mana256;
-        if(!NecromancerEffects.CanPay(owner,mana)){return false;}
-        if(!ReviveNativeActivation.CommitPrepared(owner,corpse,corpse.Location,status,setup,out var actor,out issue))
+        int mana=itemValues?.Mana256??SkillMechanics.Values(owner,CombatAbility.Revive).Mana256;
+        if(itemValues==null?!NecromancerEffects.CanPay(owner,mana):spend==null){return false;}
+        if(!ReviveNativeActivation.CommitPrepared(owner,corpse,corpse.Location,status,setup,out var actor,out issue,spend))
         {owner.SendMessage(0x22,issue);return false;}
-        if(!NecromancerEffects.Pay(owner,mana))
+        if(spend==null&&!NecromancerEffects.Pay(owner,mana))
         {throw new InvalidOperationException("Revive mana changed during original-actor activation");}
         UndeadSummonVisuals.Arrive(actor);
         return true;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
+using System.Buffers;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -19,6 +20,7 @@ public static class MerydwenQuestChecks
     private const string Result = "merydwen-quest-check";
     private const BindingFlags PrivateStatic = BindingFlags.NonPublic | BindingFlags.Static;
     private static readonly ILogger Log = LogFactory.GetLogger(typeof(MerydwenQuestChecks));
+    private delegate void StatRequest(NetState network, SpanReader reader);
 
     public static void Configure() => ConsoleInputHandler.RegisterCommand(Result, "Exercise Merydwen's personal quest",
         _ => Core.LoopContext.Post(() => FixtureNetwork.Connected(Result, Check)));
@@ -34,6 +36,8 @@ public static class MerydwenQuestChecks
         player.Backpack.DropItem(new Gold(15000));
         ClassCreation.Profiles.Assign(player, DiabloClass.Barbarian);
         FixtureNetwork.Authenticate(network, player, "merydwen-quest-");
+        var negotiate = typeof(StatNetwork).GetMethod("Receive", PrivateStatic).CreateDelegate<StatRequest>();
+        negotiate(network, new SpanReader([StatProtocol.Version, 0, 0, 0, 0, 1]));
         player.MoveToWorld(Merydwen.InnLocation, Map.Trammel);
         var freebooter = World.Mobiles.Values.OfType<Merydwen>().Single(npc => npc.GetType() == typeof(Merydwen) && !npc.Recruited);
         Require(ReadJournal(player).Entries.Count == 0, "Merydwen appeared before the first conversation.");
@@ -111,6 +115,15 @@ public static class MerydwenQuestChecks
         Require(GoldHeld() == 2500 && MerydwenQuest.Stage(player) == MerydwenStage.Witness,
             "Silas did not charge the remaining 2,250 gold.");
         OpenRole(MerydwenRole.Ovummutt);
+        Require(Page(player).Replies[0].Text == "Silas sent us.", "The Avatar did not lead with Silas’s name.");
+        Reply(player, 0);
+        Require(Page(player).Line.Contains("Why do you want to know about Edgar"), "Ovummutt skipped his question.");
+        Reply(player, 0);
+        Require(Page(player).Speaker?.Name == "Merydwen" && Page(player).Line.Contains("didn’t know the details"),
+            "Merydwen did not answer Ovummutt herself.");
+        Reply(player, 0);
+        Require(Page(player).Line.StartsWith("I understand.") && Page(player).Line.Contains("north-eastern edge"),
+            "Ovummutt did not acknowledge her answer before giving the address.");
         Continue(player, 3);
         Require(MerydwenQuest.Stage(player) == MerydwenStage.Decision, "Ovummutt did not reveal Derane’s house.");
         var derane = World.Mobiles.Values.OfType<MerydwenStoryNpc>().Single(npc => npc.Role == MerydwenRole.Derane);
@@ -124,7 +137,18 @@ public static class MerydwenQuestChecks
         Require(MerydwenQuest.Stage(player) == MerydwenStage.Deferred && MerydwenQuest.Present(player) == companion,
             "Deferring the confrontation did not preserve Merydwen and her quest.");
 
-        companion.MoveToWorld(derane.Location, derane.Map);
+        var corridor = new Point3D(3778, 1129, 20);
+        var doorway = new Point3D(3777, 1129, 20);
+        var room = new Point3D(3776, 1129, 20);
+        Require(derane.Location == new Point3D(3772, 1127, 20) && derane.Direction == Direction.South,
+            "Edgar was not sitting at the head of the table.");
+        var guards = World.Mobiles.Values.OfType<NujelmResident>().Where(npc => npc.Role == NujelmRole.Guard)
+            .OrderBy(npc => npc.Y).ToArray();
+        Require(guards.Select(npc => npc.Location).SequenceEqual([new(3775, 1127, 20), new(3775, 1133, 20)])
+            && guards.All(npc => npc.Home == npc.Location && npc.Map == derane.Map
+                && npc.Map.CanFit(npc.Location, 16, checkMobiles: false)),
+            "The two thugs were not posted inside Edgar’s room.");
+        companion.MoveToWorld(corridor, derane.Map);
         Open(player, companion, companion);
         Require(!player.CanSee(derane), "Derane was visible at his house before the meeting was unlocked.");
         Reply(player, 3);
@@ -134,7 +158,23 @@ public static class MerydwenQuestChecks
         var passerby = new PlayerMobile();
         Require(!MerydwenQuest.VisibleTo(passerby, derane), "Unlocking the meeting exposed Derane to another player.");
         passerby.Delete();
-        OpenRole(MerydwenRole.Derane);
+        Reply(player, PortraitProtocol.Leave);
+        player.MoveToWorld(corridor, derane.Map);
+        Require(Session(player) == null, "Edgar’s dialogue opened in the corridor.");
+        player.Location = doorway;
+        Require(Session(player) == null, "Edgar’s dialogue opened in the archway.");
+        player.Location = room;
+        Require(Session(player) != null && Page(player).Line == "Stand down. I know her.",
+            "Entering the room did not automatically open Edgar’s dialogue.");
+        var confrontation = Session(player);
+        player.Location = new Point3D(3776, 1130, 20);
+        Require(ReferenceEquals(confrontation, Session(player)), "Walking inside the room restarted the dialogue.");
+        player.Location = doorway;
+        Reply(player, 0);
+        Require(Session(player) == null, "Edgar’s dialogue continued outside the room.");
+        player.Location = room;
+        Require(Session(player) != null && Page(player).Line == "Stand down. I know her.",
+            "Returning to the room did not reopen the interrupted scene.");
         Continue(player, 4);
         Require(Page(player).Line.Contains("his own daughter"), "The confrontation did not reveal their relationship.");
         Continue(player, 7);
@@ -148,6 +188,17 @@ public static class MerydwenQuestChecks
             && CompanionChatContext.Build(player, companion).Facts.Contains("[merydwen/settled]")
             && !CompanionChatContext.Build(player, companion).Facts.Contains("[merydwen/medallion]"),
             "Completing her story lost earlier entries or exposed the medallion before the reveal.");
+        Reply(player, PortraitProtocol.Leave);
+        player.Location = doorway;
+        player.Location = room;
+        Require(Session(player) == null, "Re-entering the room replayed the completed confrontation.");
+        companion.MoveToWorld(captain.Location, captain.Map);
+        player.Location = new Point3D(3774, 1127, 20);
+        derane.OnDoubleClick(player);
+        Require(Session(player) != null && Page(player) is
+            { Line: "Leave me alone, Avatar. Don’t come back.", Speaker: null, Replies.Length: 0 },
+            "Edgar did not dismiss the Avatar directly after the confrontation.");
+        companion.MoveToWorld(player.Location, player.Map);
         Open(player, companion, companion);
         Reply(player, 0);
         Require(Page(player).Line.Contains("a settled account"), "The post-quest Derane line was missing.");

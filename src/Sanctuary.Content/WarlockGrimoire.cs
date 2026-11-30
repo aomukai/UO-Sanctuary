@@ -22,11 +22,12 @@ public partial class WarlockGrimoire:BaseShield
     internal System.Collections.Generic.IEnumerable<(NamedProperty Property,NamedPropertyRoll Roll)> CapturedProperties
         =>_properties??=GrimoirePrepared.Properties(Captured);
     [Constructible]public WarlockGrimoire():base(0xEFA)
-    {Name="Grimoire [prepared placeholder]";Layer=Layer.TwoHanded;HitPoints=MaxHitPoints=20;}
+    {Name="Grimoire";Layer=Layer.TwoHanded;HitPoints=MaxHitPoints=20;}
     public override bool CanEquip(Mobile from)
     {
-        if(!HasCapture||from is not PlayerMobile owner||!ClassCombat.Enabled(owner)||!WarlockHands.Innate(owner)){return false;}
-        GrimoireEquipment.Bind(this);return base.CanEquip(from);
+        if(!GrimoireEquipment.Ready(this)||from is not PlayerMobile owner||!ClassCombat.Enabled(owner)||!WarlockHands.Innate(owner)){return false;}
+        if(HasCapture){GrimoireEquipment.Bind(this);}
+        return base.CanEquip(from);
     }
     internal void RestorePrepared(GrimoireSnapshot snapshot)
     {

@@ -20,6 +20,7 @@ public sealed record DungeonProfile(string Id, string Family, string Name, Monst
     int MinimumLevel, int MaximumLevel, int Body, int Sound, CreatureResistances Resistances)
 {
     public SkeletalMonsterRole SkeletalRole { get; init; }
+    public NpcUoAbilityUse[] UoAbilities { get; init; }
 }
 public sealed record NamedEncounter(string Id, string Name, string Profile, int BaseLevel, EliteModifier[] Modifiers, EliteAura Aura);
 public sealed record EncounterSettings(int SchemaVersion, DungeonProfile[] Profiles, NamedEncounter[] Named,
@@ -80,6 +81,7 @@ public static class EncounterProfiles
             if (row.MinimumLevel is < 60 or > 90 || row.MinimumLevel % 10 != 0 || row.MaximumLevel != row.MinimumLevel + 9
                 || !Enum.IsDefined(row.Archetype) || string.IsNullOrWhiteSpace(row.Name) || string.IsNullOrWhiteSpace(row.Reference))
             { throw new InvalidDataException("Invalid bounded dungeon profile."); }
+            NpcUoAbilityBank.ValidateLoadout(row.UoAbilities, row.Id);
             foreach (int? resistance in new[] { row.Resistances.Physical, row.Resistances.Magic, row.Resistances.Fire,
                 row.Resistances.Cold, row.Resistances.Lightning, row.Resistances.Poison })
             { if (resistance is null or < -100 or > 200) { throw new InvalidDataException("Missing dungeon resistance."); } }
@@ -130,13 +132,15 @@ public static class EncounterProfiles
     internal static int LifePermille(EncounterGrade grade, ChampionKind champion, MonsterDifficulty difficulty)
     {
         int index = (int)difficulty;
+        // Higher difficulty = more life (D2-style; matches the native SourceMaximum side).
+        // Normal is the anchor; NM ~= x1.5, Hell ~= x2.
         return grade switch
         {
-            EncounterGrade.Ordinary => 1000,
-            EncounterGrade.Minion => 2000 - index * 250,
-            EncounterGrade.Unique or EncounterGrade.SuperUnique => new[] { 4000, 3000, 2000 }[index],
-            _ => champion switch { ChampionKind.Berserker => new[] { 750, 625, 500 }[index],
-                ChampionKind.Possessed => 6000 - index * 1000, _ => 3000 - index * 500 }
+            EncounterGrade.Ordinary => 1000 + index * 500,
+            EncounterGrade.Minion => 2000 + index * 1000,
+            EncounterGrade.Unique or EncounterGrade.SuperUnique => 4000 + index * 2000,
+            _ => champion switch { ChampionKind.Berserker => 750 + index * 375,
+                ChampionKind.Possessed => 6000 + index * 3000, _ => 3000 + index * 1500 }
         };
     }
     // Resist bonuses are evaluated in the saved modifier order, including all six channels.

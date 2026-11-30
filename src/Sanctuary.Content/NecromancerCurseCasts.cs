@@ -94,9 +94,21 @@ internal static class NecromancerCurseCasts
         =>Handles(ability)&&rank is>=1 and<=255&&Apply(owner,owner,target,ability,rank,SkillMechanics.Values(owner,ability,rank),TimedEffects.Now);
     private static bool Apply(Mobile caster,PlayerMobile owner,Mobile target,CombatAbility ability,int rank,SkillValues values,DateTime at,bool indirect=false)
     {
-        if(!Handles(ability)||rank is<1 or>255||!ClassCombat.IsHostile(owner,target)||target is not BaseCreature creature||!Eligible(creature)){return false;}
-        if(ability is CombatAbility.DimVision or CombatAbility.Terror or CombatAbility.Confuse && !AiEligible(creature)){return false;}
-        if(ability==CombatAbility.Terror&&!SourceTerror.Supported(creature))
+        if (!Handles(ability) || rank is < 1 or > 255 || target is not BaseCreature creature)
+            return false;
+        bool wild = caster == owner && WildCurseCombat.CanTurnHostile(owner, creature);
+        if (wild || ability == CombatAbility.AmplifyDamage && caster == owner)
+        {
+            if (!ClassCombat.CanTargetHostileOrWild(owner, creature)
+                || creature is EncounterCreature { Grade: EncounterGrade.Champion, Champion: ChampionKind.Possessed })
+                return false;
+        }
+        else if (!ClassCombat.IsHostile(owner, creature) || !Eligible(creature))
+            return false;
+        if (ability is CombatAbility.DimVision or CombatAbility.Terror or CombatAbility.Confuse
+            && !(wild ? WildAiEligible(creature) : AiEligible(creature)))
+            return false;
+        if(ability==CombatAbility.Terror&&!wild&&!SourceTerror.Supported(creature))
         {
             string key="Terror:"+creature.GetType().Name+":"+CreatureProfiles.Definition(creature).Reference;
             if(UnmappedAi.Add(key)){Log.Warning("Learned Terror AI transition is unsupported: {Target}",key);}
@@ -123,13 +135,19 @@ internal static class NecromancerCurseCasts
         // The source dispatcher reinitializes AI11 on every accepted factory
         // result, including an equal-rank refresh. Capture before Store/Reset
         // can retire the old control state; never substitute the curse caster.
-        if(ability==CombatAbility.Terror){next=next with{Terror=SourceTerror.Learned(creature,rank,at)};}
+        if (ability == CombatAbility.Terror && SourceTerror.Supported(creature))
+            next = next with { Terror = SourceTerror.Learned(creature, rank, at) };
         if(ability==CombatAbility.Confuse){state=state with{Mind=SourceMind.Confuse(creature,state,aiFrames,at)};}
         NecromancerEffects.Profiles.Store(target,state with{Curse=next});
         if(ability==CombatAbility.DimVision){SourceBlind.Attach(creature,state.Curse?.Ability!=CombatAbility.DimVision||state.Curse.UntilUtc<=at);}
         if(ability==CombatAbility.Terror){SourceTerror.Reset(creature);}
-        NecromancerEffects.CurseApplied(caster,target,indirect);return true;
+        NecromancerEffects.CurseApplied(caster, target, indirect);
+        return true;
     }
+
+    internal static bool WildAiEligible(BaseCreature creature) => !creature.BardProvoked
+        && creature is not EncounterCreature { Grade: EncounterGrade.Unique or EncounterGrade.SuperUnique }
+        && creature is not EncounterCreature { Grade: EncounterGrade.Champion, Champion: ChampionKind.Possessed };
     internal static void CastEncounterCurse(EncounterCreature caster, Mobile target, CombatAbility ability)
     {
         if (!EliteCombat.Enemy(caster, target, 18))
@@ -193,15 +211,35 @@ internal static class NecromancerCurseCasts
     }
     private static void Area(Mobile caster,PlayerMobile owner,CombatAbility ability,Point3D center,SkillValues values,DateTime at,bool indirect=false)
     {
+        bool directPlayerCast = caster == owner && !indirect;
+        bool playerAmplify = directPlayerCast && ability == CombatAbility.AmplifyDamage;
         int radius=(int)values.Eval("aurarangecalc");var targets=new List<BaseCreature>();
         foreach(var target in caster.Map.GetMobilesInRange<BaseCreature>(center,(int)Math.Ceiling(SkillGeometry.Tiles(radius))))
         {
             // Source filter3 has no optional recipient LOS gate. The real
             // caster supplies origin/identity; its owner supplies allegiance.
             if(AmazonInnerSight.InRadius(target.X-center.X,target.Y-center.Y,radius)&&Math.Abs(target.Z-center.Z)<16
-                &&ClassCombat.IsHostile(owner,target)){targets.Add(target);}
+                && (directPlayerCast ? ClassCombat.CanTargetHostileOrWild(owner, target) : ClassCombat.IsHostile(owner, target)))
+                targets.Add(target);
         }
-        targets.Sort((a,b)=>a.Serial.CompareTo(b.Serial));foreach(var target in targets){Apply(caster,owner,target,ability,values.Rank,values,at,indirect);}
+        targets.Sort((a, b) => a.Serial.CompareTo(b.Serial));
+        int affected = 0;
+        string name = null;
+        foreach (var target in targets)
+        {
+            if (Apply(caster, owner, target, ability, values.Rank, values, at, indirect) && playerAmplify)
+            {
+                affected++;
+                name = target.Name;
+            }
+        }
+        if (playerAmplify)
+            owner.SendMessage(affected switch
+            {
+                0 => "Amplify Damage didn’t affect any creatures.",
+                1 => $"Amplify Damage afflicts {name}.",
+                _ => $"Amplify Damage afflicts {affected} creatures."
+            });
     }
     internal static bool NpcLifeTap(SkeletonGuardian caster,BaseCreature target,int rank,DateTime at)
         =>NpcDo30(caster,target,CombatAbility.LifeTap,rank,at);
@@ -232,11 +270,22 @@ internal static class NecromancerCurseCasts
         Area(caster,owner,ability,center,values,at,indirect:true);
         return true;
     }
-    internal static bool Release(PlayerMobile owner,CombatAbility ability,Point3D center,SkillValues values)
+    internal static bool Release(PlayerMobile owner,CombatAbility ability,Point3D center,SkillValues values, Func<bool> spendCharge = null)
     {
-        if(!NecromancerEffects.Pay(owner,values.Mana256)){return false;}
+        if (!(spendCharge?.Invoke() ?? NecromancerEffects.Pay(owner, values.Mana256))) { return false; }
         Area(owner,owner,ability,center,values,TimedEffects.Now);
         NecromancerCurseVisuals.Cast(owner);
         return true; // A valid empty or resisted area still spends mana once.
+    }
+
+    internal static bool ItemCurse(PlayerMobile owner, CombatAbility ability, Point3D center, int rank, DateTime at)
+    {
+        if (rank is < 1 or > 63 || owner.Map == null || owner.Map == Map.Internal)
+            return false;
+
+        var values = SkillMechanics.UnsynergizedValues(ability, rank, ClassStats.Level(owner));
+        Area(owner, owner, ability, center, values, at, indirect: true);
+        NecromancerCurseVisuals.Cast(owner);
+        return true;
     }
 }

@@ -61,12 +61,12 @@ internal static class DruidCreeperStats
         int rank=checked(actor.Prepared.Snapshot.Birth.VineAttackRank+BattleCommand.Bonus(actor));
         return rank is >=1 and <=255?rank:throw new NotSupportedException("Creeper effective NPC rank is outside the supported formula domain");
     }
-    internal static CreeperSnapshot Capture(PlayerMobile owner)
+    internal static CreeperSnapshot Capture(PlayerMobile owner, SkillValues itemValues=null)
     {
         if(owner is not{Alive:true,Deleted:false} || !ClassCreation.Profiles.TryGet(owner.Serial,out var profile)
-            || profile.Class!=DiabloClass.Druid || SkillMechanics.Rank(owner,CombatAbility.PoisonCreeper)<1)
+            || itemValues==null&&(profile.Class!=DiabloClass.Druid || SkillMechanics.Rank(owner,CombatAbility.PoisonCreeper)<1))
         {throw new InvalidOperationException("Creeper needs a live learned Druid owner");}
-        return new(Birth(SkillMechanics.Values(owner,CombatAbility.PoisonCreeper),SummonDifficulties.For(owner),
+        return new(Birth(itemValues??SkillMechanics.Values(owner,CombatAbility.PoisonCreeper),SummonDifficulties.For(owner),
             name=>name=="item_pierce_poison_immunity"?ClassGear.Bonus(owner,"pierce-immunity-poison")
                 :throw new NotSupportedException("Unmapped inherited Creeper stat: "+name)),
             ClassStats.Level(owner),ClassCreation.Profiles.GetRank(owner.Serial,"druid.rabies"));

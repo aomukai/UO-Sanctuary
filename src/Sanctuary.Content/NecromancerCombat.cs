@@ -31,9 +31,10 @@ public static class NecromancerCombat
             return SkeletonPets.TrySummonPosition(owner, ability, out _);
         if(ability==CombatAbility.IronGolem){return IronGolemCasting.Plan(owner,World.FindItem(selected),out _,out _);}
         if(BoneBarrierCasts.Handles(ability)){return BoneBarrierCasts.Valid(owner,ability,selected,point);}
+        var aimedCreature = ClassAbilities.NecromancerCurse(ability) ? World.FindMobile(selected) : null;
         if (owner.Map == null || owner.Map == Map.Internal || !owner.InRange(point, CombatProtocol.TeethRange)
             || point.X < 0 || point.Y < 0 || point.X >= owner.Map.Width || point.Y >= owner.Map.Height
-            || !owner.InLOS(point)) { return false; }
+            || !(aimedCreature == null ? owner.InLOS(point) : owner.InLOS(aimedCreature))) { return false; }
         if (CorpseTarget(ability))
         {
             var corpse=World.FindItem(selected) as Corpse;
@@ -47,7 +48,9 @@ public static class NecromancerCombat
             return weapon != null && ClassGear.Base(weapon) is { } basis && EquipmentBalance.IsType(basis.Type, "knif")
                 && ClassCombat.IsHostile(owner, World.FindMobile(selected)) && owner.InRange(point, CombatTiming.Range(owner, CombatAbility.BasicAttack));
         }
-        return selected == Serial.Zero || World.FindMobile(selected) is { } target && ClassCombat.IsHostile(owner, target);
+        return selected == Serial.Zero || World.FindMobile(selected) is { } target
+            && (ClassAbilities.NecromancerCurse(ability)
+                ? ClassCombat.CanTargetHostileOrWild(owner, target) : ClassCombat.IsHostile(owner, target));
     }
     public static bool Begin(PlayerMobile owner, CombatAbility ability, Serial selected, Point3D point, long now)
     {

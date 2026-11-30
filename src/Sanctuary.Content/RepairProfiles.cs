@@ -76,7 +76,7 @@ public sealed class RepairProfiles : GenericPersistence
             var price = new RepairPrice(reader.ReadInt(), reader.ReadInt(), (GearMaterial)reader.ReadByte(),
                 (CraftResource)reader.ReadInt(), (GearTier)reader.ReadByte(), (GearRarity)reader.ReadByte(), reader.ReadInt(), reader.ReadInt());
             if (!Enum.IsDefined(price.Material) || !Enum.IsDefined(price.Resource) || !Enum.IsDefined(price.Tier)
-                || !Enum.IsDefined(price.Rarity) || price.Maximum is < 1 or > 65535 || price.Hits < 0 || price.Hits >= price.Maximum
+                || !Enum.IsDefined(price.Rarity) || price.Maximum is < 1 or > 65535 || price.Hits < 0 || price.Hits > price.Maximum
                 || price.Processed is < 1 or > 60000 || price.Essence is < 0 or > 60000)
             { throw new InvalidDataException("Invalid saved repair price."); }
             _prices.Add(serial, price);

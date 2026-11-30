@@ -21,7 +21,8 @@ public static class SorceressCombat
         && ClassCreation.Profiles.TryGet(owner.Serial, out var profile) && profile.Class == DiabloClass.Sorceress && SkillMechanics.Rank(owner, a) > 0;
     public static int Passive(PlayerMobile owner, CombatAbility ability)
     {
-        if (!ClassCreation.Profiles.TryGet(owner.Serial, out var profile) || profile.Class != DiabloClass.Sorceress
+        if (!ClassCreation.Profiles.TryGet(owner.Serial, out var profile)
+            || profile.Class != DiabloClass.Sorceress && ability != CombatAbility.FireMastery
             || SkillMechanics.Rank(owner, ability) <= 0) { return 0; }
         var row = SkillMechanics.For(ability); int rank = SkillMechanics.Rank(owner, ability);
         return (int)new SkillValues(row, key => key == row.SourceKey ? rank : 0, _ => 0, profile.Level).Eval("passivecalc1");

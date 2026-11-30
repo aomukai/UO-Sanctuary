@@ -9,7 +9,7 @@ internal readonly record struct ElementReduction(int Damage256,int Absorbed256);
 
 public static class NamedElements
 {
-    private static int Bonus(Mobile owner, string code) => owner is PlayerMobile player && ClassCombat.Enabled(player)
+    private static int Bonus(Mobile owner, string code) => RainbowFacetProcs.Pierce(owner,code) ?? (owner is PlayerMobile player && ClassCombat.Enabled(player)
         ? checked(ClassGear.Bonus(player, code)+ConsumeEffects.ElementBonus(player,code)) : owner is BladeSentinelBody blade ? code switch
         {
             "pierce-fire"=>blade.Passive("passive_fire_pierce"),"pierce-cold"=>blade.Passive("passive_cold_pierce"),
@@ -21,7 +21,7 @@ public static class NamedElements
         :owner is HydraBody hydra?code switch{"pierce-fire"=>hydra.Passive("passive_fire_pierce"),"extra-fire"=>hydra.Passive("passive_fire_mastery"),_=>0}
         :owner is BaseCreature creature&&(code is "pierce-fire" or "pierce-cold" or "pierce-ltng" or "pierce-pois" or "pierce-mag"
             or "abs-fire" or "abs-fire%" or "abs-cold" or "abs-cold%" or "abs-ltng" or "abs-ltng%")
-            ?((code.StartsWith("abs-",StringComparison.Ordinal)?ReviveEquipmentDefenses.Bonus(creature,code):null)??NpcEquipmentCombat.Bonus(creature,code)):0;
+            ?((code.StartsWith("abs-",StringComparison.Ordinal)?ReviveEquipmentDefenses.Bonus(creature,code):null)??NpcEquipmentCombat.Bonus(creature,code)):0);
     internal static int PoisonPierce(Mobile source)=>Math.Max(0,Bonus(source,"pierce-pois"));
     public static int MagicResistance(Mobile target) => target is PlayerMobile
         ? Math.Clamp(Bonus(target, "res-mag"), -100, Math.Clamp(75+Bonus(target,"res-mag-max"),0,95))
@@ -62,6 +62,7 @@ public static class NamedElements
         resistance = NecromancerEffects.Resistance(target, element, resistance,PaladinConviction.Managed(target)?immunityBase:null,PaladinConviction.Managed(target));
         int auraDelta = PaladinConviction.ResistanceDelta(target, element, immunityBase);
         resistance += auraDelta;
+        resistance += NpcUoCombat.Resistance(target, element);
         if (NecromancerEffects.Curse(target) is { NonStackingResistance: true })
         {
             int conviction = beforeCurse - beforeBreaking + auraDelta;

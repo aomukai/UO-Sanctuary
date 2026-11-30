@@ -54,9 +54,9 @@ internal static class DruidCreeperWorld
         var flags=new int[144];flags[action]=2;var events=SourceAnimationEvents.Initial(new(0,speed,frames*256,flags,[]),0).Events;
         return(events.Single(e=>e.Type==SourceAnimationEvents.ModeChange&&e.Kind==2).Frame,events.Single(e=>e.Type==SourceAnimationEvents.EndAnimation).Frame);
     }
-    internal static DruidCreeperBody Create(PlayerMobile owner,Point3D point,DateTime at,ulong seed,int? gameFrame=null)
+    internal static DruidCreeperBody Create(PlayerMobile owner,Point3D point,DateTime at,ulong seed,int? gameFrame=null, SkillValues itemValues=null)
     {
-        var body=DruidCreeperBody.CreatePrepared(owner,point,at);
+        var body=DruidCreeperBody.CreatePrepared(owner,point,at,itemValues);
         try
         {
             var s=new CreeperWorldState(owner.Map.MapID,DruidRavenMotion.Center(point.X*2,point.Y*2),seed,at.AddMilliseconds(40),
@@ -193,7 +193,7 @@ internal static class DruidCreeperWorld
         if(body.ControllerLoaded || !actions || !PersistentMinions.Active(owner,body) || !body.Permitted(owner) || owner.Map==null || owner.Map==Map.Internal)
         {
             body.ControllerLoaded=false;
-            if(!PersistentMinions.Active(owner,body)||!body.Permitted(owner)){PersistentMinions.ParkClass(owner,DiabloClass.Druid);}else{PersistentMinions.Suspend(owner);}
+            if(!PersistentMinions.Active(owner,body)||!body.Permitted(owner)){PersistentMinions.ParkClass(owner,body.SummonClass);}else{PersistentMinions.Suspend(owner);}
             s=body.Prepared.Controller;long count=(at-s.NextUtc).Ticks/TimeSpan.FromMilliseconds(40).Ticks+1;
             Store(body,Park(s with{Frame=checked(s.Frame+(int)count),NextUtc=s.NextUtc.AddMilliseconds(count*40)}));return;
         }

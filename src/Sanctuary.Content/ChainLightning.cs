@@ -26,6 +26,10 @@ public sealed record ChainFlight(long Cast, uint Owner, int Map, int Rank, int R
     [System.Text.Json.Serialization.JsonInclude]
     internal ChainPlayerPacket PlayerPacket{get;init;}
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiabloClass? ItemClass { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? DeathFacet { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public LightningStrikeChainContext StrikeContext{get;init;}
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     [System.Text.Json.Serialization.JsonInclude]
@@ -91,6 +95,10 @@ public static class ChainLightning
         int velocity=SlowMissilePayload.VelocityFp8(30,0,values.Rank,33,0,true,slow.VelocityPercent);
         return(ends,new(mods,slow,SourceRandom.InitLow(SeedLow()),steps,velocity));
     }
+    internal static long CommitDeath(ChainFlight flight,DiabloClass characterClass,Guid token,DateTime at)
+        => CommitPlayer(flight with { Cast=_nextCast+1, ItemClass=characterClass, DeathFacet=token,
+            NextUtc=at.AddMilliseconds(40), UntilUtc=at.AddMilliseconds(Frames*40) });
+
     internal static long CommitPlayer(ChainFlight flight)
     {
         ValidatePlayer(flight);if(flight.Cast!=_nextCast+1){throw new InvalidOperationException("Stale prepared chain");}
@@ -198,7 +206,7 @@ public static class ChainLightning
     private static (double X,double Y) NpcVelocity(int dx,int dy,int rank,SlowMissilePayload slow)
         =>MissileVectors.VelocityFp8(dx,dy,SlowMissilePayload.VelocityFp8(NecromancerSummons.Source("chainlightning","Vel"),0,rank,0x21,0,true,slow.VelocityPercent));
     private static PlayerMobile Owner(ChainFlight flight) => World.FindMobile((Serial)flight.Owner) is PlayerMobile { Alive: true, Deleted: false } player
-        && ClassCreation.Profiles.TryGet(player.Serial, out var profile) && profile.Class == (flight.NpcCaster!=0?DiabloClass.Necromancer:flight.StrikeContext!=null?DiabloClass.Amazon:DiabloClass.Sorceress)
+        && ClassCreation.Profiles.TryGet(player.Serial, out var profile) && profile.Class == (flight.ItemClass ?? (flight.NpcCaster!=0?DiabloClass.Necromancer:flight.StrikeContext!=null?DiabloClass.Amazon:DiabloClass.Sorceress))
         && (player.Map == Map.Internal || player.Map.MapID == flight.Map && !SpellHelper.IsTown(player.Location, player)) ? player : null;
     private static bool ActiveNpc(ChainFlight flight,NecromancerMinion actor,PlayerMobile owner,bool? actions)
         =>MageProjectileRetirement.Retiring(actor)?MageProjectileRetirement.Fighting(actor,owner,flight.Map,actions)&&NecromancerMageMissiles.ActorSeed(actor)?.Owner==flight.Owner
@@ -260,7 +268,8 @@ public static class ChainLightning
                 }
                 continue;
             }
-            var owner = Owner(flight);
+            using var deathContext=RainbowFacetProcs.Enter(flight.DeathFacet);
+            var owner = flight.DeathFacet.HasValue?RainbowFacetProcs.Owner(flight.Owner,flight.Map,flight.ItemClass):Owner(flight);
             if(flight.UntilUtc<=now){Remove(id);continue;}
             var npc=flight.NpcCaster==0?null:World.FindMobile((Serial)flight.NpcCaster) as NecromancerMinion;
             Mobile caster=flight.NpcCaster==0?owner:npc;
@@ -325,7 +334,13 @@ public static class ChainLightning
                 (double X,double Y) velocity;
                 if(packet!=null)
                 {
-                    (damage,packet)=PlayerDamage(owner,values,new([new((int)Math.Round(x*2),(int)Math.Round(y*2))]));
+                    var steps=new SourceStepTrace([new((int)Math.Round(x*2),(int)Math.Round(y*2))]);
+                    if(flight.DeathFacet.HasValue)
+                    {
+                        damage=(flight.Min256,flight.Max256);
+                        packet=packet with { Steps=steps, Seed=SourceRandom.InitLow(SeedLow()) };
+                    }
+                    else { (damage,packet)=PlayerDamage(owner,values,steps); }
                     velocity=MissileVectors.VelocityFp8(dx,dy,packet.VelocityFp8);
                 }
                 else{damage=npc==null?Damage(owner,values):(slow.Damage256(values.Damage256(false)),slow.Damage256(values.Damage256(true)));velocity=npc==null?MissileVectors.Velocity(dx,dy,NecromancerSummons.Source("chainlightning","Vel")):NpcVelocity(dx,dy,flight.Rank,slow);}
@@ -379,7 +394,7 @@ public static class ChainLightning
             foreach(var t in caster.Map.GetMobilesInRange<Mobile>(new Point3D((cell.X+1)/2,(cell.Y+1)/2,flight.Z),3))
             {
                 if(t is not{Alive:true,Deleted:false,Blessed:false}||t.Serial.Value==flight.StrikeContext?.OpeningPrimary||Math.Abs(t.Z-flight.Z)>=16||Delayed(flight,t.Serial.Value,flight.NextUtc)
-                    ||!ClassCombat.IsHostile(owner,t)||!(caster is NecromancerMinion mage?MageProjectileRetirement.CanAffect(mage,t):caster.CanBeHarmful(t,false))||flight.OriginalNpc!=null&&ClassCombat.Friendly(caster,t)||SpellHelper.IsTown(t.Location,owner)){continue;}
+                    ||!ClassCombat.IsHostile(owner,t)||!(caster is NecromancerMinion mage?MageProjectileRetirement.CanAffect(mage,t):RainbowFacetProcs.CanHarm(owner,t))||flight.OriginalNpc!=null&&ClassCombat.Friendly(caster,t)||SpellHelper.IsTown(t.Location,owner)){continue;}
                 int size=t is BaseCreature creature?CreatureProfiles.For(creature).Traits.Size??2:2;
                 if(CombatHitboxes.SourceTouches(2,size,cell.X-t.X*2,cell.Y-t.Y*2)){return t;}
             }return null;
@@ -394,7 +409,8 @@ public static class ChainLightning
     public static ChainFlight[] Snapshot()=>_flights.Values.OrderBy(x=>x.Cast).Select(Copy).ToArray();
     private static void ValidatePlayer(ChainFlight f)
     {
-        if(f.Cast<=0||f.Frame<0||f.Frame>=Frames||f.Min256<0||f.Max256<f.Min256||!double.IsFinite(f.X+f.Y+f.Vx+f.Vy)||f.PlayerPacket is not{} p||f.OriginalNpc!=null||f.NpcCaster!=0||!((Serial)f.Owner).IsMobile||f.Rank is <1 or >255||f.Remaining<1||f.Remaining>(f.StrikeContext==null?(f.Rank+25)/5:f.Rank+1)
+        if(f.ItemClass is {} itemClass && (!Enum.IsDefined(itemClass) || f.StrikeContext!=null)
+            ||f.Cast<=0||f.Frame<0||f.Frame>=Frames||f.Min256<0||f.Max256<f.Min256||!double.IsFinite(f.X+f.Y+f.Vx+f.Vy)||f.PlayerPacket is not{} p||f.OriginalNpc!=null||f.NpcCaster!=0||!((Serial)f.Owner).IsMobile||f.Rank is <1 or >255||f.Remaining<1||f.Remaining>(f.StrikeContext==null?(f.Rank+25)/5:f.Rank+1)
             ||f.StrikeContext is{OpeningPrimary:not 0} strike&&(!((Serial)strike.OpeningPrimary).IsMobile||strike.OpeningPrimary==f.Owner)
             ||f.StrikeContext is{} context&&context.Profile!="sanctuary-lightning-strike-opening-v1"
             ||f.Map<0||f.Map>=Map.Maps.Length||Map.Maps[f.Map]==null||Map.Maps[f.Map]==Map.Internal||f.Z is <-128 or >127

@@ -12,12 +12,22 @@ public static class ClassDeath
 {
     public static void Configure()
     {
+        var deathAllowed = ClassCombatHooks.DeathAllowed;
+        ClassCombatHooks.DeathAllowed = player =>
+        {
+            bool allowed = deathAllowed?.Invoke(player) != false;
+            PlayerDeathNova.Prepare(player,allowed);
+            RainbowFacetProcs.PrepareDeath(player,allowed);
+            return allowed;
+        };
         ClassCombatHooks.PlayerDied = OnDeath;
         ClassCombatHooks.PlayerCorpseCreated = ChargeGold;
     }
 
     private static void OnDeath(PlayerMobile player, Container corpse)
     {
+        TrangOulForm.Remove(player);
+        NpcUoCombat.EndEffects(player);
         GamblingGump.Forget(player.Serial);
         HavenCrypts.ReturnOnDeath(player, corpse);
         if (!ClassCombat.Enabled(player) || player.Alive || player.Deleted
@@ -63,6 +73,8 @@ public static class ClassDeath
         ClassCombat.Stop(player);
         ClassCombat.For(player).RecoveryUntil = Core.TickCount;
         PersistentMinions.Dismiss(player);
+        PlayerDeathNova.Release(player,body);
+        RainbowFacetProcs.OnDeath(player,body);
     }
 
     private static void ChargeGold(PlayerMobile player, Corpse corpse)

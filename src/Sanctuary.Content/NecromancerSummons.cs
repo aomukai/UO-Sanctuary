@@ -7,6 +7,7 @@ using ModernUO.Serialization;
 using Server;
 using Server.Items;
 using Server.Mobiles;
+using Server.Spells;
 
 namespace Sanctuary;
 
@@ -42,13 +43,19 @@ public static class NecromancerSummons
         =>Create(owner,ability,point,null);
     internal static bool CreatePaid(PlayerMobile owner,CombatAbility ability,Point3D point,int cost)
         =>Create(owner,ability,point,()=>owner is{Alive:true,Deleted:false}&&NecromancerEffects.Pay(owner,cost));
-    private static bool Create(PlayerMobile owner,CombatAbility ability,Point3D point,Func<bool> payment)
+    internal static bool BloodGolemTarget(PlayerMobile owner, Point3D point)
+        => owner.Map != null && owner.Map != Map.Internal && owner.InRange(point, CombatProtocol.TeethRange)
+        && owner.InLOS(point) && SpellHelper.CheckTown(owner.Location, owner) && SpellHelper.CheckTown(point, owner)
+        && owner.Map.CanSpawnMobile(point);
+    internal static bool CreateChargedBloodGolem(PlayerMobile owner, Point3D point, SkillValues values, Func<bool> spend)
+        => BloodGolemTarget(owner, point) && Create(owner, CombatAbility.BloodGolem, point, spend, values);
+    private static bool Create(PlayerMobile owner,CombatAbility ability,Point3D point,Func<bool> payment,SkillValues itemValues=null)
     {
         if(ability is not(CombatAbility.ClayGolem or CombatAbility.BloodGolem or CombatAbility.FireGolem or CombatAbility.RaiseSkeletalMage)){return false;}
         bool mage = ability == CombatAbility.RaiseSkeletalMage;
         if(mage){try{NecromancerMageBirth.Require(owner);}catch(NotSupportedException e){owner.SendMessage(0x22,e.Message);return false;}}
         if(ability==CombatAbility.ClayGolem){try{NecromancerClayBirth.Require(owner);}catch(NotSupportedException e){owner.SendMessage(0x22,e.Message);return false;}}
-        if(ability==CombatAbility.BloodGolem){try{NecromancerBloodBirth.Require(owner);}catch(NotSupportedException e){owner.SendMessage(0x22,e.Message);return false;}}
+        if(ability==CombatAbility.BloodGolem){try{NecromancerBloodBirth.Require(owner,itemValues);}catch(NotSupportedException e){owner.SendMessage(0x22,e.Message);return false;}}
         if(ability==CombatAbility.FireGolem){try{NecromancerFireBirth.Require(owner);}catch(NotSupportedException e){owner.SendMessage(0x22,e.Message);return false;}}
         if (mage ? !SkeletonPets.TrySummonPosition(owner, ability, out point) : !owner.Map.CanSpawnMobile(point))
             return false;
@@ -56,7 +63,10 @@ public static class NecromancerSummons
         bool committed=false;
         try
         {
-            pet.Prepare(owner, ability);
+            if (itemValues != null && pet is BloodGolemBody charged)
+                charged.PrepareFromItem(owner, itemValues);
+            else
+                pet.Prepare(owner, ability);
             if (!pet.SetControlMaster(owner)) { pet.Delete(); return false; }
             SummonUpgradeSnapshots.Capture(owner,pet,ability,pet.CapturedHardRank);
             pet.MoveToWorld(point, owner.Map);pet.IssueOrder(OrderType.Guard,null);
@@ -202,6 +212,8 @@ public partial class NecromancerMinion : SkeletonGuardian
 
     public override bool Permitted(PlayerMobile owner)
     {
+        if (ItemCasterClass is { } casterClass)
+            return ClassCreation.Profiles.HasHistory(owner.Serial, casterClass);
         foreach (var history in ClassCreation.Profiles.Histories(owner.Serial))
         {
             if (history.Profile.Class == DiabloClass.Necromancer)
@@ -209,7 +221,23 @@ public partial class NecromancerMinion : SkeletonGuardian
         }
         return false;
     }
+    private const string ItemClassKey = "item:caster-class";
+    private DiabloClass? ItemCasterClass
+    {
+        get
+        {
+            if (Kind != CombatAbility.BloodGolem || !Snapshot.TryGetValue(ItemClassKey, out int value))
+                return null;
+            var characterClass = (DiabloClass)value;
+            if (!Enum.IsDefined(characterClass))
+                throw new System.IO.InvalidDataException("Invalid charged Blood Golem caster class.");
+            return characterClass;
+        }
+    }
+    public override DiabloClass SummonClass => ItemCasterClass ?? base.SummonClass;
     public virtual void Prepare(PlayerMobile owner, CombatAbility ability)
+        => PrepareCore(owner, ability, null);
+    protected void PrepareCore(PlayerMobile owner, CombatAbility ability, SkillValues itemValues)
     {
         if(ability==CombatAbility.RaiseSkeletalMage){NecromancerMageBirth.Require(owner);}
         _kind = ability; _summonProfile = null; _mageBirth=null; _snapshot = new(StringComparer.OrdinalIgnoreCase);
@@ -219,8 +247,14 @@ public partial class NecromancerMinion : SkeletonGuardian
             _snapshot[row.SourceKey] = NamedSkills.Rank(owner, row.TalentId);
             _snapshot["base:" + row.SourceKey] = ClassCreation.Profiles.GetRank(owner.Serial, row.TalentId);
         }
+        int rank = itemValues?.Rank ?? SkillMechanics.Rank(owner, ability);
+        if (itemValues != null)
+        {
+            _snapshot[SkillMechanics.For(ability).SourceKey] = rank;
+            _snapshot[ItemClassKey] = (int)NamedChargeSpells.CasterClass(owner).Value;
+        }
         _ranks = JsonSerializer.Serialize(_snapshot); _element = IsMage?NecromancerSummons.CanonicalMageElement(NecromancerSummons.ElementRoll()):Utility.Random(4); _resistance = NecromancerSummons.Resistance(owner);
-        Initialize(owner, SkillMechanics.Rank(owner, ability), NamedSkills.Rank(owner, "necromancer.skeletonmastery"));
+        Initialize(owner, rank, NamedSkills.Rank(owner, "necromancer.skeletonmastery"));
         Appearance(); _summonProfile = null; SetHits(CombatProfile.Life); SetDamage(CombatProfile.MinDamage, CombatProfile.MaxDamage);
         RefreshResistances();
         if(IsMage){SkillHealth.SetBalance256(this,SkillHealth.Maximum256(this));}

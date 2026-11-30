@@ -49,12 +49,12 @@ internal static class DruidDireWolfStats
             checked((int)values.StatEval("passivecalc4",accrued)),Math.Clamp(checked(3*values.Rank),1,ownerLevel));
     }
     internal static int Limit(SkillValues values){Route(values);return checked((int)values.Eval("petmax"));}
-    internal static DireWolfSnapshot Capture(PlayerMobile owner)
+    internal static DireWolfSnapshot Capture(PlayerMobile owner,SkillValues itemValues=null)
     {
         if(owner is not{Alive:true,Deleted:false}||!ClassCreation.Profiles.TryGet(owner.Serial,out var profile)
-            ||profile.Class!=DiabloClass.Druid||SkillMechanics.Rank(owner,CombatAbility.SummonDireWolf)<1)
+            ||itemValues==null&&(profile.Class!=DiabloClass.Druid||SkillMechanics.Rank(owner,CombatAbility.SummonDireWolf)<1))
         {throw new InvalidOperationException("Dire Wolf needs a live learned Druid owner");}
-        return new(Birth(SkillMechanics.Values(owner,CombatAbility.SummonDireWolf),SummonDifficulties.For(owner),true,
+        return new(Birth(itemValues??SkillMechanics.Values(owner,CombatAbility.SummonDireWolf),SummonDifficulties.For(owner),true,
             name=>name=="item_pierce_damage_immunity"?ClassGear.Bonus(owner,"pierce-immunity-damage")
                 :throw new NotSupportedException("Unmapped inherited Dire Wolf stat: "+name)),
             SkillMechanics.Rank(owner,CombatAbility.SummonSpiritWolf),SkillMechanics.Rank(owner,CombatAbility.SummonGrizzly),true);

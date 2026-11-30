@@ -54,6 +54,21 @@ internal static class ItemSkillPropertyWriter
         if(level==0){return Math.Clamp((itemLevel-skill.RequiredLevel)/4+1,1,skill.MaximumLevel<=0?20:skill.MaximumLevel);}
         return level;
     }
+
+    private static int Capacity(int minimum, int level) => minimum switch
+    {
+        0 => 5,
+        < 0 => Math.Clamp(checked(level * -minimum / 8 - minimum), 1, 255),
+        _ => Math.Clamp(minimum, 1, 255)
+    };
+
+    internal static (int Rank, int Capacity) ChargeLimits(NamedProperty property, int itemLevel)
+    {
+        int id = ItemSkillProperties.Parameter(property);
+        int minimum = property.SourceMin ?? 0;
+        int level = Level(new(minimum, property.SourceMax ?? 0, id), ItemSkillProperties.Skill(id), itemLevel);
+        return (level & 63, Capacity(minimum, level));
+    }
     internal static int ProcRank(NamedProperty property,NamedPropertyRoll roll,int itemLevel)
     {
         NamedPropertyRuntime.Validate(property,roll);
@@ -76,13 +91,7 @@ internal static class ItemSkillPropertyWriter
             }
             else
             {
-                int capacity=input.Minimum;
-                if(capacity==0){capacity=5;}
-                else
-                {
-                    if(capacity<0){capacity=checked(level*-capacity/8-capacity);}
-                    capacity=Math.Clamp(capacity,1,255);
-                }
+                int capacity=Capacity(input.Minimum, level);
                 int draw=target.Roll(capacity-capacity/8);
                 int value=(capacity<<8)+((draw+capacity/8+1)&255);
                 int layer=unchecked((ushort)((level&((1<<metadata.ChargedLevelBits)-1))+(input.Parameter<<metadata.ChargedLevelBits)));

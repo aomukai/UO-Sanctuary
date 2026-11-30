@@ -68,7 +68,7 @@ public static class ScriptedDialogue
         }
         if (_guard != null && ClassCreation.Profiles.NeedsArrival(player.Serial) && CanTalk(player, _guard))
         {
-            Show(player, _guard, _guard.Script, 0);
+            _guard.BeginConversation(player);
             ClassCreation.Profiles.Briefed(player.Serial);
         }
     }
@@ -502,6 +502,12 @@ public partial class ArrivalGuard : ConversationNpc
             _topics)
     ];
 
+    private static readonly ScriptedDialogue.Node[] AfterMeetingIolo = [new("Good day, traveller.", [])];
+    private static readonly ScriptedDialogue.Node[] ReturnGreeting = [new("Welcome back to New Haven, traveller.", [])];
+    private static readonly ScriptedDialogue.Node[] FriendsAtTheInn =
+        [new("Welcome back. Thy friends await thee at the Bountiful Harvest Inn.", [])];
+    private static readonly ScriptedDialogue.Node[] VictoryGreeting = [new("Good to see thee, Avatar.", [])];
+
     [Constructible]
     public ArrivalGuard()
     {
@@ -522,10 +528,23 @@ public partial class ArrivalGuard : ConversationNpc
     internal override ushort Portrait => (ushort)NpcPortrait.Elin;
     internal override IReadOnlyList<ScriptedDialogue.Node> Script => _script;
 
+    internal IReadOnlyList<ScriptedDialogue.Node> DialogueFor(PlayerMobile player)
+    {
+        if (BritanniaCampaign.Has(player, CampaignProgress.Diablo))
+            return VictoryGreeting;
+        if (BritanniaCampaign.TownsEmpty(player))
+            return FriendsAtTheInn;
+
+        var profiles = ClassCreation.Profiles;
+        if (profiles.HasDepartedNewHaven(player.Serial))
+            return ReturnGreeting;
+        return profiles.HasMetIolo(player.Serial) ? AfterMeetingIolo : Script;
+    }
+
     internal override void BeginConversation(PlayerMobile player)
     {
         if (player.Alive)
-            base.BeginConversation(player);
+            ScriptedDialogue.Show(player, this, DialogueFor(player));
         else
             ScriptedDialogue.TryGhostGuidance(player, this, requested: true);
     }

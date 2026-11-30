@@ -6,12 +6,12 @@ namespace Sanctuary;
 internal sealed record BloodBirthStats(int Level,int Life256,int Armor,int Attack,int Regeneration256,int VelocityPercent,int DamagePercent,int RequestedEquipmentLevel);
 internal static class NecromancerBloodBirth
 {
-    internal static void Require(PlayerMobile owner)
+    internal static void Require(PlayerMobile owner, SkillValues itemValues = null)
     {
         BloodGolemHealing.RequireCurrent();
         if(ClassGear.Bonus(owner,"pierce-immunity-damage")!=0)
         {throw new NotSupportedException("Blood Golem inherited physical Sunder delivery is not verified");}
-        Preflight(SkillMechanics.Values(owner,CombatAbility.BloodGolem),ClassStats.Level(owner));
+        Preflight(itemValues ?? SkillMechanics.Values(owner,CombatAbility.BloodGolem),ClassStats.Level(owner));
     }
     internal static void Preflight(SkillValues values,int ownerLevel)
     {

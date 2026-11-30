@@ -7,7 +7,11 @@ namespace Sanctuary;
 
 internal sealed record FlameWaveNumbers(int Rank,int Minimum256,int Maximum256,int GroundMinimum256,int GroundMaximum256,int Mana256,
     int HalfWidth,int DelayFrames,int WaveFrames,int TailFrames,int LingerFrames,int CooldownFrames);
-internal sealed record FlameWaveBirth(FlameWaveNumbers Numbers,int HardRing,int HardApocalypse,FirestormModifiers Modifiers,SlowMissilePayload Slow);
+internal sealed record FlameWaveBirth(FlameWaveNumbers Numbers,int HardRing,int HardApocalypse,FirestormModifiers Modifiers,SlowMissilePayload Slow)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiabloClass? ItemCasterClass { get; init; }
+}
 
 // Isolated owned graph;the common profile DTO avoids expanding the unrelated
 // summon/active-footprint catalogue. Modern156/38/42world composition is separate.
@@ -43,16 +47,16 @@ internal static class FlameWaveBirths
     }
     private static SkillValues Values(int rank,int ring,int apocalypse)=>new(SkillMechanics.For(CombatAbility.FlameWave),k=>k=="Flame Wave"?rank:0,
         k=>k=="Ring of Fire"?ring:k=="Apocalypse"?apocalypse:0,99);
-    internal static FlameWaveBirth Capture(PlayerMobile p)
+    internal static FlameWaveBirth Capture(PlayerMobile p,SkillValues itemValues=null)
     {
-        if(p is not{Alive:true,Deleted:false}||ClassCreation.Profiles.TryGet(p.Serial,out var c)!=true||c.Class!=DiabloClass.Warlock)
+        if(p is not{Alive:true,Deleted:false}||ClassCreation.Profiles.TryGet(p.Serial,out var c)!=true||itemValues==null&&c.Class!=DiabloClass.Warlock)
         {throw new NotSupportedException("Flame Wave requires a living Warlock/Witch");}
-        var v=SkillMechanics.Values(p,CombatAbility.FlameWave);int Hard(string k)=>checked((int)v.Reference("skill",k,"blvl"));
-        var b=new FlameWaveBirth(Numbers(v),Hard("Ring of Fire"),Hard("Apocalypse"),DruidFirestorm.Modifiers(p),AmazonSlowMissiles.Capture(p,true));Validate(b);return b;
+        var v=itemValues??SkillMechanics.Values(p,CombatAbility.FlameWave);int Hard(string k)=>checked((int)v.Reference("skill",k,"blvl"));
+        var b=new FlameWaveBirth(Numbers(v),Hard("Ring of Fire"),Hard("Apocalypse"),DruidFirestorm.Modifiers(p),AmazonSlowMissiles.Capture(p,true)){ItemCasterClass=itemValues==null?null:c.Class};Validate(b);return b;
     }
     internal static void Validate(FlameWaveBirth b)
     {
-        if(b?.Numbers is not{} n||n.Rank is <1 or >255||b.HardRing is <0 or >20||b.HardApocalypse is <0 or >20
+        if(b?.Numbers is not{} n||b.ItemCasterClass is {} casterClass && (!Enum.IsDefined(casterClass)||n.Rank>63)||n.Rank is <1 or >255||b.HardRing is <0 or >20||b.HardApocalypse is <0 or >20
             ||b.Slow.VelocityPercent is <0 or >100||b.Slow.DamagePercent is <0 or >100||n!=Numbers(Values(n.Rank,b.HardRing,b.HardApocalypse))
             ||n.HalfWidth is <4 or >7||n.DelayFrames!=17||n.WaveFrames!=40||n.TailFrames!=8||n.LingerFrames!=75||n.CooldownFrames!=15)
         {throw new InvalidDataException("Invalid Flame Wave birth");}

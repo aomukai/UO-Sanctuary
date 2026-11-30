@@ -1,21 +1,21 @@
 # Britannia campaign
 
-**Contains story and encounter spoilers.** The three chapters take place on the original playable Britannia map (Trammel). Chapter difficulty governs the authored encounters. Alternate facets are post-campaign access.
+**Contains story and encounter spoilers.** The three chapters take place on the original playable Britannia map (Trammel). Dungeon rosters have their own difficulty. All three campaign bosses use Normal. Alternate facets are post-campaign access.
 
 Leoric wields a two-handed sword in the ruined court. Lazarus lifts off the floor as he releases a spirit in the mausoleum. Diablo wields a whip, and flames continue to flicker on his armour and wings after he falls. The four lava channels around his platform brighten and fade independently. [Boss sprites and in-game previews](../art/campaign-bosses/README.md)
 
 ## Progression and arena access
 
-| Dungeon | Ordinary population band | Campaign difficulty | Arena and GM destination |
+| Dungeon | Ordinary population band | Dungeon roster difficulty | Arena and GM destination |
 | --- | --- | --- | --- |
 | Despise and Covetous | Up to 30 | Normal | No campaign arena |
 | Hythloth | Up to 40 | Normal | King Leoric, level 40 · `[go Leoric` |
 | Shame | 20–40 | Optional route | Pirate islet expedition, fleet captain level 38 |
 | Deceit | 35–55 | Nightmare | Lazarus, level 55 · `[go Lazarus` |
 | Wrong | 50–60 | Optional route | No campaign arena |
-| Destard | 55–65 | Hell resistance rules | Diablo, level 65 · `[go Diablo` |
+| Destard | 55–65 | Hell with an 85% resistance cap | Diablo, level 65 · `[go Diablo` |
 
-The three campaign dungeons are complete. The population bands are authoring targets, and Wrong’s optional level 50–60 population is tracked in the [roadmap](roadmap.md#campaign-and-world). The [Hythloth roster](worldbuilding.md#hythloth-spawners) is available for GM placement. Destard’s campaign difficulty uses high resistances with an 85% ceiling and without dual immunities. Arena definitions contain the effective boss levels, fixed layouts, and arrival points. [Arena code](../src/Sanctuary.Content/CampaignArenas.cs) · [Dungeon routes](../src/Sanctuary.Content/CampaignDungeonRoutes.cs)
+The three campaign dungeons are complete. The population bands are authoring targets, and Wrong’s optional level 50–60 population is tracked in the [roadmap](roadmap.md#campaign-and-world). The [Hythloth roster](worldbuilding.md#hythloth-spawners) is available for GM placement. Leoric has 4,000 HP, Lazarus has 10,000 HP, and Diablo has 25,000 HP on every attempt. Arena definitions contain the effective boss levels, fixed layouts, and arrival points. [Arena code](../src/Sanctuary.Content/CampaignArenas.cs) · [Dungeon routes](../src/Sanctuary.Content/CampaignDungeonRoutes.cs)
 
 Double-click a red gate at the bottom of the corresponding dungeon. Lazarus requires Leoric’s defeat. Diablo requires both previous defeats. A completed boss’s gate disappears for that Avatar. A party member eligible to open a gate can bring already-cleared members. A player at least ten levels below a boss receives a recommended-level confirmation and can enter anyway. The gates are one-way. Use the runebook to leave.
 
@@ -29,7 +29,7 @@ A solo player defeated inside wakes unharmed from a dream, with their belongings
 | Lazarus | Nightmare Mephisto | 55 |
 | Diablo | Hell Diablo | 65 |
 
-All campaign fights use players 5 for life, experience, and loot, including solo kills. Each act-boss table attempts seven rolls and can produce up to six results. The credited player’s Magic Find and Gold Find apply. Equipment pools select from bases with a Sanctuary item mapping. A gear base uses rare or magic quality when the selected set or unique item is unavailable. Other results require an existing Sanctuary mapping, so a corpse can have fewer items than the table rolled.
+All campaign fights use players 5 for experience and loot, including solo kills. Each act-boss table attempts seven rolls and can produce up to six results. The credited player’s Magic Find and Gold Find apply. Equipment pools select from bases with a Sanctuary item mapping. A gear base uses rare or magic quality when the selected set or unique item is unavailable. Other results require an existing Sanctuary mapping, so a corpse can have fewer items than the table rolled.
 
 ## Fire Island
 
@@ -59,7 +59,7 @@ Lazarus greets the Avatar from behind the altar.
 
 Dismiss his portrait dialogue to engage Red Vex and Blackjade. Red Vex fires red bolts and Blackjade fires blue bolts. Duck behind a pier to draw a bodyguard out of position. Lazarus becomes targetable when both bodyguards are dead.
 
-Lazarus visits the fire, cold, lightning, poison and physical pentagrams in that order. Each arrival launches a pale Bone Spirit toward the Avatar. It flies straight briefly, turns to follow its target and bursts against solid cover. Follow its approach to find his circle. He summons a guardian four seconds after landing and moves again after eighteen seconds.
+Lazarus visits the fire, cold, lightning, poison and physical pentagrams in that order. Each arrival launches a pale Bone Spirit toward the Avatar. It flies straight briefly, turns to follow its target and bursts against solid cover. Follow its approach to find his circle. He summons a guardian 20 seconds after landing and moves again 30 seconds after it appears.
 
 A surviving guardian protects Lazarus against its element while he stands in the matching circle, including on later circuits. Killing the last matching guardian drops the ward immediately. Guardians from previous stops can accumulate if the party concentrates on the boss. [Original encounter notes](https://github.com/aomukai/UO-Sanctuary/blob/528dd686e310f2885504ad2e6ca4ab47ba254ef5/docs/boss-encounters.md#archbishop-lazarus) · [Encounter implementation](../src/Sanctuary.Content/ArchbishopLazarus.cs)
 

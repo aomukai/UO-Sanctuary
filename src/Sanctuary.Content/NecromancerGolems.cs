@@ -39,21 +39,22 @@ internal static class NecromancerGolems
     }
     internal static void Commit(PlayerMobile owner,SkeletonGuardian created)
     {
-        if(owner is not{Alive:true,Deleted:false}||!ClassCreation.Profiles.TryGet(owner.Serial,out var profile)||profile.Class!=DiabloClass.Necromancer
+        if(owner is not{Alive:true,Deleted:false}||!ClassCreation.Profiles.TryGet(owner.Serial,out var profile)
             ||created is not{Alive:true,Deleted:false}||created.ControlMaster!=owner||created.Map==null||created.Map==Map.Internal||created.Map!=owner.Map
+            ||created.SummonClass!=profile.Class
             ||created is not IronGolemBody{Prepared:not null}&&!Member(created))
         {throw new ArgumentException("Golem roster commit requires a completed owned world candidate");}
         Limit(owner); // Resolve the supported cap before any roster mutation.
         if(created is IronGolemBody iron){iron.JoinGolemRoster();}
         BattleCommand.Track(created);
-        foreach(var old in For(owner).Where(p=>p!=created).OrderBy(BattleCommand.PetOrder).ThenBy(p=>p.Serial.Value).ToArray())
+        foreach(var old in For(owner).Where(p=>p!=created&&p.SummonClass==created.SummonClass).OrderBy(BattleCommand.PetOrder).ThenBy(p=>p.Serial.Value).ToArray())
         {Remove(old,true);}
         MinionSafeAreas.Enforce(created);
     }
     internal static void Enforce(PlayerMobile owner)
     {
-        if(owner==null||!ClassCreation.Profiles.TryGet(owner.Serial,out var profile)||profile.Class!=DiabloClass.Necromancer){return;}
-        var ordered=For(owner).OrderBy(BattleCommand.PetOrder).ThenBy(p=>p.Serial.Value).ToArray();
+        if(owner==null||!ClassCreation.Profiles.TryGet(owner.Serial,out var profile)){return;}
+        var ordered=For(owner).Where(p=>p.SummonClass==profile.Class).OrderBy(BattleCommand.PetOrder).ThenBy(p=>p.Serial.Value).ToArray();
         // Historical untracked entries have order0: their original FIFO is
         // unknown,so deterministic serial order precedes recorded new births.
         int remove=Math.Max(0,ordered.Length-Limit(owner));

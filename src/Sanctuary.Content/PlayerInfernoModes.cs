@@ -14,6 +14,7 @@ internal sealed record PlayerInfernoModeCast(long Id,uint Owner,int Map,Point3D 
 {
     internal int HeldSource{get;init;}=-1;
     internal DateTime HoldUntilUtc{get;init;}
+    internal Item Grant { get; init; }
 }
 
 // Shared prepared player SQ6/SQ18 controller. Sequence256 follows the checked
@@ -43,13 +44,14 @@ internal static class PlayerInfernoModes
     }
     internal static void EquipmentChanged(PlayerMobile owner)
     {if(State(owner) is{} cast&&(CombatTiming.Equipped(owner)?.Serial.Value??0)!=cast.Weapon){Interrupt(owner);}}
-    private static bool Connected(PlayerMobile owner,CombatAbility ability)
+    private static bool Connected(PlayerMobile owner,CombatAbility ability,Item grant=null)
         =>owner is{Alive:true,Deleted:false,NetState:not null}&&owner.NetState.Running&&owner.NetState.Mobile==owner
             &&owner.Map!=null&&owner.Map!=Map.Internal
-            &&ClassCreation.Profiles.TryGet(owner.Serial,out var profile)&&profile.Class==SkillMechanics.For(ability).CharacterClass;
-    private static bool Eligible(PlayerMobile owner,CombatAbility ability)
+            &&ClassCreation.Profiles.TryGet(owner.Serial,out var profile)&&(grant==null
+                ?profile.Class==SkillMechanics.For(ability).CharacterClass:NamedChargeSpells.HasGrant(owner,grant,ability));
+    private static bool Eligible(PlayerMobile owner,CombatAbility ability,Item grant=null)
         =>ability is CombatAbility.Inferno or CombatAbility.ArcticBlast
-            &&Connected(owner,ability)&&(ability!=CombatAbility.ArcticBlast||DruidPlayerForms.State(owner)==null)&&!SpellHelper.IsTown(owner.Location,owner)
+            &&Connected(owner,ability,grant)&&ShapeRestrictions.Allowed(owner,ability)&&!SpellHelper.IsTown(owner.Location,owner)
             &&SkillMechanics.Rank(owner,ability) is >0 and <=255
             &&!owner.Frozen&&!owner.Paralyzed&&owner.Spell==null&&!HitRecovery.Active(owner,Core.TickCount)
             &&AlliedOverlap.Allowed(owner);
@@ -66,38 +68,43 @@ internal static class PlayerInfernoModes
             // the retained path point. It does not acquire a nearby target.
             aim=World.FindMobile((Serial)cast.Target) is{Deleted:false} target&&target.Map==owner.Map
                 ?target.Location:cast.Point;
-            return ValidPoint(owner,aim);
+            return ValidPoint(owner,aim) && (cast.Grant==null || owner.InRange(aim, CombatProtocol.TeethRange)
+                && owner.InLOS(aim) && !SpellHelper.IsTown(aim,owner));
         }
         return new(()=>NecromancerEffects.ManaBalance256(owner),cost=>NecromancerEffects.Pay(owner,cost),
             ()=>true,Resolve,frames=>
             {
                 var values=SkillMechanics.Values(owner,cast.Ability,rank);
                 if(Math.Max(1,(int)values.Eval("calc1"))!=frames){throw new NotSupportedException("Player channel/factory lifetime mismatch");}
+                var itemClass=cast.Grant==null?null:NamedChargeSpells.CasterClass(owner);
                 if(cast.Ability==CombatAbility.ArcticBlast)
                 {
-                    if (DruidArcticStream.Create(owner, new(aim.X * 2, aim.Y * 2), values, phase) <= 0) { return false; }
+                    if (DruidArcticStream.Create(owner, new(aim.X * 2, aim.Y * 2), values, phase,itemClass) <= 0) { return false; }
                     ArcticBlastVisuals.Emission(owner, phase);
                     return true;
                 }
-                var flight=SorceressSpellMissiles.PrepareInferno(owner,new(aim.X*2,aim.Y*2),values,phase);
+                var flight=SorceressSpellMissiles.PrepareInferno(owner,new(aim.X*2,aim.Y*2),values,phase,itemClass);
                 if (flight == null || SorceressSpellMissiles.Commit(flight) <= 0) { return false; }
                 SpellAreaSounds.Pulse(owner.Serial.Value, SpellEffectSounds.InfernoJet, owner.Location, owner.Map,
                     TimedEffects.Now, 700);
                 return true;
             });
     }
-    internal static bool BeginPrepared(PlayerMobile owner,CombatAbility ability,Serial selected,Point3D point,DateTime at)
+    internal static bool BeginPrepared(PlayerMobile owner,CombatAbility ability,Serial selected,Point3D point,DateTime at,Item grant=null)
     {
-        if(at.Kind!=DateTimeKind.Utc||!Eligible(owner,ability)||State(owner)!=null||!ValidPoint(owner,point)
+        if(at.Kind!=DateTimeKind.Utc||!Eligible(owner,ability,grant)||State(owner)!=null||!ValidPoint(owner,point)
+            ||grant!=null&&(!owner.InRange(point,CombatProtocol.TeethRange)||!owner.InLOS(point)
+                ||SpellHelper.IsTown(point,owner)||AmazonSlowMissiles.Capture(owner,ability!=CombatAbility.ArcticBlast).DamagePercent!=100)
             ||ClassCombat.Existing(owner) is{PendingAbility:not CombatAbility.None}){return false;}
         var target=World.FindMobile(selected);
         if(selected!=Serial.Zero&&(target==null||!ClassCombat.IsHostile(owner,target)||target.Map!=owner.Map)){return false;}
         int rank=SkillMechanics.Rank(owner,ability);
         var cast=new PlayerInfernoModeCast(++_nextId,owner.Serial.Value,owner.Map.MapID,owner.Location,
-            CombatTiming.Equipped(owner)?.Serial.Value??0,selected.Value,point,at,null,ability);
+            CombatTiming.Equipped(owner)?.Serial.Value??0,selected.Value,point,at,null,ability){Grant=grant};
         var step=PlayerInfernoSequence.EnterFresh(0,ability,rank,PlayerInfernoCostModel.CurrentTablePerInvocation,Services(owner,cast,rank,at));
         if(!step.Success){return false;}
         Casts.Add(cast.Owner,cast with{Sequence=step.State});
+        if(grant!=null){owner.Direction=owner.GetDirectionTo(point);owner.RevealingAction();}
         if (ability == CombatAbility.ArcticBlast) { ArcticBlastVisuals.Release(owner, target?.Location ?? point); }
         return true;
     }
@@ -122,7 +129,7 @@ internal static class PlayerInfernoModes
         Cancel(owner);return true;
     }
     private static bool Current(PlayerMobile owner,PlayerInfernoModeCast cast)
-        =>Eligible(owner,cast.Ability)&&(cast.HeldSource<0||PlayerInfernoInput.Bound(owner,cast.HeldSource,cast.Ability))&&ClassCombat.Existing(owner) is not{PendingAbility:not CombatAbility.None}&&owner.Map.MapID==cast.Map&&owner.Location==cast.Origin
+        =>Eligible(owner,cast.Ability,cast.Grant)&&(cast.HeldSource<0||PlayerInfernoInput.Bound(owner,cast.HeldSource,cast.Ability))&&ClassCombat.Existing(owner) is not{PendingAbility:not CombatAbility.None}&&owner.Map.MapID==cast.Map&&owner.Location==cast.Origin
             &&(CombatTiming.Equipped(owner)?.Serial.Value??0)==cast.Weapon;
     private static void Commit(PlayerInfernoModeCast cast,PlayerInfernoSequenceState sequence)
     {
@@ -134,7 +141,7 @@ internal static class PlayerInfernoModes
     {
         if(at.Kind!=DateTimeKind.Utc){throw new ArgumentException("Player channel clock must be UTC");}
         if(State(owner) is not{} cast){return false;}
-        if(!Connected(owner,cast.Ability)||cast.HeldSource>=0&&at>=cast.HoldUntilUtc){Cancel(owner);return false;}
+        if(!Connected(owner,cast.Ability,cast.Grant)||cast.HeldSource>=0&&at>=cast.HoldUntilUtc){Cancel(owner);return false;}
         if(cast.Sequence.UsedSkill&&!Current(owner,cast))
         {Interrupt(owner);cast=State(owner);if(cast==null){return false;}}
         if(at<cast.EpochUtc){return true;}
@@ -148,14 +155,15 @@ internal static class PlayerInfernoModes
         for(int phase=sequence.Frame;phase<=frame;phase++)
         {
             var services=Services(owner,cast,rank,cast.EpochUtc.AddMilliseconds(phase*40L));
-            if(cast.HeldSource>=0&&sequence.Animation.Events.Any(e=>e.Type==SourceAnimationEvents.ModeChange&&e.Frame==phase&&e.Kind is 1 or 2))
+            if((cast.HeldSource>=0||cast.Grant!=null)
+                &&sequence.Animation.Events.Any(e=>e.Type==SourceAnimationEvents.ModeChange&&e.Frame==phase&&e.Kind is 1 or 2))
             {
                 var renewed=PlayerInfernoSequence.StartCallback(sequence,phase,rank,services);
                 if(!renewed.Success){Cancel(owner);return false;}
                 sequence=renewed.State;
             }
             sequence=PlayerInfernoSequence.Advance(sequence,phase,rank,services);
-            if(cast.HeldSource>=0&&!sequence.UsedSkill){Cancel(owner);return false;}
+            if((cast.HeldSource>=0||cast.Grant!=null)&&!sequence.UsedSkill){Cancel(owner);return false;}
         }
         Commit(cast,sequence);return true;
     }
@@ -163,7 +171,7 @@ internal static class PlayerInfernoModes
     {
         cast=State(owner);frame=0;
         if(at.Kind!=DateTimeKind.Utc){return false;}
-        if(cast==null||!Connected(owner,cast.Ability)){Cancel(owner);return false;}
+        if(cast==null||!Connected(owner,cast.Ability,cast.Grant)){Cancel(owner);return false;}
         if(at<cast.EpochUtc){return false;}
         frame=Frame(cast,at);
         if(frame<cast.Sequence.Frame){throw new ArgumentException("Prepared player channel intent moved backwards");}
@@ -177,7 +185,7 @@ internal static class PlayerInfernoModes
     }
     internal static bool StartCallback(PlayerMobile owner,DateTime at)
     {
-        if(State(owner) is not{} current||!Eligible(owner,current.Ability)){return false;}
+        if(State(owner) is not{} current||!Eligible(owner,current.Ability,current.Grant)){return false;}
         if(current.Sequence.UsedSkill&&!Current(owner,current))
         {Interrupt(owner);return false;}
         if(!BeforeIntent(owner,at,out var cast,out int frame)){return false;}

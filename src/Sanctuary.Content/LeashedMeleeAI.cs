@@ -253,6 +253,31 @@ public class LeashedMeleeAI : MeleeAI
         }
         return accepted;
     }
+
+    internal void ProvokeWithCurse(PlayerMobile caster)
+    {
+        if (ReturningHome)
+        {
+            int radius = ((GraveyardUndead)Mobile).HomeLeashRadius;
+            if (Mobile.HomeMap != caster.Map || Mobile.Map != caster.Map
+                || !Mobile.InRange(Mobile.Home, radius) || !caster.InRange(Mobile.Home, radius))
+                return;
+
+            ReturningHome = false;
+            _homeGoal = null;
+            _homeReached = 0;
+            ResetSpecies(Core.TickCount);
+            Path = null;
+        }
+
+        Mobile.Combatant = caster;
+        Mobile.FocusMob = caster;
+        Action = ActionType.Combat;
+        _engaged = true;
+        _lastContact = Core.TickCount;
+        AITimer.Prod();
+    }
+
     public override bool Think()
     {
         long now = Core.TickCount;

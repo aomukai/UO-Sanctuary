@@ -10,7 +10,11 @@ using Server.Spells;
 
 namespace Sanctuary;
 
-public sealed record CloakCasterState(uint Owner,int Rank,int Defense,DateTime UntilUtc);
+public sealed record CloakCasterState(uint Owner,int Rank,int Defense,DateTime UntilUtc)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiabloClass? ItemClass { get; init; }
+}
 public sealed class CloakProfiles:GenericPersistence
 {
     private CloakCasterState[] _snapshot;
@@ -28,8 +32,8 @@ public static class CloakShadows
     public static void Configure(){Profiles=new();EventSink.WorldSave+=Prune;}
     public static void Initialize()=>Timer.StartTimer(TimeSpan.FromMilliseconds(40),TimeSpan.FromMilliseconds(40),Prune);
     internal static CloakCasterState State(Mobile owner)=>owner is{Alive:true,Deleted:false}
-        && ClassCreation.Profiles.TryGet(owner.Serial,out var profile) && profile.Class==DiabloClass.Assassin
-        && _owners.TryGetValue(owner.Serial.Value,out var state) && state.UntilUtc>TimedEffects.Now?state:null;
+        && _owners.TryGetValue(owner.Serial.Value,out var state) && state.UntilUtc>TimedEffects.Now
+        && ClassCreation.Profiles.TryGet(owner.Serial,out var profile) && profile.Class==(state.ItemClass??DiabloClass.Assassin)?state:null;
     public static int Defense(Mobile owner)=>State(owner)?.Defense??0;
     internal static CloakCasterState Capture(uint owner,SkillValues values,DateTime at)
     {
@@ -111,8 +115,13 @@ public static class CloakShadows
     public static bool Release(PlayerMobile owner)
     {
         if(!owner.Alive || !AssassinCombat.Available(owner,CombatAbility.CloakOfShadows) || !Valid(owner) || !RecastAllowed(owner)){return false;}
-        var values=SkillMechanics.Values(owner,CombatAbility.CloakOfShadows);if(!NecromancerEffects.Pay(owner,values.Mana256)){return false;}
-        var at=TimedEffects.Now;var cloak=Capture(owner.Serial.Value,values,at);
+        return Release(owner,SkillMechanics.Values(owner,CombatAbility.CloakOfShadows),null);
+    }
+    internal static bool Release(PlayerMobile owner, SkillValues values, Func<bool> spendCharge)
+    {
+        if (!Valid(owner) || !RecastAllowed(owner) || !(spendCharge?.Invoke() ?? NecromancerEffects.Pay(owner,values.Mana256)))
+            return false;
+        var at=TimedEffects.Now;var cloak=Capture(owner.Serial.Value,values,at) with {ItemClass=spendCharge!=null?NamedChargeSpells.CasterClass(owner):null};
         _owners[owner.Serial.Value]=cloak;StatNetwork.Send(owner);
         int radius=(int)values.Eval("aurarangecalc");var targets=new List<BaseCreature>();
         foreach(var target in owner.Map.GetMobilesInRange<BaseCreature>(owner.Location,(int)Math.Ceiling(SkillGeometry.Tiles(radius)))){if(Target(owner,target,radius)){targets.Add(target);}}
@@ -144,7 +153,7 @@ public static class CloakShadows
         {
             var actor=World.FindMobile((Serial)row.Key);
             if(row.Value.UntilUtc<=now || actor is not{Alive:true,Deleted:false}
-                || !ClassCreation.Profiles.TryGet((Serial)row.Key,out var profile) || profile.Class!=DiabloClass.Assassin)
+                || !ClassCreation.Profiles.TryGet((Serial)row.Key,out var profile) || profile.Class!=(row.Value.ItemClass??DiabloClass.Assassin))
             {
                 _owners.Remove(row.Key);if(actor is PlayerMobile p && !p.Deleted){StatNetwork.Send(p);}
                 AssassinShadowVisuals.End(row.Key,actor,CombatAbility.CloakOfShadows,row.Value.UntilUtc<=now);
@@ -164,7 +173,7 @@ public static class CloakShadows
         if(states==null || states.Length>1000000){throw new InvalidDataException("Missing Cloak states");}_owners.Clear();
         foreach(var state in states)
         {
-            if(state==null || !((Serial)state.Owner).IsMobile || state.Rank is <1 or >255){throw new InvalidDataException("Invalid Cloak identity");}
+            if(state==null || !((Serial)state.Owner).IsMobile || state.Rank is <1 or >255 || state.ItemClass is {} itemClass && !Enum.IsDefined(itemClass)){throw new InvalidDataException("Invalid Cloak identity");}
             var row=SkillMechanics.For(CombatAbility.CloakOfShadows);var values=new SkillValues(row,k=>k==row.SourceKey?state.Rank:0,_=>0,1);
             if(state.Defense!=values.Eval("passivecalc1") || !_owners.TryAdd(state.Owner,state)){throw new InvalidDataException("Invalid Cloak payload");}
         }

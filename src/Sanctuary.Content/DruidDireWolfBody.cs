@@ -14,6 +14,9 @@ internal sealed record DireWolfBodyState(uint Owner,DireWolfSnapshot Snapshot,Mo
     public string Profile{get;init;}="prepared-life-and-ownership-v1";
     public DireWolfWorldState Controller{get;init;}
     public bool LearnedCast{get;init;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiabloClass? ItemCasterClass { get; init; }
+    internal bool InRoster => LearnedCast || ItemCasterClass.HasValue;
 }
 
 // Saved vulnerable Fenris backend. Native skeleton AI and damage are
@@ -36,8 +39,9 @@ public partial class DruidDireWolfBody:SkeletonGuardian,ISourceLifeMaximum
         }
     }
     internal string SavedText=>_saved;
-    public override DiabloClass SummonClass=>DiabloClass.Druid;
-    public override bool Permitted(PlayerMobile owner)=>ClassCreation.Profiles.Histories(owner.Serial)
+    public override DiabloClass SummonClass=>Prepared?.ItemCasterClass??DiabloClass.Druid;
+    public override bool Permitted(PlayerMobile owner)=>Prepared?.ItemCasterClass is {} casterClass
+        ? ClassCreation.Profiles.HasHistory(owner.Serial,casterClass):ClassCreation.Profiles.Histories(owner.Serial)
         .Any(x=>x.Profile.Class==DiabloClass.Druid && x.Ranks.GetValueOrDefault("druid.summondirewolf")>0);
     public override bool CanRegenStam=>false;
     public override bool UsesNativeSummonTimer=>false;
@@ -81,6 +85,8 @@ public partial class DruidDireWolfBody:SkeletonGuardian,ISourceLifeMaximum
                 || state.Profile!="prepared-life-and-ownership-v1"
                 || DruidDireWolfStats.Rescale(state.Snapshot,state.Difficulty)!=state.Snapshot)
             {throw new InvalidDataException("Invalid prepared Dire Wolf life/ownership state");}
+            if(state.ItemCasterClass is {} casterClass && (!Enum.IsDefined(casterClass) || state.LearnedCast || state.Snapshot.Birth.Rank>63))
+                throw new InvalidDataException("Invalid charged Dire Wolf caster.");
             if(state.LearnedCast && state.Controller==null){throw new InvalidDataException("Learned Dire Wolf requires its controller");}
             if(state.Controller is{} controller)
             {
@@ -95,14 +101,15 @@ public partial class DruidDireWolfBody:SkeletonGuardian,ISourceLifeMaximum
     }
     internal void RestorePrepared(DireWolfBodyState state)
     {Validate(state);var copy=state.Controller is{} c?state with{Controller=DruidDireWolfWorld.Copy(c)}:state;string json=JsonSerializer.Serialize(copy);_prepared=copy;_saved=json;}
-    internal static DruidDireWolfBody CreatePrepared(PlayerMobile owner,Point3D point,DateTime at)
+    internal static DruidDireWolfBody CreatePrepared(PlayerMobile owner,Point3D point,DateTime at,SkillValues itemValues=null)
     {
         if(at.Kind!=DateTimeKind.Utc || at> DateTime.MaxValue.AddMilliseconds(-40) || owner?.Map==null || owner.Map==Map.Internal
             || !owner.Map.CanSpawnMobile(point))
         {throw new ArgumentException("Dire Wolf needs a legal world point and UTC clock");}
-        var snapshot=DruidDireWolfStats.Capture(owner);
+        var snapshot=DruidDireWolfStats.Capture(owner,itemValues);
         if(snapshot.Birth.PhysicalSunder!=0){throw new NotSupportedException("Dire Wolf physical-sunder consumer remains unverified");}
-        var state=new DireWolfBodyState(owner.Serial.Value,snapshot,SummonDifficulties.For(owner),at.AddMilliseconds(40));
+        var state=new DireWolfBodyState(owner.Serial.Value,snapshot,SummonDifficulties.For(owner),at.AddMilliseconds(40))
+        {ItemCasterClass=itemValues==null?null:NamedChargeSpells.CasterClass(owner)};
         Validate(state);var body=new DruidDireWolfBody();
         try
         {
@@ -137,7 +144,7 @@ public partial class DruidDireWolfBody:SkeletonGuardian,ISourceLifeMaximum
         long frames=(at-state.NextRecoveryUtc).Ticks/TimeSpan.FromMilliseconds(40).Ticks+1;
         var next=state.NextRecoveryUtc.AddTicks(checked(frames*TimeSpan.FromMilliseconds(40).Ticks));
         if(!PersistentMinions.Active(owner,this) || !Permitted(owner))
-        {PersistentMinions.ParkClass(owner,DiabloClass.Druid);RestorePrepared(Prepared with{NextRecoveryUtc=next});return;}
+        {PersistentMinions.ParkClass(owner,SummonClass);RestorePrepared(Prepared with{NextRecoveryUtc=next});return;}
         if(!actions || owner.Map==null || owner.Map==Map.Internal)
         {PersistentMinions.Suspend(owner);RestorePrepared(Prepared with{NextRecoveryUtc=next});return;}
         if(Map==Map.Internal){PersistentMinions.Resume(owner);}

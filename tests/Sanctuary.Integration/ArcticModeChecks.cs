@@ -69,7 +69,11 @@ public static class ArcticModeChecks
             Require(!DruidArcticModes.Active(p),"Weapon change retained active mode");p.AddToBackpack(sword);sword.Delete();
             Reset(p,held);Require(DruidArcticModes.BeginPrepared(p,Serial.Zero,point,at),"Soft rank setup");
             var helm=NamedGear.Create(NamedGear.Catalog.Items.Single(x=>x.SourceKey=="Tarnhelm").Id,99,new Random(173),true);p.AddToBackpack(helm);Require(p.EquipItem(helm)&&DruidArcticModes.Active(p),"Nonweapon gear cancelled channel");
-            DruidArcticModes.Advance(p,at.AddMilliseconds(440));Require(Own(p).Single().Rank==2&&Own(p).Single().Damage.Minimum256==416,"Emission cached old rank");p.AddToBackpack(helm);helm.Delete();
+            DruidArcticModes.Advance(p,at.AddMilliseconds(440));
+            var upgraded=Own(p).Single();
+            // Rank two starts at 416 FP256 and receives Sanctuary's 10% Arctic stream bonus.
+            Require(upgraded.Rank==2&&upgraded.Damage.Minimum256==457,"Arctic emission did not use the current rank and damage bonus");
+            p.AddToBackpack(helm);helm.Delete();
             Reset(p,held);var target=MagicArrowChecks.Target(p);target.MoveToWorld(new(p.X+6,p.Y,p.Z),p.Map);
             Require(DruidArcticModes.BeginPrepared(p,target.Serial,point,at),"Target aim setup");target.MoveToWorld(new(p.X,p.Y+6,p.Z),p.Map);DruidArcticModes.Advance(p,at.AddMilliseconds(440));
             Require(Own(p).Single().Vy>0&&Math.Abs(Own(p).Single().Vx)<0.01,"Live target was not requeried");target.Delete();DruidArcticModes.Advance(p,at.AddMilliseconds(480));

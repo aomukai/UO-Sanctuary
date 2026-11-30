@@ -12,6 +12,8 @@ namespace Sanctuary.Integration;
 public static class DestardChecks
 {
     private const string Patron = "Destard bounty fixture";
+    private const string HatchlingCorpse = "Destard hatchling corpse fixture";
+    private const string DragonCorpse = "Destard dragon corpse fixture";
     private static readonly ILogger _logger = LogFactory.GetLogger(typeof(DestardChecks));
 
     public static void Configure() => ConsoleInputHandler.RegisterCommand("destard-check", "Destard pool, bounty and Diablo aid checks",
@@ -19,10 +21,25 @@ public static class DestardChecks
         {
             try
             {
-                if (args.Trim() == "reload")
-                    Reload();
-                else
-                    NewCourt();
+                switch (args.Trim())
+                {
+                    case "reload": Reload(); break;
+                    case "paragon-loot": CheckParagonLoot(); break;
+                    case "paragon-stats": CheckParagonStats(); break;
+                    case "corpse-scale": CheckCorpseScale(reload: false); break;
+                    case "corpse-scale-reload": CheckCorpseScale(reload: true); break;
+                    case "corpse-scale-view":
+                        var corpse = FindCorpse(HatchlingCorpse);
+                        var viewer = ConnectedViewer();
+                        corpse.Aggressors.Add(viewer);
+                        viewer.MoveToWorld(new Point3D(corpse.X - 2, corpse.Y + 2, corpse.Z), corpse.Map);
+                        Require(ClassLoot.CanOpen(viewer, corpse) && !ClassLoot.CanOpen(viewer, FindCorpse(DragonCorpse)));
+                        break;
+                    case "corpse-scale-clicked":
+                        Require(ClassLoot.IsOpen(ConnectedViewer()), "Clicking the hatchling did not open loot");
+                        break;
+                    default: NewCourt(); break;
+                }
                 _logger.Information("destard-check: passed");
             }
             catch (Exception exception)
@@ -30,6 +47,53 @@ public static class DestardChecks
                 _logger.Error(exception, "destard-check: failed");
             }
         }));
+
+    private static Corpse FindCorpse(string name) => World.Items.Values.OfType<Corpse>().Single(corpse => corpse.Name == name);
+    private static PlayerMobile ConnectedViewer() => World.Mobiles.Values.OfType<PlayerMobile>().Single(p => p.NetState?.Running == true);
+
+    private static void CheckCorpseScale(bool reload)
+    {
+        if (!reload)
+        {
+            var player = new PlayerMobile { Body = 0x190 };
+            try
+            {
+                FixtureSpace.Corridor(player, 6530, 12, 3500);
+                SpawnCorpse(DestardRole.CorruptedHatchling, HatchlingCorpse, player.Location);
+                SpawnCorpse(DestardRole.EnslavedDragon, DragonCorpse, new Point3D(player.X + 6, player.Y, player.Z));
+                var smallBody = CorpseRecoveryHooks.SmallBody;
+                try
+                {
+                    CorpseRecoveryHooks.SmallBody = null;
+                    SpawnCorpse(DestardRole.CorruptedHatchling, DestardEncounter.HatchlingName, new Point3D(player.X + 9, player.Y, player.Z));
+                }
+                finally { CorpseRecoveryHooks.SmallBody = smallBody; }
+            }
+            finally { player.Delete(); }
+        }
+
+        var hatchling = FindCorpse(HatchlingCorpse);
+        var dragon = FindCorpse(DragonCorpse);
+        Require(hatchling.Amount == dragon.Amount && hatchling.Amount == DestardEncounter.HatchlingBody);
+        Require(hatchling.SanctuarySmallBody && SkeletonAppearancePackets.HasSmallCorpse(hatchling));
+        Require(!dragon.SanctuarySmallBody && !SkeletonAppearancePackets.HasSmallCorpse(dragon));
+        if (reload)
+        {
+            var legacy = FindCorpse(DestardEncounter.HatchlingName);
+            Require(legacy.Owner == null && !legacy.SanctuarySmallBody && SkeletonAppearancePackets.HasSmallCorpse(legacy));
+            legacy.Delete();
+        }
+
+        static void SpawnCorpse(DestardRole role, string name, Point3D point)
+        {
+            var creature = new DestardEncounter(role) { Name = name, Hue = 0x455, Direction = Direction.South };
+            creature.MoveToWorld(point, Map.Trammel);
+            creature.Kill();
+            var corpse = (Corpse)creature.Corpse;
+            corpse.DropItem(new Gold(1));
+            creature.Delete();
+        }
+    }
 
     private static void NewCourt()
     {
@@ -124,6 +188,78 @@ public static class DestardChecks
         spawner.Spawn();
         Require(spawner.Spawned.Count == 1);
         spawner.Delete();
+    }
+
+    internal static void CheckParagonStats()
+    {
+        var point = CampaignArenas.All.Single(arena => arena.Victory == CampaignProgress.Diablo).Offset(10, 12);
+        foreach (var role in Enum.GetValues<DestardRole>())
+        {
+            var creature = new DestardEncounter(role);
+            try
+            {
+                creature.MoveToWorld(point, Map.Trammel);
+                creature.AIObject.AITimer.Stop();
+                int level = creature.Basis.Level, rolledLife = creature.RolledLife, life = creature.HitsMax;
+                int minDamage = creature.DamageMin, maxDamage = creature.DamageMax;
+                int rating = CreatureProfiles.AttackRating(creature);
+                Require(creature.Difficulty == MonsterDifficulty.Hell && creature.EncounterPlayers == 5
+                    && life == rolledLife * 6, $"Ordinary Destard {role} lost its Hell Players-5 health");
+
+                Require(ParagonBalance.TrySpawn(creature, creature.Map, 0), $"Could not promote Destard {role}");
+                Require(creature.Grade == EncounterGrade.Champion && creature.Champion == ChampionKind.SameLevel
+                    && creature.Basis.Level == level && creature.RolledLife == rolledLife,
+                    $"Destard paragon {role} changed its level or life roll");
+                Require(creature.HitsMax == life * 3 && creature.Hits == creature.HitsMax,
+                    $"Destard paragon {role} did not spawn with triple health");
+                Require(creature.DamageMin == minDamage * 166 / 100 && creature.DamageMax == maxDamage * 166 / 100
+                    && CreatureProfiles.AttackRating(creature) == rating * 149 / 100,
+                    $"Destard paragon {role} lost its damage or attack rating bonus");
+            }
+            finally { creature.Delete(); }
+        }
+    }
+
+    private static void CheckParagonLoot()
+    {
+        var player = GearDropChecks.Player();
+        try
+        {
+            foreach (var role in Enum.GetValues<DestardRole>())
+            {
+                var creature = new DestardEncounter(role);
+                var corpse = GearDropChecks.Body(creature, player, player.Location);
+                try
+                {
+                    bool brood = role is DestardRole.CorruptedHatchling or DestardRole.DaemonSpawn;
+                    string ordinary = brood ? "Act 2 H2H B"
+                        : creature.Dungeon.Archetype == MonsterArchetype.Caster ? "Act 1 (H) Cast A" : "Act 1 (H) H2H A";
+                    Require(EncounterTreasure.Root(creature) == ordinary, $"Ordinary {role} lost its loot table");
+                    Require(ParagonBalance.TrySpawn(creature, player.Map, 0), $"Could not promote {role}");
+                    var drops = EncounterTreasure.Roll(creature, new GoldFirstRoll());
+                    Require(drops.Count == 3 && drops[0] is { Leaf: "gld", GoldMultiplier: 1280 }
+                        && drops[0].Factors[3] == 1024, $"Paragon {role} lost its reward roll and two potion rolls");
+
+                    RewardLife.Process(creature, corpse, new GoldFirstRoll());
+                    var gear = corpse.Items.Select(ClassGear.State).Where(state => state != null).ToArray();
+                    Require(corpse.SanctuaryNoRewards && gear.Length == 1 && gear[0].Roll.Rarity >= GearRarity.Magic,
+                        $"Paragon {role} failed to drop magic gear after its gold roll");
+                    Require(corpse.GetAmount(typeof(DaemonHorn)) == (creature.DropsHorn ? 1 : 0),
+                        $"Paragon {role} changed its horn reward");
+                }
+                finally
+                {
+                    corpse.Delete();
+                    creature.Delete();
+                }
+            }
+        }
+        finally { player.Delete(); }
+    }
+
+    private sealed class GoldFirstRoll() : Random(17)
+    {
+        public override int Next(int maxValue) => maxValue == 100 ? 0 : base.Next(maxValue);
     }
 
     private static void CheckHorn(DestardRole role, PlayerMobile player, Point3D point, bool expected)

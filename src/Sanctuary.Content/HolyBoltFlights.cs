@@ -35,6 +35,7 @@ internal static class HolyBoltFlights
     {
         int basis=f?.Ability==CombatAbility.FistOfTheHeavens?12:20;double maximum=basis*.0234375;
         if(f?.Motion is not{} m||f.Ability is not (CombatAbility.HolyBolt or CombatAbility.FistOfTheHeavens)||f.Captured is not{Modifiers:not null} c||f.Id<=0||!((Serial)f.Owner).IsMobile||f.Rank is <1 or >255
+            ||f.ItemClass is {} itemClass && (!Enum.IsDefined(itemClass))
             ||f.Map<0||f.Map>=Map.Maps.Length||Map.Maps[f.Map]==null||Map.Maps[f.Map]==Map.Internal||f.Z is <-128 or >127
             ||!double.IsFinite(f.X+f.Y+f.Vx+f.Vy)||f.X<=0||f.Y<=0||f.X>=Map.Maps[f.Map].Width||f.Y>=Map.Maps[f.Map].Height
             ||Math.Abs(f.Vx)>maximum||Math.Abs(f.Vy)>maximum||f.Frame is <0 or >=50||f.Min256<0||f.Max256<f.Min256
@@ -69,7 +70,7 @@ internal static class HolyBoltFlights
     private static void Advance(HolyBoltFlight f,DateTime at,bool? actions)
     {
         if(World.FindMobile((Serial)f.Owner) is not PlayerMobile{Alive:true,Deleted:false} owner
-            ||!ClassCreation.Profiles.TryGet(owner.Serial,out var profile)||profile.Class!=DiabloClass.Paladin
+            ||!ClassCreation.Profiles.TryGet(owner.Serial,out var profile)||profile.Class!=(f.ItemClass??DiabloClass.Paladin)
             ||owner.Map!=Map.Internal&&owner.Map?.MapID!=f.Map)
         {HolyBolts.Remove(f.Id);return;}
         bool loaded=Restored.Remove(f.Id);

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+using System;
 using Server;
 using Server.Items;
 using Server.Mobiles;
@@ -17,7 +18,7 @@ internal static class CorpseExplosionCasts
     internal static bool Supported(Corpse corpse)
         => CorpseSkillRules.TryBaseLife(corpse,out var life) && life.Seed.HasValue;
 
-    internal static bool Release(PlayerMobile owner,Corpse corpse,SkillValues values)
+    internal static bool Release(PlayerMobile owner,Corpse corpse,SkillValues values,Func<bool> spendCharge=null)
     {
         if(!CorpseCastTargets.Usable(owner,CombatAbility.CorpseExplosion,corpse)) { return false; }
         var definition=SkillMechanics.For(CombatAbility.CorpseExplosion);
@@ -28,6 +29,7 @@ internal static class CorpseExplosionCasts
             checked((int)values.Eval("aurarangecalc")),checked((int)values.Eval("calc1")),
             checked((int)values.Eval("calc2")),checked((int)values.Eval("calc3")),
             bound=>(int)SourceRandom.Limited(ref stream,bound));
+        if (spendCharge != null && !spendCharge()) { return false; }
         CorpseSkillRules.Profiles.Store(row with{NoSelect=true,BaseLife=life with{Seed=stream}});
         var center=corpse.Location;NecromancerCombat.Consume(corpse);
         foreach(var target in SkillCombat.Targets(owner,center,packet.OuterRange/2.0))

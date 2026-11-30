@@ -24,6 +24,7 @@ public static class RavenCastingChecks
     public static void Configure()
     {
         Rates();Register("raven-casting-check",Check);Register("raven-casting-reload-check",Reload);
+        Register("raven-wild-click-check", WildClicks);
         Register("raven-right-check",()=>FixtureNetwork.Connected("raven-right-result",n=>Input(n,false)));
         Register("raven-quick-check",()=>FixtureNetwork.Connected("raven-quick-result",n=>Input(n,true)));
     }
@@ -165,6 +166,46 @@ public static class RavenCastingChecks
         var p=Fresh();try
         {RecognitionChecks.Place(p);Require(SpellHelper.IsTown(p.Location,p),"Town fixture");Ready(p);Mana(p);Require(Cast(p).Map==p.Map,"Pinned InTown1 refused");}
         finally{Drop(p);}
+    }
+    private static void WildClicks()
+    {
+        var player = Fresh();
+        var animal = new Hind { CantWalk = true, NoKillAwards = true };
+        GraveyardZombie monster = null;
+        try
+        {
+            animal.SetHits(1000);
+            animal.MoveToWorld(new(player.X + 1, player.Y, player.Z), player.Map);
+            animal.AIObject.AITimer.Stop();
+            var aim = animal.Location;
+            int health = SkillHealth.Balance256(animal);
+
+            var flock = Cast(player, aim: aim);
+            flock.MoveToWorld(player.Location, player.Map);
+            flock.Advance(flock.Prepared.NextFrameUtc.AddMilliseconds(1100), true);
+            Require(flock.Prepared.Focus == 0 && SkillHealth.Balance256(animal) == health,
+                "Ground aim or automatic acquisition picked a wild animal");
+
+            Require(Cast(player, animal) == flock && flock.Prepared.ExplicitWildFocus
+                && flock.Prepared.Focus == animal.Serial.Value, "Direct click did not focus the flock on the animal");
+            flock.Advance(flock.Prepared.NextFrameUtc.AddMilliseconds(200), true);
+            int afterStrike = SkillHealth.Balance256(animal);
+            Require(afterStrike < health && MobileNameColours.Classify(player, animal) == MobileNameStyle.Neutral,
+                "The flock failed to hit the clicked animal or changed its disposition");
+
+            monster = Enemy(player, 2);
+            Require(Cast(player, aim: aim) == flock && !flock.Prepared.ExplicitWildFocus
+                && flock.Prepared.Focus == monster.Serial.Value, "Ground recast did not replace wildlife focus with a monster");
+            flock.Advance(flock.Prepared.NextFrameUtc.AddMilliseconds(1600), true);
+            Require(SkillHealth.Balance256(animal) == afterStrike && flock.Prepared.Hits > 0,
+                "Ground recast kept striking the animal or failed to strike the monster");
+        }
+        finally
+        {
+            animal.Delete();
+            monster?.Delete();
+            Drop(player);
+        }
     }
     private static void Check()
     {

@@ -92,27 +92,39 @@ public sealed class GamblingProfiles : GenericPersistence
 {
     private Dictionary<string, Serial> _sites = new(StringComparer.Ordinal);
     private readonly Dictionary<Serial, long> _coveTurnIns = new();
+    private readonly Dictionary<Serial, long> _tokunoTurnIns = new();
     public GamblingProfiles() : base("SanctuaryGambling", 136) { }
     public Serial At(string id) => _sites.GetValueOrDefault(id);
     public void Put(string id, Serial npc) => _sites[id] = npc;
     internal long CoveTurnIns(PlayerMobile player) => _coveTurnIns.GetValueOrDefault(player.Serial);
-    internal long RecordCoveTurnIn(PlayerMobile player, int count)
+    internal long TokunoTurnIns(PlayerMobile player) => _tokunoTurnIns.GetValueOrDefault(player.Serial);
+    internal long RecordCoveTurnIn(PlayerMobile player, int count) => RecordTurnIn(_coveTurnIns, player.Serial, count);
+    internal long RecordTokunoTurnIn(PlayerMobile player, int count) => RecordTurnIn(_tokunoTurnIns, player.Serial, count);
+
+    private static long RecordTurnIn(Dictionary<Serial, long> turnIns, Serial player, int count)
     {
-        long total = CoveTurnIns(player);
-        return _coveTurnIns[player.Serial] = Math.Min(total, long.MaxValue - count) + count;
+        long total = turnIns.GetValueOrDefault(player);
+        return turnIns[player] = Math.Min(total, long.MaxValue - count) + count;
     }
 
     public override void Serialize(IGenericWriter writer)
     {
-        writer.Write(1); writer.Write(_sites.Count);
+        writer.Write(2); writer.Write(_sites.Count);
         foreach (var (id, npc) in _sites) { writer.Write(id); writer.Write(npc.Value); }
-        writer.Write(_coveTurnIns.Count);
-        foreach (var (serial, total) in _coveTurnIns) { writer.Write(serial.Value); writer.Write(total); }
+        WriteTurnIns(writer, _coveTurnIns);
+        WriteTurnIns(writer, _tokunoTurnIns);
     }
+
+    private static void WriteTurnIns(IGenericWriter writer, Dictionary<Serial, long> turnIns)
+    {
+        writer.Write(turnIns.Count);
+        foreach (var (serial, total) in turnIns) { writer.Write(serial.Value); writer.Write(total); }
+    }
+
     public override void Deserialize(IGenericReader reader)
     {
         int version = reader.ReadInt();
-        if (version is < 0 or > 1) { throw new InvalidDataException("Unknown gambling persistence version."); }
+        if (version is < 0 or > 2) { throw new InvalidDataException("Unknown gambling persistence version."); }
         int count = reader.ReadInt();
         if (count is < 0 or > 1000) { throw new InvalidDataException("Invalid gambler count."); }
         var decoded = new Dictionary<string, Serial>(StringComparer.Ordinal);
@@ -124,25 +136,35 @@ public sealed class GamblingProfiles : GenericPersistence
         }
         _sites = decoded;
         _coveTurnIns.Clear();
-        if (version == 1)
+        _tokunoTurnIns.Clear();
+        if (version >= 1) { ReadTurnIns(reader, _coveTurnIns); }
+        if (version >= 2) { ReadTurnIns(reader, _tokunoTurnIns); }
+    }
+
+    private static void ReadTurnIns(IGenericReader reader, Dictionary<Serial, long> turnIns)
+    {
+        int players = reader.ReadInt();
+        if (players is < 0 or > 1000000) { throw new InvalidDataException("Invalid gambling bounty count."); }
+        for (int i = 0; i < players; i++)
         {
-            int players = reader.ReadInt();
-            if (players is < 0 or > 1000000) { throw new InvalidDataException("Invalid Cove bounty count."); }
-            for (int i = 0; i < players; i++)
-            {
-                var serial = (Serial)reader.ReadUInt();
-                long total = reader.ReadLong();
-                if (!serial.IsMobile || total <= 0 || !_coveTurnIns.TryAdd(serial, total))
-                    throw new InvalidDataException("Invalid Cove bounty entry.");
-            }
+            var serial = (Serial)reader.ReadUInt();
+            long total = reader.ReadLong();
+            if (!serial.IsMobile || total <= 0 || !turnIns.TryAdd(serial, total))
+                throw new InvalidDataException("Invalid gambling bounty entry.");
         }
     }
 
     public override void PostDeserialize()
     {
-        foreach (var serial in _coveTurnIns.Keys.ToArray())
+        PruneTurnIns(_coveTurnIns);
+        PruneTurnIns(_tokunoTurnIns);
+    }
+
+    private static void PruneTurnIns(Dictionary<Serial, long> turnIns)
+    {
+        foreach (var serial in turnIns.Keys.ToArray())
             if (World.FindMobile(serial) is not PlayerMobile { Deleted: false })
-                _coveTurnIns.Remove(serial);
+                turnIns.Remove(serial);
     }
 }
 

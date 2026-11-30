@@ -59,17 +59,16 @@ internal static class CampaignDungeonRoutes
             var from = TownMarkets.Floor(map, source, [], false);
             // Leave room for the named encounter at the stock court landing.
             var to = TownMarkets.Floor(map, dungeon == "Wrong" && dest == _wrongMage ? _wrongMageApproach : dest, [], false);
-            bool fromDeceitEntrance = IsDeceitSurfaceRoute(source, dest);
-            bool toDeceitEntrance = IsDeceitSurfaceRoute(dest, source);
-            if (fromDeceitEntrance || toDeceitEntrance)
+            bool fromEntrance = IsObscuredSurfaceEntrance(source, dest);
+            bool toEntrance = IsObscuredSurfaceEntrance(dest, source);
+            if (fromEntrance || toEntrance)
             {
-                RemoveLegacyDeceitRoute(map, from, to);
-                if (route.Back)
-                    RemoveLegacyDeceitRoute(map, to, from);
-                if (fromDeceitEntrance)
-                    from = new Point3D(source.X, source.Y + 1, source.Z);
-                if (toDeceitEntrance)
-                    to = new Point3D(dest.X, dest.Y + 1, dest.Z);
+                var newFrom = fromEntrance ? new Point3D(source.X, source.Y + 1, source.Z) : from;
+                var newTo = toEntrance ? new Point3D(dest.X, dest.Y + 1, dest.Z) : to;
+                RemoveLegacySurfaceRoutes(map, from, to, newFrom, newTo, route.Back);
+                if (source != from || dest != to)
+                    RemoveLegacySurfaceRoutes(map, source, dest, newFrom, newTo, route.Back);
+                (from, to) = (newFrom, newTo);
             }
             PlaceRoute(from, to, dungeon);
             if (route.Back)
@@ -92,11 +91,22 @@ internal static class CampaignDungeonRoutes
     private static bool IsStockHythlothSurfaceRoute(Point3D outside, Point3D inside) =>
         outside.Y == 3813 && outside.X is >= 4721 and <= 4723 && inside.Y == 16 && inside.X is >= 5904 and <= 5906;
 
-    private static bool IsDeceitSurfaceRoute(Point3D outside, Point3D inside) =>
-        outside is { X: >= 4110 and <= 4112, Y: 430, Z: 5 }
-        && inside is { X: >= 5186 and <= 5189, Y: 639, Z: 0 };
+    private static bool IsObscuredSurfaceEntrance(Point3D outside, Point3D inside) =>
+        (outside is { X: >= 4110 and <= 4112, Y: 430, Z: 5 }
+            && inside is { X: >= 5186 and <= 5189, Y: 639, Z: 0 })
+        || (outside is { X: >= 1175 and <= 1177, Y: 2635, Z: 0 }
+            && inside is { X: >= 5242 and <= 5244, Y: 1007, Z: 0 });
 
-    private static void RemoveLegacyDeceitRoute(Map map, Point3D from, Point3D to)
+    private static void RemoveLegacySurfaceRoutes(Map map, Point3D from, Point3D to, Point3D newFrom, Point3D newTo, bool back)
+    {
+        if (from == newFrom && to == newTo)
+            return;
+        RemoveLegacySurfaceRoute(map, from, to);
+        if (back)
+            RemoveLegacySurfaceRoute(map, to, from);
+    }
+
+    private static void RemoveLegacySurfaceRoute(Map map, Point3D from, Point3D to)
     {
         using var obsolete = PooledRefList<Teleporter>.Create();
         foreach (var item in map.GetItemsAt<Teleporter>(from))

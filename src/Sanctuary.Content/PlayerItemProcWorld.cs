@@ -32,9 +32,30 @@ internal static class PlayerItemProcWorld
         =>CaptureCore(owner,target,at,uninterruptible,false,procBonus);
     internal static Ticket CaptureMissile(PlayerMobile owner,BaseCreature target,DateTime at,Func<bool> uninterruptible=null)
         =>CaptureCore(owner,target,at,uninterruptible,true,0);
-    private static Ticket CaptureCore(PlayerMobile owner,BaseCreature target,DateTime at,Func<bool> uninterruptible,bool missile,int procBonus)
+
+    internal static void ReceiveWeaponHit(BaseCreature attacker, PlayerMobile wearer, bool ranged, DateTime at)
     {
-        if(!(Approved||CandidateOwners.Contains(owner.Serial.Value))||!PlayerItemProcs.ActiveProvider(owner)) {return null;}
+        var ticket = CaptureCore(wearer, attacker, at, null, ranged, 0, eventStat: 201);
+        ticket?.Dispatch(ranged ? "damagedbymissile" : "damagedinmelee", new(0, 0, 0, 0, ResultFlags: 4, HitFlags: 32));
+    }
+
+    internal static void Killed(PlayerMobile owner, BaseCreature target, DateTime at)
+    {
+        if (!PlayerItemProcs.ActiveProvider(owner,196) || !Actions(owner)
+            || owner.Map == null || owner.Map == Map.Internal || owner.Map != target.Map
+            || SpellHelper.IsTown(owner.Location,owner) || SpellHelper.IsTown(target.Location,owner))
+            return;
+
+        if (!PlayerItemProcs.Initialized(owner))
+            PlayerItemProcs.InitializeActor(owner,NpcWorldAllocation.UnitSeed());
+        var results = PlayerItemProcs.Dispatch(owner,"kill",null,target.Location,null,false,at,
+            request => Allocate(owner,request,at),actions:Actions(owner));
+        Observed?.Invoke(new(owner.Serial.Value,"kill",null,results));
+    }
+
+    private static Ticket CaptureCore(PlayerMobile owner,BaseCreature target,DateTime at,Func<bool> uninterruptible,bool missile,int procBonus,int? eventStat=null)
+    {
+        if(!(Approved||CandidateOwners.Contains(owner.Serial.Value))||!PlayerItemProcs.ActiveProvider(owner,eventStat)) {return null;}
         if(World.Loading||owner is not{Alive:true,Deleted:false}||owner.Map==null||owner.Map==Map.Internal||!Actions(owner)
             ||SpellHelper.IsTown(owner.Location,owner)||at.Kind!=DateTimeKind.Utc||at>DateTime.MaxValue.AddMilliseconds(-2000)
             ||target is not{Alive:true,Deleted:false}||target.Map!=owner.Map||!ClassCombat.IsHostile(owner,target)) {return null;}
@@ -47,7 +68,8 @@ internal static class PlayerItemProcWorld
         private bool Damage,Attack;
         internal void Dispatch(string phase,PreparedMonsterDamagePacket packet)
         {
-            if(phase==(missile?"domissiledamage":"domeleedamage"))
+            if (phase == (missile ? "domissiledamage" : "domeleedamage")
+                || phase == (missile ? "damagedbymissile" : "damagedinmelee"))
             {if(Damage){throw new InvalidOperationException("Player damage proc phase replayed");}Damage=true;}
             else if(!missile&&phase=="domeleeattack")
             {if(Attack){throw new InvalidOperationException("Player melee attack proc phase replayed");}Attack=true;}

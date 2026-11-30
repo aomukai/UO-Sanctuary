@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using ModernUO.Serialization;
 using Server;
 using Server.Logging;
@@ -20,6 +21,10 @@ internal sealed record RavenBodyState(uint Owner,RavenBirth Birth,MonsterDifficu
     // Missing historical JSON keeps the original live owner-stat behavior.
     // This stat policy is independent of the unresolved modern AI cadence.
     public string StatProfile{get;init;}=DruidRavenBody.LegacyStats;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ExplicitWildFocus { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiabloClass? ItemCasterClass { get; init; }
 }
 
 // Actual minion backend. The explicit legacy timing profile is not a claim
@@ -44,8 +49,10 @@ public partial class DruidRavenBody:SkeletonGuardian
         }
     }
     internal string SavedText=>_saved;
-    public override DiabloClass SummonClass=>DiabloClass.Druid;
-    public override bool Permitted(PlayerMobile owner)=>ClassCreation.Profiles.Histories(owner.Serial)
+    public override DiabloClass SummonClass=>Prepared?.ItemCasterClass??DiabloClass.Druid;
+    public override bool Permitted(PlayerMobile owner)=>Prepared?.ItemCasterClass is {} casterClass
+        ? ClassCreation.Profiles.HasHistory(owner.Serial,casterClass)
+        : ClassCreation.Profiles.Histories(owner.Serial)
         .Any(x=>x.Profile.Class==DiabloClass.Druid && x.Ranks.GetValueOrDefault("druid.raven")>0);
     public override bool BlocksFit=>false;
     public override bool CanTarget=>false;
@@ -78,6 +85,10 @@ public partial class DruidRavenBody:SkeletonGuardian
     public override TimeSpan BeginMelee(Mobile target)=>TimeSpan.FromSeconds(1);
     public override void OnThink(){AIObject?.AITimer.Stop();Combatant=null;FocusMob=null;Warmode=false;}
     public override void OnDoubleClick(Mobile from) { }
+    public override bool IsEnemy(Mobile target) => base.IsEnemy(target)
+        || ControlMaster is PlayerMobile owner && target != null
+        && Prepared is { ExplicitWildFocus: true } state && state.Focus == target.Serial.Value
+        && CanManuallyFocus(owner, target);
     public override bool CanBeHarmful(Mobile target,bool message,bool ignoreOurBlessedness)
         =>IsEnemy(target)&&base.CanBeHarmful(target,message,true);
     internal static Point2D Cell(RavenBodyState s)=>DruidRavenMotion.Cell(s.Motion);
@@ -93,7 +104,9 @@ public partial class DruidRavenBody:SkeletonGuardian
             || s.Attempts<0 || s.Hits<0 || s.Hits>s.Attempts || s.Packet.Rank is <1 or >255
             || s.Packet.Minimum256<0 || s.Packet.Maximum256<s.Packet.Minimum256
             || s.TimingProfile!="legacy-npc-clock-current-hk-metadata-v1"
+            || s.ItemCasterClass is {} casterClass && (!Enum.IsDefined(casterClass) || s.StatProfile!=SnapshotStats)
             || s.StatProfile is not(LegacyStats or SnapshotStats)
+            || s.ExplicitWildFocus && !((Serial)s.Focus).IsMobile
             || s.StatProfile==SnapshotStats&&(s.Remaining<0||s.Packet.Rank!=s.Birth.Rank)
             || s.Mode==1&&(s.NextThink==0 || s.ActionAt!=0 || s.EndAt!=0 || s.Target!=0)
             || s.Mode==2&&(s.NextThink!=0 || s.ActionAt!=0 || s.EndAt!=0 || (s.Motion.Flags&0x20)==0)
@@ -107,16 +120,16 @@ public partial class DruidRavenBody:SkeletonGuardian
         SourceActorMotion.Advance(s.Motion with{Flags=s.Motion.Flags&~0x20},(_,_)=>throw new InvalidOperationException());
     }
     internal void RestorePrepared(RavenBodyState state){Validate(state);var copy=Copy(state);string json=JsonSerializer.Serialize(copy);_prepared=copy;_saved=json;}
-    private static RavenBodyState Birth(PlayerMobile owner,Point3D point,DateTime at,ulong seed)
+    private static RavenBodyState Birth(PlayerMobile owner,Point3D point,DateTime at,ulong seed,SkillValues itemValues=null)
     {
         if(at.Kind!=DateTimeKind.Utc || owner.Map==null || owner.Map==Map.Internal || point.X<=0 || point.Y<=0
             || point.X>=owner.Map.Width || point.Y>=owner.Map.Height || Math.Abs(point.Z-owner.Z)>=16)
         {throw new ArgumentException("Raven needs a supported world point/UTC clock");}
-        var birth=DruidRavenStats.Capture(owner);int orbit=(int)(SourceRandom.Roll(ref seed)&1);
-        var values=SkillMechanics.Values(owner,CombatAbility.Raven);
+        var birth=DruidRavenStats.Capture(owner,itemValues);int orbit=(int)(SourceRandom.Roll(ref seed)&1);
+        var values=itemValues??SkillMechanics.Values(owner,CombatAbility.Raven);
         var packet=DruidRavenStats.Attack(values);
         return new RavenBodyState(owner.Serial.Value,birth,SummonDifficulties.For(owner),owner.Map.MapID,
-            DruidRavenMotion.Center(point.X*2,point.Y*2),seed,at.AddMilliseconds(40),packet,Remaining:DruidRavenStats.InitialBudget(values),EndAt:DruidRavenMotion.Clock(true).End,Orbit:orbit){StatProfile=SnapshotStats};
+            DruidRavenMotion.Center(point.X*2,point.Y*2),seed,at.AddMilliseconds(40),packet,Remaining:DruidRavenStats.InitialBudget(values),EndAt:DruidRavenMotion.Clock(true).End,Orbit:orbit){StatProfile=SnapshotStats,ItemCasterClass=itemValues==null?null:NamedChargeSpells.CasterClass(owner)};
     }
     private void ApplyBirth(PlayerMobile owner,RavenBodyState state)
     {
@@ -128,13 +141,13 @@ public partial class DruidRavenBody:SkeletonGuardian
     }
     internal bool CanRefresh(PlayerMobile owner)=>Map==owner.Map && InRange(owner,CombatProtocol.SightRange)
         && Math.Abs(Z-owner.Z)<16 && Prepared is{Fault:null};
-    internal RavenBodyState PrepareRefresh(PlayerMobile owner,Mobile target,DateTime at,ulong seed)
+    internal RavenBodyState PrepareRefresh(PlayerMobile owner,Mobile target,DateTime at,ulong seed, bool explicitWildFocus = false, SkillValues itemValues=null)
     {
         var previous=Prepared;
-        var next=Birth(owner,Location,at,seed) with
+        var next=Birth(owner,Location,at,seed,itemValues) with
         {
             Frame=previous.Frame,Mode=1,NextThink=checked(previous.Frame+1),EndAt=0,
-            NextAttack=previous.NextAttack,Focus=target?.Serial.Value??0
+            NextAttack=previous.NextAttack, Focus=target?.Serial.Value??0, ExplicitWildFocus = explicitWildFocus
         };
         Validate(next);
         return next;
@@ -145,9 +158,9 @@ public partial class DruidRavenBody:SkeletonGuardian
         AIObject?.ResetApproachState();
         AIObject?.AITimer.Stop();
     }
-    internal static DruidRavenBody CreatePrepared(PlayerMobile owner,Point3D point,DateTime at,ulong seed,bool enforce=true)
+    internal static DruidRavenBody CreatePrepared(PlayerMobile owner,Point3D point,DateTime at,ulong seed,bool enforce=true, SkillValues itemValues=null)
     {
-        var state=Birth(owner,point,at,seed);
+        var state=Birth(owner,point,at,seed,itemValues);
         Validate(state);var body=new DruidRavenBody();
         try
         {
@@ -175,24 +188,27 @@ public partial class DruidRavenBody:SkeletonGuardian
         && target.Map==Map && owner.Map==Map && owner.InRange(target.Location,CombatProtocol.SightRange+PetCombatRanges.BonusTiles);
     internal bool Eligible(PlayerMobile owner,Mobile target)=>InEngagementRange(owner,target)
         && target.CanBeDamaged() && CanBeHarmful(target,false,true);
-    internal Mobile CurrentFocus(PlayerMobile owner)
+    internal bool CanManuallyFocus(PlayerMobile owner, Mobile target) =>
+        InEngagementRange(owner, target) && ClassCombat.CanTargetHostileOrWild(owner, target);
+    internal Mobile CurrentFocus(PlayerMobile owner, bool allowWild = true)
     {
         var target=World.FindMobile((Serial)(Prepared?.Focus??0));
-        return Eligible(owner,target)?target:null;
+        return (allowWild || ClassCombat.IsHostile(owner, target)) && Eligible(owner, target) ? target : null;
     }
-    internal void FocusOn(Mobile target)
+    internal void FocusOn(Mobile target, bool explicitWildFocus = false)
     {
-        if(Prepared is{} s && ControlMaster is PlayerMobile owner && Eligible(owner,target))
-        {RestorePrepared(s with{Focus=target.Serial.Value});}
+        if (Prepared is { } s && ControlMaster is PlayerMobile owner
+            && (explicitWildFocus ? CanManuallyFocus(owner, target) : ClassCombat.IsHostile(owner, target) && Eligible(owner, target)))
+            RestorePrepared(s with { Focus = target.Serial.Value, ExplicitWildFocus = explicitWildFocus });
     }
     private Mobile FindTarget(PlayerMobile owner)
     {
         var ownerTarget=World.FindMobile(ClassCombat.For(owner).Target);
-        if(Eligible(owner,ownerTarget)){return ownerTarget;}
+        if(ClassCombat.IsHostile(owner,ownerTarget) && Eligible(owner,ownerTarget)){return ownerTarget;}
         Mobile chosen=null;double best=double.MaxValue;
         foreach(var candidate in Map.GetMobilesInRange<BaseCreature>(Location,CombatProtocol.SightRange+PetCombatRanges.BonusTiles))
         {
-            if(!Eligible(owner,candidate)||!owner.InLOS(candidate)){continue;}
+            if(!ClassCombat.IsHostile(owner,candidate)||!Eligible(owner,candidate)||!owner.InLOS(candidate)){continue;}
             double distance=this.GetDistanceToSqrt(candidate);
             if(distance<best){chosen=candidate;best=distance;}
         }
@@ -215,7 +231,7 @@ public partial class DruidRavenBody:SkeletonGuardian
         if(!Eligible(owner,target))
         {
             target=FindTarget(owner);
-            s=s with{Focus=target?.Serial.Value??0};
+            s=s with{Focus=target?.Serial.Value??0,ExplicitWildFocus=false};
         }
         if(target!=null)
         {
@@ -254,7 +270,7 @@ public partial class DruidRavenBody:SkeletonGuardian
         var s=Prepared;if(s==null || s.Fault!=null || s.NextFrameUtc>at){return;}
         if(ControlMaster is not PlayerMobile{Alive:true,Deleted:false} owner || owner.Serial.Value!=s.Owner){Delete();return;}
         if(!PersistentMinions.Active(owner,this)||!Permitted(owner))
-        {PersistentMinions.ParkClass(owner,DiabloClass.Druid);Inactive(at);return;}
+        {PersistentMinions.ParkClass(owner,SummonClass);Inactive(at);return;}
         if(!actions || owner.Map==null || owner.Map==Map.Internal)
         {PersistentMinions.Suspend(this);Inactive(at);return;}
         if(MinionSafeAreas.ShouldPark(owner,this))
@@ -317,10 +333,10 @@ internal static class DruidRavens
         .Where(x=>x is{Alive:true,Deleted:false}&&x.ControlMaster==owner).OrderBy(BattleCommand.PetOrder).ThenBy(x=>x.Serial.Value).ToArray();
     internal static void KeepLatest(PlayerMobile owner)
     {
-        var bodies=For(owner);
+        var bodies=For(owner).Where(body=>PersistentMinions.Active(owner,body)).ToArray();
         foreach(var body in bodies.Take(bodies.Length-1)){body.Delete();}
     }
-    internal static void Focus(PlayerMobile owner,Mobile target){foreach(var body in For(owner)){body.FocusOn(target);}}
+    internal static void Focus(PlayerMobile owner,Mobile target){foreach(var body in For(owner).Where(body=>PersistentMinions.Active(owner,body))){body.FocusOn(target); }}
     public static void Initialize()=>Timer.StartTimer(TimeSpan.FromMilliseconds(40),TimeSpan.FromMilliseconds(40),()=>Tick(TimedEffects.Now));
     internal static void Tick(DateTime at,bool? actions=null)
     {

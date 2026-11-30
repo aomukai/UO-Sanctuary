@@ -12,6 +12,11 @@ public sealed record BlizzardStorm(long Id, uint Owner, int Rank, int Map, int X
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool Source{get;init;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiabloClass? ItemClass { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? DeathFacet { get; init; }
+
 }
 public sealed record BlizzardShard(long Id, uint Owner, int Map, double X, double Y, int Z, int Min256, int Max256,
     int ColdFrames, int Remaining, uint LastCollision, DateTime UntilUtc, DateTime NextUtc)
@@ -20,6 +25,11 @@ public sealed record BlizzardShard(long Id, uint Owner, int Map, double X, doubl
     public ulong Seed{get;init;}
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public FirestormModifiers Modifiers{get;init;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiabloClass? ItemClass { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? DeathFacet { get; init; }
+
 }
 public sealed record BlizzardSave(BlizzardStorm[] Storms, BlizzardShard[] Shards);
 

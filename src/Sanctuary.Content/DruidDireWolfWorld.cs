@@ -53,9 +53,9 @@ internal static class DruidDireWolfWorld
         if(p.X<=0 || p.Y<=0 || p.X>=map.Width*2 || p.Y>=map.Height*2){throw new InvalidDataException("Wolf source pose outside its world facet");}
         SourceActorMotion.Advance(s.Motion with{Flags=s.Motion.Flags&~0x20},(_,_)=>throw new InvalidOperationException());
     }
-    internal static DruidDireWolfBody Create(PlayerMobile owner,Point3D point,DateTime at,ulong seed)
+    internal static DruidDireWolfBody Create(PlayerMobile owner,Point3D point,DateTime at,ulong seed,SkillValues itemValues=null)
     {
-        var body=DruidDireWolfBody.CreatePrepared(owner,point,at);
+        var body=DruidDireWolfBody.CreatePrepared(owner,point,at,itemValues);
         try
         {
             var state=new DireWolfWorldState(owner.Map.MapID,DruidRavenMotion.Center(point.X*2,point.Y*2),seed,at.AddMilliseconds(40),EndAt:DruidWolfGeometry.Clock("S1").End);
@@ -264,7 +264,7 @@ internal static class DruidDireWolfWorld
         }
         if(!PersistentMinions.Active(owner,body) || !body.Permitted(owner) || !actions || owner.Map==null || owner.Map==Map.Internal)
         {
-            if(!PersistentMinions.Active(owner,body)||!body.Permitted(owner)){PersistentMinions.ParkClass(owner,DiabloClass.Druid);}else{PersistentMinions.Suspend(owner);}
+            if(!PersistentMinions.Active(owner,body)||!body.Permitted(owner)){PersistentMinions.ParkClass(owner,body.SummonClass);}else{PersistentMinions.Suspend(owner);}
             s=body.Prepared.Controller;long count=(at-s.NextUtc).Ticks/TimeSpan.FromMilliseconds(40).Ticks+1;
             s=ExpireRage(Park(s with{Frame=checked(s.Frame+(int)count),NextUtc=s.NextUtc.AddMilliseconds(count*40)}));Store(body,s);return;
         }
@@ -344,8 +344,12 @@ internal static class DruidDireWolves
     internal static DruidDireWolfBody[] For(PlayerMobile p)=>(p.AllFollowers??[]).OfType<DruidDireWolfBody>().Where(x=>x is{Alive:true,Deleted:false}&&x.ControlMaster==p).ToArray();
     internal static void Enforce(PlayerMobile owner)
     {
-        var bodies=For(owner).Where(b=>b.Prepared.LearnedCast).OrderBy(BattleCommand.PetOrder).ThenBy(b=>b.Serial.Value).ToArray();
-        int limit=DruidDireWolfStats.Limit(SkillMechanics.Values(owner,CombatAbility.SummonDireWolf));
+        var bodies=For(owner).Where(b=>b.Prepared.InRoster&&PersistentMinions.Active(owner,b))
+            .OrderBy(BattleCommand.PetOrder).ThenBy(b=>b.Serial.Value).ToArray();
+        if(bodies.Length==0){return;}
+        var newest=bodies[^1].Prepared;
+        var values=SkillMechanics.Values(owner,CombatAbility.SummonDireWolf,newest.ItemCasterClass.HasValue?newest.Snapshot.Birth.Rank:null);
+        int limit=values.Rank>0?DruidDireWolfStats.Limit(values):0;
         foreach(var body in bodies.Take(Math.Max(0,bodies.Length-limit))){body.Delete();}
     }
     public static void Initialize()=>Timer.StartTimer(TimeSpan.FromMilliseconds(40),TimeSpan.FromMilliseconds(40),()=>Tick(TimedEffects.Now));
@@ -357,8 +361,8 @@ internal static class DruidDireWolves
             if(body.Deleted){Forget(body);continue;}
             try
             {
-                if(body.Prepared.LearnedCast && body.ControlMaster is PlayerMobile owner && owners.Add(owner)
-                    && PersistentMinions.Active(owner,body) && body.Permitted(owner)){Enforce(owner);}
+                if(body.Prepared.InRoster && body.ControlMaster is PlayerMobile owner
+                    && PersistentMinions.Active(owner,body) && body.Permitted(owner) && owners.Add(owner)){Enforce(owner);}
                 if(body.Deleted){continue;}
                 bool allowed=actions??body.ControlMaster?.NetState is{Running:true};
                 if(allowed){active.Add(body);}else{DruidDireWolfWorld.Advance(body,at,false);}

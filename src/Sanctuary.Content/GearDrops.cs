@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using Server;
 using Server.Items;
@@ -26,12 +27,23 @@ public static class GearDrops
     private static readonly Dictionary<string, DropPool> _pools = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, DropBase> _bases = new(StringComparer.Ordinal);
     private static readonly Dictionary<(bool Uber, bool ClassSpecific), DropRatio> _ratios = new();
+    private sealed record SetPool(NamedItemDefinition[] Pieces, int Weight, int MappedWeight);
+    private static SetPool[] _setPools;
     public static IReadOnlyCollection<DropPool> Pools => _pools.Values;
     public static IReadOnlyCollection<DropBase> Bases => _bases.Values;
     public static void Load()
     {
         _pools.Clear(); _bases.Clear(); _ratios.Clear();
         foreach (var difficulty in Enum.GetValues<MonsterDifficulty>()) { Load(difficulty); }
+        var pieces = NamedGear.Catalog.Items.Where(item => item.Rarity == "Set" && NamedGear.Available(item.Id)).ToArray();
+        var mapped = pieces.Where(item => CanGenerate(Base(item.BaseCode))).ToArray();
+        var unmapped = pieces.Where(item => !CanGenerate(Base(item.BaseCode))).ToArray();
+        _setPools = Enumerable.Range(0, 100).Select(level =>
+        {
+            var eligible = unmapped.Where(item => item.QualityLevel <= level).ToArray();
+            return new SetPool(eligible, eligible.Sum(item => item.SelectionWeight),
+                mapped.Where(item => item.QualityLevel <= level).Sum(item => item.SelectionWeight));
+        }).ToArray();
     }
     private static void Load(MonsterDifficulty difficulty)
     {
@@ -176,7 +188,7 @@ public static class GearDrops
         return denominator <= 0 || random.Next(denominator) < 128;
     }
     internal static Item Generate(DropBase basis, int level, int find, Random random, int[] factors = null,
-        bool fallbackNamed = false, bool bowCarrier = false)
+        bool fallbackNamed = false, bool bowCarrier = false, bool includeGrimoires = false)
     {
         // Only a bow or crossbow carrier can turn a rolled ammo leaf into a quiver.
         if (basis != null && QuiverEquipment.IsDrop(basis.Code))
@@ -185,7 +197,7 @@ public static class GearDrops
         // Pick the UO appearance before quality so MF cannot select another base.
         var variant = basis.Variants[random.Next(basis.Variants.Length)];
         var quality = Quality(basis, level, find, random, factors);
-        var item = Generate(basis, variant, level, quality, random);
+        var item = Generate(basis, variant, level, quality, random, includeGrimoires);
         if (item != null || !fallbackNamed)
             return item;
         var fallback = quality == DropQuality.Unique && basis.Rare ? DropQuality.Rare : DropQuality.Magic;
@@ -195,10 +207,18 @@ public static class GearDrops
     internal static Item GenerateMagic(DropBase basis, int level, Random random) =>
         Generate(basis, basis.Variants[random.Next(basis.Variants.Length)], level, DropQuality.Magic, random);
 
-    private static Item Generate(DropBase basis, DropVariant variant, int level, DropQuality quality, Random random)
+    private static Item Generate(DropBase basis, DropVariant variant, int level, DropQuality quality, Random random, bool includeGrimoires=false)
     {
         if (quality is DropQuality.Set or DropQuality.Unique)
-        { return NamedGear.Generate(basis.Code, quality == DropQuality.Unique ? GearRarity.Unique : GearRarity.Set, level, random, false, variant.Type); }
+        {
+            var named=NamedGear.Select(basis.Code,quality==DropQuality.Unique?GearRarity.Unique:GearRarity.Set,level,random);
+            if(named==null){return null;}
+            if(includeGrimoires&&quality==DropQuality.Unique&&level>=GrimoireEquipment.MinimumDropLevel)
+                named=GrimoireEquipment.FromUniqueRoll(named,level,random);
+            if (quality == DropQuality.Set)
+                named = FromSetRoll(named, level, random);
+            return NamedGear.Create(named.Id,level,random,false,variant.Type);
+        }
         var rarity = quality switch { DropQuality.Rare => GearRarity.Rare, DropQuality.Magic => GearRarity.Magic, _ => GearRarity.Normal };
         var item = ItemOrigins.Create(ItemOrigin.Drop, () => EquipmentCrafting.Resolve(variant.Type).CreateInstance<Item>());
         try
@@ -208,6 +228,23 @@ public static class GearDrops
             return item;
         }
         catch { item.Delete(); throw; }
+    }
+
+    internal static NamedItemDefinition FromSetRoll(NamedItemDefinition mapped, int level, Random random)
+    {
+        // Native bases without a loot mapping share existing successful Set rolls.
+        // The original roll still produces exactly one Set piece.
+        var pool = _setPools[level];
+        if (pool.Weight == 0)
+            return mapped;
+        int ticket = random.Next(pool.Weight + pool.MappedWeight);
+        foreach (var piece in pool.Pieces)
+        {
+            ticket -= piece.SelectionWeight;
+            if (ticket < 0)
+                return piece;
+        }
+        return mapped;
     }
     internal static void Award(RewardLife life, Random random, Type source = null)
     {

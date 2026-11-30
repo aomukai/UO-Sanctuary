@@ -157,6 +157,7 @@ public static class NamedCombat
     public static void Killed(PlayerMobile player, BaseCreature target)
     {
         if (target.LastKiller != player || !player.Alive) { return; }
+        PlayerItemProcWorld.Killed(player, target, TimedEffects.Now);
         var siphon=HexSiphon.AfterKill(player);
         int gearMana=ClassGear.Bonus(player,"mana-kill");
         int gearLife=ClassGear.Bonus(player,"heal-kill")+(Demon(target)?ClassGear.Bonus(player,"demon-heal"):0);

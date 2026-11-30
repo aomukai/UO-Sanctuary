@@ -14,7 +14,7 @@ public sealed class GemInsertionGump : DynamicGump
     private bool _used;
     public override bool Singleton => true;
     private GemInsertionGump(GemInsertion request) : base(70, 45) { _request = request; }
-    public static void Target(PlayerMobile owner, SocketGem gem)
+    public static void Target(PlayerMobile owner, Item gem)
     {
         if (owner?.NetState == null || !RuneSockets.Ready(owner) || !GemSockets.Accessible(owner, gem)) { return; }
         if (owner.Target != null) { owner.SendMessage("Finish your current target first."); return; }
@@ -22,7 +22,7 @@ public sealed class GemInsertionGump : DynamicGump
         owner.Target = new HostTarget(owner, gem, owner.NetState, session);
         owner.SendMessage("Choose identified equipment in your backpack with an empty socket. Installation is permanent.");
     }
-    private sealed class HostTarget(PlayerMobile owner, SocketGem gem, NetState connection, long session) : Target(2, false, TargetFlags.None)
+    private sealed class HostTarget(PlayerMobile owner, Item gem, NetState connection, long session) : Target(2, false, TargetFlags.None)
     {
         protected override void OnTarget(Mobile from, object targeted)
         {
@@ -37,7 +37,8 @@ public sealed class GemInsertionGump : DynamicGump
     protected override void BuildLayout(ref DynamicGumpBuilder b)
     {
         var q = _request; int count = RuneSockets.Filled(q.State) + 1;
-        b.AddPage(); b.AddBackground(0, 0, 550, 375, 5054);
+        int shift=q.Content.Facet==null?0:53;
+        b.AddPage(); b.AddBackground(0, 0, 550, 375+shift, 5054);
         b.AddLabel(22, 18, 0x481, "Permanently install one gem");
         b.AddLabel(22, 55, 0x481, $"{q.Content.Name}");
         int y = 80;
@@ -52,13 +53,15 @@ public sealed class GemInsertionGump : DynamicGump
             else { b.AddLabel(22, y, 0x47E, $"{effect.Label}: +{effect.Minimum}"); }
             y += 23;
         }
-        b.AddLabel(22, 133, 0x481, $"Into: {q.Host.Name ?? ClassGear.Base(q.Host)?.Name ?? "Equipment"}");
-        b.AddLabel(22, 160, 0x47E, $"Filled sockets: {RuneSockets.Filled(q.State)} → {count} of {q.State.SocketCount}");
-        b.AddLabel(22, 188, 0x481, $"Result requires level {Math.Max(ClassGear.RequiredLevel(q.Host), RuneSockets.RequiredLevel(count))} plus its existing attribute requirements.");
-        b.AddLabel(22, 220, 0x47E, "Cost: one gem only. No gold, tools or crafting skill needed.");
-        b.AddLabel(22, 250, 0x21, "Permanent: no extraction or replacement. Salvage destroys it.");
-        b.AddButton(22, 315, 4005, 4007, 1); b.AddLabel(57, 315, 0x481, "Install gem");
-        b.AddButton(285, 315, 4017, 4019, 0); b.AddLabel(320, 315, 0x481, "Cancel");
+        if(q.Content.Facet is {} facet)
+            foreach(string label in facet.Labels()) { b.AddLabel(22,y,0x47E,label); y+=23; }
+        b.AddLabel(22, 133+shift, 0x481, $"Into: {q.Host.Name ?? ClassGear.Base(q.Host)?.Name ?? "Equipment"}");
+        b.AddLabel(22, 160+shift, 0x47E, $"Filled sockets: {RuneSockets.Filled(q.State)} → {count} of {q.State.SocketCount}");
+        b.AddLabel(22, 188+shift, 0x481, $"Result requires level {Math.Max(Math.Max(ClassGear.RequiredLevel(q.Host), RuneSockets.RequiredLevel(count)),q.Content.Facet==null?0:RainbowFacetRoll.RequiredLevel)} plus its existing attribute requirements.");
+        b.AddLabel(22, 220+shift, 0x47E, "Cost: one gem only. No gold, tools or crafting skill needed.");
+        b.AddLabel(22, 250+shift, 0x21, "Permanent: no extraction or replacement. Salvage destroys it.");
+        b.AddButton(22, 315+shift, 4005, 4007, 1); b.AddLabel(57, 315+shift, 0x481, "Install gem");
+        b.AddButton(285, 315+shift, 4017, 4019, 0); b.AddLabel(320, 315+shift, 0x481, "Cancel");
     }
     public override void OnResponse(NetState sender, in RelayInfo info)
     {

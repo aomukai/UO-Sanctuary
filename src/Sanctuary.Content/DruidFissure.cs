@@ -11,10 +11,18 @@ using Server.Spells;
 namespace Sanctuary;
 
 internal sealed record FissureCenter(long Id, uint Owner, int Map, int Rank, int X, int Y, int Z,
-    int Frame, ulong Seed, DateTime NextUtc, DateTime UntilUtc);
+    int Frame, ulong Seed, DateTime NextUtc, DateTime UntilUtc)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiabloClass? ItemClass { get; init; }
+}
 internal sealed record FissureCrack(long Id, long Cast, uint Owner, int Map, int Rank, int X, int Y, int Z,
     int Frame, int Min256, int Max256, FirestormModifiers Modifiers, ulong Seed, uint LastTarget,
-    DateTime NextUtc, DateTime UntilUtc);
+    DateTime NextUtc, DateTime UntilUtc)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiabloClass? ItemClass { get; init; }
+}
 internal sealed record FissureSave(FissureCenter[] Centers, FissureCrack[] Cracks, WeaponFlightLease[] Leases, long NextId)
 {
     public string DelayScope { get; init; } = "cast-target-provisional-2.7";
@@ -66,8 +74,8 @@ public static class DruidFissure
         _pool = pool with { Centers = centers, Cracks = cracks };
         PruneLeases(DateTime.MinValue);
     }
-    private static PlayerMobile Owner(uint serial) => World.FindMobile((Serial)serial) is PlayerMobile { Alive: true, Deleted: false } p
-        && ClassCreation.Profiles.TryGet(p.Serial, out var profile) && profile.Class == DiabloClass.Druid ? p : null;
+    private static PlayerMobile Owner(uint serial,DiabloClass? itemClass=null) => World.FindMobile((Serial)serial) is PlayerMobile { Alive: true, Deleted: false } p
+        && ClassCreation.Profiles.TryGet(p.Serial, out var profile) && profile.Class == (itemClass??DiabloClass.Druid) ? p : null;
     private static bool Fighting(PlayerMobile owner, int map, bool? actions) => owner?.Map != null && owner.Map != Map.Internal
         && owner.Map.MapID == map && (actions ?? owner.NetState is { Running: true });
     private static Point3D Location(int x, int y, int z) => new((x + 1) / 2, (y + 1) / 2, z);
@@ -86,6 +94,14 @@ public static class DruidFissure
                 || F("Town") != 0 || F("SrcTown") != 0)
             { throw new NotSupportedException("Unsupported Fissure missile row"); }
         }
+    }
+    internal static bool ItemProc(PlayerMobile owner, Point3D aim, SkillValues values, DateTime at)
+    {
+        if (!DruidGroundCasting.Ground(owner,aim) || !Terrain(owner.Map,aim.X*2,aim.Y*2,aim.Z))
+            return false;
+        Commit(Prepare(owner,aim,values.Rank,at,NamedChargeSpells.CasterClass(owner)));
+        DruidFireVisuals.FissureOpening(aim, owner.Map);
+        return true;
     }
     internal static long Create(PlayerMobile owner, Point3D aim, int rank, DateTime at)
         => Commit(Prepare(owner, aim, rank, at));
@@ -112,10 +128,10 @@ public static class DruidFissure
         _pool = _pool with { NextId = center.Id, Centers = _pool.Centers.Add(center.Id, center) };
         return center.Id;
     }
-    private static FissureCenter Prepare(PlayerMobile owner, Point3D aim, int rank, DateTime at)
+    private static FissureCenter Prepare(PlayerMobile owner, Point3D aim, int rank, DateTime at,DiabloClass? itemClass=null)
     {
         Routes();
-        if (owner == null || Owner(owner.Serial.Value) != owner || owner.Map == null || owner.Map == Map.Internal
+        if (owner == null || Owner(owner.Serial.Value,itemClass) != owner || owner.Map == null || owner.Map == Map.Internal
             || rank is < 1 or > 255 || at.Kind != DateTimeKind.Utc)
         { throw new NotSupportedException("Unsupported Fissure supplier"); }
         int x = checked(aim.X * 2), y = checked(aim.Y * 2);
@@ -125,7 +141,7 @@ public static class DruidFissure
         // Native epoch: first source body is on the next40ms update. Elapsed
         // source frame0 is distinct from the decrement performed in that body.
         var center = new FissureCenter(id, owner.Serial.Value, owner.Map.MapID, rank, x, y, aim.Z,
-            0, SourceRandom.InitLow(SeedLow()), at.AddMilliseconds(40), at.AddMilliseconds(80 * 40));
+            0, SourceRandom.InitLow(SeedLow()), at.AddMilliseconds(40), at.AddMilliseconds(80 * 40)){ItemClass=itemClass};
         Validate(center);
         return center;
     }
@@ -152,7 +168,7 @@ public static class DruidFissure
         long id = checked(_pool.NextId + 1);
         var crack = new FissureCrack(id, center.Id, center.Owner, center.Map, center.Rank, x, y, center.Z,
             0, ends.Min, ends.Max, modifiers, SourceRandom.InitLow(SeedLow()), center.Owner,
-            center.NextUtc.AddMilliseconds(40), center.NextUtc.AddMilliseconds(84 * 40));
+            center.NextUtc.AddMilliseconds(40), center.NextUtc.AddMilliseconds(84 * 40)){ItemClass=center.ItemClass};
         Validate(crack);
         _pool = _pool with { NextId = id, Cracks = _pool.Cracks.Add(id, crack) };
     }
@@ -171,7 +187,7 @@ public static class DruidFissure
     }
     private static void Advance(FissureCenter center, bool? actions)
     {
-        var owner = Owner(center.Owner);
+        var owner = Owner(center.Owner,center.ItemClass);
         if (owner == null) { _pool = _pool with { Centers = _pool.Centers.Remove(center.Id) }; return; }
         if (Fighting(owner, center.Map, actions))
         {
@@ -195,7 +211,7 @@ public static class DruidFissure
     }
     private static void Burn(FissureCrack crack, bool? actions)
     {
-        var owner = Owner(crack.Owner);
+        var owner = Owner(crack.Owner,crack.ItemClass);
         if (owner == null || crack.NextUtc >= crack.UntilUtc)
         { _pool = _pool with { Cracks = _pool.Cracks.Remove(crack.Id) }; return; }
         var next = crack with { Frame = crack.Frame + 1, NextUtc = crack.NextUtc.AddMilliseconds(40) };

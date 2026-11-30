@@ -1,0 +1,56 @@
+diff --git a/Projects/UOContent/Items/Misc/Corpses/Corpse.cs b/Projects/UOContent/Items/Misc/Corpses/Corpse.cs
+--- a/Projects/UOContent/Items/Misc/Corpses/Corpse.cs
++++ b/Projects/UOContent/Items/Misc/Corpses/Corpse.cs
+@@ -91,7 +91,8 @@
+     SanctuaryNoRewards = 0x00008000,
+     SanctuaryConsumed = 0x00010000,
+     SanctuaryDeathCharged = 0x00020000,
+-    SanctuaryRestInPeace = 0x00040000
++    SanctuaryRestInPeace = 0x00040000,
++    SanctuarySmallBody = 0x00080000
+ }
+ 
+ [SerializationGenerator(19, false)]
+@@ -254,6 +255,7 @@
+             SetFlag(CorpseFlag.OwnerWasBaseCreature, true);
+             SetFlag(CorpseFlag.OwnerWasSummoned, ownerBaseCreature.Summoned);
+             SetFlag(CorpseFlag.OwnerWasAnimatedDead, ownerBaseCreature.IsAnimatedDead);
++            SetFlag(CorpseFlag.SanctuarySmallBody, CorpseRecoveryHooks.SmallBody?.Invoke(ownerBaseCreature) == true);
+         }
+ 
+         if (hairItemId > 0)
+@@ -409,6 +411,8 @@
+ 
+     [CommandProperty(AccessLevel.GameMaster)]
+     public bool OwnerWasAnimatedDead => GetFlag(CorpseFlag.OwnerWasAnimatedDead);
++
++    public bool SanctuarySmallBody => GetFlag(CorpseFlag.SanctuarySmallBody);
+ 
+     public bool SanctuaryRestInPeace
+     {
+@@ -843,6 +847,7 @@
+     public override void SendInfoTo(NetState ns, ReadOnlySpan<byte> world = default)
+     {
+         base.SendInfoTo(ns, world);
++        CorpseRecoveryHooks.SendAppearance?.Invoke(this, ns);
+ 
+         if (ShowsWornGear)
+         {
+diff --git a/Projects/UOContent/Items/Misc/Corpses/CorpseRecoveryHooks.cs b/Projects/UOContent/Items/Misc/Corpses/CorpseRecoveryHooks.cs
+--- a/Projects/UOContent/Items/Misc/Corpses/CorpseRecoveryHooks.cs
++++ b/Projects/UOContent/Items/Misc/Corpses/CorpseRecoveryHooks.cs
+@@ -1,5 +1,6 @@
+ using System;
+ using Server.Mobiles;
++using Server.Network;
+ 
+ namespace Server.Items;
+ 
+@@ -11,5 +12,7 @@
+     public static Action<Corpse> Deleted;
+     public static Func<Corpse, bool> Available;
+     public static Func<Corpse, bool> CanAnimate;
++    public static Func<BaseCreature, bool> SmallBody;
++    public static Action<Corpse, NetState> SendAppearance;
+     public static Action<Mobile, Banker> Open;
+ }

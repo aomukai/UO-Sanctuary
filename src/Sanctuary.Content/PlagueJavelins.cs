@@ -10,7 +10,11 @@ using Server.Spells;
 namespace Sanctuary;
 
 public sealed record PlagueCloud(long Id,uint Owner,int Map,double X,double Y,int Z,double Vx,double Vy,int Rank,
-    WeaponMissileDamage Damage,int Frame,int Frames,uint LastCollision,DateTime NextUtc,SourceStepTrace SourceSteps);
+    WeaponMissileDamage Damage,int Frame,int Frames,uint LastCollision,DateTime NextUtc,SourceStepTrace SourceSteps)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiabloClass? ItemClass { get; init; }
+}
 
 public static class PlagueJavelins
 {
@@ -34,8 +38,8 @@ public static class PlagueJavelins
             int supplied=NecromancerSummons.Source("plaguejavcloud",index<inner?"Param1":"Param2")<<7;
             int velocity=SlowMissilePayload.VelocityFp8(0,0,parent.SkillRank,0x1F,supplied,false,100);
             var v=MissileVectors.VelocityFp8(ray.X,ray.Y,velocity);long id=++_next;
-            _clouds.Add(id,new(id,owner.Serial.Value,parent.Map,x,y,z,v.X,v.Y,parent.SkillRank,
-                PoisonJavelinPackets.Cloud(owner,parent.SkillRank,CombatAbility.PlagueJavelin),0,frames,0,at.AddMilliseconds(40),new([new((int)(x*2),(int)(y*2))])));
+            _clouds.Add(id,new PlagueCloud(id,owner.Serial.Value,parent.Map,x,y,z,v.X,v.Y,parent.SkillRank,
+                PoisonJavelinPackets.Cloud(owner,parent.SkillRank,CombatAbility.PlagueJavelin),0,frames,0,at.AddMilliseconds(40),new([new((int)(x*2),(int)(y*2))])){ItemClass=NamedChargeSpells.CasterClass(owner)});
         }
         AmazonJavelinEffects.PlagueBurst(owner,new((int)Math.Round(x),(int)Math.Round(y),z));
     }
@@ -61,7 +65,7 @@ public static class PlagueJavelins
         {
             if(!_clouds.TryGetValue(due.Id,out var cloud) || cloud.NextUtc!=due.NextUtc){continue;}
             var owner=World.FindMobile((Serial)cloud.Owner) as PlayerMobile;
-            if(owner is not{Alive:true,Deleted:false} || !ClassCombat.Enabled(owner) || !ClassCreation.Profiles.TryGet(owner.Serial,out var profile) || profile.Class!=DiabloClass.Amazon
+            if(owner is not{Alive:true,Deleted:false} || !ClassCombat.Enabled(owner) || !ClassCreation.Profiles.TryGet(owner.Serial,out var profile) || profile.Class!=(cloud.ItemClass??DiabloClass.Amazon)
                 || owner.Map!=Map.Internal && (owner.Map.MapID!=cloud.Map || SpellHelper.IsTown(owner.Location,owner))){_clouds.Remove(cloud.Id);continue;}
             if(owner.Map==Map.Internal){if(cloud.NextUtc.AddMilliseconds((cloud.Frames-cloud.Frame-1)*40L)<=at){_clouds.Remove(cloud.Id);}continue;}
             int frame=cloud.Frame+1;double x=cloud.X+cloud.Vx,y=cloud.Y+cloud.Vy;
@@ -87,7 +91,7 @@ public static class PlagueJavelins
         foreach(var c in saved)
         {
             var d=c.Damage;var e=d?.Elements;
-            if(c.Id<=0 || !((Serial)c.Owner).IsMobile || c.Rank is <1 or >255 || c.Frames!=87 || c.Frame<0 || c.Frame>=c.Frames || c.SourceSteps?.Cells is not{Length:>=1 and <=10}
+            if(c.ItemClass is {} itemClass && !Enum.IsDefined(itemClass) || c.Id<=0 || !((Serial)c.Owner).IsMobile || c.Rank is <1 or >255 || c.Frames!=87 || c.Frame<0 || c.Frame>=c.Frames || c.SourceSteps?.Cells is not{Length:>=1 and <=10}
                 || Array.Exists(c.SourceSteps.Cells,v=>v.X is <0 or >65535 || v.Y is <0 or >65535) || !double.IsFinite(c.X) || !double.IsFinite(c.Y) || !double.IsFinite(c.Vx) || !double.IsFinite(c.Vy) || Math.Abs(c.Vx)>.05 || Math.Abs(c.Vy)>.05
                 || c.Map<0 || c.Map>=Map.Maps.Length || Map.Maps[c.Map]==null || c.X<0 || c.Y<0 || c.X>=Map.Maps[c.Map].Width || c.Y>=Map.Maps[c.Map].Height || c.LastCollision!=0 && !((Serial)c.LastCollision).IsMobile
                 || e==null || e!=new MissileSourceStats(PoisonMin:e.PoisonMin,PoisonMax:e.PoisonMax,PoisonFrames:e.PoisonFrames) || e.PoisonMin<0 || e.PoisonMax<e.PoisonMin || e.PoisonFrames<=0

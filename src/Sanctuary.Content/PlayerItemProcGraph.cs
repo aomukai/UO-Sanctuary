@@ -68,7 +68,24 @@ internal sealed class PlayerItemProcGraph
         Func<NpcItemMissileRequest,NpcItemSpellAllocation> allocate,int procBonus=0)
     {
         var results=new List<PlayerItemProcOutcome>();var previous=Current;Current=new(target,path,packet,uninterruptible,at,allocate,results,procBonus);
-        try{Events.Trigger(ItemEventDefinitions.Code(phase));return results.ToArray();}
+        try
+        {
+            var eventCode = ItemEventDefinitions.Code(phase);
+            Events.Trigger(eventCode);
+            // Live set bonuses use the same source callbacks and RNG. They have no saved item subscription.
+            foreach (var field in NamedGear.SetProcFields(Owner).ToArray())
+            {
+                foreach (var binding in ItemEventDefinitions.Bindings(field.Stat))
+                {
+                    if (binding.Event != eventCode)
+                        continue;
+                    int ChanceForSet(int stat, int layer) => EquipmentStatKey.Pack(stat, layer) == field.Packed ? field.Value : 0;
+                    results.Add(PlayerItemProcDispatch.Run(binding.Function, field.Packed, Owner, target, path, packet,
+                        ChanceForSet, () => SourceRandom.Roll(ref Seed), uninterruptible, at, allocate, procBonus: procBonus));
+                }
+            }
+            return results.ToArray();
+        }
         finally{Current=previous;}
     }
     internal PlayerProcOwner Capture()

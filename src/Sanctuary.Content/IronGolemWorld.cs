@@ -48,6 +48,8 @@ internal static class IronGolemWorld
         SourceActorMotion.Advance(s.Motion with{Flags=s.Motion.Flags&~0x20},(_,_)=>throw new InvalidOperationException());
     }
     internal static IronGolemBody Create(PlayerMobile owner,Item original,Point3D point,DateTime at,ulong seed)
+        => Create(owner,original,point,at,seed,null);
+    internal static IronGolemBody Create(PlayerMobile owner,Item original,Point3D point,DateTime at,ulong seed,SkillValues itemValues)
     {
         if(at.Kind!=DateTimeKind.Utc||at>DateTime.MaxValue.AddMilliseconds(-40)){throw new ArgumentException("Iron Golem needs UTC world time");}
         var body=IronGolemBody.CreatePrepared(owner,original,point,b=>
@@ -57,7 +59,7 @@ internal static class IronGolemWorld
                 EndAt:DruidWolfGeometry.Clock("S1",source:"irongolem-animation").End));
             PetOwnerRoutes.For(owner,at);
             NpcItemProcs.RegisterOriginal(b);
-        });
+        },itemValues);
         IronGolems.Track(body);return body;
     }
     private static IronGolemWorldState Neutral(IronGolemWorldState s,int delay=15)=>s with{Mode=1,NextThink=checked(s.Frame+Math.Max(1,delay)),

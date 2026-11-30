@@ -139,7 +139,8 @@ public abstract partial class GraveyardUndead : BaseCreature
     }
     internal TimeSpan BeginMelee(Mobile target, long now)
     {
-        if (BusyWithSpecial || Caster && !NamedControl.Blind(this) && !SourceTerror.InCombat(this) || !ValidEnemy(target, 1))
+        if (BusyWithSpecial || NpcUoCombat.OwnsAction(this)
+            || Caster && !NpcUoCombat.HasLoadout(this) && !NamedControl.Blind(this) && !SourceTerror.InCombat(this) || !ValidEnemy(target, 1))
         {
             return TimeSpan.FromMilliseconds(40);
         }
@@ -180,6 +181,7 @@ public abstract partial class GraveyardUndead : BaseCreature
             DoHarmful(target);
     }
     protected bool ActionReady => !_actionTimer.Running && Core.TickCount - _nextAction >= 0;
+    internal bool CastingOrSwinging => _actionTimer.Running || this is EncounterCreature { EncounterSpellInProgress: true };
     private bool SameOrigin => Map == _actionMap && Location == _actionOrigin;
     private void ResolveMelee()
     {
@@ -191,6 +193,7 @@ public abstract partial class GraveyardUndead : BaseCreature
             if (ClassStats.CheckHit(this, target,0,MeleeAccuracyRoll,projectile:Weapon is BaseRanged) == true)
             {
                 int damage = Utility.RandomMinMax(_melee.MinDamage, _melee.MaxDamage);
+                damage = damage * (100 + NpcUoCombat.WeaponDamagePercent(this)) / 100;
                 if (Utility.RandomDouble() * 100 < NormalStats.CriticalChance)
                 {
                     damage *= 2;
@@ -229,7 +232,7 @@ public abstract partial class GraveyardUndead : BaseCreature
         }
         base.OnThink();
         long now = Core.TickCount;
-        if (!Caster || !NamedControl.SpecialAllowed(this) || _actionTimer.Running || now - _nextAction < 0
+        if (!Caster || NpcUoCombat.HasLoadout(this) || !NamedControl.SpecialAllowed(this) || _actionTimer.Running || now - _nextAction < 0
             || !ValidEnemy(Combatant, 12))
         {
             return;

@@ -214,12 +214,15 @@ public sealed class TalentGump : DynamicGump
         var talent = TalentCatalog.ForClass(current.Class).Trees[index / ClassGumpProtocol.SkillsPerTree]
             .Skills[index % ClassGumpProtocol.SkillsPerTree];
         var skill = SkillMechanics.All.FirstOrDefault(row => row.TalentId == talent.Id);
+        if (_openedRanks[index] + allocations.GetValueOrDefault(talent.Id) >= TalentCatalog.MaxRank)
+            return TalentDetails.Preview(from, skill, allocations, null);
+
+        // A hypothetical rank can be inspected before its level, points or prerequisites are available.
         var next = new Dictionary<string, int>(allocations)
         {
             [talent.Id] = allocations.GetValueOrDefault(talent.Id) + 1
         };
-        return TalentDetails.Preview(from, skill, allocations,
-            ClassCreation.Profiles.CanTrainBatch(_owner, next, out _) ? next : null);
+        return TalentDetails.Preview(from, skill, allocations, next);
     }
 
     private void ApplyAllocation(Mobile from, string draft)

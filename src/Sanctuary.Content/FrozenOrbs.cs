@@ -14,6 +14,9 @@ public sealed record FrozenMissile(long Id, uint Owner, int Rank, int Map, Froze
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public FrozenSource Source{get;init;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiabloClass? ItemClass { get; init; }
+
 }
 
 public sealed class FrozenOrbProfiles : GenericPersistence

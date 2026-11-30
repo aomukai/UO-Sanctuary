@@ -1,0 +1,141 @@
+diff --git a/src/ClassicUO.Client/Game/GameObjects/Item.cs b/src/ClassicUO.Client/Game/GameObjects/Item.cs
+--- a/src/ClassicUO.Client/Game/GameObjects/Item.cs
++++ b/src/ClassicUO.Client/Game/GameObjects/Item.cs
+@@ -125,6 +125,8 @@
+         public bool IsCorpse => /*MathHelper.InRange(Graphic, 0x0ECA, 0x0ED2) ||*/
+             Graphic == 0x2006;
+ 
++        public bool SmallCorpse { get; set; }
++
+         public bool OnGround => !SerialHelper.IsValid(Container);
+ 
+         public uint RootContainer
+diff --git a/src/ClassicUO.Client/Game/GameObjects/Views/ItemView.cs b/src/ClassicUO.Client/Game/GameObjects/Views/ItemView.cs
+--- a/src/ClassicUO.Client/Game/GameObjects/Views/ItemView.cs
++++ b/src/ClassicUO.Client/Game/GameObjects/Views/ItemView.cs
+@@ -201,6 +201,8 @@
+         private byte CorpseFrameIndex => Amount == CampaignBossAppearance.Diablo
+             ? (byte)(CampaignBossAppearance.FirstFireFrame + Time.Ticks / 140 % CampaignBossAppearance.CorpseFireFrames)
+             : AnimIndex;
++
++        private float CorpseScale => SmallCorpse ? SkeletonAppearanceProtocol.SmallBodyScale : 1f;
+ 
+         private bool DrawCorpse(
+             UltimaBatcher2D batcher,
+@@ -389,16 +391,9 @@
+                     return;
+                 }
+ 
+-                if (flipped)
+-                {
+-                    posX -= spriteInfo.UV.Width - spriteInfo.Center.X;
+-                }
+-                else
+-                {
+-                    posX -= spriteInfo.Center.X;
+-                }
+-
+-                posY -= spriteInfo.UV.Height + spriteInfo.Center.Y;
++                float scale = owner.CorpseScale;
++                posX -= (int)Math.Round((flipped ? spriteInfo.UV.Width - spriteInfo.Center.X : spriteInfo.Center.X) * scale);
++                posY -= (int)Math.Round((spriteInfo.UV.Height + spriteInfo.Center.Y) * scale);
+ 
+                 if (color == 0)
+                 {
+@@ -486,13 +481,13 @@
+                         hueVec,
+                         0f,
+                         Vector2.Zero,
+-                        1f,
++                        scale,
+                         flipped ? SpriteEffects.FlipHorizontally : SpriteEffects.None,
+                         depth + 1f + (i * tiles)
+                     //depth + (i * tiles) + (owner.PriorityZ * 0.001f)
+                     );
+ 
+-                    pos.Y += rect.Height;
++                    pos.Y += rect.Height * scale;
+                     rect.Y += rect.Height;
+                     rect.Height = remains; // Math.Min(value, remains);
+                     remains -= rect.Height;
+@@ -601,6 +596,12 @@
+                 Point position = RealScreenPosition;
+                 position.X += 22;
+                 position.Y += 22;
++                if (SmallCorpse)
++                {
++                    position.X += (int)Offset.X;
++                    position.Y += (int)(Offset.Y + Offset.Z) - 3;
++                }
++                float scale = CorpseScale;
+ 
+                 byte direction = (byte)((byte)Layer & 0x7F & 7);
+                 animations.GetAnimDirection(ref direction, ref IsFlipped);
+@@ -699,16 +700,14 @@
+ 
+                     if (spriteInfo.Texture != null)
+                     {
+-                        int x =
+-                            position.X
+-                            - (
+-                                IsFlipped
+-                                    ? spriteInfo.UV.Width - spriteInfo.Center.X
+-                                    : spriteInfo.Center.X
+-                            );
+-                        int y = position.Y - (spriteInfo.UV.Height + spriteInfo.Center.Y);
++                        int x = position.X - (int)Math.Round((IsFlipped ? spriteInfo.UV.Width - spriteInfo.Center.X : spriteInfo.Center.X) * scale);
++                        int y = position.Y - (int)Math.Round((spriteInfo.UV.Height + spriteInfo.Center.Y) * scale);
+                         ClassCombatClient.ConsiderCorpseFallback(this,
+-                            new Rectangle(x, y, spriteInfo.UV.Width, spriteInfo.UV.Height));
++                            new Rectangle(x, y, (int)Math.Ceiling(spriteInfo.UV.Width * scale),
++                                (int)Math.Ceiling(spriteInfo.UV.Height * scale)));
++                        var mouse = SelectedObject.TranslatedMousePositionByViewport;
++                        int pixelX = (int)Math.Floor((mouse.X - x) / scale);
++                        int pixelY = (int)Math.Floor((mouse.Y - y) / scale);
+ 
+                         if (
+                             animations.PixelCheck(
+@@ -717,12 +716,8 @@
+                                 direction,
+                                 isUOP,
+                                 animIndex,
+-                                IsFlipped
+-                                    ? x
+-                                        + spriteInfo.UV.Width
+-                                        - SelectedObject.TranslatedMousePositionByViewport.X
+-                                    : SelectedObject.TranslatedMousePositionByViewport.X - x,
+-                                SelectedObject.TranslatedMousePositionByViewport.Y - y
++                                IsFlipped ? spriteInfo.UV.Width - (SmallCorpse ? 1 : 0) - pixelX : pixelX,
++                                pixelY
+                             )
+                         )
+                         {
+diff --git a/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs b/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs
+--- a/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs
++++ b/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs
+@@ -745,7 +745,7 @@
+         private float SpecialBodyScale => IsDead ? 1f : SkeletonCosmetics switch
+         {
+             SkeletonAppearance.Executioner => 1.28f,
+-            SkeletonAppearance.CorruptedHatchling or SkeletonAppearance.Spiderling => 0.50f,
++            SkeletonAppearance.CorruptedHatchling or SkeletonAppearance.Spiderling => SkeletonAppearanceProtocol.SmallBodyScale,
+             SkeletonAppearance.FleetCaptain => 2f,
+             _ => 1f
+         };
+diff --git a/src/ClassicUO.Client/Network/PacketHandlers.cs b/src/ClassicUO.Client/Network/PacketHandlers.cs
+--- a/src/ClassicUO.Client/Network/PacketHandlers.cs
++++ b/src/ClassicUO.Client/Network/PacketHandlers.cs
+@@ -4182,7 +4182,12 @@
+                 {
+                     uint serial = p.ReadUInt32BE();
+                     var appearance = (Sanctuary.SkeletonAppearance)p.ReadUInt8();
+-                    if (appearance <= Sanctuary.SkeletonAppearance.Spiderling && world.Mobiles.TryGetValue(serial, out var mobile))
++                    if (appearance == Sanctuary.SkeletonAppearance.SmallCorpse
++                        && world.Items.TryGetValue(serial, out var corpse) && corpse.IsCorpse)
++                    {
++                        corpse.SmallCorpse = true;
++                    }
++                    else if (appearance <= Sanctuary.SkeletonAppearance.Spiderling && world.Mobiles.TryGetValue(serial, out var mobile))
+                     {
+                         mobile.SkeletonCosmetics = appearance;
+                     }

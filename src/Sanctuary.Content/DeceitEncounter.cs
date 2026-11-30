@@ -455,7 +455,9 @@ public partial class DeceitEncounter : EncounterCreature
             if (creature.ControlTarget == this)
                 creature.IssueOrder(OrderType.Guard, null);
         }
-        PublicOverheadMessage(MessageType.Regular, 0x59, false, _freedLines[Utility.Random(_freedLines.Length)]);
+        int line = Utility.Random(_freedLines.Length);
+        AuthoredWriting.Bark(this, $"deceit.slave.freed.{line + 1}", "deceit.slave",
+            _freedLines[line], AuthoredWriting.LiberationHue());
         StartEscape();
     }
 

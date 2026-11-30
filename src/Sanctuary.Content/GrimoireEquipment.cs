@@ -6,11 +6,26 @@ using System.Linq;
 using Server;
 namespace Sanctuary;
 
-// Binds a validated original capture; it does not roll a new item or enable
-// named Grimoire factories, ordinary drops,staffmod selection,or crafting.
 internal static class GrimoireEquipment
 {
-    internal static bool Ready(Item item)=>item is WarlockGrimoire{HasCapture:true};
+    internal const int MinimumDropLevel = 50;
+    internal static bool Ready(Item item) => item is WarlockGrimoire
+        && (item is WarlockGrimoire { HasCapture:true } || ClassGear.State(item) is { NamedItemId:not null });
+
+    internal static bool Eligible(EncounterCreature creature,int level) => level >= MinimumDropLevel
+        && creature is { Grade:EncounterGrade.SuperUnique };
+
+    internal static NamedItemDefinition FromUniqueRoll(NamedItemDefinition ordinary,int level,Random random)
+    {
+        var pool=NamedGear.GrimoirePool;
+        int ticket=random.Next(pool.Weight+pool.OrdinaryWeight[level]);
+        foreach(var book in pool.Books)
+        {
+            ticket-=book.SelectionWeight;
+            if(ticket<0){return book;}
+        }
+        return ordinary;
+    }
     internal static void Register(Dictionary<string,GearItemType> types,Dictionary<string,NormalBase> bases,Dictionary<string,GearDefinition> gear)
     {
         types.Add("warl",new("warl",["clas"],false,true,"war"));
@@ -19,7 +34,7 @@ internal static class GrimoireEquipment
         {bases.Add(row.Code,new(row.Code,row.Name,"grim",row.QualityLevel,0,row.RequiredLevel,row.Strength,0,0,0,0,0,0,0,
             row.MinimumDefense,row.MaximumDefense,0,row.Block,0,0,row.MaximumSockets,row.Tier));}
         gear.Add(nameof(WarlockGrimoire),new(nameof(WarlockGrimoire),"Shield","grim",GearWeight.None,"Normal",false,2,
-            "Owned3.3.93847 Grimoire capture;stock book placeholder","Captured originals only;random and named acquisition are not enabled",GearSlot.Shield,"wa1",true));
+            "Equipped book","Warlock off-hand",GearSlot.Shield,"wa1",true));
     }
     internal static GearDefinition Definition(Item item)=>item is WarlockGrimoire{HasCapture:true} book
         &&EquipmentBalance.TryGet(item,out var definition)?definition with{BaseCode=book.Captured.Code}:null;
@@ -38,6 +53,8 @@ internal static class GrimoireEquipment
     internal static void Validate(Item item,GearState state)
     {
         if(item is not WarlockGrimoire book){return;}
+        if (!book.HasCapture && state?.NamedItemId != null)
+            return; // The normal named-equipment validator owns this representation.
         if(state?.Roll==null||state.NamedProperties==null||state.MaterialRolls==null)
         {throw new InvalidDataException("Missing Grimoire equipment state");}
         if(!book.HasCapture){throw new InvalidDataException("Grimoire gear has no original capture");}

@@ -76,7 +76,9 @@ public static class GemActivationChecks
                 case "dex": Require(p.Dex >= p.RawDex + b, "Dexterity did not apply"); break;
                 case "hp": Require(AosAttributes.GetValue(p, AosAttribute.BonusHits) == b, "Life pool consumer missing"); break;
                 case "mana": Require(AosAttributes.GetValue(p, AosAttribute.BonusMana) == b, "Mana pool consumer missing"); break;
-                case "att": Require(ClassCreation.Profiles.TryGet(p.Serial, out var profile) && ClassStats.AttackRating(p) == Math.Max(1, 5 * p.Dex - 35 + ClassStats.For(profile.Class).AttackBonus + b), "Attack rating consumer missing"); break;
+                case "att": Require(ClassCreation.Profiles.TryGet(p.Serial, out var profile)
+                    && ClassStats.AttackRating(p) == Math.Max(1, 5 * p.Dex - 35 + ClassStats.For(profile.Class).AttackBonus + 5 * (profile.Level - 1) + b),
+                    "Attack rating consumer missing"); break;
                 case "ac": Require(ClassGear.Defense(host) >= ClassGear.State(host).Defense + b, "Shield defense missing"); break;
                 case "mag%": Require(GearDrops.MagicFind(p) == b, "Magic Find consumer missing"); break;
                 case "res-all": Require(p.FireResistance == b && p.ColdResistance == b && p.PoisonResistance == b && p.EnergyResistance == b, "All resistance wrong"); break;

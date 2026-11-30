@@ -17,6 +17,9 @@ namespace Sanctuary;
 public static class AuthoredWriting
 {
     private static readonly Dictionary<Serial, NetState> _readers = new();
+    private static readonly ushort[] _liberationHues = [0x0028, 0x0037, 0x0042]; // Coral, yellow, and light green.
+
+    internal static ushort LiberationHue() => _liberationHues[Utility.Random(_liberationHues.Length)];
 
     public static void Configure()
     {

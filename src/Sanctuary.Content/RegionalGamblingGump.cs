@@ -49,36 +49,40 @@ internal sealed class RegionalGamblingGump : DynamicGump
     protected override void BuildLayout(ref DynamicGumpBuilder b)
     {
         b.AddPage();
-        b.AddBackground(0, 0, 535, 450, 5054);
-        b.AddLabel(20, 18, 0x481, _shop.Title);
-        b.AddLabel(331, 18, 0x47E, $"Item levels {_shop.MinimumLevel}–{_shop.MaximumLevel}");
-        b.AddButton(493, 18, 4017, 4019, 0);
+        b.AddBackground(0, 0, 555, 450, 5054);
+        b.AddLabel(22, 16, 0x481, _shop.Title);
+        b.AddLabel(366, 16, 0x481, $"Item levels {_shop.MinimumLevel}–{_shop.MaximumLevel}");
+        b.AddButton(510, 14, 4017, 4019, 0);
 
         foreach (var category in Enum.GetValues<BountyGearCategory>())
         {
-            int x = 20 + (int)category * 150;
-            if (category != _category)
-                b.AddButton(x, 51, 4005, 4007, FirstCategory + (int)category);
-            b.AddLabel(x + 35, 51, category == _category ? 0x481 : 0x47E, category.ToString());
+            int x = 22 + (int)category * 120;
+            bool selected = category == _category;
+            b.AddButton(x, 51, 4005, 4007, FirstCategory + (int)category,
+                selected ? GumpButtonType.Page : GumpButtonType.Reply);
+            b.AddLabel(x + 35, 51, selected ? 0x34 : 0x481, category.ToString());
         }
 
-        b.AddLabel(20, 84, 0x47E, "Choose a base and how to pay. Properties are revealed on purchase.");
+        b.AddLabel(22, 85, 0x481, "Tier and properties are revealed after purchase.");
+        b.AddImageTiled(22, 105, 511, 1, 2624);
         for (int i = 0; i < _stock.Length; i++)
         {
+            int y = 110 + i * 40;
+            b.AddImageTiled(22, y + 34, 511, 1, 2624);
             if (_stock[i] is not { } offer)
                 continue;
-            int y = 112 + i * 41;
-            b.AddItem(20, y, offer.Variant.Graphic);
-            b.AddLabelCropped(75, y + 6, 230, 19, 0x481, offer.Variant.Name);
-            b.AddButton(313, y + 6, 4005, 4007, FirstTrophy + i);
-            b.AddLabel(347, y + 6, 0x47E, $"{offer.Price} {_shop.Trophies}");
-            b.AddButton(419, y + 6, 4005, 4007, FirstGold + i);
-            b.AddLabel(452, y + 6, 0x47E, $"{_shop.GoldPrice(offer.Price):N0} gp");
+            b.AddImageTiled(22, y + 1, 40, 32, 2624);
+            b.AddItem(24, y + 1, offer.Variant.Graphic);
+            b.AddLabelCropped(73, y + 7, 205, 20, 0x481, offer.Variant.Name);
+            b.AddButton(294, y + 5, 4005, 4007, FirstTrophy + i);
+            b.AddLabel(329, y + 5, 0x35, $"{offer.Price} {_shop.Trophies}");
+            b.AddButton(413, y + 5, 4005, 4007, FirstGold + i);
+            b.AddLabel(448, y + 5, 0x35, $"{_shop.GoldPrice(offer.Price):N0} gold");
         }
         if (_stock.Length == 0)
-            b.AddLabel(20, 120, 0x47E, "No bases are available in this category at your level.");
-        b.AddButton(20, 420, 4005, 4007, Refresh);
-        b.AddLabel(55, 420, 0x481, "Refresh stock");
+            b.AddLabel(22, 120, 0x481, "No items are available in this category at your level.");
+        b.AddButton(22, 410, 4005, 4007, Refresh);
+        b.AddLabel(57, 410, 0x481, "Refresh stock");
     }
 
     public override void OnResponse(NetState sender, in RelayInfo info)

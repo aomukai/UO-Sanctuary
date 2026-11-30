@@ -43,6 +43,7 @@ public static class BalanceCatalog
         AffixBalance.Load();
         NamedGear.Load();
         MonsterBalance.Load();
+        NpcUoAbilityBank.Load();
         CreatureProfiles.Load();
         CreatureGold.Load();
         GearDrops.Load();

@@ -38,7 +38,10 @@ public sealed record CreatureVariant(bool Enabled, bool ApplyStats, int? Level, 
     CreatureRewards Rewards, CreatureTraits Traits, CreatureTargeting Targeting,
     IReadOnlyDictionary<string, string> SourceStats, IReadOnlyDictionary<string, string> SourceModes);
 public sealed record CreatureDefinition(string Type, string Parent, string Role, string Source,
-    string Template, string Reference, string Status);
+    string Template, string Reference, string Status)
+{
+    public NpcUoAbilityUse[] UoAbilities { get; init; }
+}
 public sealed record CreatureSnapshot(string Type, MonsterDifficulty Difficulty, string Reference,
     string Status, int Level, int Life, int AttackRating, int Defense, CreatureResistances Resistances,
     CreatureVariant Profile);
@@ -47,6 +50,7 @@ public static class CreatureProfiles
 {
     private const int DestardResistanceCap = 85;
     private static readonly Dictionary<string, CreatureDefinition> _definitions = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, NpcUoAbilityUse[]> _uoLoadouts = new(StringComparer.Ordinal);
     private static readonly Dictionary<(string, MonsterDifficulty), CreatureVariant> _variants = new();
     private static CreatureVariant _native;
     private static readonly JsonSerializerOptions _options = new()
@@ -67,6 +71,7 @@ public static class CreatureProfiles
     public static void Load()
     {
         _definitions.Clear();
+        _uoLoadouts.Clear();
         _variants.Clear();
         string folder = Path.Join(Core.BaseDirectory, "Data", "Sanctuary", "Balance");
         var templates = JsonNode.Parse(File.ReadAllText(Path.Join(folder, "creature-templates.json"))).AsObject();
@@ -95,6 +100,9 @@ public static class CreatureProfiles
             var identity = row.DeepClone().AsObject();
             identity.Remove("variants");
             var definition = identity.Deserialize<CreatureDefinition>(_options);
+            NpcUoAbilityBank.ValidateLoadout(definition.UoAbilities, definition.Type);
+            if (definition.UoAbilities is { Length: > 0 } abilities)
+                _uoLoadouts.Add(definition.Type, abilities);
             _definitions.Add(definition.Type, definition);
             var template = templates[definition.Template] ?? throw new InvalidDataException("Unknown creature template");
             if (!rewards.Remove(definition.Type, out var reward))
@@ -172,6 +180,15 @@ public static class CreatureProfiles
             throw new InvalidDataException("Invalid common creature profile.");
         }
     }
+    internal static NpcUoAbilityUse[] UoLoadout(BaseCreature creature)
+    {
+        if (_uoLoadouts.Count != 0)
+            for (var type = creature.GetType(); type != null; type = type.BaseType)
+                if (_uoLoadouts.TryGetValue(type.FullName, out var loadout))
+                    return loadout;
+        return null;
+    }
+
     public static CreatureDefinition Definition(BaseCreature creature)
     {
         if(creature is EncounterCreature encounter){return new(creature.GetType().FullName,typeof(GraveyardUndead).FullName,"DungeonEncounter",

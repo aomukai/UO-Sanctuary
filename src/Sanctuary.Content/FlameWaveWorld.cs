@@ -41,21 +41,21 @@ internal static class FlameWaveWorld
     internal static void Clear(Mobile p)
     {if(p==null){return;}foreach(var n in For(p)){Casts.Remove(n.Id);}Prune();}
     private static void Prune(){foreach(var k in Leases.Keys.Where(k=>!Casts.ContainsKey(k.Item1)).ToArray()){Leases.Remove(k);}}
-    private static PlayerMobile Owner(uint id)=>World.FindMobile((Serial)id)is PlayerMobile{Alive:true,Deleted:false} p
-        &&ClassCreation.Profiles.TryGet(p.Serial,out var c)&&c.Class==DiabloClass.Warlock?p:null;
+    private static PlayerMobile Owner(uint id,DiabloClass? itemCasterClass=null)=>World.FindMobile((Serial)id)is PlayerMobile{Alive:true,Deleted:false} p
+        &&ClassCreation.Profiles.TryGet(p.Serial,out var c)&&c.Class==(itemCasterClass??DiabloClass.Warlock)?p:null;
     private static Point3D Point(double x,double y,int z)=>new((int)Math.Round(x),(int)Math.Round(y),z);
-    internal static bool Aim(PlayerMobile p,Serial selected,ref Point3D point)=>p is{Map:not null}&&Owner(p.Serial.Value)==p
-        &&MiasmaWorld.Fighting(p,p.Map.MapID)&&ShapeRestrictions.Allowed(p,CombatAbility.FlameWave)&&LobProjectiles.Aim(p,selected,ref point)
+    internal static bool Aim(PlayerMobile p,Serial selected,ref Point3D point,DiabloClass? itemCasterClass=null)=>p is{Map:not null}&&Owner(p.Serial.Value,itemCasterClass)==p
+        &&MiasmaWorld.Fighting(p,p.Map.MapID,itemCasterClass.HasValue?true:null)&&ShapeRestrictions.Allowed(p,CombatAbility.FlameWave)&&LobProjectiles.Aim(p,selected,ref point)
         &&(point.X!=p.X||point.Y!=p.Y);
-    internal static long ReleasePrepared(PlayerMobile p,Point3D point,DateTime at)
+    internal static long ReleasePrepared(PlayerMobile p,Point3D point,DateTime at,SkillValues itemValues=null)
     {
         if(at.Kind!=DateTimeKind.Utc||at<=DateTime.UnixEpoch){throw new ArgumentException("Flame Wave clock must be UTC");}
-        if(!Aim(p,Serial.Zero,ref point)||!FireGround.Ready(p,CombatAbility.FlameWave,at)){return 0;}
-        var b=FlameWaveBirths.Capture(p);if(!NecromancerEffects.CanPay(p,b.Numbers.Mana256)){return 0;}
+        if(!Aim(p,Serial.Zero,ref point,itemValues==null?null:NamedChargeSpells.CasterClass(p))||itemValues==null&&!FireGround.Ready(p,CombatAbility.FlameWave,at)){return 0;}
+        var b=FlameWaveBirths.Capture(p,itemValues);if(itemValues==null&&!NecromancerEffects.CanPay(p,b.Numbers.Mana256)){return 0;}
         long id=checked(_next+1);var n=new FlameWaveCast(id,p.Serial.Value,p.Map.MapID,p.Z,p.X,p.Y,point.X-p.X,point.Y-p.Y,b,
             SourceRandom.InitLow(SeedLow()),0,at,at.AddMilliseconds(40),[],[]);Validate(n);
-        if(!NecromancerEffects.Pay(p,b.Numbers.Mana256)){return 0;}
-        _next=id;Casts.Add(id,n);FireGround.Delay(p,CombatAbility.FlameWave,at);
+        if(itemValues==null&&!NecromancerEffects.Pay(p,b.Numbers.Mana256)){return 0;}
+        _next=id;Casts.Add(id,n);if(itemValues==null){FireGround.Delay(p,CombatAbility.FlameWave,at);}
         p.FixedEffect(SpellEffectGraphics.FlameWaveCast,10,8);
         p.PlaySound(SpellEffectSounds.FlameWaveCast);
         return id;
@@ -99,7 +99,7 @@ internal static class FlameWaveWorld
         while(true)
         {
             var n=Casts.Values.Where(n=>(!onlyOwner.HasValue||n.Owner==onlyOwner)&&n.NextUtc<=at).OrderBy(n=>n.NextUtc).ThenBy(n=>n.Id).FirstOrDefault();if(n==null){break;}
-            var p=Owner(n.Owner);if(p==null){Casts.Remove(n.Id);continue;}
+            var p=Owner(n.Owner,n.Birth.ItemCasterClass);if(p==null){Casts.Remove(n.Id);continue;}
             bool overdueLoad=Loaded.Remove(n.Id)&&n.NextUtc<at;
             if(overdueLoad||!MiasmaWorld.Fighting(p,n.Map,actions)||Math.Abs(p.Z-n.Z)>=16)
             {

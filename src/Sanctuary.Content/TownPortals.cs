@@ -59,6 +59,14 @@ public static class TownPortals
     public static bool Open(PlayerMobile p, Item source, int cell = -1)
     {
         if (source is not (TownPortalScroll or TownPortalTome) || !Ready(p) || !UtilityScrolls.Ready(p, source, cell)) { return false; }
+        return OpenPair(p, () => UtilityScrolls.Spend(p, source, cell));
+    }
+
+    internal static bool OpenGranted(PlayerMobile p, Item source) => Ready(p)
+        && NamedChargeSpells.HasGrant(p,source,CombatAbility.TownPortal) && OpenPair(p, null);
+
+    private static bool OpenPair(PlayerMobile p, Action spend)
+    {
         var action = ClassCombat.For(p); long now = Core.TickCount;
         if (action.PendingAbility != CombatAbility.None || now - action.NextAction < 0) { return false; }
         RecognitionHall nearest = null; long distance = long.MaxValue;
@@ -74,7 +82,7 @@ public static class TownPortals
         var a = new TownPortalEnd(p.Serial, false); var b = new TownPortalEnd(p.Serial, true);
         a.MoveToWorld(field, p.Map); b.MoveToWorld(town, p.Map);
         Close(p.Serial); _pairs[p.Serial] = new(a, b, nearest.Town);
-        UtilityScrolls.Spend(p, source, cell);
+        spend?.Invoke();
         ClassCombat.Stop(p); action.NextAction = now + CombatTiming.For(p, CombatAbility.Teleport).DurationMs;
         p.RevealingAction(); p.PlaySound(0x20E); p.SendMessage($"Your Town Portal leads to {nearest.Town}. It closes after your return trip, death or logout.");
         return true;

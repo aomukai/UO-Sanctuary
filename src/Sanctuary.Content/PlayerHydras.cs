@@ -14,6 +14,9 @@ public sealed record HydraHeadSource(uint Actor,HydraCreationStats Birth,HydraCo
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public HydraNpcOwner NpcOwner{get;init;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiabloClass? ItemClass { get; init; }
+
 }
 public sealed record HydraBoltSource(uint Actor,SourceStepTrace Steps,SlowMissilePayload Slow,ulong Seed,uint LastCollision,int VelocityFp8);
 
@@ -22,14 +25,14 @@ internal static class PlayerHydras
     private static readonly ILogger Log=LogFactory.GetLogger(typeof(PlayerHydras));private static readonly HashSet<string> Warned=new();
     internal static void Gap(string reason){if(Warned.Add(reason)){Log.Warning("Hydra unsupported context: {Reason}",reason);}}
     internal static bool ValidAim(PlayerMobile owner,Serial selected,Point3D point,out Point3D aim)=>PlayerFrozenOrbs.ValidAim(owner,selected,point,out aim);
-    internal static bool Release(PlayerMobile owner,Serial selected,Point3D point,SkillValues values)
+    internal static bool Release(PlayerMobile owner,Serial selected,Point3D point,SkillValues values,Func<bool> spendCharge=null,DateTime? itemProcAt=null)
     {
         if(!ValidAim(owner,selected,point,out var aim)||!Hydras.CanPlace(owner,aim)){return false;}
         var birth=HydraCreation.Prepare(values,ClassStats.Level(owner),name=>HydraCreation.Accrued(owner,name));
         if(birth.Passive("item_pierce_fire_immunity")!=0){Gap("Captured fire sunder requires its NPC immunity consumer");return false;}
-        if(NecromancerEffects.ManaBalance256(owner)<values.Mana256){return false;}
-        if(!Hydras.Commit(owner,aim,birth,TimedEffects.Now)){return false;}
-        if(!NecromancerEffects.Pay(owner,values.Mana256)){throw new InvalidOperationException("Hydra mana changed during synchronous creation");}
+        if(!itemProcAt.HasValue&&spendCharge==null&&NecromancerEffects.ManaBalance256(owner)<values.Mana256){return false;}
+        if(!Hydras.Commit(owner,aim,birth,itemProcAt??TimedEffects.Now,spendCharge==null&&!itemProcAt.HasValue?null:NamedChargeSpells.CasterClass(owner))){return false;}
+        if(!itemProcAt.HasValue&&!(spendCharge?.Invoke()??NecromancerEffects.Pay(owner,values.Mana256))){throw new InvalidOperationException("Hydra cast payment changed during synchronous creation");}
         owner.PlaySound(SpellEffectSounds.HydraSummon);return true;
     }
     internal static PreparedMonsterDamageResult Deliver(HydraBody body,BaseCreature target,int raw,DateTime at)
@@ -46,7 +49,7 @@ public static partial class Hydras
     private static readonly Dictionary<long,HydraHead> _retired=new();
     private static readonly HashSet<long> _loadedHeads=new(),_loadedBolts=new();
     internal static HydraHead Head(long id)=>_heads.GetValueOrDefault(id)??_retired.GetValueOrDefault(id);
-    internal static bool Commit(PlayerMobile owner,Point3D point,HydraCreationStats birth,DateTime at)
+    internal static bool Commit(PlayerMobile owner,Point3D point,HydraCreationStats birth,DateTime at,DiabloClass? itemClass=null)
     {
         HydraCreation.Validate(birth);Route();
         if(owner is not{Alive:true,Deleted:false}||owner.Map==null||owner.Map==Map.Internal||at.Kind!=DateTimeKind.Utc
@@ -61,7 +64,7 @@ public static partial class Hydras
             ulong seed=SourceRandom.InitLow(Blazes.SeedLow());
             var head=new HydraHead(id,group,place.Index,owner.Serial.Value,birth.Rank,owner.Map.MapID,place.X,place.Y,point.Z,
                 ends.Min,ends.Max,birth.Passive("passive_fire_pierce"),seed,at.AddMilliseconds(10000),at.AddMilliseconds(1000),default,0)
-                {Source=new(body.Serial.Value,birth,HydraControl.Start(250,seed),at.AddMilliseconds(40),new(0,0))};
+                {Source=new(body.Serial.Value,birth,HydraControl.Start(250,seed),at.AddMilliseconds(40),new(0,0)){ItemClass=itemClass}};
             var oldest=_heads.Values.Where(x=>x.Owner==owner.Serial.Value&&x.Source?.NpcOwner==null).OrderBy(x=>x.Id).ToArray();
             foreach(var old in oldest.Take(Math.Max(0,oldest.Length+1-birth.MaximumHeads))){Retire(old,at);}
             _heads.Add(id,head);body.Present(head,at);any=true;
@@ -249,7 +252,7 @@ public static partial class Hydras
     {
         if(h.Source is not{} s){return;}
         NpcHydraWorld.Validate(h);HydraCreation.Validate(s.Birth);HydraControl.Validate(s.Control);var ends=HydraCreation.Fire(s.Birth,SlowMissilePayload.Normal);
-        if(!Position(h.Owner,h.Map,h.X,h.Y,h.Z)||!((Serial)s.Actor).IsMobile||s.NextUtc.Kind!=DateTimeKind.Utc||h.UntilUtc.Kind!=DateTimeKind.Utc
+        if(s.ItemClass is {} castClass && (!Enum.IsDefined(castClass) || s.NpcOwner!=null) || !Position(h.Owner,h.Map,h.X,h.Y,h.Z)||!((Serial)s.Actor).IsMobile||s.NextUtc.Kind!=DateTimeKind.Utc||h.UntilUtc.Kind!=DateTimeKind.Utc
             ||h.Rank!=s.Birth.Rank||h.Min256!=ends.Min||h.Max256!=ends.Max||h.Pierce!=s.Birth.Passive("passive_fire_pierce")||h.Seed!=s.Control.Seed
             ||s.Birth.Passive("item_pierce_fire_immunity")!=0||h.X*2!=Math.Floor(h.X*2)||h.Y*2!=Math.Floor(h.Y*2)
             ||s.CachedAim is{} aim&&(aim.X is <0 or >65535||aim.Y is <0 or >65535)||s.RetireUtc is{} retired&&(retired.Kind!=DateTimeKind.Utc||s.Control.Mode!=0))

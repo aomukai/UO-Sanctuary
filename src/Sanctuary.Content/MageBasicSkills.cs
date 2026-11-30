@@ -8,29 +8,34 @@ internal static class MageBasicSkills
     internal static CombatAbility Ability(int element)=>NecromancerSummons.CanonicalMageElement(element) switch
     {1=>CombatAbility.IceBolt,2=>CombatAbility.FireBolt,3=>CombatAbility.ChargedBolt,_=>throw new NotSupportedException("Unknown Mage basic element")};
     internal static bool Basic(CombatAbility ability)=>ability is CombatAbility.FireBolt or CombatAbility.IceBolt or CombatAbility.ChargedBolt;
-    internal static MageMissilePacket Packet(NecromancerMinion actor)
+    internal static MageMissilePacket Packet(NecromancerMinion actor) =>
+        Packet(actor.MageElement, actor.Rank, actor.Level, actor.MageMissileRank);
+
+    internal static MageMissilePacket Packet(int element, int rank, int level, int missileRank)
     {
-        var ability=Ability(actor.MageElement);var values=MagePetBuffs.Values(ability,actor.Rank,actor.Level);
+        element = NecromancerSummons.CanonicalMageElement(element);
+        var ability=Ability(element);var values=MagePetBuffs.Values(ability,rank,level);
         var row=SkillMechanics.For(CombatAbility.RaiseSkeletalMage);
-        var without=new SkillValues(row,k=>k==row.SourceKey?actor.Rank:0,_=>0,actor.Level);
-        int element=NecromancerSummons.CanonicalMageElement(actor.MageElement);
+        var without=new SkillValues(row,k=>k==row.SourceKey?rank:0,_=>0,level);
         var normal=NecromancerMageMissiles.Packet(element,checked((int)without.Eval("sumsk1calc")));
-        var mastered=NecromancerMageMissiles.Packet(element,actor.MageMissileRank);
+        var mastered=NecromancerMageMissiles.Packet(element,missileRank);
         // Approved flat old-Mastery increase,not old base damage or a change
         // to Sorceress spell rank. Each Charged Bolt receives the same bonus.
         int min=checked(values.Damage256(false)+mastered.Minimum256-normal.Minimum256),
             max=checked(values.Damage256(true)+mastered.Maximum256-normal.Maximum256);
         return new(ability==CombatAbility.FireBolt?"firebolt":ability==CombatAbility.IceBolt?"icebolt":"chargedbolt",
-            ability==CombatAbility.FireBolt?"fire":ability==CombatAbility.IceBolt?"cold":"ltng",actor.Rank,min,max,
+            ability==CombatAbility.FireBolt?"fire":ability==CombatAbility.IceBolt?"cold":"ltng",rank,min,max,
             ability==CombatAbility.IceBolt?values.DurationFrames:0){Spell=ability};
     }
     internal static int Frames(MageMissilePacket p)=>p.Spell switch
     {CombatAbility.GlacialSpike=>40,CombatAbility.FireBolt or CombatAbility.IceBolt=>50,CombatAbility.ChargedBolt=>ChargedBolts.Frames,_=>30};
     internal static int Velocity(MageMissilePacket p)=>p.Spell switch
     {CombatAbility.GlacialSpike=>16,CombatAbility.FireBolt=>20,CombatAbility.IceBolt or CombatAbility.ChargedBolt=>12,_=>14};
-    internal static int Copies(NecromancerMinion actor)=>MagePetBuffs.HardRank(actor)>=5?3:1;
-    internal static int Count(NecromancerMinion actor)=>Ability(actor.MageElement)==CombatAbility.ChargedBolt
-        ?checked((int)MagePetBuffs.Values(CombatAbility.ChargedBolt,actor.Rank,actor.Level).Eval("calc1")):1;
+    internal static int Copies(NecromancerMinion actor) => Copies(MagePetBuffs.HardRank(actor));
+    internal static int Copies(int hardRank) => hardRank >= 5 ? 3 : 1;
+    internal static int Count(NecromancerMinion actor) => Count(actor.MageElement, actor.Rank, actor.Level);
+    internal static int Count(int element, int rank, int level) => Ability(element) == CombatAbility.ChargedBolt
+        ? checked((int)MagePetBuffs.Values(CombatAbility.ChargedBolt, rank, level).Eval("calc1")) : 1;
     internal static long Launch(NecromancerMinion actor,Mobile target,DateTime at)
     {
         if(actor is not{IsMage:true,Alive:true,Deleted:false}||target is not{Alive:true,Deleted:false}){return 0;}

@@ -14,7 +14,11 @@ internal enum MiasmaNodeKind{Bolt,Maker,Cloud}
 // Bolt-only flight/maker state. Chain can reuse this consumer later.
 internal sealed record EntropyCloudLink(double EndX,double EndY);
 internal sealed record EntropyCloudPacket(CombatAbility Ability,int Rank,int Minimum256,int Maximum256,EntropyCloudShape Shape,
-    int MagicMastery,FirestormModifiers Modifiers,EntropyCloudLink Link=null,SlowMissilePayload? Slow=null);
+    int MagicMastery,FirestormModifiers Modifiers,EntropyCloudLink Link=null,SlowMissilePayload? Slow=null)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiabloClass? ItemCasterClass { get; init; }
+}
 internal sealed record MiasmaNode(long Id,long Cast,uint Owner,int Map,int Z,MiasmaNodeKind Kind,double X,double Y,double Vx,double Vy,
     int Remaining,MiasmaBoltBirth Birth,EntropyCloudPacket Cloud,ulong Seed,SourceStepTrace Trace,DateTime CreatedUtc,DateTime NextUtc,DateTime UntilUtc);
 internal sealed record MiasmaWorldSave(MiasmaNode[] Nodes,WeaponFlightLease[] Leases,long NextId,MiasmaChainState[] Chains=null,MiasmaChainStamp[] ChainMakers=null,AbyssState[] Abysses=null);
@@ -38,8 +42,8 @@ internal static class MiasmaWorld
     private static long _next;
     internal static Func<int> SeedLow=()=>SorceressSpellMissiles.SeedLow();
     public static void Configure()=>_=new MiasmaWorldProfiles();
-    private static PlayerMobile Owner(uint id)=>World.FindMobile((Serial)id)is PlayerMobile{Alive:true,Deleted:false} p
-        &&ClassCreation.Profiles.TryGet(p.Serial,out var c)&&c.Class==DiabloClass.Warlock?p:null;
+    private static PlayerMobile Owner(uint id,DiabloClass? itemCasterClass=null)=>World.FindMobile((Serial)id)is PlayerMobile{Alive:true,Deleted:false} p
+        &&ClassCreation.Profiles.TryGet(p.Serial,out var c)&&c.Class==(itemCasterClass??DiabloClass.Warlock)?p:null;
     internal static bool Fighting(PlayerMobile p,int map,bool? actions=null)=>p is{Alive:true,Deleted:false,Map:not null}&&p.Map!=Map.Internal&&p.Map.MapID==map
         &&(actions??p.NetState is{Running:true})&&!MinionSafeAreas.Contains(p);
     internal static bool Aim(PlayerMobile p,Serial selected,ref Point3D point)=>Owner(p?.Serial.Value??0)==p&&p is{Map:not null}&&Fighting(p,p.Map.MapID)
@@ -143,7 +147,7 @@ internal static class MiasmaWorld
     {
         var b=stamp.Birth;long id=NextIdentity;
         var packet=new EntropyCloudPacket(CombatAbility.MiasmaChain,b.Numbers.Rank,b.Numbers.CloudMinimum256,b.Numbers.CloudMaximum256,
-            b.Numbers.Shape,b.MagicMastery,b.Modifiers,new(stamp.EndX,stamp.EndY),b.Slow);
+            b.Numbers.Shape,b.MagicMastery,b.Modifiers,new(stamp.EndX,stamp.EndY),b.Slow){ItemCasterClass=b.ItemCasterClass};
         var n=new MiasmaNode(id,stamp.Cast,stamp.Owner,stamp.Map,stamp.Z,MiasmaNodeKind.Cloud,stamp.X,stamp.Y,0,0,b.Numbers.Shape.LifetimeFrames,
             null,packet,stamp.Seed,new([new((int)Math.Round(stamp.X*2),(int)Math.Round(stamp.Y*2))]),stamp.NextUtc,stamp.NextUtc,
             stamp.NextUtc.AddMilliseconds(b.Numbers.Shape.LifetimeFrames*40L));Validate(n);CommitIdentity(id);Nodes=Nodes.Add(id,n);return id;
@@ -201,7 +205,7 @@ internal static class MiasmaWorld
         while(true)
         {
             var n=Nodes.Values.Where(n=>(!onlyOwner.HasValue||n.Owner==onlyOwner)&&(allowPreparedChains||MiasmaChainWorld.Approved||n.Cloud?.Ability!=CombatAbility.MiasmaChain)&&n.NextUtc<=at).OrderBy(n=>n.NextUtc).ThenBy(n=>n.Id).FirstOrDefault();if(n==null){break;}
-            var p=Owner(n.Owner);if(p==null||n.Kind==MiasmaNodeKind.Cloud&&at>=n.UntilUtc){Remove(n.Id);continue;}
+            var p=Owner(n.Owner,n.Cloud?.ItemCasterClass);if(p==null||n.Kind==MiasmaNodeKind.Cloud&&at>=n.UntilUtc){Remove(n.Id);continue;}
             if(n.Kind!=MiasmaNodeKind.Cloud&&!Fighting(p,n.Map,actions)){Remove(n.Id);continue;}
             try
             {
@@ -240,6 +244,7 @@ internal static class MiasmaWorld
         {
             var c=n.Cloud;
             if(n.Birth!=null||c==null||c.Ability is not(CombatAbility.MiasmaBolt or CombatAbility.MiasmaChain)||c.Rank is <1 or >255||c.Shape is not{} shape||shape.LifetimeFrames is <50 or >150
+                ||c.ItemCasterClass is {} casterClass && (!Enum.IsDefined(casterClass)||c.Ability!=CombatAbility.MiasmaChain||c.Rank>63)
                 ||shape.Radius is <2 or >4||shape.EffectiveRank is <0 or >255||shape.HardRank is <0 or >20
                 ||shape.LifetimeFrames!=50+Math.Min(shape.EffectiveRank*5,100)||shape.Radius!=(shape.EffectiveRank>=10?4:shape.EffectiveRank>=5?3:2)||c.Ability==CombatAbility.MiasmaBolt&&(shape.ServerCalculation!=null||c.Link!=null||c.Slow!=null)
                 ||c.Ability==CombatAbility.MiasmaChain&&(shape.ServerCalculation!=(shape.HardRank>=20?4:shape.HardRank>=10?3:2)||c.Link==null||c.Slow==null)

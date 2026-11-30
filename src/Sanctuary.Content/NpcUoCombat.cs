@@ -1,0 +1,280 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using Server;
+using Server.Items;
+using Server.Mobiles;
+using Server.Spells;
+
+namespace Sanctuary;
+
+internal static partial class NpcUoCombat
+{
+    private sealed class Actor
+    {
+        internal long NextDecision = Core.TickCount;
+        internal readonly Dictionary<NpcUoAbility, long> ReadyAt = [];
+        internal long SneakUntil;
+        internal long VeilUntil;
+        internal Mobile SneakTarget;
+        internal NpcUoAbility SneakMove;
+        internal Point3D KiOrigin;
+        internal long KiUntil;
+        internal Clone Image;
+        internal bool Initialized;
+    }
+
+    private static readonly ConditionalWeakTable<BaseCreature, Actor> _actors = new();
+    private const int DecisionInterval = 800;
+
+    internal static NpcUoAbilityUse[] Loadout(BaseCreature actor) => actor is EncounterCreature encounter
+        ? encounter.Dungeon.UoAbilities ?? CreatureProfiles.UoLoadout(actor)
+        : CreatureProfiles.UoLoadout(actor);
+
+    internal static bool HasLoadout(BaseCreature source) => Loadout(source) is { Length: > 0 };
+    internal static bool OwnsAction(BaseCreature source) => source.Spell is BankCast
+        || _actors.TryGetValue(source, out var actor) && source.Hidden
+            && (actor.SneakTarget != null || actor.VeilUntil > Core.TickCount);
+
+    private static bool Present(BaseCreature source) => source is { Alive: true, Deleted: false, IsDeadBondedPet: false }
+        && source.Map != null && source.Map != Map.Internal
+        && source is not Clone && !World.Loading && !SpellHelper.IsTown(source.Location, source);
+
+    private static bool CanAct(BaseCreature source) => Present(source) && !source.Frozen && !source.Paralyzed
+        && !source.BardPacified && ClassCombatHooks.ActionAllowed?.Invoke(source) != false
+        && NamedControl.SpecialAllowed(source) && CreatureHitRecovery.Remaining(source) == 0
+        && (source is not GraveyardUndead undead || !undead.ReturningHome);
+
+    private static bool InPlay(BaseCreature source, Mobile target, int range, bool visible = true) =>
+        target is { Alive: true, Deleted: false } && target.Map == source.Map && source.InRange(target, range)
+        && Math.Abs(source.Z - target.Z) < 16 && (!visible || source.CanSee(target)) && source.InLOS(target)
+        && !SpellHelper.IsTown(target.Location, source)
+        && (source is not EncounterCreature encounter || !encounter.RepelledByRefuge(target.Location));
+
+    internal static bool Enemy(BaseCreature source, Mobile target, int range, bool visible = true) =>
+        target != source && InPlay(source, target, range, visible) && !target.Blessed
+        && source.IsEnemy(target) && ClassCombatHooks.Friendly?.Invoke(source, target) != true
+        && source.CanBeHarmful(target, false) && ClassCombatHooks.TargetAllowed?.Invoke(source, target) != false;
+
+    private static bool Ally(BaseCreature source, Mobile target, int range) =>
+        InPlay(source, target, range) && (target == source || ClassCombat.Friendly(source, target)
+            || target is BaseCreature creature && creature is not BaseVendor && source.IsFriend(creature) && !source.IsEnemy(creature))
+        && source.CanBeBeneficial(target, false);
+
+    private static Mobile[] Nearby(Map map, Point3D point, int range)
+    {
+        var mobiles = new List<Mobile>();
+        foreach (var mobile in map.GetMobilesInRange(point, range))
+            mobiles.Add(mobile);
+        return mobiles.ToArray();
+    }
+
+    private static bool Ready(Actor actor, NpcUoAbility ability, long now) =>
+        !actor.ReadyAt.TryGetValue(ability, out var until) || now - until >= 0;
+
+    private static void Cooldown(Actor actor, NpcUoAbility ability, NpcUoAbilityUse use, long now) =>
+        actor.ReadyAt[ability] = now + (use.CooldownMs ?? ability.CooldownMs);
+
+    private static bool Roll(NpcUoAbility ability, NpcUoAbilityUse use) =>
+        Utility.Random(100) < (use.Chance ?? ability.Chance);
+
+    private static bool Useful(BaseCreature source, Mobile target, NpcUoAbility ability) => ability.Effect switch
+    {
+        NpcUoEffect.Heal when ability.Variant == "cleanse" && (target.Poisoned || HasHarmful(target)) => true,
+        NpcUoEffect.Renewal when target.Poisoned => true,
+        NpcUoEffect.Heal or NpcUoEffect.Renewal => (long)SkillHealth.Balance256(target) * 100 <= (long)SkillHealth.Maximum256(target) * 70
+            && !target.Poisoned && !Mortal(target),
+        NpcUoEffect.Cure when ability.Variant == "purge" => EffectsOn(target).Any(lease => !HarmfulEffect(lease.Ability)),
+        NpcUoEffect.Cure => target.Poisoned || ability.Variant == "cleanse" && HasHarmful(target),
+        NpcUoEffect.Poison or NpcUoEffect.Infectious => !target.Poisoned,
+        NpcUoEffect.Paralyze or NpcUoEffect.Sleep => ControlReady(target),
+        NpcUoEffect.Mirror => !_actors.TryGetValue(source, out var actor) || actor.Image is not { Alive: true, Deleted: false },
+        NpcUoEffect.DispelField => FindEnemyField(source, ability.Range) != null,
+        NpcUoEffect.Dismount => target.Mounted,
+        NpcUoEffect.Hide => source.Hits * 2 <= source.HitsMax && !source.Hidden,
+        NpcUoEffect.FireWeapon when ability.Variant == "weapon" => HasMeleeWeapon(source) && !HasEffect(source, ability),
+        NpcUoEffect.Honor => (long)target.Hits * 100 <= (long)target.HitsMax * 25,
+        NpcUoEffect.Omen or NpcUoEffect.Oath or NpcUoEffect.Plague or NpcUoEffect.Stat or NpcUoEffect.Rot
+            or NpcUoEffect.Reflect or NpcUoEffect.Ward or NpcUoEffect.Form or NpcUoEffect.Blood
+            or NpcUoEffect.CurseWeapon or NpcUoEffect.FireWeapon or NpcUoEffect.Confidence
+            or NpcUoEffect.CounterAttack or NpcUoEffect.Evasion or NpcUoEffect.Attune or NpcUoEffect.Feint
+            => !HasEffect(target, ability),
+        _ => true
+    };
+
+    private static Mobile SelectTarget(BaseCreature source, NpcUoAbility ability)
+    {
+        var opponent = source.Combatant;
+        switch (ability.Target)
+        {
+            case NpcUoTarget.Self:
+                return Useful(source, source, ability) ? source : null;
+            case NpcUoTarget.Ally:
+            case NpcUoTarget.AlliesAroundAlly:
+                Mobile best = null;
+                foreach (var target in source.Map.GetMobilesInRange(source.Location, ability.Range))
+                {
+                    if (Ally(source, target, ability.Range) && Useful(source, target, ability)
+                        && (best == null || (long)target.Hits * best.HitsMax < (long)best.Hits * target.HitsMax))
+                        best = target;
+                }
+                return best;
+            case NpcUoTarget.Dispel:
+                foreach (var target in source.Map.GetMobilesInRange(source.Location, ability.Range))
+                    if (target is BaseCreature { Summoned: true, IsDispellable: true } && Enemy(source, target, ability.Range))
+                        return target;
+                return null;
+            case NpcUoTarget.HiddenEnemy:
+                foreach (var target in source.Map.GetMobilesInRange(source.Location, ability.Range))
+                    if (target.Hidden && Enemy(source, target, ability.Range, visible: false))
+                        return target;
+                return null;
+            default:
+                return Enemy(source, opponent, ability.Range) && Useful(source, opponent, ability) ? opponent : null;
+        }
+    }
+
+    private static bool CombatPresent(BaseCreature source) =>
+        Enemy(source, source.Combatant, Math.Clamp(source.RangePerception, 1, 18), visible: false);
+
+    internal static bool Think(BaseCreature source)
+    {
+        if (Loadout(source) is not { Length: > 0 } loadout)
+            return false;
+        if (!Present(source) || source.Controlled || source.Summoned || source.GetMaster() is PlayerMobile)
+        {
+            StopStealth(source);
+            return false;
+        }
+        var actor = _actors.GetValue(source, static _ => new());
+        if (!actor.Initialized)
+        {
+            actor.Initialized = true;
+            int reserve = 55 + CreatureProfiles.Level(source) * 2;
+            if (source.ManaMax < reserve)
+                source.SetMana(reserve);
+            if (source.AIObject?.GetType() == typeof(MageAI))
+            {
+                source.ChangeAIType(AIType.AI_Melee);
+                return true;
+            }
+        }
+
+        if (!CanAct(source))
+        {
+            StopStealth(source);
+            return false;
+        }
+        if (source.Spell is BankCast)
+            return true;
+        if (source.Spell != null)
+            return false;
+
+        long now = Core.TickCount;
+        if (source.Hidden && actor.VeilUntil > now)
+            return true;
+        if (actor.SneakTarget != null && ContinueStealth(source, actor, loadout, now))
+            return true;
+        if (!CombatPresent(source))
+        {
+            RemoveImage(actor);
+            return false;
+        }
+        if (now - actor.NextDecision < 0 || source is GraveyardUndead undead && undead.CastingOrSwinging)
+            return false;
+
+        actor.NextDecision = now + DecisionInterval;
+        if (loadout.Any(use => NpcUoAbilityBank.Find(use.Ability).Effect == NpcUoEffect.KiAttack))
+            ObserveRunUp(source, actor, now);
+        foreach (var use in loadout)
+        {
+            var ability = NpcUoAbilityBank.Find(use.Ability);
+            if (!Ready(actor, ability, now) || ability.Delivery is NpcUoDelivery.Strike or NpcUoDelivery.Accuracy)
+                continue;
+
+            if (ability.Delivery == NpcUoDelivery.Ambush)
+            {
+                if (TrySneak(source, actor, ability, use, now))
+                    return true;
+                continue;
+            }
+
+            var target = SelectTarget(source, ability);
+            if (target == null || !Roll(ability, use))
+                continue;
+
+            if (TryCast(source, target, ability))
+            {
+                Cooldown(actor, ability, use, now);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    internal static bool TryCast(BaseCreature source, Mobile target, NpcUoAbility ability)
+    {
+        if (target == null || ability?.Delivery is not (NpcUoDelivery.Cast or NpcUoDelivery.Ambush)
+            || !CanAct(source) || source.Spell != null || !CanArmStance(source, ability)
+            || ability.Delivery == NpcUoDelivery.Ambush && !source.Hidden || !CanResolve(source, target, ability))
+            return false;
+        return new BankCast(source, target, ability).Cast();
+    }
+
+    private static bool CanResolve(BaseCreature source, Mobile target, NpcUoAbility ability) => ability.Target switch
+    {
+        NpcUoTarget.Self => source == target && Useful(source, target, ability),
+        NpcUoTarget.Ally or NpcUoTarget.AlliesAroundAlly => Ally(source, target, ability.Range) && Useful(source, target, ability),
+        NpcUoTarget.Dispel => target is BaseCreature { Summoned: true, IsDispellable: true } && Enemy(source, target, ability.Range),
+        NpcUoTarget.HiddenEnemy => target.Hidden && Enemy(source, target, ability.Range, visible: false),
+        _ => Enemy(source, target, ability.Range) && Useful(source, target, ability)
+    };
+
+    private sealed class BankCast(BaseCreature source, Mobile target, NpcUoAbility ability) :
+        Spell(source, null, ability.SpellId >= 0 && SpellRegistry.NewSpell(ability.SpellId, source, null) is { } original
+            ? original.Info : new SpellInfo(ability.Name, "", 16))
+    {
+        private readonly Map _map = source.Map;
+        private readonly Point3D _origin = source.Location;
+        public override bool ClearHandsOnCast => false;
+        public override bool ConsumeReagents() => true;
+        public override bool CheckFizzle() => true;
+        public override bool RevealOnCast => ability.Delivery != NpcUoDelivery.Ambush;
+        public override bool BlockedByAnimalForm => false;
+        public override bool BlockedByHorrificBeast => false;
+        public override TimeSpan CastDelayBase => TimeSpan.FromMilliseconds(ability.WindupMs * (100 + CastingSlow(source)) / 100);
+        public override TimeSpan GetCastDelay() => CastDelayBase;
+        public override bool OnCastInTown(Region region) => false;
+        public override int GetMana() => ability.Mana;
+        public override int ScaleMana(int mana) => base.ScaleMana(mana) * (100 + ManaCostPercent(source)) / 100;
+        public override void OnCasterHurt()
+        {
+            if (IsCasting && !Protected(source))
+                Disturb(DisturbType.Hurt);
+        }
+        public override void OnBeginCast()
+        {
+            source.AIObject?.ClearMoveIntent();
+            source.NextCombatTime = Math.Max(source.NextCombatTime, Core.TickCount + (long)GetCastDelay().TotalMilliseconds + 250);
+            source.Direction = source.GetDirectionTo(target);
+            if (!source.Body.IsHuman)
+                source.Animate(4, 5, 1, true, false, 0);
+        }
+        public override void OnCast()
+        {
+            try
+            {
+                if (source.Map == _map && source.Location == _origin && CanAct(source)
+                    && (ability.Delivery != NpcUoDelivery.Ambush || source.Hidden && source.AllowedStealthSteps > 0)
+                    && CanResolve(source, target, ability) && CheckSequence())
+                    Resolve(source, target, ability, CreatureProfiles.Level(source));
+            }
+            finally
+            {
+                FinishSequence();
+            }
+        }
+    }
+}

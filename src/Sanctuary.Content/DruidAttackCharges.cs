@@ -33,8 +33,7 @@ internal static class DruidAttackCharges
         CorpseRecoveryHooks.Created=corpse=>{if(corpse.Owner is PlayerMobile owner){Clear(owner);}created?.Invoke(corpse);};
         Timer.StartTimer(TimeSpan.FromMilliseconds(40),TimeSpan.FromMilliseconds(40),()=>Prune(TimedEffects.Now));
     }
-    private static bool Owner(PlayerMobile owner)=>owner is{Alive:true,Deleted:false}
-        &&ClassCreation.Profiles?.TryGet(owner.Serial,out var profile)==true&&profile.Class==DiabloClass.Druid;
+    private static bool Owner(PlayerMobile owner)=>owner is{Alive:true,Deleted:false}&&DruidPlayerForms.State(owner)!=null;
     internal static DruidAttackCharge State(PlayerMobile owner,CombatAbility ability)
         =>Owner(owner)&&DruidPlayerForms.State(owner)!=null&&_states.TryGetValue((owner.Serial.Value,ability),out var state)
             &&ShapeRestrictions.Allowed(owner,ability)&&state.Charge.UntilUtc>TimedEffects.Now?state.Charge:null;

@@ -24,7 +24,7 @@ internal static class UndeadSummonVisuals
 
     private static CombatAbility Kind(BaseCreature body)
     {
-        if (ReviveNativeActivation.State(body) != null) { return CombatAbility.Revive; }
+        if (body is ReturnedSkeleton || ReviveNativeActivation.State(body) != null) { return CombatAbility.Revive; }
         if (body is IronGolemBody { Prepared: { RosterMember: true } }) { return CombatAbility.IronGolem; }
         if (body is NecromancerMinion minion && NecromancerGolems.Ability(minion.Kind)) { return minion.Kind; }
         if (body is SkeletonGuardian skeleton) { return NecromancerSkeletons.Kind(skeleton); }

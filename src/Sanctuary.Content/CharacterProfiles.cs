@@ -339,6 +339,7 @@ public sealed class CharacterProfiles : GenericPersistence
             StatNetwork.Send(player);
             TownRecognition.Refresh(player);
             if (!EarnedTitles.Refresh(player)) { EarnedTitles.Changed(player); }
+            RainbowFacetProcs.LevelUp(player);
         }
         return true;
     }
@@ -815,6 +816,8 @@ public sealed class CharacterProfiles : GenericPersistence
     public override void PostDeserialize()
     {
         PruneDeleted();
+        // Starter migration can allocate a serial that belonged to a deleted item in the save.
+        ClassGear.Profiles.Prune();
         foreach (var (serial, character) in _characters)
         {
             var profile = character.Classes[character.Active].Profile;

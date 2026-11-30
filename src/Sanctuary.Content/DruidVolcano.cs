@@ -14,6 +14,8 @@ internal sealed record VolcanoActor(long Id,long Cast,uint Owner,int Map,int Ran
     double X,double Y,double Vx,double Vy,int Remaining,uint Memory,int PhysicalMin,int PhysicalMax,int FireMin,int FireMax,
     FirestormModifiers Modifiers,ulong Seed,uint LastTarget,DateTime NextUtc,DateTime UntilUtc)
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiabloClass? ItemClass { get; init; }
     public string MotionAdapter{get;init;}="native-shared-q12-straight-v1";
 }
 internal sealed record VolcanoSave(VolcanoActor[] Actors,WeaponFlightLease[] Leases,long NextId)
@@ -54,8 +56,8 @@ public static class DruidVolcano
         if(owner==null){return;}
         _pool=_pool with{Actors=_pool.Actors.RemoveRange(_pool.Actors.Where(x=>x.Value.Owner==owner.Serial.Value).Select(x=>x.Key))};Prune(DateTime.MinValue);
     }
-    private static PlayerMobile Owner(uint serial)=>World.FindMobile((Serial)serial) is PlayerMobile{Alive:true,Deleted:false} p
-        && ClassCreation.Profiles.TryGet(p.Serial,out var profile) && profile.Class==DiabloClass.Druid?p:null;
+    private static PlayerMobile Owner(uint serial,DiabloClass? itemClass=null)=>World.FindMobile((Serial)serial) is PlayerMobile{Alive:true,Deleted:false} p
+        && ClassCreation.Profiles.TryGet(p.Serial,out var profile) && profile.Class==(itemClass??DiabloClass.Druid)?p:null;
     private static bool Fighting(PlayerMobile owner,int map,bool? actions)=>owner.Map!=null && owner.Map!=Map.Internal
         && owner.Map.MapID==map && (actions??owner.NetState is{Running:true});
     private static int Cell(double value)=>checked((int)Math.Floor(value*2+.5));
@@ -108,22 +110,42 @@ public static class DruidVolcano
         VolcanoVisuals.Opening(point, owner.Map);
         return true;
     }
+    internal static bool ItemProc(PlayerMobile owner, Point3D aim, SkillValues values, DateTime at)
+    {
+        if (!DruidGroundCasting.Ground(owner,aim) || !Placement(owner.Map,aim))
+            return false;
+        Add(Prepare(owner,aim,values.Rank,at,NamedChargeSpells.CasterClass(owner)));
+        VolcanoVisuals.Opening(aim, owner.Map);
+        return true;
+    }
+    internal static bool ReleaseCharge(PlayerMobile owner, Point3D aim, SkillValues values, Func<bool> spend)
+    {
+        if (!DruidGroundCasting.Ground(owner,aim) || !Placement(owner.Map,aim) || !FireGround.Ready(owner,values.Ability))
+            return false;
+        var actor = Prepare(owner,aim,values.Rank,TimedEffects.Now,NamedChargeSpells.CasterClass(owner));
+        if (!spend())
+            return false;
+        Add(actor);
+        FireGround.Delay(owner,values.Ability);
+        VolcanoVisuals.Opening(aim, owner.Map);
+        return true;
+    }
     internal static long Create(PlayerMobile owner,Point3D point,int rank,DateTime at)=>Add(Prepare(owner,point,rank,at));
     private static long Add(VolcanoActor actor)
     {
         Validate(actor);_pool=_pool with{Actors=_pool.Actors.Add(actor.Id,actor),NextId=actor.Id};return actor.Id;
     }
-    private static VolcanoActor Prepare(PlayerMobile owner,Point3D point,int rank,DateTime at)
+    private static VolcanoActor Prepare(PlayerMobile owner,Point3D point,int rank,DateTime at,DiabloClass? itemClass=null)
     {
         Routes();
-        if(owner==null || Owner(owner.Serial.Value)!=owner || rank is <1 or >255 || at.Kind!=DateTimeKind.Utc
+        if(owner==null || Owner(owner.Serial.Value,itemClass)!=owner || rank is <1 or >255 || at.Kind!=DateTimeKind.Utc
             || !Placement(owner.Map,point))
         {throw new NotSupportedException("Unsupported Volcano supplier/placement");}
         long id=checked(_pool.NextId+1);
         var vent=Capture(owner,id,id,479,rank,point.X,point.Y,point.Z,0,0,150,at);
         // Declared native RNG adapter: one caster draw becomes the emitter's
         // independent low-seed memory. The allocated actor owns another seed.
-        return vent with{Memory=unchecked((uint)SeedLow())};
+        return vent with{ItemClass=itemClass,Memory=unchecked((uint)SeedLow())};
     }
     private static VolcanoActor Capture(PlayerMobile owner,long id,long cast,int missile,int rank,double x,double y,int z,double vx,double vy,int frames,DateTime at)
     {
@@ -177,7 +199,7 @@ public static class DruidVolcano
     }
     private static void Advance(VolcanoActor actor,bool? actions)
     {
-        var owner=Owner(actor.Owner);bool active=owner!=null&&Fighting(owner,actor.Map,actions);
+        var owner=Owner(actor.Owner,actor.ItemClass);bool active=owner!=null&&Fighting(owner,actor.Map,actions);
         if(owner==null){_pool=_pool with{Actors=_pool.Actors.Remove(actor.Id)};return;}
         var map=Map.Maps[actor.Map];var next=actor with{Remaining=actor.Remaining-1,NextUtc=actor.NextUtc.AddMilliseconds(40)};
         if(!active)
@@ -215,7 +237,7 @@ public static class DruidVolcano
                     var flight=VolcanoPatterns.Flight(Cell(actor.X),Cell(actor.Y),emit.X,emit.Y,actor.Rank);
                     if(flight!=null)
                     {
-                        Add(Capture(owner,checked(_pool.NextId+1),actor.Cast,481,actor.Rank,actor.X,actor.Y,actor.Z,flight.Vx,flight.Vy,flight.Remaining,actor.NextUtc));
+                        Add(Capture(owner,checked(_pool.NextId+1),actor.Cast,481,actor.Rank,actor.X,actor.Y,actor.Z,flight.Vx,flight.Vy,flight.Remaining,actor.NextUtc) with {ItemClass=actor.ItemClass});
                         VolcanoVisuals.Erupt(actor.Owner, Point(actor), map, actor.NextUtc);
                     }
                 }

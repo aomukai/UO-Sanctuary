@@ -10,7 +10,11 @@ namespace Sanctuary;
 
 internal sealed record IronGolemBodyRecipe(uint Owner,uint Item,string BaseCode,int OwnerLevel,int Rank,
     Dictionary<string,int> Effective,Dictionary<string,int> Hard,int SummonResistance,
-    EquipmentStatValue[] ItemBase,EquipmentStatValue[] Properties);
+    EquipmentStatValue[] ItemBase,EquipmentStatValue[] Properties)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiabloClass? ItemCasterClass { get; init; }
+}
 internal sealed record IronGolemBodyNumbers(int Level,int LifeBase256,int CurrentLifeWrite256,int BirthMaximum256,
     int ArmorBase,int AttackBase,int Regeneration256,int Fire,int Cold,int Lightning,int Poison);
 
@@ -21,10 +25,11 @@ internal static class IronGolemBodyRecipes
 {
     internal static EquipmentStatValue[] Fields(params(int Stat,int Value)[] values)=>values.Where(x=>x.Value!=0)
         .Select(x=>new EquipmentStatValue(EquipmentStatKey.Pack(x.Stat),x.Value)).OrderBy(x=>x.Packed).ToArray();
-    internal static IronGolemBodyRecipe Capture(PlayerMobile owner,Item item)
+    internal static IronGolemBodyRecipe Capture(PlayerMobile owner,Item item, SkillValues itemValues=null)
     {
         if(owner is not{Alive:true,Deleted:false}||!ClassCreation.Profiles.TryGet(owner.Serial,out var profile)
-            ||profile.Class!=DiabloClass.Necromancer||SkillMechanics.Rank(owner,CombatAbility.IronGolem)<1)
+            ||itemValues==null&&(profile.Class!=DiabloClass.Necromancer||SkillMechanics.Rank(owner,CombatAbility.IronGolem)<1)
+            ||itemValues!=null&&(itemValues.Ability!=CombatAbility.IronGolem||itemValues.Rank is <1 or >63))
         {throw new InvalidOperationException("Iron Golem needs a live learned Necromancer owner");}
         if(!IronGolemItems.Eligible(item,out var issue)||ClassGear.Broken(item)){throw new NotSupportedException(issue??"Broken original-item birth is not integrated");}
         var effective=new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase);var hard=new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase);
@@ -32,14 +37,15 @@ internal static class IronGolemBodyRecipes
         {effective.Add(row.SourceKey,SkillMechanics.Rank(owner,row.Ability));hard.Add(row.SourceKey,ClassCreation.Profiles.GetRank(owner.Serial,row.TalentId));}
         foreach(string code in new[]{"cold","fire","light","poison","damage","magic"})
         {if(ClassGear.Bonus(owner,"pierce-immunity-"+code)!=0){throw new NotSupportedException("Iron Golem modern sunder delivery is not integrated: "+code);}}
+        if(itemValues!=null){effective["IronGolem"]=itemValues.Rank;}
         var numeric=NpcItemStatCapture.Capture(item);
         var recipe=new IronGolemBodyRecipe(owner.Serial.Value,item.Serial.Value,ClassGear.State(item).BaseCode,ClassStats.Level(owner),effective["IronGolem"],
-            effective,hard,NecromancerSummons.Resistance(owner),numeric.ItemBase,numeric.Properties);
+            effective,hard,NecromancerSummons.Resistance(owner),numeric.ItemBase,numeric.Properties){ItemCasterClass=itemValues==null?null:profile.Class};
         Validate(recipe);return recipe;
     }
     internal static void Validate(IronGolemBodyRecipe recipe)
     {
-        if(recipe is null||!((Serial)recipe.Owner).IsMobile||!((Serial)recipe.Item).IsItem||recipe.OwnerLevel is <1 or >99||recipe.Rank is <1 or >255
+        if(recipe is null||recipe.ItemCasterClass is {} casterClass && !Enum.IsDefined(casterClass)||!((Serial)recipe.Owner).IsMobile||!((Serial)recipe.Item).IsItem||recipe.OwnerLevel is <1 or >99||recipe.Rank is <1 or >255
             ||recipe.Effective==null||recipe.Hard==null||recipe.Effective.GetValueOrDefault("IronGolem")!=recipe.Rank
             ||recipe.Effective.Values.Any(x=>x is <0 or >255)||recipe.Hard.Values.Any(x=>x is <0 or >20)
             ||recipe.SummonResistance is <0 or >75||(IronGolemItems.Metadata(recipe.BaseCode).Flags&2)==0)

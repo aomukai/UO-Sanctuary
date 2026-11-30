@@ -90,7 +90,7 @@ public static class SkillHealth
     }
     public static int Heal(Mobile target, int healing256)
     {
-        if (healing256<=0 || target is not { Alive:true,Deleted:false } || target.IsDeadBondedPet) { return 0; }
+        if (healing256<=0 || target is not { Alive:true,Deleted:false } || target.IsDeadBondedPet || NpcUoCombat.Mortal(target)) { return 0; }
         var old=Profiles.Remainders.GetValueOrDefault(target.Serial);
         int fraction=target.Hits>old.ObservedHits && target.Hits>=target.HitsMax ? 0 : old.Fraction;
         long before=(long)target.Hits*256-fraction;
@@ -111,6 +111,15 @@ public static class SkillHealth
         if (damage256 <= 0 || target is not { Alive: true, Deleted: false } || !target.CanBeDamaged()) { return 0; }
         if (source != null && target is ShameEncounter { IsExpeditionActor: true } actor
             && !ShameExpedition.AllowsCombat(actor, source)) { return 0; }
+        int incoming256 = damage256;
+        damage256 = NpcUoCombat.BeforeDamage(source, target, damage256, kind, parts);
+        if (damage256 <= 0) { return 0; }
+        if (parts is { } typed && damage256 != incoming256)
+        {
+            int Scale(int value) => (int)((long)value * damage256 / incoming256);
+            parts = new(Scale(typed.Physical256), Scale(typed.Magic256), Scale(typed.Fire256),
+                Scale(typed.Cold256), Scale(typed.Lightning256));
+        }
         if (kind == SkillDamageKind.Direct) { ClassStats.RememberMatchup(source, target); }
         // A reaction may kill/remove the recipient or change its life. Read
         // the live fractional balance only after that reaction has completed.

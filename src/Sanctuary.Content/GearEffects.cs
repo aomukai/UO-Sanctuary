@@ -62,12 +62,12 @@ public static class GearEffects
         int cold=ItemDurationDefenses.CannotFreeze(mobile)?0:TimedEffects.Chill(mobile,TimedEffects.TimeAt(now));
         int elite=EliteAuras.Slow(mobile);return elite>0?Math.Max(cold,elite):cold;
     }
-    internal static int MovementSlowTotal(Mobile mobile) => ChillPercent(mobile)
+    internal static int MovementSlowTotal(Mobile mobile) => ChillPercent(mobile) + NpcUoCombat.Slow(mobile)
         + TimedEffects.Slow(mobile, TimedEffects.Now) + NecromancerEffects.Slow(mobile) + PaladinHolyFreeze.VelocitySlow(mobile) + ImpaleSlow.Velocity(mobile) - GrimWardCurseTransport.Velocity(mobile)-SigilLethargy.Velocity(mobile);
     public static int MovementSlow(Mobile mobile) => Math.Clamp(MovementSlowTotal(mobile), -100, 75);
     // Player source-rate consumers add haste/WSM before their final rate clamp.
     // Keep the bounded projection for native NPC delay divisors.
-    internal static int AttackSlowTotal(Mobile mobile) => ChillPercent(mobile)
+    internal static int AttackSlowTotal(Mobile mobile) => ChillPercent(mobile) + NpcUoCombat.Slow(mobile)
         + TimedEffects.SlowAttack(mobile, TimedEffects.Now) + NecromancerEffects.Slow(mobile) + PaladinHolyFreeze.AttackSlow(mobile) + ImpaleSlow.Attack(mobile) - GrimWardCurseTransport.Attack(mobile)-SigilLethargy.Attack(mobile)-SigilRancorPrimary.AttackRate(mobile);
     public static int AttackSlow(Mobile mobile) => Math.Clamp(AttackSlowTotal(mobile), -100, 85);
     public static bool ApplyChill(Mobile target, long now, int durationMs = 2000, Mobile attacker = null)

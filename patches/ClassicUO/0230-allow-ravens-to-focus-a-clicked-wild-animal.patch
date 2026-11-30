@@ -1,0 +1,39 @@
+diff --git a/src/ClassicUO.Client/Game/ClassCombatClient.cs b/src/ClassicUO.Client/Game/ClassCombatClient.cs
+--- a/src/ClassicUO.Client/Game/ClassCombatClient.cs
++++ b/src/ClassicUO.Client/Game/ClassCombatClient.cs
+@@ -159,7 +159,7 @@
+     public static bool Hostile(Mobile target) => target != null && !target.IsDead && !target.IsDestroyed && _hostiles.Contains(target.Serial);
+ 
+     private static bool SpellTarget(CombatAbility ability, Mobile target) =>
+-        Hostile(target) || ClassAbilities.NecromancerCurse(ability)
++        Hostile(target) || (ability == CombatAbility.Raven || ClassAbilities.NecromancerCurse(ability))
+         && target is { IsDead: false, IsDestroyed: false, NameStyle: MobileNameStyle.Neutral or MobileNameStyle.Hostile };
+ 
+     private static bool HasCurseBinding()
+@@ -369,7 +369,7 @@
+         StopMovement(world);
+         _target = 0;
+         _lastPath = Time.Ticks - PursuitUpdateMs;
+-        if (ClassAbilities.NecromancerCurse(Left) && SpellTarget(Left, target))
++        if ((Left == CombatAbility.Raven || ClassAbilities.NecromancerCurse(Left)) && SpellTarget(Left, target))
+         {
+             Send(CombatRequest.Cast, target.Serial, Left, target.X, target.Y, target.Z);
+         }
+@@ -424,7 +424,7 @@
+         uint target = ClassAbilities.DemonSummon(ability)
+             || ability is CombatAbility.CorpseExplosion or CombatAbility.PoisonExplosion or CombatAbility.FindItem
+             || ability == CombatAbility.BonePrison && SelectedObject.Object is not Mobile
+-            || ability == CombatAbility.Raven && (SelectedObject.Object is not Mobile ravenTarget || !Hostile(ravenTarget))
++            || ability == CombatAbility.Raven && (SelectedObject.Object is not Mobile ravenTarget || !SpellTarget(ability, ravenTarget))
+             ? 0 : SelectedObject.Object is Entity entity ? entity.Serial : 0;
+         Stop(world);
+         ClassSkillBindingsClient.Use(slot, ability, target, x, y, z);
+@@ -855,7 +855,7 @@
+         _target = 0;
+         _rightHeld = true;
+         _heldAbility = Right;
+-        _heldUnit = !groundAim && obj is Mobile enemy && (Right != CombatAbility.Raven || Hostile(enemy)) ? enemy.Serial : 0;
++        _heldUnit = !groundAim && obj is Mobile enemy && (Right != CombatAbility.Raven || SpellTarget(Right, enemy)) ? enemy.Serial : 0;
+         SendHeldAim(world);
+         _nextHoldUpdate = Time.Ticks + CombatProtocol.HoldHeartbeatMs;
+         return true;

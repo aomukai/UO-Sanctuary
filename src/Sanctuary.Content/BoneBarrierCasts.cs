@@ -29,13 +29,13 @@ internal static class BoneBarrierCasts
         =>owner.Map is{} map&&map!=Map.Internal&&Point(owner,ability,selected,cached,out var p)
             &&p.X>0&&p.Y>0&&p.X<map.Width&&p.Y<map.Height&&owner.InRange(p,CombatProtocol.TeethRange)&&owner.InLOS(p)
             &&SpellHelper.CheckTown(owner.Location,owner)&&SpellHelper.CheckTown(p,owner);
-    internal static bool Release(PlayerMobile owner,CombatAbility ability,Serial selected,Point3D cached,SkillValues values)
+    internal static bool Release(PlayerMobile owner,CombatAbility ability,Serial selected,Point3D cached,SkillValues values,Func<bool> spendCharge=null)
     {
         if(!Point(owner,ability,selected,cached,out var point)){return false;}
         // Sanctuary's shared action framework settles once at release. Legacy
         // Prison start19 settles earlier; phase/cancel parity remains separate.
         if(!BoneBarriers.Create(owner,ability,point,values)){return false;}
-        if(!NecromancerEffects.Pay(owner,values.Mana256)){return false;}
+        if(!(spendCharge?.Invoke()??NecromancerEffects.Pay(owner,values.Mana256))){return false;}
         Effects.PlaySound(point, owner.Map, SpellEffectSounds.BoneBarrierRise);
         return true;
     }

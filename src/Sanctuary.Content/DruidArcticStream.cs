@@ -21,6 +21,8 @@ internal sealed record ArcticMissile(long Id,uint Owner,int Map,int Z,int Rank,d
     // for added potion elements; retain that explicit legacy boundary.
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public FirestormModifiers Modifiers{get;init;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiabloClass? ItemClass { get; init; }
 }
 internal sealed record ArcticStreamSave(ArcticMissile[] Missiles,long NextId);
 public sealed class ArcticStreamProfiles:GenericPersistence
@@ -66,9 +68,9 @@ public static class DruidArcticStream
     }
     // Aim is absolute source-subtile coordinates,as supplied by player do19.
     // No mana is taken here; the separately checked start wrapper owns payment.
-    internal static long Create(PlayerMobile owner,Point2D aim,SkillValues values,DateTime at)
+    internal static long Create(PlayerMobile owner,Point2D aim,SkillValues values,DateTime at,DiabloClass? itemClass=null)
     {
-        if(owner is not{Alive:true,Deleted:false}||!ClassCreation.Profiles.TryGet(owner.Serial,out var profile)||profile.Class!=DiabloClass.Druid
+        if(owner is not{Alive:true,Deleted:false}||!ClassCreation.Profiles.TryGet(owner.Serial,out var profile)||profile.Class!=(itemClass??DiabloClass.Druid)
             ||owner.Map==null||owner.Map==Map.Internal||at.Kind!=DateTimeKind.Utc)
         {throw new NotSupportedException("Unsupported Arctic stream owner");}
         var modifiers=DruidFirestorm.Modifiers(owner) with{Potion=0};
@@ -85,7 +87,7 @@ public static class DruidArcticStream
         var vector=MissileVectors.VelocityFp8(dx,dy,velocity);long id=checked(_pool.NextId+1);
         var s=new ArcticMissile(id,owner.Serial.Value,owner.Map.MapID,owner.Z,values.Rank,owner.X,owner.Y,vector.X,vector.Y,
             packet.Frames,packet,owner.Serial.Value,SourceRandom.InitLow(SeedLow()),new([new(owner.X*2,owner.Y*2)]),at.AddMilliseconds(40))
-            {Modifiers=modifiers};
+            {Modifiers=modifiers,ItemClass=itemClass};
         Validate(s);_pool=new(_pool.Missiles.Add(id,s),id);return id;
     }
     private static ArcticMissile Copy(ArcticMissile s)=>s with{Steps=new(s.Steps.Cells.ToArray())};
@@ -132,7 +134,7 @@ public static class DruidArcticStream
         var next=s with{Remaining=remaining,NextUtc=s.NextUtc.AddMilliseconds(40L*elapsed)};
         var owner=World.FindMobile((Serial)s.Owner) as PlayerMobile;
         bool fighting=owner is{Alive:true,Deleted:false}&&owner.Map?.MapID==s.Map&&ClassCreation.Profiles.TryGet(owner.Serial,out var profile)
-            &&profile.Class==DiabloClass.Druid&&(actions??owner.NetState is{Running:true});
+            &&profile.Class==(s.ItemClass??DiabloClass.Druid)&&(actions??owner.NetState is{Running:true});
         // Modern owner-removal/offline semantics are not inferred from trap AI.
         // Prepared unsupported contexts age harmlessly; restart never backfills.
         if(loaded||!fighting||s.Fault!=null){_pool=_pool with{Missiles=_pool.Missiles.SetItem(s.Id,next)};return;}
@@ -176,6 +178,7 @@ public static class DruidArcticStream
             ||!double.IsFinite(s.X+s.Y+s.Vx+s.Vy)||s.X<=0||s.Y<=0||s.X>=Map.Maps[s.Map].Width||s.Y>=Map.Maps[s.Map].Height
             ||s.Vx==0&&s.Vy==0||Math.Abs(s.Vx)>1||Math.Abs(s.Vy)>1||s.Damage==null||s.Damage.Minimum256<0||s.Damage.Maximum256<s.Damage.Minimum256
             ||s.Damage.Frames!=(35+2*(s.Rank-1))/2||s.Damage.ColdFrames!=100+15*(s.Rank-1)||s.Remaining<1||s.Remaining>s.Damage.Frames
+            ||s.ItemClass is {} itemClass && !Enum.IsDefined(itemClass)
             ||s.NextUtc.Kind!=DateTimeKind.Utc||s.Steps?.Cells is not{Length:>=1 and <=10}||s.Steps.Cells.Any(c=>c.X<=0||c.Y<=0||c.X>=Map.Maps[s.Map].Width*2||c.Y>=Map.Maps[s.Map].Height*2))
         {throw new InvalidDataException("Invalid saved Arctic emission");}
         if(s.Modifiers is{Potion:not 0}){throw new InvalidDataException("Arctic emission cannot freeze its contact-time potion bonus");}

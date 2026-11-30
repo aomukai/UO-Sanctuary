@@ -19,6 +19,8 @@ public partial class ArchbishopLazarus : CampaignBoss
     [SerializableField(3)] private DateTime _nextTravel;
     [SerializableField(4)] private DateTime _nextSummon;
     [SerializableField(5, setter: "private")] private List<MausoleumDemon> _retinue = [];
+    private static readonly TimeSpan SummonDelay = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan GuardianWindow = TimeSpan.FromSeconds(30);
     private static readonly ScriptedDialogue.Node[] Speech =
     [
         new("Abandon your foolish quest! All that awaits you is the wrath of my master! " +
@@ -140,8 +142,8 @@ public partial class ArchbishopLazarus : CampaignBoss
             Home = landing;
             Stop = next;
             Blessed = false;
-            NextSummon = now.AddSeconds(4);
-            NextTravel = now.AddSeconds(18);
+            NextSummon = now + SummonDelay;
+            NextTravel = NextSummon + GuardianWindow;
             Direction = GetDirectionTo(player);
             Effects.SendLocationEffect(circle, Map, 0x373A, 16, 9, LazarusMausoleum.Circles[next].Hue);
             Animate(12, 6, 1, true, false, 0);
@@ -152,6 +154,7 @@ public partial class ArchbishopLazarus : CampaignBoss
         {
             Spawn(_stop + 2, spot);
             NextSummon = DateTime.MaxValue;
+            NextTravel = now + GuardianWindow;
             PublicOverheadMessage(MessageType.Regular, LazarusMausoleum.Circles[_stop].Hue, false,
                 "The guardian binds its life to the seal.");
         }

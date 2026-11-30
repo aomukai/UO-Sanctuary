@@ -231,6 +231,8 @@ public static class ClassGear
         int level = saved?.Roll.RequiredLevel ?? Base(item)?.RequiredLevel ?? 0;
         if (GargoyleBows.Matches(item))
             level = Math.Max(level, CombatBase(item)?.RequiredLevel ?? 0);
+        if (saved!=null && Array.Exists(saved.Gems,gem=>gem.Facet!=null))
+            level=Math.Max(level,RainbowFacetRoll.RequiredLevel);
         return Math.Max(level, RuneSockets.RequiredLevel(saved != null ? RuneSockets.Filled(saved) : 0));
     }
     public static int BlockChance(PlayerMobile player)
@@ -572,6 +574,7 @@ public static class ClassGear
     }
     public static void Refresh(PlayerMobile player)
     {
+        DruidPlayerForms.EquipmentChanged(player);
         foreach (var item in player.Items)
         {
             if (!Converted(item))
@@ -597,6 +600,8 @@ public static class ClassGear
         player.Mana = Math.Min(player.Mana, player.ManaMax);
         player.Stam = Math.Min(player.Stam, player.StamMax);
         NamedSetVisuals.Track(player);
+        TrangOulForm.Refresh(player);
+        PaladinAuras.TrackEquipmentAura(player);
         WarlockLevitation.InvalidateProperties(player);
         PlayerItemProcs.Refresh(player);
     }
@@ -607,6 +612,11 @@ public static class ClassGear
     public static void Configure()
     {
         Profiles = new GearProfiles();
+        EventSink.Connected += owner =>
+        {
+            if (owner is PlayerMobile player)
+                TrangOulForm.Refresh(player);
+        };
         ClassGearHooks.IgnoreAppearanceRestrictions = IgnoreAppearanceRestrictions;
         ItemStateHooks.Copied = (source, copy) =>
         {

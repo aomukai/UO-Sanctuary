@@ -43,10 +43,17 @@ public static class AmazonJavelins
         if(!Handles(ability) || !AmazonCombat.Available(owner,ability) || !FireGround.Ready(owner,ability)){return false;}
         var session=ClassCombat.For(owner);var target=World.FindMobile(session.PendingTarget);
         var point=ClassCombat.IsHostile(owner,target)?target.Location:session.PendingPoint;
+        return Launch(owner,point,SkillMechanics.Values(owner,ability));
+    }
+    internal static bool ReleaseCharge(PlayerMobile owner,Point3D point,SkillValues values,Func<bool> spend)
+        => WeaponAllowed(owner) && FireGround.Ready(owner,values.Ability) && Launch(owner,point,values,spend);
+
+    private static bool Launch(PlayerMobile owner,Point3D point,SkillValues values,Func<bool> spendCharge=null)
+    {
         if(!Aim(owner,point)){return false;}
-        var values=SkillMechanics.Values(owner,ability);
+        var ability=values.Ability;
         // Plague has usemanaondo: recheck at do, then consume after emission.
-        if(ability==CombatAbility.PlagueJavelin && !NecromancerEffects.CanPay(owner,values.Mana256)){return false;}
+        if(spendCharge==null && ability==CombatAbility.PlagueJavelin && !NecromancerEffects.CanPay(owner,values.Mana256)){return false;}
         var packet=BowLaunch.Capture(owner,ability,NamedCombat.ProjectileCritical(owner,AmazonBow.LaunchRandom),preparedValues:values);
         string missile=ability==CombatAbility.LightningFury?"lightningfury":ability==CombatAbility.LightningBolt?"lightningjavelin":ability==CombatAbility.PlagueJavelin?"plaguejavelin":"poisonjav";
         int dx=(point.X-owner.X)*2,dy=(point.Y-owner.Y)*2;
@@ -56,7 +63,11 @@ public static class AmazonJavelins
             NecromancerSummons.Source(missile,"Vel"),NecromancerSummons.Source(missile,"Range"),0,missile,values.Rank);
         if(id<=0){return false;}
         pierce?.Commit();
-        if(ability==CombatAbility.PlagueJavelin){NecromancerEffects.Pay(owner,values.Mana256);}
+        if(spendCharge!=null)
+        {
+            if(!spendCharge()){throw new InvalidOperationException("Javelin charge changed during synchronous release.");}
+        }
+        else if(ability==CombatAbility.PlagueJavelin){NecromancerEffects.Pay(owner,values.Mana256);}
         FireGround.Delay(owner,ability);
         AmazonJavelinEffects.Release(owner,ability);
         return true;

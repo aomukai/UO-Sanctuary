@@ -18,6 +18,8 @@ public static class NamedGear
     private sealed record Wearer(Worn[] Items, NamedBonusPreview[] Bonuses);
     private static readonly Wearer _empty = new([], []);
     private static readonly Dictionary<Serial, Wearer> _wearers = new();
+    internal sealed record UniqueBookPool(NamedItemDefinition[] Books,int Weight,int[] OrdinaryWeight);
+    internal static UniqueBookPool GrimoirePool { get; private set; }
     private static readonly Dictionary<string, (string Key, NamedProperty Property)[]> _templates = new(StringComparer.Ordinal);
     public static IReadOnlyDictionary<string, string[]> Unavailable => _blocked;
     public static void Configure() => EventSink.Disconnected += from => Forget(from.Serial);
@@ -58,6 +60,7 @@ public static class NamedGear
                         .Select(g => g.Type).Where(Appearance).Order(StringComparer.Ordinal).ToArray();
                 }
             }
+            if (basis.RequiredClass == "war") { available = [nameof(WarlockGrimoire)]; }
             if (basis.ItemType == "tkni") { available = [nameof(NamedThrowingKnife)]; }
             _bindings[basis.Code] = available;
         }
@@ -72,20 +75,37 @@ public static class NamedGear
                 _blocked[item.Id] = reasons.Order(StringComparer.Ordinal).ToArray();
                 continue;
             }
-            if (item.BaseCode == null || _bindings.GetValueOrDefault(item.BaseCode)?.Length is not > 0)
-            { reasons.Add("No reviewed equipment appearance"); }
-            if (item.BaseCode != null && Catalog.Base(item.BaseCode).RequiredClass == "war")
-            { reasons.Add("Warlock class is not implemented"); }
             if (item.BaseCode != null && Catalog.Base(item.BaseCode).SourceFields.TryGetProperty("quest", out var quest)
                 && quest.TryGetInt32(out int questId) && questId != 0)
-            { reasons.Add("Quest-only base requires its quest acquisition path"); }
+            {
+                _blocked[item.Id]=["Quest artifacts are excluded by project policy"];
+                continue;
+            }
+            if (item is { Rarity:"Unique", Name:"Rainbow Facet" } && RainbowFacetRoll.IsVariant(item.SourceId))
+            {
+                _blocked[item.Id]=["Available from master Inscription"];
+                continue;
+            }
+            if (item.BaseCode == null || _bindings.GetValueOrDefault(item.BaseCode)?.Length is not > 0)
+            { reasons.Add("No reviewed equipment appearance"); }
             foreach (var template in NamedPropertyRuntime.Templates(item))
-            { if ((!NamedPropertyRuntime.Supported(template.Property)&&!NamedItemProcs.Supported(item,template.Property)) || !NamedSkills.Supported(template.Property)) { reasons.Add("Effect: " + template.Property.Code); } }
+            {
+                bool supportedProc = NamedItemProcs.Supported(item, template.Property)
+                    && (template.Key.StartsWith("p/", StringComparison.Ordinal) || NamedItemProcs.SetEventStat(template.Property) != 0);
+                if ((!NamedPropertyRuntime.Supported(template.Property) && !supportedProc) || !NamedSkills.Supported(template.Property)
+                    || template.Property.Code is "charged" or "oskill" or "aura" && !template.Key.StartsWith("p/", StringComparison.Ordinal))
+                    reasons.Add("Effect: " + template.Property.Code);
+            }
             if (item.Rarity == "Set")
             {
                 var set = Catalog.Set(item.SetId);
                 foreach (var property in set.PartialBonuses.Concat(set.FullBonuses))
-                { if (!NamedPropertyRuntime.Supported(property) || !NamedSkills.Supported(property)) { reasons.Add("Set effect: " + property.Code); } }
+                {
+                    if (property.Code is "charged" or "aura"
+                        || !NamedPropertyRuntime.Supported(property) && NamedItemProcs.SetEventStat(property) == 0
+                        || !NamedSkills.Supported(property))
+                        reasons.Add("Set effect: " + property.Code);
+                }
             }
             if (item.Properties.Any(p => p.SourceEnabled && p.Code == "sock" && (p.SourceMax > 5 || NamedPropertyRuntime.Parameter(p) > 5)))
             { reasons.Add("Source sockets exceed the project limit"); }
@@ -95,7 +115,11 @@ public static class NamedGear
         // or advertised full-set effects are unavailable.
         foreach (var set in Catalog.Sets)
         {
-            if (set.PieceIds.Select(id => Catalog.Base(Catalog.Item(id).BaseCode).SourceTable).Count(t => t == "weapons") > 1)
+            var weapons = set.PieceIds.Select(id => Catalog.Base(Catalog.Item(id).BaseCode))
+                .Where(basis => basis.SourceTable == "weapons").ToArray();
+            if (weapons.Length > 2 || weapons.Length == 2
+                && weapons.Any(basis => basis.RequiredClass is not (null or "bar")
+                    || !WeaponHands.CanUseInBarbarianPair(EquipmentBalance.Base(basis.Code))))
             { foreach (string id in set.PieceIds) { _blocked[id] = _blocked.GetValueOrDefault(id, []).Append("Set requires dual wielding").ToArray(); } }
             if (set.PieceIds.Any(id => _blocked.ContainsKey(id)))
             {
@@ -103,7 +127,14 @@ public static class NamedGear
                 { _blocked[id] = _blocked.GetValueOrDefault(id, []).Append("Set has unavailable pieces").Distinct().ToArray(); }
             }
         }
+        var uniques=Catalog.Items.Where(i=>i.Rarity=="Unique"&&Available(i.Id)).ToArray();
+        var books=uniques.Where(IsGrimoire).ToArray();
+        var ordinary=uniques.Where(i=>!IsGrimoire(i)).ToArray();
+        GrimoirePool=new(books,books.Sum(i=>i.SelectionWeight),
+            Enumerable.Range(0,100).Select(level=>ordinary.Where(i=>i.QualityLevel<=level).Sum(i=>i.SelectionWeight)).ToArray());
     }
+
+    internal static bool IsGrimoire(NamedItemDefinition item) => item.BaseCode!=null&&Catalog.Base(item.BaseCode).RequiredClass=="war";
 
     public static bool Available(string id) => Catalog != null && id != null && _templates.ContainsKey(id) && !_blocked.ContainsKey(id);
     internal static string[] Appearances(string id) => Available(id) ? _bindings[Catalog.Item(id).BaseCode] : [];
@@ -134,7 +165,7 @@ public static class NamedGear
         var item = ItemOrigins.Create(ItemOrigin.Drop, () => EquipmentCrafting.Resolve(type).CreateInstance<Item>());
         try
         {
-            var rolls = NamedPropertyRuntime.Templates(definition).Select(p => NamedPropertyRuntime.Roll(p.Key, p.Property, random)).ToArray();
+            var rolls = NamedPropertyRuntime.Templates(definition).Select(p => NamedPropertyRuntime.Roll(p.Key, p.Property, random, level)).ToArray();
             int sockets = definition.Properties.Where(p => p.SourceEnabled && p.Code == "sock")
                 .Sum(p => rolls.Single(r => r.Key == "p/" + p.Slot).Value);
             var tier = Enum.Parse<GearTier>(basis.Tier);
@@ -203,7 +234,7 @@ public static class NamedGear
         foreach (var property in state.NamedProperties)
         {
             if (!expected.TryGetValue(property.Key, out var template)) { throw new InvalidDataException("Unknown saved named property."); }
-            NamedPropertyRuntime.Validate(template, property);
+            NamedPropertyRuntime.Validate(template, property, state.Roll.ItemLevel);
         }
         int sockets = state.NamedProperties.Where(r => expected[r.Key].Code == "sock" && r.Key.StartsWith("p/", StringComparison.Ordinal)).Sum(r => r.Value);
         if (state.NamedSockets != sockets) { throw new InvalidDataException("Named sockets lost their definition provenance."); }
@@ -233,11 +264,63 @@ public static class NamedGear
         _wearers[player.Serial] = result; return result;
     }
     private static NamedBonusPreview[] Bonuses(PlayerMobile player) => Equipped(player).Bonuses;
+
+    internal static bool LichFormActive(PlayerMobile player) =>
+        Bonuses(player).Any(bonus => bonus.Scope == "Full" && TrangOulForm.IsLichState(bonus.Property));
+
+    internal static IEnumerable<NamedCharge> SetSpells(PlayerMobile player, Item item)
+    {
+        if (ClassGear.State(item) is not { NamedItemId: not null, Roll.Rarity: GearRarity.Set } state
+            || !ClassGear.Active(player, item))
+            yield break;
+
+        string setId = Catalog.Item(state.NamedItemId).SetId;
+        foreach (var bonus in Bonuses(player))
+        {
+            if (bonus.OwnerId != setId || bonus.Scope == "Piece" || bonus.Property.Code != "oskill")
+                continue;
+            var ability = NamedChargeSpells.Ability(bonus.Property);
+            if (ClassAbilities.Find(ability) is { Passive: false })
+                yield return new($"set/{bonus.Scope}/{bonus.Property.Slot}", ability,
+                    bonus.Property.SourceMin.Value, 0, 0, UsesMana: true);
+        }
+    }
+
+    internal static IEnumerable<EquipmentStatValue> SetProcFields(PlayerMobile player)
+    {
+        var wearer = Equipped(player);
+        foreach (var bonus in wearer.Bonuses)
+        {
+            var property = bonus.Property;
+            int stat = NamedItemProcs.SetEventStat(property);
+            if (stat == 0)
+                continue;
+
+            if (bonus.Scope == "Piece")
+            {
+                var worn = wearer.Items.First(entry => entry.State.NamedItemId == bonus.OwnerId);
+                if (!WeaponHands.Contributes(player, worn.Item, property.Code)
+                    || WeaponHands.Member(player, worn.Item) && WeaponHands.Selected(player) != worn.Item)
+                    continue;
+            }
+
+            int skill = ItemSkillProperties.Parameter(property);
+            int layer = (skill << 6) | property.SourceMax.Value;
+            yield return new(EquipmentStatKey.Pack(stat, layer), property.SourceMin.Value);
+        }
+    }
     public static IEnumerable<(NamedProperty Property, NamedPropertyRoll Roll)> ActiveProperties(PlayerMobile player)
     {
         foreach(var item in player.Items)
         {
-            if(ClassGear.State(item) is not{NamedItemId:null} state || !ClassGear.Active(player,item)){continue;}
+            var state=ClassGear.State(item);
+            if(state==null||!ClassGear.Active(player,item)){continue;}
+            foreach(var gem in state.Gems)
+                if(gem.Facet is {} facet)
+                    foreach(var entry in facet.Properties())
+                        if(entry.Property.Code.StartsWith("dmg-",StringComparison.Ordinal) && WeaponHands.Contributes(player,item,entry.Property.Code))
+                            yield return entry;
+            if(state.NamedItemId!=null){continue;}
             foreach(var property in EquipmentIntrinsicProperties.For(item))
             {if(WeaponHands.Contributes(player,item,property.Property.Code)){yield return property;}}
         }
@@ -274,6 +357,34 @@ public static class NamedGear
         {
             if (template.Key.StartsWith("p/", StringComparison.Ordinal)) { yield return (template.Property, FindRoll(state, template.Key)); }
         }
+    }
+    internal static IEnumerable<NamedCharge> Charges(Item item)
+    {
+        if (item is not { Deleted: false } || ClassGear.State(item) is not { NamedItemId: not null, Identified: true } state)
+            yield break;
+
+        foreach (var (key, property) in _templates[state.NamedItemId])
+        {
+            if (!key.StartsWith("p/", StringComparison.Ordinal) || property.Code != "charged")
+                continue;
+            var roll = FindRoll(state, key);
+            var limits = ItemSkillPropertyWriter.ChargeLimits(property, state.Roll.ItemLevel);
+            yield return new(key, NamedChargeSpells.Ability(property), limits.Rank, roll.Value, roll.Maximum);
+        }
+    }
+
+    internal static bool ChangeCharges(Item item, NamedCharge expected, int change)
+    {
+        if (!Charges(item).Contains(expected) || expected.Current + change < 0 || expected.Current + change > expected.Capacity)
+            return false;
+
+        var state = ClassGear.State(item);
+        ClassGear.Profiles.Store(item, state with
+        {
+            NamedProperties = state.NamedProperties.Select(roll => roll.Key == expected.Key
+                ? roll with { Value = expected.Current + change } : roll).ToArray()
+        });
+        return true;
     }
     internal static int Bonus(Item item, string code, int recipientLevel)
     {
@@ -388,11 +499,41 @@ public static class NamedGear
     {
         if(NamedPropertyRuntime.ProcArguments(property))
         {
-            int rank=ItemSkillPropertyWriter.ProcRank(property,value,itemLevel??throw new System.NotSupportedException("Proc description requires its saved item level"));
+            int rank=ItemSkillPropertyWriter.ProcRank(property,value,itemLevel
+                ?? (value.Maximum > 0 ? 1 : throw new NotSupportedException("A level-scaled proc requires its saved item level")));
             string trigger=property.Code switch{"att-skill"=>"on Attack","hit-skill"=>"on Striking","gethit-skill"=>"when Struck","kill-skill"=>"on Kill","death-skill"=>"on Death","levelup-skill"=>"on Level Up",_=>throw new System.NotSupportedException()};
             return $"{(value.Value<=0?5:value.Value)}% Chance to Cast Level {rank} {ItemSkillProperties.Skill(ItemSkillProperties.Parameter(property)).Name} {trigger}";
         }
         if (property.Code == "state" && property.Parameter?.ToString() == "fullsetgeneric") { return "Golden Set Aura"; }
+        if (TrangOulForm.IsLichState(property)) { return "Lich Form"; }
+        if (property.Code == "charged" && itemLevel is { } chargeItemLevel)
+        {
+            int rank = ItemSkillPropertyWriter.ChargeLimits(property, chargeItemLevel).Rank;
+            return $"Level {rank} {ClassAbilities.Label(NamedChargeSpells.Ability(property))} ({value.Value}/{value.Maximum} charges)";
+        }
+        if (property.Code == "magdam-rand")
+        {
+            var choice = NamedPropertyRuntime.DamageChoice(property,value);
+            return PropertyText(choice.Property, choice.Roll, level, itemLevel);
+        }
+        if (property.Code == "oskill")
+        {
+            var ability=NamedChargeSpells.Ability(property);
+            return ClassAbilities.Find(ability) is { Passive: true }
+                ? $"+{value.Value} to {ClassAbilities.Label(ability)} (Passive)"
+                : $"Level {value.Value} {ClassAbilities.Label(ability)} (Double-click while equipped)";
+        }
+        if (property.Code == "reanimate")
+            return $"{value.Value}% Chance to Reanimate as a Returned on Kill";
+        if (property.Code == "aura" && property.Parameter?.ToString() == "Sanctuary")
+            return $"Level {value.Value} Sanctuary Aura When Equipped";
+        if (property.Code is "magicarrow" or "explosivearrow")
+            return $"Fires Level {value.Value} {(property.Code == "magicarrow" ? "Magic Arrows" : "Exploding Arrows")}";
+        if (property.Code == "skilltab-war")
+        {
+            var tree = NamedSkills.Description(property, value);
+            return $"+{value.Value} to {tree.Skill} ({tree.CharacterClass} only)";
+        }
         if (property.Code == "fade") { return "Visible Fade (50% opacity)"; }
         if (property.Code == "bloody") { return "Extra Blood (cosmetic)"; }
         if (property.Code == "pierce-mag")
@@ -411,7 +552,7 @@ public static class NamedGear
         string label = Catalog?.Properties.FirstOrDefault(p => p.Code == property.Code) is{} definition && definition.SourceFields.TryGetProperty("*Tooltip", out var tooltip)
             ? tooltip.GetString() : null;
         label ??= property.Code + ": #";
-        var skill = NamedSkills.Description(property);
+        var skill = NamedSkills.Description(property, value);
         label = label.Replace("[Skill]", skill.Skill, StringComparison.Ordinal).Replace("[Class]", skill.CharacterClass, StringComparison.Ordinal)
             .Replace("[Skill Tab]", skill.Skill, StringComparison.Ordinal).Replace("[SkillTab]", skill.Skill, StringComparison.Ordinal);
         int minimum = value.Value, maximum = value.Maximum;

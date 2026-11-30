@@ -95,6 +95,8 @@ public static class ClassStats
         if (mobile is BaseCreature creature)
         {
             int basis=checked(CreatureProfiles.AttackRating(creature)+NpcEquipmentCombat.AttackFlat(creature)),percent=skillPercent+BoundDemonUpgrades.AttackPercent(creature)+IronGolemUpgrades.AttackPercent(creature)+DireWolfUpgrades.AttackPercent(creature)+NpcEquipmentCombat.AttackPercent(creature)+(SorceressEffects.Enchantment(creature)?.AttackPercent??0)+CombatAuras.AttackPercent(creature)+NecromancerEffects.AttackStatPercent(creature)+HexBane.TargetAttackPercent(creature)+QuiverEquipment.AttackPercent(creature);
+            if (creature is GraveyardUndead || CreatureProfiles.For(creature) is { ApplyStats: true, Attack1.AttackRating: not null })
+                percent += NpcUoCombat.StatPercent(creature, StatType.Dex);
             return basis+(int)((long)basis*percent/100);
         }
         if (mobile is not PlayerMobile player || !ClassCreation.Profiles.TryGet(mobile.Serial, out var profile))
@@ -133,8 +135,10 @@ public static class ClassStats
     {
         if (mobile is BaseCreature creature)
         {
+            int uoDefense = creature is GraveyardUndead || CreatureProfiles.For(creature) is { ApplyStats: true, Defense: not null }
+                ? NpcUoCombat.StatPercent(creature, StatType.Dex) : 0;
             return AmazonInnerSight.Defense(creature,Math.Max(0,checked(CreatureProfiles.Defense(creature)+NpcEquipmentCombat.Defense(creature))-TimedEffects.DefenseLoss(creature)),(creature is SkeletonGuardian summon?summon.SourceDefensePercent:0)
-                +(creature switch { Wolfgang wolfgang => wolfgang.DefenseBonus, Celeste celeste => celeste.DefenseBonus, _ => 0 })+NpcEquipmentCombat.DefensePercent(creature)+SorceressEffects.Defense(creature)+PaladinAuras.DefensePercent(creature)+BarbarianShout.Defense(creature)+NecromancerEffects.DefenseStatPercent(creature)+HexBane.DefensePercent(creature)+SigilLethargy.Defense(creature));
+                +(creature switch { Wolfgang wolfgang => wolfgang.DefenseBonus, Celeste celeste => celeste.DefenseBonus, _ => 0 })+NpcEquipmentCombat.DefensePercent(creature)+SorceressEffects.Defense(creature)+PaladinAuras.DefensePercent(creature)+BarbarianShout.Defense(creature)+NecromancerEffects.DefenseStatPercent(creature)+HexBane.DefensePercent(creature)+SigilLethargy.Defense(creature)+uoDefense);
         }
         if (mobile is PlayerMobile player && ClassCombat.Enabled(player))
         {
@@ -242,7 +246,10 @@ public static class ClassStats
         roll ??= Utility.RandomDouble;
         // A finisher's guaranteed accuracy must not bypass the existing shield
         // and avoidance phases below. Ordinary callers retain the full AR roll.
-        bool hit = guaranteed || roll() < Accuracy(attacker, defender, skillPercent, projectile ? true : null);
+        int npcAccuracy = guaranteed ? 0 : NpcUoCombat.AccuracyBonus(attacker, defender, projectile);
+        bool hit = guaranteed || roll() < Accuracy(attacker, defender, skillPercent + npcAccuracy, projectile ? true : null);
+        if (hit && npcDefense && (NpcUoCombat.DecoyIntercept(attacker, defender) || NpcUoCombat.Parry(attacker, defender, projectile)))
+            hit = false;
         if (hit && classDefense && ClassGear.BlockChance((PlayerMobile)defender) is > 0 and var chance)
         {
             hit = roll() * 100 >= chance;

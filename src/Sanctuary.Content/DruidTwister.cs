@@ -15,6 +15,8 @@ internal sealed record TwisterMissile(long Id, long Cast, uint Owner, int Map, i
     int Min256, int Max256, FirestormModifiers Modifiers, ulong Seed, DateTime NextUtc, DateTime UntilUtc)
 {
     public string MotionAdapter { get; init; } = "native-shared-q12-charged-v1";
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiabloClass? ItemClass { get; init; }
     public SourceStepTrace Steps { get; init; }
 }
 internal sealed record TwisterSave(TwisterMissile[] Missiles, WeaponFlightLease[] Leases, long NextId)
@@ -59,8 +61,8 @@ public static class DruidTwister
         _pool = _pool with { Missiles = _pool.Missiles.RemoveRange(_pool.Missiles.Where(x => x.Value.Owner == owner.Serial.Value).Select(x => x.Key)) };
         Prune(TimedEffects.Now);
     }
-    private static PlayerMobile Owner(uint serial) => World.FindMobile((Serial)serial) is PlayerMobile { Alive: true, Deleted: false } p
-        && ClassCreation.Profiles.TryGet(p.Serial, out var profile) && profile.Class == DiabloClass.Druid ? p : null;
+    private static PlayerMobile Owner(uint serial,DiabloClass? itemClass=null) => World.FindMobile((Serial)serial) is PlayerMobile { Alive: true, Deleted: false } p
+        && ClassCreation.Profiles.TryGet(p.Serial, out var profile) && profile.Class == (itemClass??DiabloClass.Druid) ? p : null;
     private static bool Fighting(PlayerMobile owner, int map, bool? actions) => owner.Map != null && owner.Map != Map.Internal
         && owner.Map.MapID == map && (actions ?? owner.NetState is { Running: true });
     private static void Routes()
@@ -94,6 +96,17 @@ public static class DruidTwister
         Commit(prepared); DruidWindVisuals.Release(owner, SpellEffectSounds.TwisterRelease);
         return true;
     }
+    internal static bool ItemProc(PlayerMobile owner, Point3D aim, SkillValues values, DateTime at)
+    {
+        if (!DruidGroundCasting.Ground(owner,aim))
+            return false;
+        var prepared = Prepare(owner,aim,values,at,NamedChargeSpells.CasterClass(owner));
+        if (prepared.Length == 0)
+            return false;
+        Commit(prepared);
+        DruidWindVisuals.Release(owner, SpellEffectSounds.TwisterRelease);
+        return true;
+    }
     internal static long[] Create(PlayerMobile owner, Point3D aim, SkillValues values, DateTime at) => Commit(Prepare(owner, aim, values, at));
     private static long[] Commit(TwisterMissile[] prepared)
     {
@@ -103,10 +116,10 @@ public static class DruidTwister
         _pool = _pool with { Missiles = next, NextId = prepared[^1].Id };
         return prepared.Select(x => x.Id).ToArray();
     }
-    private static TwisterMissile[] Prepare(PlayerMobile owner, Point3D aim, SkillValues values, DateTime at)
+    private static TwisterMissile[] Prepare(PlayerMobile owner, Point3D aim, SkillValues values, DateTime at,DiabloClass? itemClass=null)
     {
         Routes();
-        if (owner == null || Owner(owner.Serial.Value) != owner || owner.Map == null || owner.Map == Map.Internal
+        if (owner == null || Owner(owner.Serial.Value,itemClass) != owner || owner.Map == null || owner.Map == Map.Internal
             || at.Kind != DateTimeKind.Utc || values.Ability != CombatAbility.Twister || values.Rank is < 1 or > 255 || values.Eval("calc1") != 3)
         { throw new NotSupportedException("Unsupported Twister supplier"); }
         int ax = aim.X * 2, ay = aim.Y * 2, dx = ax - owner.X * 2, dy = ay - owner.Y * 2;
@@ -128,7 +141,7 @@ public static class DruidTwister
             var missile = new TwisterMissile(cast + i, cast, owner.Serial.Value, owner.Map.MapID, values.Rank, owner.Z,
                 owner.X, owner.Y, owner.X, owner.Y, path, 1, 0, velocity,
                 values.PhysicalDamage256(false), values.PhysicalDamage256(true), mods, seed,
-                at.AddMilliseconds(40), at.AddMilliseconds(50 * 40)) { Steps = new([new(owner.X * 2, owner.Y * 2)]) };
+                at.AddMilliseconds(40), at.AddMilliseconds(50 * 40)) { ItemClass=itemClass, Steps = new([new(owner.X * 2, owner.Y * 2)]) };
             Validate(missile); result[i] = missile;
         }
         return result;
@@ -189,7 +202,7 @@ public static class DruidTwister
     }
     private static void Advance(TwisterMissile missile, bool? actions)
     {
-        var owner = Owner(missile.Owner);
+        var owner = Owner(missile.Owner,missile.ItemClass);
         if (owner == null || missile.NextUtc >= missile.UntilUtc)
         {
             _pool = _pool with { Missiles = _pool.Missiles.Remove(missile.Id) };

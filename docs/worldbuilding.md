@@ -4,6 +4,18 @@ Build towns around residents, trades, homes, and roads. Give recurring enemies p
 
 ## Spawners
 
+### Draft a spawn plan
+
+Run `./dev mob-creator` from a Sanctuary checkout with Python and Tkinter. Choose a base mob from the reviewed creature catalogue, pick a difficulty, and set its level. The editor suggests the level from that counterpart and previews HP, defense, damage, and XP. Pick as many abilities as needed from the NPC spell schools and weapon specials. Use **Custom ability** for Diablo skills or behaviour that needs encounter scripting. [NPC ability catalogue](npc-uo-abilities.md)
+
+Set **Players** per creature. Players 1 previews the base values. Players 3 doubles HP and XP and is common outdoors. Players 5 triples them and covers dungeons and tougher outdoor encounters such as the Wind drakes. The editor caps scaled HP at 65,000.
+
+For a weighted pool, enter a whole **Spawn chance (%)** for each mob. The running total shows how close the pool is to 100%, and **Set chance** lets you revise an entry after adding it. Leave the field blank for mobs without an assigned chance. You can save a draft at any total.
+
+Click **Add monster** for each creature, then **Save Markdown** for the full plan. Each entry includes the base type, Diablo II counterpart, level, difficulty, player count, generated stats, and authored abilities. HP uses the counterpart’s maximum roll. The editable JSON includes the one-player HP and XP in `baseStats` for spawners that apply the multiplier themselves. Attack stats are numeric references for the source attack modes.
+
+The editor uses the pinned Diablo II level factors for levels 1–99. If the source is updated, regenerate the level table with `python3 tools/mob_creator.py --build-level-table PATH/MonLvl.txt` after updating the creature pins and counterpart catalogue.
+
 Use `[Add <type>` and target the tile. The spawners in this first table maintain one encounter. The values are per draw, so a 10% entry replaces the common spawn.
 
 | Type | Draw and behavior | Respawn |
@@ -179,6 +191,18 @@ Use stable GUIDs for bundled spawners. For existing saves, check whether the ins
 ### Heartwood
 
 The Yew passage opens directly for elves and via the mayor’s permission for others. Heartwood has shopkeepers, a banker, a healer, named residents, and Nightwind’s authored role. Its services and characters have separate placements. [Residents](../src/Sanctuary.Content/HeartwoodTown.cs) · [Passage](../src/Sanctuary.Content/YewStory.cs) · [Nightwind](../src/Sanctuary.Content/Nightwind.cs)
+
+## Tokuno endgame plan
+
+| Area | Difficulty | Encounter scaling |
+| --- | --- | --- |
+| Tokuno outdoors | Nightmare | Players 3 |
+| Tokuno mines | Hell | Players 5 |
+| Fan Dancer Dungeon | Hell | Players 5 |
+
+The mines and Fan Dancer Dungeon both count as Tokuno for the bounty. Designated surface and dungeon enemies will drop the same stackable `TokunoFinger` currency. Ronin and ninja are planned sources.
+
+Place Shigemori in town during the Tokuno content pass. His exchange gambles level 60–99 gear for fingers or gold after 50 lifetime finger turn-ins. He pays 200 gold per finger, and the current shop prices use the same rate. An offer that costs 10 fingers therefore costs 2,000 gold, exactly what those fingers would pay on turn-in. Playtesting can inform separate adjustments to the drop rate, finger prices, and gold prices. [Shigemori](../src/Sanctuary.Content/Shigemori.cs) · [Exchange rules](../src/Sanctuary.Content/RegionalGambling.cs)
 
 ## Dungeons
 

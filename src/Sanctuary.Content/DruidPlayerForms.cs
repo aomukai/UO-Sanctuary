@@ -9,7 +9,13 @@ using Server;
 using Server.Mobiles;
 namespace Sanctuary;
 
-internal sealed record DruidPlayerForm(uint Owner,DruidFormState Form,DateTime StartedUtc,DateTime UntilUtc);
+internal sealed record DruidPlayerForm(uint Owner,DruidFormState Form,DateTime StartedUtc,DateTime UntilUtc)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiabloClass? ItemClass { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public uint GrantItem { get; init; }
+}
 public sealed class DruidFormProfiles:GenericPersistence
 {
     public DruidFormProfiles():base("SanctuaryDruidPlayerForms",176){}
@@ -38,7 +44,7 @@ public static class DruidPlayerForms
     {
         foreach (var (serial, state) in _states)
         {
-            if (World.FindMobile((Serial)serial) is PlayerMobile owner && Owner(owner))
+            if (World.FindMobile((Serial)serial) is PlayerMobile owner && Owner(owner,state))
             {
                 PublishAppearance(owner, state.Form.Ability);
             }
@@ -74,10 +80,12 @@ public static class DruidPlayerForms
             }
         }
     }
-    private static bool Owner(PlayerMobile owner)=>owner is{Alive:true,Deleted:false}
-        &&ClassCreation.Profiles?.TryGet(owner.Serial,out var profile)==true&&profile.Class==DiabloClass.Druid;
-    internal static DruidPlayerForm State(Mobile owner)=>owner is PlayerMobile player&&Owner(player)
-        ?_states.GetValueOrDefault(player.Serial.Value):null;
+    private static bool Owner(PlayerMobile owner,DruidPlayerForm state=null)=>owner is{Alive:true,Deleted:false}
+        &&ClassCreation.Profiles?.TryGet(owner.Serial,out var profile)==true&&profile.Class==(state?.ItemClass??DiabloClass.Druid);
+    private static bool GrantActive(PlayerMobile owner,DruidPlayerForm state) => state.ItemClass==null
+        ||NamedChargeSpells.HasGrant(owner,World.FindItem((Serial)state.GrantItem),state.Form.Ability);
+    internal static DruidPlayerForm State(Mobile owner)=>owner is PlayerMobile player
+        &&_states.TryGetValue(player.Serial.Value,out var state)&&Owner(player,state)?state:null;
     // Keep elapsed percentages until the logical removal transaction captures
     // the old maximum. A getter must not remove them and clamp life first.
     internal static int LifePercent(PlayerMobile owner)=>State(owner)?.Form.Modifiers.LifePercent??0;
@@ -86,19 +94,25 @@ public static class DruidPlayerForms
     internal static int DamagePercent(PlayerMobile owner)=>State(owner)?.Form.Modifiers.DamagePercent??0;
     internal static int ArmorPercent(PlayerMobile owner)=>State(owner)?.Form.Modifiers.ArmorPercent??0;
     internal static int WerebearRank(PlayerMobile owner) => State(owner)?.Form is { Ability: CombatAbility.Werebear } bear ? bear.Rank : 0;
-    internal static DruidPlayerForm Capture(PlayerMobile owner,CombatAbility ability,DateTime at)
+    internal static DruidPlayerForm Capture(PlayerMobile owner,CombatAbility ability,DateTime at,Item grant=null)
     {
-        if(!Owner(owner)||ability is not(CombatAbility.Werewolf or CombatAbility.Werebear)
-            ||ClassCreation.Profiles.GetRank(owner.Serial,SkillMechanics.For(ability).TalentId)<=0)
-        {throw new InvalidOperationException("Prepared form needs a live trained Druid");}
+        if (owner is not { Alive:true, Deleted:false } || !DruidFormCasting.Handles(ability))
+            throw new InvalidOperationException("Prepared form requires a living owner and a form skill.");
+        bool allowed = grant == null
+            ? Owner(owner) && ClassCreation.Profiles.GetRank(owner.Serial,SkillMechanics.For(ability).TalentId)>0
+            : ability == CombatAbility.Werewolf && NamedChargeSpells.HasGrant(owner,grant,ability);
+        if(!allowed)
+            throw new InvalidOperationException("Prepared form requires a learned or equipped form skill.");
         if(at.Kind!=DateTimeKind.Utc){throw new ArgumentException("Player-form clock must be UTC");}
         var form=DruidFormModel.Transform(null,SkillMechanics.Values(owner,ability),0).State;
-        var state=new DruidPlayerForm(owner.Serial.Value,form,at,at.AddMilliseconds(checked(form.Modifiers.DurationFrames*40)));
+        var state=new DruidPlayerForm(owner.Serial.Value,form,at,at.AddMilliseconds(checked(form.Modifiers.DurationFrames*40)))
+        { ItemClass=grant==null?null:NamedChargeSpells.CasterClass(owner), GrantItem=grant?.Serial.Value??0 };
         Validate(state);return state;
     }
-    internal static bool ApplyPrepared(PlayerMobile owner,CombatAbility ability,DateTime at)
+    internal static bool ApplyPrepared(PlayerMobile owner,CombatAbility ability,DateTime at) => ApplyForm(owner,ability,at,null);
+    internal static bool ApplyForm(PlayerMobile owner,CombatAbility ability,DateTime at,Item grant)
     {
-        var state=Capture(owner,ability,at);
+        var state=Capture(owner,ability,at,grant);
         // Current Param12's direct switching is unresolved. This factory only
         // handles entering from human; do not silently use legacy cross-unshift.
         if(_states.ContainsKey(owner.Serial.Value)){return false;}
@@ -109,6 +123,12 @@ public static class DruidPlayerForms
         return true;
     }
     internal static bool Clear(PlayerMobile owner) => Clear(owner, present: true);
+
+    internal static void EquipmentChanged(PlayerMobile owner)
+    {
+        if (State(owner) is {} state && !GrantActive(owner,state))
+            Clear(owner);
+    }
 
     internal static bool Clear(PlayerMobile owner, bool present)
     {
@@ -128,9 +148,9 @@ public static class DruidPlayerForms
         foreach(var pair in _states)
         {
             var owner=World.FindMobile((Serial)pair.Key) as PlayerMobile;
-            if(owner==null||!Owner(owner))
+            if(owner==null||!Owner(owner,pair.Value))
             {_states=_states.Remove(pair.Key);if(owner!=null){PublishAppearance(owner,CombatAbility.None);DruidAttackCharges.Clear(owner);DruidChargedAttacks.Cancel(owner);DruidFireClaws.Cancel(owner);DruidHunger.Cancel(owner);DruidRabies.Cancel(owner);DruidShockWave.Cancel(owner);DruidFury.Cancel(owner);}continue;}
-            if(pair.Value.UntilUtc<=at){Clear(owner);}
+            if(pair.Value.UntilUtc<=at||!GrantActive(owner,pair.Value)){Clear(owner);}
         }
     }
     internal static DruidPlayerForm[] Snapshot()=>_states.Values.OrderBy(state=>state.Owner).ToArray();
@@ -139,6 +159,10 @@ public static class DruidPlayerForms
         if(state==null||state.Owner==0||!((Serial)state.Owner).IsMobile||state.Form==null
             ||state.StartedUtc.Kind!=DateTimeKind.Utc||state.UntilUtc.Kind!=DateTimeKind.Utc||state.Form.StartedFrame!=0)
         {throw new InvalidDataException("Invalid saved player-form identity/clock");}
+        if (state.ItemClass is {} itemClass
+            ? !Enum.IsDefined(itemClass) || !((Serial)state.GrantItem).IsItem || state.Form.Ability != CombatAbility.Werewolf
+            : state.GrantItem != 0)
+            throw new InvalidDataException("Invalid equipment source for saved player form.");
         try{DruidFormModel.Validate(state.Form);}
         catch(ArgumentException error){throw new InvalidDataException("Invalid saved player-form modifiers",error);}
         if(state.UntilUtc-state.StartedUtc!=TimeSpan.FromMilliseconds(checked(state.Form.Modifiers.DurationFrames*40)))

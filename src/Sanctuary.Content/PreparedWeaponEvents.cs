@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
 using Server;
+using Server.Mobiles;
 namespace Sanctuary;
 
 // Recovery subphase from ExecuteEvents, before the existing return bridge.
@@ -13,12 +14,15 @@ internal static class PreparedWeaponEvents
     {
         NpcLightningReturn.RequireNativeIncoming(attacker,defender,ranged);
         WeaponLandedEvents.Notify(attacker,defender,ranged);
+        NpcUoCombat.WeaponContact(attacker, defender, physical256, ranged);
         if(!ranged){NpcItemSlow.NativeClay(attacker,defender,TimedEffects.Now);}
         if(ranged){HexSiphonEvents.MissileDamage(attacker,defender);HexBaneEvents.MissileDamage(attacker,defender);}
         IronMaiden.MeleeDamage(attacker,defender,physical256,ranged);
         // Attacker damage events precede defender incoming events. A lethal
         // Iron Maiden return must not become a prior lightning packet.
         if(attacker is{Alive:true,Deleted:false}){NpcLightningReturn.NativeIncoming(attacker,defender,ranged,TimedEffects.Now);}
+        if (attacker is BaseCreature creature && defender is PlayerMobile wearer)
+            PlayerItemProcWorld.ReceiveWeaponHit(creature, wearer, ranged, TimedEffects.Now);
         // Approved live ticket:captured before mitigation,consumed once here.
         // Callers without an eligible Ward registration supply null.
         ward?.Deliver(attacker,defender,ranged,TimedEffects.Now);

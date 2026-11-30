@@ -80,13 +80,14 @@ public static class CreatureDifficultyChecks
                 if (!MonsterVariants.CanSpawn(type, difficulty)) { continue; }
                 var creature = Create(type, difficulty);
                 var row = CreatureProfiles.For(creature);
+                int? experience = row.Rewards.Experience * (creature.IsParagon ? ParagonBalance.ExperienceMultiplier : 1);
                 Require(MonsterVariants.Difficulty(creature) == difficulty && row.Enabled && row.ApplyStats
                     && creature.HitsMax == row.Life && CreatureProfiles.Level(creature) == row.Rewards.Level
-                    && CreatureProfiles.Experience(creature) == row.Rewards.Experience
+                    && CreatureProfiles.Experience(creature) == experience
                     && CreatureProfiles.AttackRating(creature) == row.Attack1.AttackRating
                     && CreatureProfiles.Defense(creature) == row.Defense && creature.DamageMin == row.Attack1.MinDamage
                     && creature.BaseFireResistance == row.Resistances.Fire && creature.BasePhysicalResistance == row.Resistances.Physical,
-                    $"Difficulty combat/reward identity differs: {definition.Type}; life {creature.HitsMax}/{row.Life}, AR {CreatureProfiles.AttackRating(creature)}/{row.Attack1.AttackRating}, damage {creature.DamageMin}/{row.Attack1.MinDamage}, fire {creature.BaseFireResistance}/{row.Resistances.Fire}, physical {creature.BasePhysicalResistance}/{row.Resistances.Physical}");
+                    $"Difficulty combat/reward identity differs: {definition.Type} ({difficulty}); life {creature.HitsMax}/{row.Life}, level {CreatureProfiles.Level(creature)}/{row.Rewards.Level}, XP {CreatureProfiles.Experience(creature)}/{experience}, AR {CreatureProfiles.AttackRating(creature)}/{row.Attack1.AttackRating}, defense {CreatureProfiles.Defense(creature)}/{row.Defense}, damage {creature.DamageMin}/{row.Attack1.MinDamage}, fire {creature.BaseFireResistance}/{row.Resistances.Fire}, physical {creature.BasePhysicalResistance}/{row.Resistances.Physical}");
                 Reject(creature, MonsterDifficulty.Hell);
                 creature.Delete();
             }

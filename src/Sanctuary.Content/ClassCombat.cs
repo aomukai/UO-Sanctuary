@@ -25,6 +25,7 @@ public static class ClassCombat
         public byte Animation { get; internal set; }
         internal Serial PendingTarget, PendingWeapon;
         internal TeleportCast PendingTeleport;
+        internal NamedChargeSpells.Pending PendingNamedCharge;
         internal DruidPlayerForm AttackForm;
         internal DruidFormCasting.Pending Transform;
         internal DruidVineCasting.Pending VineCast;
@@ -185,12 +186,22 @@ public static class ClassCombat
         creature is GraveyardUndead undead ? undead.IsEnemyIgnoringLeash(from) : creature.IsEnemy(from);
 
     public static bool IsHostile(PlayerMobile from, Mobile target) =>
+        HostileMonster(from,target) && RainbowFacetProcs.CanHarm(from,target);
+
+    internal static bool HostileMonster(PlayerMobile from, Mobile target) =>
         target is BaseCreature creature && target != from && target.Alive && !target.Deleted
         && target.Map == from.Map && !target.Blessed && !target.IsDeadBondedPet && !PaladinConversion.Active(target)
         && creature is not BaseVendor
         && !creature.Controlled && !creature.Summoned && creature.GetMaster() == null
-        && !creature.InitialInnocent && creature.FightMode is not (FightMode.None or FightMode.Aggressor or FightMode.Evil)
-        && IsEnemyTarget(creature, from) && from.CanSee(target) && from.CanBeHarmful(target, false);
+        && (!creature.InitialInnocent || WildCurseCombat.TurnedHostile(creature))
+        && creature.FightMode is not (FightMode.None or FightMode.Aggressor or FightMode.Evil) && IsEnemyTarget(creature, from)
+        && from.CanSee(target);
+
+    internal static bool CanTargetHostileOrWild(PlayerMobile owner, Mobile target) =>
+        target is BaseCreature { Alive: true, Deleted: false, Controlled: false, Summoned: false } creature
+        && creature.Map == owner.Map && creature.GetMaster() == null && !PaladinConversion.Active(creature)
+        && creature.CanBeDamaged() && owner.CanSee(creature) && owner.CanBeHarmful(creature, false)
+        && MobileNameColours.Classify(owner, creature) is MobileNameStyle.Hostile or MobileNameStyle.Neutral;
 
     public static int TeethRank(PlayerMobile from) => TeethRank(from, ClassCreation.Profiles.GetRank(from.Serial, "necromancer.teeth"));
 
@@ -319,6 +330,7 @@ public static class ClassCombat
         For(from).FindPotionTarget = Serial.Zero;
         For(from).GrimWardTarget = Serial.Zero;
         For(from).PendingTeleport = null;
+        For(from).PendingNamedCharge = null;
         For(from).Zeal = null;
         For(from).ZealPaid = false;
         For(from).ZealHits = 0;
@@ -331,7 +343,9 @@ public static class ClassCombat
     public static bool ContinueAttack(PlayerMobile from, CombatAbility ability, Mobile target, Point3D point, long now)
         => ContinueHold(from, ability, target, point, now, true);
 
-    private static bool CastTargetAllowed(PlayerMobile from, CombatAbility ability, Mobile target) => IsHostile(from, target)
+    private static bool CastTargetAllowed(PlayerMobile from, CombatAbility ability, Mobile target) =>
+        ClassAbilities.NecromancerCurse(ability) ? CanTargetHostileOrWild(from, target)
+        : IsHostile(from, target)
         || BoneBarrierCasts.Handles(ability)&&BoneBarrierCasts.MobileTarget(from,target)
         || ability is (CombatAbility.Valkyrie or CombatAbility.Raven or CombatAbility.SummonSpiritWolf or CombatAbility.SummonDireWolf or CombatAbility.SummonGrizzly or CombatAbility.OakSage or CombatAbility.HeartOfWolverine or CombatAbility.SpiritOfBarbs or CombatAbility.PoisonCreeper or CombatAbility.CarrionVine or CombatAbility.SolarCreeper) && target is { Deleted: false } && target.Map==from.Map
         || ClassAbilities.AllyTarget(ability) && target is { Alive: true, Deleted: false } && target.Map == from.Map
@@ -603,6 +617,7 @@ public static class ClassCombat
         if(session.Consume!=null){return ConsumeCasting.ResolvePrepared(from,now);}
         if(session.Charge!=null){return PaladinCharge.Resolve(from,now);}
         if(session.Zeal!=null){return PaladinZeal.Resolve(from,now);}
+        if (session.PendingNamedCharge != null) { return NamedChargeSpells.Resolve(from, now); }
         var ability = session.PendingAbility;
         if (ability == CombatAbility.None)
         {
@@ -679,6 +694,8 @@ public static class ClassCombat
             return false;
         }
         var point = target?.Location ?? session.PendingPoint;
+        if (ability == CombatAbility.BasicAttack && !formMelee && AmazonBow.IntrinsicArrow(from, out var arrow, out int rank))
+            return AmazonBow.ReleaseIntrinsic(from, target, point, arrow, rank);
         ThrowRelease? throwing=null;
         if (ability == CombatAbility.Teeth)
         {

@@ -46,12 +46,12 @@ internal static class ReviveLife
         catch(Exception e)when(e is ArgumentException or NotSupportedException or OverflowException)
         {throw new InvalidDataException("Invalid source Revive life domain",e);}
     }
-    internal static ReviveNativeSetup Setup(PlayerMobile owner,Corpse corpse,int mana,int stamina)
+    internal static ReviveNativeSetup Setup(PlayerMobile owner,Corpse corpse,int mana,int stamina,int? itemRank=null)
     {
         var unit=SourceCorpseIdentity.For(corpse);
         var plan=Calculate(unit.Snapshot.Source,unit.Snapshot.BaseLife,ClassStats.Level(owner),SkillMechanics.Rank(owner,CombatAbility.SkeletonMastery));
         int whole=(plan.Maximum256+255)/256;
-        int rank=SkillMechanics.Rank(owner,CombatAbility.Revive);
+        int rank=itemRank??SkillMechanics.Rank(owner,CombatAbility.Revive);
         return new(rank,whole,whole,mana,stamina,plan,ReviveCombat.Capture(owner,plan,rank));
     }
     internal static int? Maximum256(BaseCreature actor)

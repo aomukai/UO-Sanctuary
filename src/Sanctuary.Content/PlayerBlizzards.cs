@@ -28,11 +28,12 @@ internal static class PlayerBlizzards
         {throw new NotSupportedException("Unsupported prepared Blizzard");}
         return new(0,owner.Serial.Value,values.Rank,owner.Map.MapID,point.X,point.Y,point.Z,0,at.AddMilliseconds(4000),at.AddMilliseconds(40)){Source=true};
     }
-    internal static bool Release(PlayerMobile owner,Serial selected,Point3D point,SkillValues values)
+    internal static bool Release(PlayerMobile owner,Serial selected,Point3D point,SkillValues values,Func<bool> spendCharge=null,DateTime? itemProcAt=null)
     {
-        if(!ValidAim(owner,selected,point,out var aim)||!FireGround.Ready(owner,CombatAbility.Blizzard)){return false;}
-        var at=TimedEffects.Now;var prepared=Prepare(owner,aim,values,at);if(!NecromancerEffects.Pay(owner,values.Mana256)){return false;}
-        Blizzards.Commit(prepared);FireGround.Delay(owner,CombatAbility.Blizzard,at);owner.PlaySound(SpellEffectSounds.BlizzardRelease);return true;
+        if(!ValidAim(owner,selected,point,out var aim)||!itemProcAt.HasValue&&!FireGround.Ready(owner,CombatAbility.Blizzard)){return false;}
+        var at=itemProcAt??TimedEffects.Now;var prepared=Prepare(owner,aim,values,at);if(!itemProcAt.HasValue&&!(spendCharge?.Invoke()??NecromancerEffects.Pay(owner,values.Mana256))){return false;}
+        if(spendCharge!=null||itemProcAt.HasValue){prepared=prepared with{ItemClass=NamedChargeSpells.CasterClass(owner)};}
+        Blizzards.Commit(prepared);if(!itemProcAt.HasValue){FireGround.Delay(owner,CombatAbility.Blizzard,at);}owner.PlaySound(SpellEffectSounds.BlizzardRelease);return true;
     }
     internal static PreparedMonsterDamagePacket Roll(BlizzardShard shard,ref ulong seed)
     {int raw=SorceressSpellMissiles.Roll(shard.Min256,shard.Max256,seed,out seed);return new(0,raw,0,shard.ColdFrames,5,Cold256:raw);}
@@ -42,19 +43,19 @@ internal static class PlayerBlizzards
             ||packet.StunFrames!=0||packet.HitClass!=0||packet.HitClassActive||packet.Fire256!=0||packet.Lightning256!=0||packet.Poison256!=0||packet.Magic256!=0)
         {throw new NotSupportedException(reason??"Unsupported Blizzard cold packet");}
         var metadata=NativeMonsterReturn.Metadata(target);NativeMonsterReturn.Session(target);
-        var services=new InstantSpellNpcDamage(owner,target,metadata,mods,at,kind,()=>TelekinesisCombat.DefenderRoll(),cold:true);
+        var services=new InstantSpellNpcDamage(owner,target,metadata,mods,at,kind,()=>TelekinesisCombat.DefenderRoll(),cold:true,retainedSource:RainbowFacetProcs.RetainedSource);
         return PreparedMonsterDamage.ReleaseMissile(owner,target,packet,new(NamedCombat.Elite(target),()=>false,()=>metadata.Velocity,()=>false),
             _=>throw new InvalidOperationException("Blizzard has no timed stun"),services,at);
     }
     private static bool Position(uint owner,int map,double x,double y,int z)=>owner!=0&&((Serial)owner).IsMobile&&map>=0&&map<Map.Maps.Length&&Map.Maps[map]!=null&&Map.Maps[map]!=Map.Internal
         &&double.IsFinite(x+y)&&x>0&&y>0&&x<Map.Maps[map].Width&&y<Map.Maps[map].Height&&z is >=-128 and <=127;
-    internal static bool Valid(BlizzardStorm s)=>!s.Source||s.Rank is >=1 and <=255&&s.Frame is >=0 and <100&&Position(s.Owner,s.Map,s.X,s.Y,s.Z)
-        &&s.NextUtc.Kind==DateTimeKind.Utc&&s.UntilUtc.Kind==DateTimeKind.Utc&&s.UntilUtc-s.NextUtc==TimeSpan.FromMilliseconds((99-s.Frame)*40);
-    internal static bool Valid(BlizzardShard s)=>s.Modifiers==null||s.Rank is >=1 and <=255&&s.Modifiers.Potion>=0&&Position(s.Owner,s.Map,s.X,s.Y,s.Z)
+    internal static bool Valid(BlizzardStorm s)=>(s.ItemClass==null||s.Source&&Enum.IsDefined(s.ItemClass.Value))&&(!s.Source||s.Rank is >=1 and <=255&&s.Frame is >=0 and <100&&Position(s.Owner,s.Map,s.X,s.Y,s.Z)
+        &&s.NextUtc.Kind==DateTimeKind.Utc&&s.UntilUtc.Kind==DateTimeKind.Utc&&s.UntilUtc-s.NextUtc==TimeSpan.FromMilliseconds((99-s.Frame)*40));
+    internal static bool Valid(BlizzardShard s)=>(s.ItemClass==null||s.Modifiers!=null&&Enum.IsDefined(s.ItemClass.Value))&&(s.Modifiers==null||s.Rank is >=1 and <=255&&s.Modifiers.Potion>=0&&Position(s.Owner,s.Map,s.X,s.Y,s.Z)
         &&s.X*2==Math.Floor(s.X*2)&&s.Y*2==Math.Floor(s.Y*2)&&s.NextUtc.Kind==DateTimeKind.Utc&&s.UntilUtc.Kind==DateTimeKind.Utc
-        &&s.UntilUtc-s.NextUtc==TimeSpan.FromMilliseconds((s.Remaining-1)*40);
-    internal static PlayerMobile Owner(uint id)=>World.FindMobile((Serial)id) is PlayerMobile{Alive:true,Deleted:false} p
-        &&ClassCreation.Profiles.TryGet(p.Serial,out var profile)&&profile.Class==DiabloClass.Sorceress?p:null;
+        &&s.UntilUtc-s.NextUtc==TimeSpan.FromMilliseconds((s.Remaining-1)*40));
+    internal static PlayerMobile Owner(uint id,DiabloClass? itemClass=null)=>World.FindMobile((Serial)id) is PlayerMobile{Alive:true,Deleted:false} p
+        &&ClassCreation.Profiles.TryGet(p.Serial,out var profile)&&profile.Class==(itemClass??DiabloClass.Sorceress)?p:null;
 }
 
 public static partial class Blizzards
@@ -85,7 +86,9 @@ public static partial class Blizzards
     }
     private static BlizzardShard TickStorm(BlizzardStorm s,DateTime at,bool? actions)
     {
-        var p=PlayerBlizzards.Owner(s.Owner);bool loaded=_loadedStorms.Remove(s.Id);
+        using var deathContext=RainbowFacetProcs.Enter(s.DeathFacet);
+        var p=s.DeathFacet.HasValue?RainbowFacetProcs.Owner(s.Owner,s.Map,s.ItemClass):PlayerBlizzards.Owner(s.Owner,s.ItemClass);
+        bool loaded=_loadedStorms.Remove(s.Id);
         if(p==null||p.Map!=Map.Internal&&p.Map?.MapID!=s.Map){_storms.Remove(s.Id);return null;}
         if(loaded||p.Map==Map.Internal||!(actions??p.NetState is{Running:true}))
         {
@@ -98,9 +101,9 @@ public static partial class Blizzards
             var offset=GroundMissileScatter.Sample(s.X*2,s.Frame,7);double x=s.X+offset.X/2.0,y=s.Y+offset.Y/2.0;var point=new Point3D((int)Math.Round(x),(int)Math.Round(y),s.Z);
             if(x>0&&y>0&&x<p.Map.Width&&y<p.Map.Height&&!SpellHelper.IsTown(point,p)&&p.Map.CanFit(point,1,false,false,false))
             {
-                var v=SkillMechanics.Values(p,CombatAbility.Blizzard,s.Rank);var mods=DruidFirestorm.Modifiers(p);var ends=DruidFirestorm.Endpoints(v,mods.ColdMastery,SlowMissilePayload.Normal);
+                var v=SkillMechanics.Values(p,CombatAbility.Blizzard,s.Rank);var mods=RainbowFacetProcs.Modifiers(p);var ends=DruidFirestorm.Endpoints(v,mods.ColdMastery,SlowMissilePayload.Normal);
                 child=new(checked(++_nextId),s.Owner,s.Map,x,y,s.Z,ends.Min,ends.Max,v.DurationFrames,9,0,s.NextUtc.AddMilliseconds(360),s.NextUtc.AddMilliseconds(40))
-                    {Rank=s.Rank,Modifiers=mods,Seed=SourceRandom.InitLow(Blazes.SeedLow())};
+                    {ItemClass=s.ItemClass,DeathFacet=s.DeathFacet,Rank=s.Rank,Modifiers=mods,Seed=SourceRandom.InitLow(Blazes.SeedLow())};
                 if(!PlayerBlizzards.Valid(child)){throw new NotSupportedException("Invalid source Blizzard shard");}_shards.Add(child.Id,child);
                 PresentShard(p, point, at);
             }
@@ -110,7 +113,9 @@ public static partial class Blizzards
     }
     private static void TickShard(BlizzardShard s,DateTime at,bool? actions)
     {
-        var p=PlayerBlizzards.Owner(s.Owner);bool loaded=_loadedShards.Remove(s.Id);
+        using var deathContext=RainbowFacetProcs.Enter(s.DeathFacet);
+        var p=s.DeathFacet.HasValue?RainbowFacetProcs.Owner(s.Owner,s.Map,s.ItemClass):PlayerBlizzards.Owner(s.Owner,s.ItemClass);
+        bool loaded=_loadedShards.Remove(s.Id);
         if(p==null||p.Map!=Map.Internal&&p.Map?.MapID!=s.Map){_shards.Remove(s.Id);return;}
         if(loaded||p.Map==Map.Internal||!(actions??p.NetState is{Running:true}))
         {

@@ -33,6 +33,13 @@ internal static class Blazes
         if(!Apply(owner,prepared)){throw new InvalidOperationException("Blaze state changed during synchronous release");}
         owner.PlaySound(SorceressVisuals.CastSound(CombatAbility.Blaze));return true;
     }
+    internal static bool ItemProc(PlayerMobile owner,SkillValues values,DateTime at)
+    {
+        if (!Apply(owner,Prepare(owner,values,at) with {ItemClass=NamedChargeSpells.CasterClass(owner)}))
+            return false;
+        owner.PlaySound(SorceressVisuals.CastSound(CombatAbility.Blaze));
+        return true;
+    }
     internal static void Moved(PlayerMobile owner)
     {
         if(FireGround.Blaze(owner) is not{} blaze||owner.Map==null||owner.Map==Map.Internal){return;}
@@ -42,7 +49,7 @@ internal static class Blazes
             // Retain the existing native one-UO-tile/two-source-subtile bridge.
             // Complete outer player movement cadence is explicitly unverified.
             for(int step=1;step<=2;step++)
-            {FireGround.AddBlaze(owner,blaze.Rank,blaze.X+(owner.X-blaze.X)*step/2.0,blaze.Y+(owner.Y-blaze.Y)*step/2.0,owner.Z,TimedEffects.Now);}
+            {FireGround.AddBlaze(owner,blaze.Rank,blaze.X+(owner.X-blaze.X)*step/2.0,blaze.Y+(owner.Y-blaze.Y)*step/2.0,owner.Z,TimedEffects.Now,blaze.ItemClass);}
         }
         SorceressEffects.Profiles.Store(owner,SorceressEffects.Profiles.Find(owner) with{Blaze=blaze with{Map=owner.Map.MapID,X=owner.X,Y=owner.Y,Z=owner.Z}});
     }
@@ -81,19 +88,20 @@ public static partial class FireGround
             if(next==null){return;}TickBlaze(next,at,actions);
         }
     }
-    internal static void AddBlaze(PlayerMobile owner,int rank,double x,double y,int z,DateTime at)
+    internal static void AddBlaze(PlayerMobile owner,int rank,double x,double y,int z,DateTime at,DiabloClass? itemClass=null)
     {
         Blazes.Route();var values=SkillMechanics.Values(owner,CombatAbility.Blaze,rank);var mods=DruidFirestorm.Modifiers(owner);
         var ends=DruidFirestorm.Endpoints(values,mods.FireMastery,AmazonSlowMissiles.Capture(owner,true));
         int frames=NecromancerSummons.Formula("blaze","Range",values);
         if(frames!=90+rank*25){throw new NotSupportedException("Unsupported Blaze evaluated lifetime");}
         long id=checked(++_nextId);var patch=new FirePatch(id,owner.Serial.Value,CombatAbility.Blaze,owner.Map.MapID,x,y,z,ends.Min,ends.Max,0,
-            at.AddMilliseconds(frames*40L),at.AddMilliseconds(40),1){SkillRank=rank,BlazeModifiers=mods,Seed=SourceRandom.InitLow(Blazes.SeedLow())};
+            at.AddMilliseconds(frames*40L),at.AddMilliseconds(40),1){ItemClass=itemClass,SkillRank=rank,BlazeModifiers=mods,Seed=SourceRandom.InitLow(Blazes.SeedLow())};
         if(!Blazes.Valid(patch)){throw new NotSupportedException("Invalid prepared Blaze field");}_patches.Add(id,patch);
     }
     private static void TickBlaze(FirePatch patch,DateTime at,bool? actions)
     {
-        var owner=Owner(patch.Owner);
+        using var deathContext=RainbowFacetProcs.Enter(patch.DeathFacet);
+        var owner=patch.DeathFacet.HasValue?RainbowFacetProcs.Owner(patch.Owner,patch.Map,patch.ItemClass):Owner(patch.Owner,patch.ItemClass);
         if(owner==null||patch.NextUtc>=patch.UntilUtc||owner.Map!=Map.Internal&&owner.Map?.MapID!=patch.Map){_patches.Remove(patch.Id);return;}
         if(patch.FireWallModifiers!=null&&_loadedWallFields.Remove(patch.Id)||patch.MeteorModifiers!=null&&_loadedMeteorFields.Remove(patch.Id)||owner.Map==Map.Internal||!(actions??owner.NetState is{Running:true}))
         {if(patch.UntilUtc<=at){_patches.Remove(patch.Id);}else{_patches[patch.Id]=patch with{NextUtc=at.AddMilliseconds(40)};}return;}
