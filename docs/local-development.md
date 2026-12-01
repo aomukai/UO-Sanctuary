@@ -19,6 +19,20 @@ Use the [README setup commands](../README.md#running-locally) for a fresh instal
 
 Keep native ModernUO and ClassicUO changes in the tracked [patch stacks](../patches). Preserve existing worktree and submodule edits. Runtime content reads copied data from `Data/Sanctuary` under the installed server. Pair server protocol updates with the matching ClassicUO build. For game-art changes, check which installed client data or patch actually supplies the asset. [Data layout](../data/Sanctuary/README.md)
 
+## Client settings
+
+The stock ClassicUO Options window and its three unused controls are excluded from the Sanctuary build. The Options action, including its macro entry point, opens Sanctuary’s five-tab window.
+
+| Where to change it | Settings |
+| --- | --- |
+| Graphics | Borderless window, frame limit, world zoom, interface scale, roofs, hover highlighting, circle of transparency, dialogue font |
+| Sound and Music | Effects, footsteps, speech, background audio, game and login music, combat music, soundtrack and volume controls |
+| Hotkeys and Gameplay | Menu bindings, Force Move, automatic corpse opening and overhead text duration |
+| World map context menu | Map orientation, coordinate display, marker icons and labels, and marker files |
+| Character profile | Tooltip size (`tooltip_display_zoom`), hover delay (`tooltip_delay_before_display`), tooltip background opacity (`tooltip_background_opacity`) and frame-rate reduction in the background (`reduce_fps_when_inactive`) still have runtime consumers. |
+
+When loading an older character or its shared `default.json`, the client preserves settings it still uses. Ten stock fields have no runtime readers and drop out on the next character-profile save: `EnableStatReport`, `EnableSkillReport`, `SaveScaleAfterClose`, `SmoothMovements`, `ContainerDefaultPosition`, `DisableDefaultHotkeys`, `NameOverheadShowGump`, `CounterBarCellSize`, `UseXBR`, and `UseKrEquipUnequipPacket`. The live skill and stat change notifications have their own settings.
+
 ## Authored dialogue and reading
 
 Choose **English**, **Deutsch**, or **日本語** in the launcher before starting the client. The launcher passes this language to ClassicUO when it opens the game. In game, **Options → Sound** controls background audio, speech playback, and speech volume. **Options → Gameplay** controls overhead text duration and whether nearby corpses open automatically. Fresh profiles use manual corpse opening.

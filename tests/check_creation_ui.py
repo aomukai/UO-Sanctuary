@@ -48,6 +48,18 @@ def check(port, combat=False):
             '<macros><macro name="Save test desktop" key="115" alt="True" ctrl="True" shift="True">'
             '<actions><action code="32" subcode="0" submenutype="0"/></actions></macro></macros>')
         if os.environ.get("SANCTUARY_TEST_MENUS_UI") == "1":
+            # Older installs can supply either per-character settings or a shared default.json.
+            legacy = profile / "profile.json"
+            if not legacy.exists():
+                legacy = folder / "Profiles" / "default.json"
+            preferences = json.loads(legacy.read_text()) if legacy.exists() else {}
+            preferences.update(tooltip_display_zoom=125, counter_bar_cell_size=63, smooth_movements=False,
+                               world_map_show_marker_icons=False)
+            legacy.write_text(json.dumps(preferences))
+            marker_dir = folder / "Data" / "Client"
+            marker_dir.mkdir(parents=True, exist_ok=True)
+            (marker_dir / "userMarkers.usr").write_text("12,24,0,Home,,blue,7\n10,20,0,Old camp,,blue,2\n")
+            (marker_dir / "trails.csv").write_text("12,24,0,Trailhead,,red,3\n\nshort,row\n10,20,0,Trail end,,red,3\n")
             macros = profile / "macros.xml"
             tree = ET.parse(macros)
             for key, action, target in (("u", 8, 17), ("v", 9, 17), ("w", 9, 18)):
@@ -153,7 +165,7 @@ def check(port, combat=False):
                 return
             if os.environ.get("SANCTUARY_TEST_MENUS_UI") == "1":
                 from check_sanctuary_menus_ui import exercise
-                exercise(window, click, profile)
+                exercise(window, click, profile, marker_dir)
                 return
             if os.environ.get("SANCTUARY_TEST_SOCIAL_GUMPS_UI") == "1":
                 from check_social_gumps_ui import exercise
