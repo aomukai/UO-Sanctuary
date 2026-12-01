@@ -192,27 +192,20 @@ public partial class MayorJaana : ConversationNpc
 
     private void PayBounty(PlayerMobile player)
     {
-        if (!ScriptedDialogue.CanTalk(player, this) || player.Backpack is not { } pack)
+        if (!ScriptedDialogue.CanTalk(player, this) || player.Backpack == null)
             return;
 
-        int count = pack.GetAmount(typeof(OrcEar));
-        if (count == 0 || !pack.ConsumeTotal(typeof(OrcEar), count))
+        if (RegionalGambling.Cove.Redeem(player) is not { } redemption)
         {
             ShowExchange(player, "I see no ears from the raiders in thy pack. Come back when thou hast some. Every one makes the guard's next watch a little easier.");
             return;
         }
 
-        long reward = (long)RegionalGambling.CoveGoldPerEar * count;
-        for (long left = reward; left > 0; left -= 60_000)
-            pack.DropItem(new Gold((int)Math.Min(left, 60_000)));
-
-        bool wasUnlocked = RegionalGambling.Cove.Unlocked(player);
-        long total = Gambling.Profiles.RecordCoveTurnIn(player, count);
-        string thanks = !wasUnlocked && total >= RegionalGambling.UnlockCount
+        string thanks = redemption.NewlyUnlocked
             ? "You've done our town a great service. I can offer thee gear in exchange from now on."
             : "It will do the guards good to know they have someone to share the work.";
-        string ears = total == 1 ? "ear" : "ears";
-        ShowExchange(player, $"The town owes thee {reward:N0} gold. Thou hast brought {total:N0} {ears} in all. {thanks}");
+        string ears = redemption.Total == 1 ? "ear" : "ears";
+        ShowExchange(player, $"The town owes thee {redemption.Gold:N0} gold. Thou hast brought {redemption.Total:N0} {ears} in all. {thanks}");
     }
 
     private static CoveDispatch FindLetter(PlayerMobile player)

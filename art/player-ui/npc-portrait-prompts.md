@@ -6,7 +6,7 @@ Generate a fresh painting when adding a new NPC with dialogue. Save it as
 `portrait-npc-<lowercase enum name>.png` and give the speaker a new
 `NpcPortrait` value. Prefer a frontal view with direct eye contact. A subtle
 head turn works when the eyes still meet the player's gaze. Reject off-screen
-glances. Reuse a portrait only when the speaker is the same
+glances. Keep larger standalone paintings under `art/player-ui/originals/` and export a proportional PNG with a maximum edge of 512 pixels at the runtime path above. The client embeds the top-level copy. Multi-portrait sheets retain their authored dimensions. Reuse a portrait only when the speaker is the same
 character, such as Iolo at different stages of his story. Ordinary vendor
 windows use the Buy and Sell tabs. For a new trainer site, paint a new portrait, add its cell
 to the trainer sheets and register the site in

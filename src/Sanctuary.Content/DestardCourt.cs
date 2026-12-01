@@ -142,29 +142,22 @@ public partial class DestardQueen : ConversationNpc
 
     private void Pay(PlayerMobile player)
     {
-        if (!ScriptedDialogue.CanTalk(player, this) || player.Backpack is not { } pack)
+        if (!ScriptedDialogue.CanTalk(player, this) || player.Backpack == null)
             return;
-        int count = pack.GetAmount(typeof(DaemonHorn));
-        if (count <= 0 || !pack.ConsumeTotal(typeof(DaemonHorn), count))
+        if (RegionalGambling.Destard.Redeem(player) is not { } redemption)
         {
             ScriptedDialogue.Show(player, this, [new("Thou hast brought no horns. I pay for those of the lesser daemons, daemons, and archdaemons.", _exchange)]);
             return;
         }
 
-        long reward = (long)count * DestardBounty.GoldPerHorn;
-        for (long remaining = reward; remaining > 0; remaining -= 60000)
-            pack.DropItem(new Gold((int)Math.Min(remaining, 60000)));
-
-        bool wasUnlocked = RegionalGambling.Destard.Unlocked(player);
-        var favor = DestardBounty.Record(player, count);
-        string horns = favor.Horns == 1 ? "horn" : "horns";
-        string thanks = !wasUnlocked && favor.Horns >= RegionalGambling.UnlockCount
+        string horns = redemption.Total == 1 ? "horn" : "horns";
+        string thanks = redemption.NewlyUnlocked
             ? "Thou hast done a great service for my brood. From now on, thou mayest exchange thy horns for gear from our stores."
             : BritanniaCampaign.Has(player, CampaignProgress.Diablo)
                 ? "The voice is gone, yet its servants remain. I still honour our bargain."
                 : "Thou hast my thanks.";
         ScriptedDialogue.Show(player, this,
-            [new($"Here is thy {reward:N0} gold. Thou hast brought me {favor.Horns:N0} {horns} in all. {thanks}", _exchange)]);
+            [new($"Here is thy {redemption.Gold:N0} gold. Thou hast brought me {redemption.Total:N0} {horns} in all. {thanks}", _exchange)]);
     }
 }
 

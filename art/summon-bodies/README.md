@@ -17,3 +17,5 @@ The original sprite sheets each have five facings across and five poses down. Th
 The five skeleton sheets share a cool ivory bone palette. Run `python3 tools/build_summon_animations.py` to rebuild the MUL and IDX archives with Pillow. The builder crops the sheets, registers the figures to a ground anchor, and assembles ten walking frames and four frames for each attack, cast, impact, or fall. The client loads the archive from `Data/Sanctuary/Animations` and selects a body from the appearance packet. The body order is shared with [SkeletonAppearance.cs](../../shared/SkeletonAppearance.cs).
 
 [Skeleton and golem ImageGen prompts](prompts.md) · [Valkyrie ImageGen prompts](valkyrie-prompts.md)
+
+Raised skeletal mages first wear a hat at hard rank 5, carry a staff from rank 10, and wear a robe from rank 20. Their existing hat and robe carry the summoned element's colour: ice blue, fire red or lightning white. The client uses the same painted animation frames with a cloth palette selected from the saved pet element. Rank 1–4 summons keep their bare skeleton appearance.

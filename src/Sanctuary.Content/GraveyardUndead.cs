@@ -66,6 +66,7 @@ public abstract partial class GraveyardUndead : BaseCreature
     protected virtual int RaiseKind => 0;
     internal virtual int HomeLeashRadius => LeashedMeleeAI.HomeRadius;
     protected virtual bool Caster => false;
+    protected virtual bool UsesBuiltInRangedAttack => Caster && !NpcUoCombat.HasLoadout(this);
     protected virtual bool BusyWithSpecial => false;
     protected virtual byte MeleeAnimation => 4;
     protected override BaseAI ForcedAI => new LeashedMeleeAI(this);
@@ -140,7 +141,7 @@ public abstract partial class GraveyardUndead : BaseCreature
     internal TimeSpan BeginMelee(Mobile target, long now)
     {
         if (BusyWithSpecial || NpcUoCombat.OwnsAction(this)
-            || Caster && !NpcUoCombat.HasLoadout(this) && !NamedControl.Blind(this) && !SourceTerror.InCombat(this) || !ValidEnemy(target, 1))
+            || UsesBuiltInRangedAttack && !NamedControl.Blind(this) && !SourceTerror.InCombat(this) || !ValidEnemy(target, 1))
         {
             return TimeSpan.FromMilliseconds(40);
         }
@@ -232,7 +233,7 @@ public abstract partial class GraveyardUndead : BaseCreature
         }
         base.OnThink();
         long now = Core.TickCount;
-        if (!Caster || NpcUoCombat.HasLoadout(this) || !NamedControl.SpecialAllowed(this) || _actionTimer.Running || now - _nextAction < 0
+        if (!UsesBuiltInRangedAttack || !NamedControl.SpecialAllowed(this) || _actionTimer.Running || now - _nextAction < 0
             || !ValidEnemy(Combatant, 12))
         {
             return;

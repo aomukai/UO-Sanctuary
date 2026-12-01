@@ -19,7 +19,7 @@ public partial class Shigemori : ConversationNpc
     ];
     private static readonly ScriptedDialogue.Node[] _script =
     [
-        new($"The ronin and ninja have made the roads unsafe. Bring me their fingers and I will pay {RegionalGambling.Tokuno.GoldPerTrophy:N0} gold apiece. Bring me {RegionalGambling.UnlockCount} and I will let you wager for equipment from my own stock.", _exchange)
+        new($"The ronin, ninja, and fan dancers have made the roads unsafe. Bring me their fingers and I will pay {RegionalGambling.Tokuno.GoldPerTrophy:N0} gold apiece. Bring me {RegionalGambling.UnlockCount} and I will let you wager for equipment from my own stock.", _exchange)
     ];
 
     [Constructible]
@@ -46,29 +46,21 @@ public partial class Shigemori : ConversationNpc
 
     private void Pay(PlayerMobile player)
     {
-        if (!ScriptedDialogue.CanTalk(player, this) || player.Backpack is not { } pack)
+        if (!ScriptedDialogue.CanTalk(player, this) || player.Backpack == null)
             return;
 
-        int count = pack.GetAmount(typeof(TokunoFinger));
-        if (count <= 0 || !pack.ConsumeTotal(typeof(TokunoFinger), count))
+        if (RegionalGambling.Tokuno.Redeem(player) is not { } redemption)
         {
-            ScriptedDialogue.Show(player, this, [new("I buy fingers from the ronin and ninja. Come back when you have some.", _exchange)]);
+            ScriptedDialogue.Show(player, this, [new("I buy fingers from ronin, ninja, and fan dancers. Come back when you have some.", _exchange)]);
             return;
         }
 
-        var shop = RegionalGambling.Tokuno;
-        long reward = (long)count * shop.GoldPerTrophy;
-        for (long remaining = reward; remaining > 0; remaining -= 60000)
-            pack.DropItem(new Gold((int)Math.Min(remaining, 60000)));
-
-        bool wasUnlocked = shop.Unlocked(player);
-        long total = Gambling.Profiles.RecordTokunoTurnIn(player, count);
-        string tally = total == 1 ? "one finger" : $"{total:N0} fingers";
-        string invitation = !wasUnlocked && shop.Unlocked(player)
+        string tally = redemption.Total == 1 ? "one finger" : $"{redemption.Total:N0} fingers";
+        string invitation = redemption.NewlyUnlocked
             ? " You have earned a wager at my table. I will take gold or fingers."
             : "";
         ScriptedDialogue.Show(player, this,
-            [new($"Here is your {reward:N0} gold. You have brought me {tally} in all.{invitation}", _exchange)]);
+            [new($"Here is your {redemption.Gold:N0} gold. You have brought me {tally} in all.{invitation}", _exchange)]);
     }
 }
 

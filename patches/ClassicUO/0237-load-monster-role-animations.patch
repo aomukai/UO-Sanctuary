@@ -1,0 +1,85 @@
+--- a/src/ClassicUO.Assets/AnimationsLoader.cs
++++ b/src/ClassicUO.Assets/AnimationsLoader.cs
+@@ -28,6 +28,9 @@
+         private const int CampaignBossFileIndex = 12;
+         private const int SummonBodyFileIndex = 13;
+         private const int DruidFormFileIndex = 14;
++        private const int MonsterRoleFileIndex = 15;
++        private const int FirstMonsterRoleBody = 2019;
++        private const int MonsterRoleBodyCount = 17;
+         private const int OverrideBodyStride = (int)HighAnimationGroup.AnimationCount * MAX_DIRECTIONS;
+         private UOFileMul _succubusAnimations;
+         private AnimationDirection[] _succubusDirections;
+@@ -39,6 +42,8 @@
+         private AnimationDirection[] _summonDirections;
+         private UOFileMul _druidFormAnimations;
+         private AnimationDirection[] _druidFormDirections;
++        private UOFileMul _monsterRoleAnimations;
++        private AnimationDirection[] _monsterRoleDirections;
+ 
+ 
+         [ThreadStatic]
+@@ -80,6 +85,8 @@
+             (_bossAnimations, _bossDirections) = LoadAnimationOverride("campaign-bosses", Sanctuary.CampaignBossAppearance.Count);
+             (_summonAnimations, _summonDirections) = LoadAnimationOverride("summon-bodies", Sanctuary.SummonBodyAppearance.Count);
+             (_druidFormAnimations, _druidFormDirections) = LoadAnimationOverride("druid-forms", Sanctuary.DruidFormVisualProtocol.BodyCount);
++
++            (_monsterRoleAnimations, _monsterRoleDirections) = LoadAnimationOverride("monster-roles", MonsterRoleBodyCount);
+ 
+             for (int i = 0; i < _files.Length; i++)
+             {
+@@ -345,6 +352,15 @@
+                 fileIndex = SuccubusFileIndex;
+                 animType = AnimationGroupsType.Monster;
+                 return _succubusDirections;
++            }
++
++            int role = body - FirstMonsterRoleBody;
++            if (_monsterRoleDirections != null && role >= 0 && role < MonsterRoleBodyCount)
++            {
++                flags = AnimationFlags.Found;
++                fileIndex = MonsterRoleFileIndex;
++                animType = AnimationGroupsType.Monster;
++                return _monsterRoleDirections.AsSpan(role * OverrideBodyStride, OverrideBodyStride);
+             }
+ 
+             int boss = body - Sanctuary.CampaignBossAppearance.Leoric;
+@@ -1138,6 +1154,9 @@
+             _druidFormAnimations?.Dispose();
+             _druidFormAnimations = null;
+             _druidFormDirections = null;
++            _monsterRoleAnimations?.Dispose();
++            _monsterRoleAnimations = null;
++            _monsterRoleDirections = null;
+         }
+ 
+ 
+@@ -1587,7 +1606,7 @@
+ 
+         public Span<FrameInfo> ReadMULAnimationFrames(int fileIndex, AnimationDirection index, bool isVerdata = false)
+         {
+-            if (!isVerdata && (fileIndex < 0 || fileIndex > DruidFormFileIndex))
++            if (!isVerdata && (fileIndex < 0 || fileIndex > MonsterRoleFileIndex))
+             {
+                 return Span<FrameInfo>.Empty;
+             }
+@@ -1613,6 +1632,7 @@
+                     CampaignBossFileIndex => _bossAnimations,
+                     SummonBodyFileIndex => _summonAnimations,
+                     DruidFormFileIndex => _druidFormAnimations,
++                    MonsterRoleFileIndex => _monsterRoleAnimations,
+                     _ => _files[fileIndex]
+                 };
+ 
+--- a/src/ClassicUO.Client/ClassicUO.Client.csproj
++++ b/src/ClassicUO.Client/ClassicUO.Client.csproj
+@@ -56,6 +56,9 @@
+              Link="Data/Sanctuary/Animations/%(Filename)%(Extension)"
+              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+     <Content Include="../../../../art/druid-forms/druid-forms.idx;../../../../art/druid-forms/druid-forms.mul"
++             Link="Data/Sanctuary/Animations/%(Filename)%(Extension)"
++             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
++    <Content Include="../../../../art/monster-roles/monster-roles.idx;../../../../art/monster-roles/monster-roles.mul"
+              Link="Data/Sanctuary/Animations/%(Filename)%(Extension)"
+              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+     <Content Include="../../../../art/raven/raven.idx;../../../../art/raven/raven.mul"

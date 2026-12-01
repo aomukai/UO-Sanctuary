@@ -1,0 +1,22 @@
+[
+  {"id": "orc-warrior", "body": 7},
+  {"id": "orc-archer", "body": 2019},
+  {"id": "orc-rogue", "body": 182},
+  {"id": "orc-caster", "body": 2020},
+  {"id": "lizardman-warrior", "body": 2021},
+  {"id": "lizardman-archer", "body": 2022},
+  {"id": "lizardman-rogue", "body": 2023},
+  {"id": "lizardman-caster", "body": 2024},
+  {"id": "ratman-warrior", "body": 2025},
+  {"id": "ratman-archer", "body": 2026},
+  {"id": "ratman-rogue", "body": 45},
+  {"id": "ratman-caster", "body": 2027},
+  {"id": "ogre-warrior", "body": 2028},
+  {"id": "ogre-archer", "body": 2029},
+  {"id": "ogre-rogue", "body": 2030},
+  {"id": "ogre-caster", "body": 2031},
+  {"id": "troll-warrior", "body": 2032},
+  {"id": "troll-archer", "body": 2033},
+  {"id": "troll-rogue", "body": 2034},
+  {"id": "troll-caster", "body": 2035}
+]

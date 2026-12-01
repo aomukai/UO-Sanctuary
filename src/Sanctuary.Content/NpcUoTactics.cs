@@ -271,7 +271,7 @@ internal static partial class NpcUoCombat
         {
             var ability = NpcUoAbilityBank.Find(use.Ability);
             if (ability.Delivery != NpcUoDelivery.Strike || !Ready(actor, ability, now)
-                || !source.InRange(target, ability.Range)
+                || !source.InRange(target, use.StrikeRange ?? ability.Range)
                 || ability.Variant == "ranged" && !ranged || ability.Variant == "melee" && ranged
                 || ability.Effect is NpcUoEffect.Honor or NpcUoEffect.Momentum or NpcUoEffect.KiAttack && ranged
                 || ability.Effect == NpcUoEffect.Infectious && source.Weapon is not BaseWeapon { Poison: not null, PoisonCharges: > 0 }

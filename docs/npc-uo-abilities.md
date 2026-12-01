@@ -20,6 +20,8 @@ For a Sanctuary encounter, add the loadout to its species' DungeonProfile. For a
 
 The order is the priority for abilities that share a trigger. Put a situational effect higher when that mob should try it first. Give a spell no override to use its default targeting, windup, mana, chance, and cooldown. Weapon specials use landed hits unless they specifically modify the attack roll. Bushido stances can react to a parry. NPC casts spend mana and can be interrupted without requiring player books, reagents, skill training, or a targeting cursor.
 
+For a landed-hit special, `strikeRange` can set the maximum distance in tiles. The swamp lizardman's slingshot uses `strikeRange: 10` to let Dismount trigger on a ranged hit.
+
 Backstab, Surprise Attack, and Shadow Jump automatically opt the mob into a hidden approach. Hidden steps, line of sight, interrupted casts, and a brief delay before re-entering stealth still matter. Shadow Jump keeps the caster hidden if it finds a valid landing. Animal Form and Polymorph use an authored wolf form. Mirror Image is a short-lived visual decoy, capped at one per caster. It can absorb an attack on the caster and cannot attack or drop rewards.
 
 ## Available abilities

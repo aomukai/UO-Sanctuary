@@ -40,7 +40,7 @@ public partial class EncounterCreature : GraveyardUndead
     private Point3D _shotOrigin;
     private long _teleportAfter = Core.TickCount;
     public DungeonProfile Dungeon => EncounterProfiles.Profile(_profileId ?? "crypt-sentinel-60");
-    public MonsterLevel Basis => MonsterBalance.For(Dungeon.Archetype, EncounterLevel(_baseLevel == 0 ? 60 : _baseLevel));
+    public virtual MonsterLevel Basis => MonsterBalance.For(Dungeon.Archetype, EncounterLevel(_baseLevel == 0 ? 60 : _baseLevel));
     protected virtual int EncounterLevel(int baseLevel) => _grade == EncounterGrade.Champion && _champion == ChampionKind.SameLevel
         ? baseLevel : EncounterProfiles.Level(baseLevel, _grade);
     internal bool ParagonAlreadyRolled { get; set; }
@@ -175,7 +175,7 @@ public partial class EncounterCreature : GraveyardUndead
     }
 
     protected virtual int[] AdjustResistances(int[] resistances) => resistances;
-    internal int EncounterPlayers => RegionalEncounterPlayers == DungeonPlayerScaling.Players
+    internal virtual int EncounterPlayers => RegionalEncounterPlayers == DungeonPlayerScaling.Players
         || DungeonPlayerScaling.IsWildDungeonCreature(this) ? DungeonPlayerScaling.Players : RegionalEncounterPlayers;
     protected virtual int RegionalEncounterPlayers => DungeonPlayerScaling.Players;
     protected virtual ResistanceType MeleeElement => ResistanceType.Physical;

@@ -35,8 +35,15 @@ internal sealed class MageWorld(NecromancerMinion body,Func<string> read,Action<
     internal void CombatStart(PlayerMobile owner){if(_inCombat){return;}_inCombat=true;MagePetBuffs.CombatStart(body,owner);}
     private int Footprint(BaseCreature target)
     {
-        if(CreatureProfiles.For(target).Traits.Size is >=0 and <=3 and var size){return size;}string kind=target.GetType().FullName;
-        if(_lastNativeSize!=kind){_lastNativeSize=kind;Log.Warning("Mage target {Target} uses provisional native size2; source footprint is unmapped",kind);body.ControlMaster?.SendMessage(0x22,"Some Mage targeting on this creature still uses Sanctuary's existing native footprint.");}
+        if (CreatureProfiles.For(target).Traits.Size is >= 0 and <= 3 and var size)
+            return size;
+
+        string kind = target.GetType().FullName;
+        if (_lastNativeSize != kind)
+        {
+            _lastNativeSize = kind;
+            Log.Warning("Mage target {Target} uses provisional native size2; source footprint is unmapped", kind);
+        }
         return 2;
     }
     internal NecromancerPetAiTarget Primary(PlayerMobile owner,IronGolemWorldState state)

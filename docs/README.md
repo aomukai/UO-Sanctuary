@@ -5,6 +5,7 @@
 | Play, travel, recruit a companion, or recover after death | [Player guide](player-guide.md) |
 | Find a talent, class mechanic, or summon rule | [Classes and talents](classes.md) |
 | Find a spawner, place a camp, or author a dungeon | [Worldbuilding and GM catalog](worldbuilding.md) |
+| Find a creature sprite, summon, shapeshift, or boss arena | [Custom assets for monster creation](custom-assets.md) |
 | Pick UO spells or weapon moves for a monster | [NPC ability bank](npc-uo-abilities.md) |
 | Follow or build the Britannia campaign | [Campaign](campaign.md) |
 | Find a recipe system, loot rule, or profession | [Items and crafting](items-and-crafting.md) |

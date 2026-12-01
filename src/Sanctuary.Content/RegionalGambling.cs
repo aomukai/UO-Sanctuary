@@ -12,10 +12,28 @@ internal enum BountyPayment { Trophies, Gold }
 
 internal sealed record RegionalGambleShop(string Title, Type TrophyType, string Trophies,
     int GoldPerTrophy, int MinimumLevel, int MaximumLevel, Func<PlayerMobile, long> TurnIns,
+    Func<PlayerMobile, int, long> RecordTurnIn,
     (string SpeakerId, string Line)? PoorDraw = null)
 {
     internal bool Unlocked(PlayerMobile player) => TurnIns(player) >= RegionalGambling.UnlockCount;
     internal int GoldPrice(int trophies) => checked(trophies * GoldPerTrophy);
+
+    internal readonly record struct Redemption(long Gold, long Total, bool NewlyUnlocked);
+
+    internal Redemption? Redeem(PlayerMobile player)
+    {
+        var pack = player.Backpack;
+        int count = pack.GetAmount(TrophyType);
+        if (count <= 0 || !pack.ConsumeTotal(TrophyType, count))
+            return null;
+
+        long gold = (long)count * GoldPerTrophy;
+        for (long left = gold; left > 0; left -= 60_000)
+            pack.DropItem(new Gold((int)Math.Min(left, 60_000)));
+        bool wasUnlocked = Unlocked(player);
+        long total = RecordTurnIn(player, count);
+        return new(gold, total, !wasUnlocked && total >= RegionalGambling.UnlockCount);
+    }
 
     internal string CommentOnGamble(ConversationNpc speaker, GearRarity rarity, Random random)
     {
@@ -39,12 +57,41 @@ internal static class RegionalGambling
     internal const int CoveGoldPerEar = 50;
     internal static readonly RegionalGambleShop Cove = new("Cove bounty exchange", typeof(OrcEar), "ears",
         CoveGoldPerEar, 5, 30, player => Gambling.Profiles.CoveTurnIns(player),
+        (player, count) => Gambling.Profiles.RecordCoveTurnIn(player, count),
         ("jaana", "Ah, too bad. But don't worry, they can't hear you getting angry over what you bought for their ears."));
     internal static readonly RegionalGambleShop Destard = new("Destard bounty exchange", typeof(DaemonHorn), "horns",
-        DestardBounty.GoldPerHorn, 30, 60, player => DestardBounty.For(player)?.Horns ?? 0);
+        DestardBounty.GoldPerHorn, 30, 60, player => DestardBounty.For(player)?.Horns ?? 0,
+        (player, count) => DestardBounty.Record(player, count).Horns);
     internal static readonly RegionalGambleShop Tokuno = new("Tokuno bounty exchange", typeof(TokunoFinger), "fingers",
         200, 60, 99, player => Gambling.Profiles.TokunoTurnIns(player),
+        (player, count) => Gambling.Profiles.RecordTokunoTurnIn(player, count),
         ("shigemori", "An unfortunate draw. Still, those weren’t your fingers. You remain ahead."));
+
+    internal static void AwardTrophy(RewardLife life, Random random)
+    {
+        switch (life.Creature)
+        {
+            case CoveEncounter { Orc: true } orc when orc.OrcChief || random.Next(2) == 0:
+                life.Corpse.DropItem(new OrcEar());
+                break;
+            case DestardEncounter { DropsHorn: true }:
+                life.Corpse.DropItem(new DaemonHorn());
+                break;
+            case Ronin or EliteNinja or FanDancer when InTokunoBountyArea(life.Corpse) && random.Next(2) == 0:
+                life.Corpse.DropItem(new TokunoFinger());
+                break;
+        }
+    }
+
+    private static bool InTokunoBountyArea(Corpse corpse)
+    {
+        if (corpse.Map == Map.Tokuno)
+            return true;
+        if (corpse.Map != Map.Malas)
+            return false;
+        var region = Region.Find(corpse.Location, corpse.Map);
+        return region.IsPartOf("Yomotsu Mines") || region.IsPartOf("Fan Dancer's Dojo");
+    }
 
     internal static readonly ScriptedDialogue.Reply ExchangeItems =
         new("Exchange for Items", 0, (player, speaker) => Open(player, (ConversationNpc)speaker),

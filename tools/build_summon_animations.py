@@ -92,11 +92,11 @@ def anchored(source, scale, direction, fallen=False):
     return canvas
 
 
-def transform(image, dx=0, dy=0, height=1.0, shear=0):
+def transform(image, dx=0, dy=0, height=1.0, shear=0, *, ground_y=GROUND_Y):
     # Windup and recovery tilt relative to the standing feet, so no moving ground origin.
     return image.transform(image.size, Image.Transform.AFFINE,
-                           (1, shear, -dx - shear * GROUND_Y,
-                            0, 1 / height, GROUND_Y - (GROUND_Y + dy) / height),
+                           (1, shear, -dx - shear * ground_y,
+                            0, 1 / height, ground_y - (ground_y + dy) / height),
                            Image.Resampling.BICUBIC)
 
 
@@ -109,15 +109,15 @@ def transition(first, second, amount):
     return image
 
 
-def walking(idle, left, right, direction):
+def walking(idle, left, right, direction, ground_y=GROUND_Y):
     advance_x, advance_y = FORWARD[direction]
     frames = []
     for stride in (left, right):
-        gather = transform(idle, dy=-1, height=1.015)
-        reach = transform(stride, -advance_x / 2, -advance_y / 2, .98)
-        plant = transform(stride, advance_x / 2, advance_y / 2)
+        gather = transform(idle, dy=-1, height=1.015, ground_y=ground_y)
+        reach = transform(stride, -advance_x / 2, -advance_y / 2, .98, ground_y=ground_y)
+        plant = transform(stride, advance_x / 2, advance_y / 2, ground_y=ground_y)
         frames.extend((gather, transition(gather, reach, .56), plant,
-                       transform(stride, dy=-1, height=.985), transition(stride, idle, .66)))
+                       transform(stride, dy=-1, height=.985, ground_y=ground_y), transition(stride, idle, .66)))
     return frames
 
 
@@ -141,15 +141,16 @@ def motion(poses, direction, caster):
     }
 
 
-def encode(sequence):
-    strip = Image.new("RGB", (len(sequence) * CELL, CELL))
+def encode(sequence, ground_x=GROUND_X, ground_y=GROUND_Y):
+    cell = sequence[0].width
+    strip = Image.new("RGB", (len(sequence) * cell, sequence[0].height))
     mask = Image.new("L", strip.size)
     for frame, image in enumerate(sequence):
-        at = (frame * CELL, 0)
+        at = (frame * cell, 0)
         frame_mask = silhouette(image)
         strip.paste(image.convert("RGB"), at, frame_mask)
         mask.paste(frame_mask, at)
-    return encode_frames(strip, mask, CELL, GROUND_X, GROUND_Y)
+    return encode_frames(strip, mask, cell, ground_x, ground_y)
 
 
 def animations(name, height, *, art=None):

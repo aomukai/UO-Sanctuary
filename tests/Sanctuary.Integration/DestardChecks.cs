@@ -265,13 +265,11 @@ public static class DestardChecks
     private static void CheckHorn(DestardRole role, PlayerMobile player, Point3D point, bool expected)
     {
         var creature = new DestardEncounter(role);
-        creature.MoveToWorld(point, Map.Trammel);
-        creature.Kill();
-        var corpse = (Corpse)creature.Corpse;
-        var reward = new RewardLife(creature, corpse, player, creature.Basis.Level, 0, 0, MonsterDifficulty.Hell);
-        EncounterTreasure.Award(reward, creature, new HornRoll(9));
+        var corpse = GearDropChecks.Body(creature, player, point);
+        RewardLife.Process(creature, corpse, new HornRoll(9));
         Require(corpse.GetAmount(typeof(DaemonHorn)) == (expected ? 1 : 0));
         corpse.Delete();
+        creature.Delete();
     }
 
     private sealed class HornRoll(int outcome) : Random(17)
