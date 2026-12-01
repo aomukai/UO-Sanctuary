@@ -39,6 +39,14 @@ public static class MountTravel
         ClassMountHooks.TamingChanged = MountTaming.CheckUnlock;
         ClassMountHooks.CanTame = MountTaming.CanTame;
         ClassMountHooks.TameSkill = (_, creature) => MountTaming.RequiredSkill(creature);
+        ClassMountHooks.CalmTaming = BeastFeeding.Calm;
+        ClassMountHooks.RenameAllowed = (pet, from) => Find(pet) is not { } record
+            || record.Owner == from.Serial && (IsActive(record) || record.Stable == KeptAnimals.AtHome) && !record.Renamed;
+        ClassMountHooks.Renamed = (pet, from) =>
+        {
+            if (Find(pet) is { } record && record.Owner == from.Serial)
+                Profiles.Mounts[pet.Serial] = record with { Renamed = true };
+        };
         ClassMountHooks.Tamed = MountTaming.Completed;
         ClassMountHooks.CorpseInteraction = MountTaming.OfferRaise;
         ClassMountHooks.StableInteraction = StableInteraction;
@@ -290,19 +298,20 @@ public static class MountTravel
             && Math.Abs(x - home.X) <= 10 && Math.Abs(y - home.Y) <= 10;
     }
 
-    internal static void Store(BaseMount mount, MountRecord record)
+    internal static void Store(BaseCreature mount, MountRecord record)
     {
-        mount.Rider = null;
+        if (mount is BaseMount rideable)
+            rideable.Rider = null;
         mount.IsStabled = true;
         mount.Internalize();
         Profiles.Mounts[mount.Serial] = record with { AbandonAt = DateTime.MinValue };
     }
 
-    internal static void Retrieve(PlayerMobile owner, BaseMount mount, MountRecord record, Point3D spot)
+    internal static void Retrieve(PlayerMobile owner, BaseCreature mount, MountRecord record, Point3D spot)
     {
-        Profiles.Mounts[mount.Serial] = record with { AbandonAt = Core.Now + _abandonDelay };
+        Profiles.Mounts[mount.Serial] = record with { AbandonAt = mount is BaseMount ? Core.Now + _abandonDelay : DateTime.MinValue };
         mount.IsStabled = false;
-        mount.ControlOrder = OrderType.Stay;
+        mount.IssueOrder(mount is BaseMount ? OrderType.Stay : OrderType.Follow, owner, mount is BaseMount ? null : owner);
         mount.MoveToWorld(spot, owner.Map);
         owner.SendMessage($"{mount.Name} is waiting for you.");
     }
@@ -311,9 +320,16 @@ public static class MountTravel
     {
         if (Find(pet) is not { } record)
             return pet is CompanionTravelHorse;
-        if (from is PlayerMobile owner && record.Owner == owner.Serial && IsActive(record) && !Expired((BaseMount)pet, record)
-            && (pet is not HellSteed || MountTaming.IsNecromancer(owner)))
-            entries.Add(new DismissEntry());
+        if (from is PlayerMobile owner && KeptAnimals.CanManage(owner, pet))
+        {
+            if (!record.Renamed)
+                entries.Add(new KeptAnimals.RenameEntry());
+            if (pet is BaseMount mount && !Expired(mount, record) && (mount is not HellSteed || MountTaming.IsNecromancer(owner)))
+                entries.Add(new DismissEntry());
+            else if (KeptAnimals.Eligible(pet) && (record.Stable == KeptAnimals.AtHome ||
+                Server.Multis.BaseHouse.FindHouseAt(pet)?.IsOwner(owner) == true))
+                entries.Add(new KeptAnimals.HomeEntry(record.Stable == KeptAnimals.AtHome));
+        }
         return true;
     }
 
@@ -360,10 +376,14 @@ public static class MountTravel
     {
         foreach (var (id, record) in Profiles.Mounts.ToArray())
         {
-            if (World.FindMobile(id) is not BaseMount { Deleted: false } mount)
+            if (World.FindMobile(id) is not BaseCreature { Deleted: false } animal)
                 Profiles.Mounts.Remove(id);
-            else if (World.FindMobile(record.Owner)?.Deleted != false || Expired(mount, record))
-                Forget(mount);
+            else if (World.FindMobile(record.Owner)?.Deleted != false || animal is BaseMount mount && Expired(mount, record)
+                || record.Stable == KeptAnimals.Pending && Core.Now >= record.AbandonAt)
+            {
+                Profiles.Mounts.Remove(id);
+                animal.Delete();
+            }
         }
         foreach (var mount in World.Mobiles.Values.OfType<CompanionTravelHorse>().ToArray())
             if (mount.Rider is not BaseCreature { Alive: true, Deleted: false, IsDeadPet: false, ControlMaster: PlayerMobile { Mounted: true } })

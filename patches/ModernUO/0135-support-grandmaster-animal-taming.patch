@@ -1,0 +1,72 @@
+--- a/Projects/UOContent/Mobiles/ClassMountHooks.cs
++++ b/Projects/UOContent/Mobiles/ClassMountHooks.cs
+@@ -21,6 +21,9 @@
+     public static Action<PlayerMobile> TamingChanged { get; set; }
+     public static Func<Mobile, bool> CanUseTaming { get; set; }
+     public static Func<Mobile, BaseCreature, bool> CanTame { get; set; }
++    public static Func<Mobile, BaseCreature, bool> CalmTaming { get; set; }
++    public static Func<BaseCreature, Mobile, bool> RenameAllowed { get; set; }
++    public static Action<BaseCreature, Mobile> Renamed { get; set; }
+     public static Func<Mobile, BaseCreature, double> TameSkill { get; set; }
+     public static Func<Mobile, BaseCreature, bool> Tamed { get; set; }
+     public static Func<Mobile, Corpse, bool> CorpseInteraction { get; set; }
+--- a/Projects/UOContent/Skills/AnimalTaming.cs
++++ b/Projects/UOContent/Skills/AnimalTaming.cs
+@@ -179,7 +179,7 @@
+                     return;
+                 }
+ 
+-                if (MustBeSubdued(creature))
++                if (MustBeSubdued(creature) && ClassMountHooks.CalmTaming?.Invoke(from, creature) != true)
+                 {
+                     // You must subdue this creature before you can tame it!
+                     creature.PrivateOverheadMessage(MessageType.Regular, 0x3B2, 1054025, from.NetState);
+@@ -210,7 +210,7 @@
+                     // Someone else is already taming this.
+                     creature.PrivateOverheadMessage(MessageType.Regular, 0x3B2, 502802, from.NetState);
+                 }
+-                else if (creature.CanAngerOnTame && Utility.RandomDouble() < 0.95)
++                else if (creature.CanAngerOnTame && ClassMountHooks.CalmTaming?.Invoke(from, creature) != true && Utility.RandomDouble() < 0.95)
+                 {
+                     // You seem to anger the beast!
+                     creature.PrivateOverheadMessage(MessageType.Regular, 0x3B2, 502805, from.NetState);
+@@ -333,7 +333,7 @@
+                         m_Creature.PrivateOverheadMessage(MessageType.Regular, 0x3B2, 1005615, m_Tamer.NetState);
+                         Stop();
+                     }
+-                    else if (MustBeSubdued(m_Creature))
++                    else if (MustBeSubdued(m_Creature) && ClassMountHooks.CalmTaming?.Invoke(m_Tamer, m_Creature) != true)
+                     {
+                         m_BeingTamed.Remove(m_Creature);
+                         m_Tamer.NextSkillTime = Core.TickCount;
+--- a/Projects/UOContent/Mobiles/BaseCreature.cs
++++ b/Projects/UOContent/Mobiles/BaseCreature.cs
+@@ -3857,7 +3857,7 @@
+         }
+ 
+         public override bool CanBeRenamedBy(Mobile from) =>
+-            from == ControlMaster && !from.Region.IsPartOf<JailRegion>() ||
++            from == ControlMaster && !from.Region.IsPartOf<JailRegion>() && ClassMountHooks.RenameAllowed?.Invoke(this, from) != false ||
+             base.CanBeRenamedBy(from);
+ 
+         public bool SetControlMaster(Mobile m)
+--- a/Projects/UOContent/Misc/RenameRequests.cs
++++ b/Projects/UOContent/Misc/RenameRequests.cs
+@@ -1,4 +1,5 @@
+ using System;
++using Server.Mobiles;
+ 
+ namespace Server.Misc;
+ 
+@@ -17,7 +18,11 @@
+         {
+             // Pet ~1_OLDPETNAME~ renamed to ~2_NEWPETNAME~.
+             from.SendLocalizedMessage(1072623, $"{targ.Name}\t{span}");
++            if (span.SequenceEqual(targ.Name.AsSpan()))
++                return;
+             targ.Name = span.ToString();
++            if (targ is BaseCreature creature)
++                ClassMountHooks.Renamed?.Invoke(creature, from);
+         }
+         else if (span.IndexOfAny(ProfanityProtection.DisallowedSearchValues) != -1)
+         {

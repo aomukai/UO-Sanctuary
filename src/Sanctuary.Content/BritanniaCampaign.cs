@@ -195,6 +195,8 @@ public static class BritanniaCampaign
     {
         if (mobile is LordBritish && BritishIll(viewer))
             return false;
+        if (mobile is TamingMessenger tutor)
+            return tutor.Recipient == viewer.Serial;
         if (mobile is CampaignMessenger messenger)
             return messenger.Recipient == viewer.Serial;
         if (mobile is ICampaignRefugee)
