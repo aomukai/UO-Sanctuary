@@ -129,6 +129,11 @@ public static class RuneSocketChecks
         { var q = RuneSockets.Quote(p, rune, host); Require(q != null, "No quote: " + why); mutate(); Require(!RuneSockets.Commit(q), "Accepted " + why); restore(); }
         Reject(() => other.Backpack.DropItem(rune), () => p.Backpack.DropItem(rune), "foreign rune");
         Reject(() => other.Backpack.DropItem(host), () => p.Backpack.DropItem(host), "foreign host");
+        var bag = new Bag();
+        p.Backpack.DropItem(bag);
+        Reject(() => bag.DropItem(host), () => p.Backpack.DropItem(host), "host moved within backpack");
+        Reject(() => bag.DropItem(rune), () => p.Backpack.DropItem(rune), "rune moved within backpack");
+        bag.Delete();
         Reject(() => ((BaseWeapon)host).HitPoints--, () => ((BaseWeapon)host).HitPoints++, "host wear changed");
         Reject(() => p.Frozen = true, () => p.Frozen = false, "frozen owner");
         var state = ClassGear.State(host);

@@ -14,12 +14,10 @@ public sealed record InstalledGem(string Family, GemQuality Quality, GemEffects 
     public string Name => Facet?.DisplayName ?? $"{Quality} {SocketGems.Family(Family).Name}";
 }
 public sealed record GemInsertion(PlayerMobile Owner, Item Gem, Item Host, GearState State,
-    InstalledGem Content, NetState Connection, long Session)
+    InstalledGem Content, NetState Connection, long Session) : SocketInsertion(Owner, Host, State, Connection, Session)
 {
-    internal object GemParent, HostParent;
-    internal EquipmentSalvage.Snapshot GemSnapshot, HostSnapshot;
+    internal EquipmentSalvage.Snapshot GemSnapshot { get; } = new(Gem);
     internal object EffectIdentity;
-    public bool Claimed { get; internal set; }
 }
 
 public static class GemSockets
@@ -62,25 +60,18 @@ public static class GemSockets
     }
     public static GemInsertion Quote(PlayerMobile owner, Item gem, Item host)
     {
-        if (!RuneSockets.Ready(owner) || !Accessible(owner, gem) || !RuneSockets.Accessible(owner, host)
-            || !ClassGear.Converted(host) || !GearDetails.Socketable(host) || host.Origin == ItemOrigin.Vendor) { return null; }
-        var state = ClassGear.State(host);
-        if (state is not { Identified: true, Starter: false } || RuneSockets.Filled(state) >= state.SocketCount) { return null; }
+        if (SocketInsertion.AvailableHost(owner, host) is not { } state || !Accessible(owner, gem))
+            return null;
         var socket=gem is RainbowFacet facet?FromFacet(facet.Roll)
             :gem is SocketGem ordinary?new InstalledGem(ordinary.Family,ordinary.Quality,Clone(ordinary.Effects)):null;
         return new(owner,gem,host,state,socket,owner.NetState,RuneSockets.Begin(owner))
-        { GemParent=gem.Parent, HostParent=host.Parent, GemSnapshot=new(gem), HostSnapshot=new(host), EffectIdentity=Identity(gem) };
+        { EffectIdentity = Identity(gem) };
     }
     public static bool Commit(GemInsertion q)
     {
-        if (q == null || q.Claimed) { return false; } q.Claimed = true;
-        bool current = RuneSockets.Current(q.Owner, q.Session); RuneSockets.End(q.Owner, q.Session);
-        if (!current || !RuneSockets.Ready(q.Owner) || !ReferenceEquals(q.Connection, q.Owner.NetState)
-            || !Accessible(q.Owner, q.Gem) || !RuneSockets.Accessible(q.Owner, q.Host)
-            || !ReferenceEquals(q.Gem.Parent, q.GemParent) || !ReferenceEquals(q.Host.Parent, q.HostParent)
-            || !ReferenceEquals(ClassGear.State(q.Host), q.State) || !q.GemSnapshot.Valid || !q.HostSnapshot.Valid
-            || !Equals(Identity(q.Gem),q.EffectIdentity)
-            || RuneSockets.Filled(q.State) >= q.State.SocketCount || !GearDetails.Socketable(q.Host) || q.Host.Origin == ItemOrigin.Vendor) { return false; }
+        if (q == null || !q.TryClaim() || !Accessible(q.Owner, q.Gem) || !q.GemSnapshot.Valid
+            || !Equals(Identity(q.Gem), q.EffectIdentity))
+            return false;
         var gems = new InstalledGem[q.State.Gems.Length + 1]; q.State.Gems.CopyTo(gems, 0); gems[^1] = q.Content;
         ClassGear.Profiles.Store(q.Host, q.State with { Gems = gems }); q.Gem.Consume(1);
         q.Owner.SendMessage("One gem is permanently installed. It cannot be removed or replaced."); return true;

@@ -38,7 +38,7 @@ def check(port, combat=False):
         if combat:
             # Legacy AlwaysRun must never override the explicit Diablo Walk choice.
             preferences = {"always_run": True, "activate_chat_after_enter": False, "activate_chat_additional_buttons": True}
-            if any(os.environ.get(f"SANCTUARY_TEST_{test}_UI") == "1" for test in ("CARPENTRY", "INSCRIPTION", "MEALS", "SURVEYS")):
+            if any(os.environ.get(f"SANCTUARY_TEST_{test}_UI") == "1" for test in ("CARPENTRY", "INSCRIPTION", "MEALS", "SURVEYS", "GEM_SOCKETS")):
                 # These checks click fixed item positions in the backpack.
                 preferences.update(containers_scale=100, container_scale_defaults_updated=True)
             (profile / "profile.json").write_text(json.dumps(preferences))

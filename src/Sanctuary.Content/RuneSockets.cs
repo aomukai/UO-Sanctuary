@@ -15,11 +15,9 @@ public sealed record InstalledRune(RunePattern Pattern, CraftQuality Quality)
     public int Percentage => Pattern.Baseline + Pattern.Tier - 1 + (int)Quality;
 }
 public sealed record RuneInsertion(PlayerMobile Owner, InscribedRune Rune, Item Host, GearState State,
-    InstalledRune Content, NetState Connection, long Session)
+    InstalledRune Content, NetState Connection, long Session) : SocketInsertion(Owner, Host, State, Connection, Session)
 {
-    internal object RuneParent, HostParent;
-    internal EquipmentSalvage.Snapshot RuneSnapshot, HostSnapshot;
-    public bool Claimed { get; internal set; }
+    internal EquipmentSalvage.Snapshot RuneSnapshot { get; } = new(Rune);
 }
 
 public static class RuneSockets
@@ -49,22 +47,15 @@ public static class RuneSockets
         && owner.CanBeginAction<CraftSystem>();
     public static RuneInsertion Quote(PlayerMobile owner, InscribedRune rune, Item host)
     {
-        if (!Ready(owner) || !Accessible(owner, rune) || !Accessible(owner, host) || !ClassGear.Converted(host)
-            || !GearDetails.Socketable(host) || host.Origin == ItemOrigin.Vendor) { return null; }
-        var state = ClassGear.State(host);
-        if (state is not { Identified: true, Starter: false } || Filled(state) >= state.SocketCount) { return null; }
-        return new(owner, rune, host, state, new(rune.Pattern, rune.Quality), owner.NetState, Begin(owner))
-        { RuneParent = rune.Parent, HostParent = host.Parent, RuneSnapshot = new(rune), HostSnapshot = new(host) };
+        if (SocketInsertion.AvailableHost(owner, host) is not { } state || !Accessible(owner, rune))
+            return null;
+        return new(owner, rune, host, state, new(rune.Pattern, rune.Quality), owner.NetState, Begin(owner));
     }
     public static bool Commit(RuneInsertion q)
     {
-        if (q == null || q.Claimed) { return false; } q.Claimed = true;
-        bool current = Current(q.Owner, q.Session); End(q.Owner, q.Session);
-        if (!current || !Ready(q.Owner) || !ReferenceEquals(q.Connection, q.Owner.NetState)
-            || !Accessible(q.Owner, q.Rune) || !Accessible(q.Owner, q.Host) || !ReferenceEquals(q.Rune.Parent, q.RuneParent)
-            || !ReferenceEquals(q.Host.Parent, q.HostParent) || !ReferenceEquals(ClassGear.State(q.Host), q.State)
-            || !q.RuneSnapshot.Valid || !q.HostSnapshot.Valid || q.Rune.Pattern != q.Content.Pattern || q.Rune.Quality != q.Content.Quality
-            || Filled(q.State) >= q.State.SocketCount || !GearDetails.Socketable(q.Host) || q.Host.Origin == ItemOrigin.Vendor) { return false; }
+        if (q == null || !q.TryClaim() || !Accessible(q.Owner, q.Rune) || !q.RuneSnapshot.Valid
+            || q.Rune.Pattern != q.Content.Pattern || q.Rune.Quality != q.Content.Quality)
+            return false;
         var contents = new InstalledRune[q.State.Runes.Length + 1]; q.State.Runes.CopyTo(contents, 0); contents[^1] = q.Content;
         // Store one frozen value record, then consume the rune. No native affix or stat mutation adds a second copy.
         ClassGear.Profiles.Store(q.Host, q.State with { Runes = contents }); q.Rune.Consume();

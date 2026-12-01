@@ -116,6 +116,11 @@ public static class GemActivationChecks
         Reject(() => gem.Amount++, () => gem.Amount--, "changed stack");
         Reject(() => other.Backpack.DropItem(gem), () => p.Backpack.DropItem(gem), "foreign gem");
         Reject(() => other.Backpack.DropItem(host), () => p.Backpack.DropItem(host), "foreign host");
+        var bag = new Bag();
+        p.Backpack.DropItem(bag);
+        Reject(() => bag.DropItem(host), () => p.Backpack.DropItem(host), "host moved within backpack");
+        Reject(() => bag.DropItem(gem), () => p.Backpack.DropItem(gem), "gem stack moved within backpack");
+        bag.Delete();
         Reject(() => p.Frozen = true, () => p.Frozen = false, "frozen player");
         var state = ClassGear.State(host);
         Reject(() => ClassGear.Profiles.Store(host, state with { Identified = false }), () => ClassGear.Profiles.Store(host, state), "hidden host");
