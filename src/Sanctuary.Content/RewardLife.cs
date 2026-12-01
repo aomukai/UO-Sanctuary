@@ -78,6 +78,7 @@ public sealed record RewardLife(BaseCreature Creature, Corpse Corpse, PlayerMobi
         {
             EncounterTreasure.AwardRequiredGear(life, elite, random);
         }
+        RegionalGambling.AwardTrophy(life, random);
         MouldRewards.Award(life, random);
         Fortification.Award(life, random);
         if (creature is SolenEncounter { IsSolenQueen: true } queen)

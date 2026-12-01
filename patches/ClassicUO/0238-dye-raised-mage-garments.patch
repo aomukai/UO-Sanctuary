@@ -1,0 +1,89 @@
+--- a/src/ClassicUO.Assets/AnimationsLoader.cs
++++ b/src/ClassicUO.Assets/AnimationsLoader.cs
+@@ -29,6 +29,9 @@
+         private const int SummonBodyFileIndex = 13;
+         private const int DruidFormFileIndex = 14;
+         private const int MonsterRoleFileIndex = 15;
++        // Three read-only views of the same packed skeleton animations, each with a cloth palette.
++        private const int IceMageFileIndex = 16;
++        private const int LightningMageFileIndex = IceMageFileIndex + 2;
+         private const int FirstMonsterRoleBody = 2019;
+         private const int MonsterRoleBodyCount = 17;
+         private const int OverrideBodyStride = (int)HighAnimationGroup.AnimationCount * MAX_DIRECTIONS;
+@@ -378,6 +381,11 @@
+                 fileIndex = SummonBodyFileIndex;
+                 animType = AnimationGroupsType.Monster;
+                 int index = body - Sanctuary.SummonBodyAppearance.FirstBody;
++                if (Sanctuary.SummonBodyAppearance.IsElementalMage(body))
++                {
++                    index = 2 + Sanctuary.SummonBodyAppearance.MageStyle(body);
++                    fileIndex = IceMageFileIndex + Sanctuary.SummonBodyAppearance.MageElement(body) - 1;
++                }
+                 return _summonDirections.AsSpan(index * OverrideBodyStride, OverrideBodyStride);
+             }
+ 
+@@ -1606,7 +1614,7 @@
+ 
+         public Span<FrameInfo> ReadMULAnimationFrames(int fileIndex, AnimationDirection index, bool isVerdata = false)
+         {
+-            if (!isVerdata && (fileIndex < 0 || fileIndex > MonsterRoleFileIndex))
++            if (!isVerdata && (fileIndex < 0 || fileIndex > LightningMageFileIndex))
+             {
+                 return Span<FrameInfo>.Empty;
+             }
+@@ -1633,6 +1641,7 @@
+                     SummonBodyFileIndex => _summonAnimations,
+                     DruidFormFileIndex => _druidFormAnimations,
+                     MonsterRoleFileIndex => _monsterRoleAnimations,
++                    >= IceMageFileIndex and <= LightningMageFileIndex => _summonAnimations,
+                     _ => _files[fileIndex]
+                 };
+ 
+@@ -1646,6 +1655,12 @@
+             var buf = new byte[index.Size];
+             file.Read(buf);
+ 
++            if (!isVerdata && fileIndex >= IceMageFileIndex)
++            {
++                var colors = MemoryMarshal.Cast<byte, ushort>(buf.AsSpan(0, 512));
++                for (int i = 0; i < colors.Length; i++)
++                    colors[i] = DyeMageCloth(colors[i], fileIndex - IceMageFileIndex);
++            }
+             var reader = new StackDataReader(buf);
+             var palette = MemoryMarshal.Cast<byte, ushort>(reader.Buffer.Slice(reader.Position, 512));
+             reader.Skip(512);
+@@ -1670,6 +1685,21 @@
+             }
+ 
+             return frames;
++        }
++
++        private static ushort DyeMageCloth(ushort color, int dye)
++        {
++            // The painted wool is violet. Bone, leather, brass trim and the wooden staff are warm.
++            int r = color >> 10 & 31, g = color >> 5 & 31, b = color & 31;
++            if (b <= g || r > b + 1 || b > 24)
++                return color;
++            int light = Math.Min(31, 4 + Math.Max(r, b) * 5 / 3);
++            return dye switch
++            {
++                0 => (ushort)((light / 3 << 10) | (light * 2 / 3 << 5) | light),
++                1 => (ushort)((light << 10) | (light / 3 << 5) | light / 4),
++                _ => (ushort)((light << 10) | (light << 5) | light)
++            };
+         }
+ 
+         private void ReadSpriteData(
+--- a/src/ClassicUO.Client/Network/PacketHandlers.cs
++++ b/src/ClassicUO.Client/Network/PacketHandlers.cs
+@@ -4187,7 +4187,9 @@
+                     {
+                         corpse.SmallCorpse = true;
+                     }
+-                    else if (appearance <= Sanctuary.SkeletonAppearance.Spiderling && world.Mobiles.TryGetValue(serial, out var mobile))
++                    else if (appearance != Sanctuary.SkeletonAppearance.SmallCorpse
++                        && appearance <= Sanctuary.SkeletonAppearance.LightningMageRobe
++                        && world.Mobiles.TryGetValue(serial, out var mobile))
+                     {
+                         mobile.SkeletonCosmetics = appearance;
+                     }

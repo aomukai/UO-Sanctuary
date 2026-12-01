@@ -6,9 +6,15 @@ Build towns around residents, trades, homes, and roads. Give recurring enemies p
 
 ### Draft a spawn plan
 
+Browse the illustrated [custom asset catalogue](custom-assets.md) for monster appearances, summon costumes, boss arenas and their in-game IDs.
+
 Run `./dev mob-creator` from a Sanctuary checkout with Python and Tkinter. Choose a base mob from the reviewed creature catalogue, pick a difficulty, and set its level. The editor suggests the level from that counterpart and previews HP, defense, damage, and XP. Pick as many abilities as needed from the NPC spell schools and weapon specials. Use **Custom ability** for Diablo skills or behaviour that needs encounter scripting. [NPC ability catalogue](npc-uo-abilities.md)
 
 Set **Players** per creature. Players 1 previews the base values. Players 3 doubles HP and XP and is common outdoors. Players 5 triples them and covers dungeons and tougher outdoor encounters such as the Wind drakes. The editor caps scaled HP at 65,000.
+
+**Appearance** offers warrior, archer, rogue and caster looks for orcs, lizardmen, ratmen, ogres and trolls. Leave it on **Base mob appearance** for the creature's usual body. The selected look is recorded alongside the base type and skills. For example, a ratman carrying a bow still needs a ranged base or an authored ranged attack to shoot.
+
+A GM can use the same appearance ID in game. Type `[SpawnVariant Normal RatmanArcher ratman-archer` and click a tile. In a spawner entry, use the sheet's numeric `body` as the Body property. Encounter authors can also use `MonsterVariants.FindAppearance("lizardman-caster").Body` for the body in a dungeon profile. [Appearance IDs and body numbers](../data/Sanctuary/Balance/monster-appearances.json)
 
 For a weighted pool, enter a whole **Spawn chance (%)** for each mob. The running total shows how close the pool is to 100%, and **Set chance** lets you revise an entry after adding it. Leave the field blank for mobs without an assigned chance. You can save a draft at any total.
 
@@ -31,6 +37,7 @@ Use `[Add <type>` and target the tile. The spawners in this first table maintain
 | `DespiseEttinSpawner` | Wandering level 22 ettin warlord. Uses built-in Despise spawn points, so use it at its authored site. | 5–7 minutes |
 | `YewCultist` | 75% black-robed mage and 25% red-robed healer. Black becomes a level 28–34 imp, hell hound, hell cat, or gargoyle (70/10/10/10). Red heals an ally within eight tiles for 30% maximum life and transforms into a level 25 daemon. | 2–4 minutes |
 | `HedgeGazer` | 30% larva or 30% imp (30–35), 15% gazer or 15% gargoyle (33–38), 5% elder gazer or 5% stone gargoyle (38–42). | 2–4 minutes |
+| `SwampLiz` | Normal, Players 1. 30% lizard man (55, Infectious Strike), 30% hunter (57, Bleed Attack), 30% slingshot (57, shortbow and Dismount), 10% medic (57, Block). The medic heals one nearby wounded lizardman for 25% maximum life once per 30 seconds. | 75–120 seconds |
 
 [Haven spawners](../src/Sanctuary.Content/HavenSpawners.cs) · [Haven specials](../src/Sanctuary.Content/HavenEncounterSpecials.cs) · [Despise spawners](../src/Sanctuary.Content/DespiseSpawners.cs) · [Ettin warlord](../src/Sanctuary.Content/BritanniaFrontier.cs) · [Yew cult](../src/Sanctuary.Content/YewEncounter.cs) · [Hedge encounters](../src/Sanctuary.Content/HedgeEncounter.cs)
 
@@ -163,7 +170,7 @@ For camps and the hoard, target the center after entering the command, or pass `
 
 | Command or fixture | Places |
 | --- | --- |
-| `[OrcCamp` | Scenery with six Cove orc spawners (four warriors, a scout, a shaman, all level 18–20). The template clearing is outside Cove at `(2337, 1222, 0)`. The orcs can drop bounty ears. [Implementation](../src/Sanctuary.Content/OrcCamp.cs) |
+| `[OrcCamp` | Scenery with six Cove orc spawners (four warriors, a scout, a shaman, all level 18–20). The template clearing is outside Cove at `(2337, 1222, 0)`. Each ordinary orc has a 50% chance to drop one bounty ear. Ghurk the Siege-Chief guarantees one ear on an eligible kill. [Implementation](../src/Sanctuary.Content/OrcCamp.cs) |
 | `[OrcCampDeco` | The same grouped scenery without spawners. [Implementation](../src/Sanctuary.Content/OrcCamp.cs) |
 | `[EttinCamp` | Animated bonfire, skinned deer, hides, four level 15–20 ettins, and one level 18 boulder thrower. [Implementation](../src/Sanctuary.Content/EttinCamp.cs) · [Bonfire art](../art/world/ettin-camp/README.md) |
 | `[OgreCamp` | The hunting-camp scenery with four to six level 24–28 ogres. [Implementation](../src/Sanctuary.Content/EttinCamp.cs) |
@@ -200,7 +207,7 @@ The Yew passage opens directly for elves and via the mayor’s permission for ot
 | Tokuno mines | Hell | Players 5 |
 | Fan Dancer Dungeon | Hell | Players 5 |
 
-The mines and Fan Dancer Dungeon both count as Tokuno for the bounty. Designated surface and dungeon enemies will drop the same stackable `TokunoFinger` currency. Ronin and ninja are planned sources.
+The bounty includes the Tokuno surface, Yomotsu Mines, and Fan Dancer’s Dojo. Each credited wild ronin, elite ninja, or fan dancer has a 50% chance to drop one stackable `TokunoFinger`. The two dungeons use the Malas map. Town trainers and the scripted young ronin and ninja from Haochi’s Trials are outside the bounty. Spawner placement and access are part of the upcoming Tokuno content pass.
 
 Place Shigemori in town during the Tokuno content pass. His exchange gambles level 60–99 gear for fingers or gold after 50 lifetime finger turn-ins. He pays 200 gold per finger, and the current shop prices use the same rate. An offer that costs 10 fingers therefore costs 2,000 gold, exactly what those fingers would pay on turn-in. Playtesting can inform separate adjustments to the drop rate, finger prices, and gold prices. [Shigemori](../src/Sanctuary.Content/Shigemori.cs) · [Exchange rules](../src/Sanctuary.Content/RegionalGambling.cs)
 

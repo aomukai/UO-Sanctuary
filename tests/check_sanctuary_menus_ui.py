@@ -65,6 +65,11 @@ def exercise(window, click, profile):
     assert zoom == initial_zoom + 1, f"Map zoom did not save the wheel change from {initial_zoom}: stored {zoom}"
     assert "world_map_position" in profile_values(), "Closing the map did not save its position"
     assert "18" not in desktop(), "M did not close the map"
+    for close in ("ctrl+v", "ctrl+w"):
+        key("ctrl+u")
+        assert "18" in desktop(), "The Overview macro did not open the world map"
+        key(close)
+        assert "18" not in desktop(), f"{close} did not close the world map"
 
     ox, oy = (width - 466) // 2, (height - 375) // 2
     options_area = (ox + 3, oy + 3, 16, 16)
@@ -105,13 +110,18 @@ def exercise(window, click, profile):
     click(ox + 403, (height - 320) // 2 + 286)
     assert capture(area=options_area).tobytes() == options, "Help did not return to Options"
 
-    click(ox + 178, oy + 57)
+    click(ox + 148, oy + 57)
     click(ox + 285, oy + 136)
+    click(ox + 393, oy + 270)  # Background audio
     capture("options-sound")
-    click(ox + 283, oy + 57)
+    click(ox + 234, oy + 57)
     click(ox + 393, oy + 106)
     capture("options-music")
-    click(ox + 388, oy + 57)
+    click(ox + 403, oy + 57)
+    click(ox + 393, oy + 106)  # Open nearby corpses
+    click(ox + 285, oy + 136)  # Overhead text duration
+    capture("options-gameplay")
+    click(ox + 318, oy + 57)
     click(ox + 393, oy + 106)
     key("c")  # The existing Character key cannot also bind the Backpack.
     key("Escape")
@@ -123,6 +133,10 @@ def exercise(window, click, profile):
 
     values = profile_values()
     assert 48 <= values["sound_volume"] <= 52, values["sound_volume"]
+    assert values["auto_open_corpses"] is True
+    assert values["scale_speech_delay"] is True
+    assert values["reproduce_sounds_in_background"] is True
+    assert 480 <= values["speech_delay"] <= 520
     assert values["enable_music"] is False
     assert values["sanctuary_menu_keys"] == "icjmtkof"
     key("b")

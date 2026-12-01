@@ -63,6 +63,13 @@ def open_editor(catalog):
             self.base_input = ttk.Combobox(form, textvariable=self.base, values=self.base_labels, width=38)
             self.field(form, "Base mob", self.base_input)
 
+            self.looks = {"Base mob appearance": None}
+            self.looks.update((key.replace("-", " ").title(), key) for key in catalog.appearances)
+            self.appearance = tk.StringVar(value="Base mob appearance")
+            self.field(form, "Appearance", ttk.Combobox(
+                form, textvariable=self.appearance, values=tuple(self.looks), state="readonly",
+            ))
+
             row = ttk.Frame(form)
             row.pack(fill="x")
             difficulty_field = ttk.Frame(row)
@@ -203,7 +210,8 @@ def open_editor(catalog):
             except ValueError:
                 raise ValueError(f"Enter a whole level from 1 to {MAX_LEVEL}") from None
             return catalog.bake(name, self.current_base(), level, self.difficulty.get(), abilities, custom,
-                                players=self.players.get(), spawn_chance=self.spawn_chance.get())
+                                players=self.players.get(), spawn_chance=self.spawn_chance.get(),
+                                appearance=self.looks[self.appearance.get()])
 
         def refresh_preview(self, *_):
             try:

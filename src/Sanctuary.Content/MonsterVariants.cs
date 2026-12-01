@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Server;
 using Server.Commands;
 using Server.Mobiles;
@@ -12,6 +13,12 @@ namespace Sanctuary;
 // Spawn identity is independent of facet, location, combat target and loot ownership.
 public static class MonsterVariants
 {
+    public sealed record Appearance(string Id, int Body);
+    private static readonly Lazy<Dictionary<string, Appearance>> _appearances = new(() =>
+        BalanceCatalog.Read<Appearance>("monster-appearances").ToDictionary(row => row.Id, StringComparer.OrdinalIgnoreCase));
+
+    public static Appearance FindAppearance(string id) => id == null ? null : _appearances.Value.GetValueOrDefault(id);
+
     internal static MonsterVariantProfiles Profiles { get; private set; }
     public static MonsterDifficulty Difficulty(BaseCreature creature) => RaisedMinions.State(creature)?.Difficulty??BoundDemonHosts.Difficulty(creature)??ReviveFacets.Difficulty(creature)??SpawnDifficulty(creature);
     internal static MonsterDifficulty SpawnDifficulty(BaseCreature creature) => creature is SkeletonGuardian summon ? SummonDifficulties.For(summon)
@@ -40,15 +47,18 @@ public static class MonsterVariants
         ClassCombatHooks.CreatureResistedDamage = ResistedDamage;
         CommandSystem.Register("SpawnVariant", AccessLevel.GameMaster, args =>
         {
-            if (args.Length != 2 || !Enum.TryParse<MonsterDifficulty>(args.GetString(0), true, out var difficulty)
+            if (args.Length is < 2 or > 3 || !Enum.TryParse<MonsterDifficulty>(args.GetString(0), true, out var difficulty)
                 || !Enum.IsDefined(difficulty))
-            { args.Mobile.SendMessage("Usage: [SpawnVariant Normal|Nightmare|Hell CreatureType"); return; }
+            { args.Mobile.SendMessage("Usage: [SpawnVariant Normal|Nightmare|Hell CreatureType [appearance]"); return; }
             string name = args.GetString(1);
             var type = typeof(BaseCreature).Assembly.GetType(name) ?? typeof(BaseCreature).Assembly.GetType("Server.Mobiles." + name)
                 ?? typeof(MonsterVariants).Assembly.GetType(name) ?? typeof(MonsterVariants).Assembly.GetType("Sanctuary." + name);
             if (!CanSpawn(type, difficulty))
             { args.Mobile.SendMessage("That creature has no supported difficulty variant."); return; }
-            args.Mobile.Target = new SpawnTarget(type, difficulty);
+            var appearance = args.Length == 3 ? FindAppearance(args.GetString(2)) : null;
+            if (args.Length == 3 && appearance == null)
+            { args.Mobile.SendMessage("Unknown appearance. Use a species and role, for example lizardman-archer."); return; }
+            args.Mobile.Target = new SpawnTarget(type, difficulty, appearance);
         });
     }
     private static int? ResistedDamage(BaseCreature creature, int damage, int physical, int fire, int cold, int poison, int lightning)
@@ -83,7 +93,10 @@ public static class MonsterVariants
         CreatureProfiles.Initialize(creature);
         creature.Name = $"{difficulty} {creature.Name}";
     }
-    public static BaseCreature Spawn(Type type, MonsterDifficulty difficulty, Point3D location, Map map)
+    public static BaseCreature Spawn(Type type, MonsterDifficulty difficulty, Point3D location, Map map) =>
+        Spawn(type, difficulty, location, map, null);
+
+    public static BaseCreature Spawn(Type type, MonsterDifficulty difficulty, Point3D location, Map map, Appearance appearance)
     {
         if (!CanSpawn(type, difficulty) || map == null || map == Map.Internal || !map.CanSpawnMobile(location))
         { throw new InvalidOperationException("Choose a supported creature and a walkable spawn point."); }
@@ -91,6 +104,11 @@ public static class MonsterVariants
         try
         {
             Assign(creature, difficulty);
+            if (appearance != null)
+            {
+                creature.Body = appearance.Body;
+                creature.Hue = 0;
+            }
             if (map == Map.Trammel && Region.Find(location, map).IsPartOf("Destard"))
                 CreatureProfiles.ApplyDestardResistances(creature);
             creature.Home = location;
@@ -99,7 +117,7 @@ public static class MonsterVariants
         }
         catch { creature.Delete(); throw; }
     }
-    private sealed class SpawnTarget(Type type, MonsterDifficulty difficulty) : Target(12, true, TargetFlags.None)
+    private sealed class SpawnTarget(Type type, MonsterDifficulty difficulty, Appearance appearance) : Target(12, true, TargetFlags.None)
     {
         protected override void OnTarget(Mobile from, object targeted)
         {
@@ -107,7 +125,7 @@ public static class MonsterVariants
                 || targeted is not IPoint3D point || !from.InRange(point, 12)) { return; }
             var location = new Point3D(point);
             if (!from.Map.CanSpawnMobile(location)) { from.SendMessage("That point cannot hold a creature."); return; }
-            try { Spawn(type, difficulty, location, from.Map); }
+            try { Spawn(type, difficulty, location, from.Map, appearance); }
             catch (InvalidOperationException) { from.SendMessage("That native creature cannot be created as a fresh wild variant."); }
         }
     }

@@ -44,6 +44,7 @@ class LocalConfigurationTests(unittest.TestCase):
         self.assertEqual(settings["listeners"], ["127.0.0.1:2593"])
         self.assertEqual(settings["dataDirectories"], [str(self.data)])
         self.assertEqual(settings["settings"]["serverListing.autoDetect"], "False")
+        self.assertEqual(settings["settings"]["sanctuary.professions.enabled"], "True")
         client = json.loads((self.client / "settings.json").read_text())
         self.assertEqual(client["plugins"], [])
         self.assertFalse(client["saveaccount"])
@@ -85,6 +86,9 @@ class LocalConfigurationTests(unittest.TestCase):
         def build(_):
             (self.server / "Assemblies").mkdir(parents=True)
             (self.server / "Assemblies/Sanctuary.Content.dll").touch()
+            (self.server / "Data/Sanctuary").mkdir(parents=True)
+            (self.server / "Data/assemblies.json").write_text('["Sanctuary.Content.dll"]')
+            (self.server / "Data/Sanctuary/talents.json").write_text("[]")
             (self.server / "ModernUO.dll").touch()
             self.client.mkdir()
             (self.client / "cuo.dll").touch()
@@ -100,8 +104,37 @@ class LocalConfigurationTests(unittest.TestCase):
             dev.install_for_launcher(self.root, stages.append)
             self.assertEqual(download.call_count, 2)
             self.assertTrue(dev.installation_ready())
+            with patch.object(dev, "require_sdk"), patch.object(dev, "require_stopped"):
+                _, folder, _ = dev.prepare_launcher_launch("server")
+                self.assertEqual(folder, self.server)
         self.assertEqual(json.loads((self.client / "settings.json").read_text())["clientversion"], "7.0.117.1")
         self.assertEqual(stages[-2:], ["Installing Sanctuary…", "Checking everything is ready…"])
+
+    def test_staging_retires_owned_files_and_preserves_local_additions(self):
+        source = self.root / "data/Sanctuary"
+        installed = self.server / "Data/Sanctuary"
+        for directory in (source, installed, self.server / "Assemblies", self.root / "content"):
+            directory.mkdir(parents=True)
+        (self.root / "content/Sanctuary.Content.dll").write_bytes(b"fixture")
+        (self.server / "Data/assemblies.json").write_text('["UOContent.dll"]')
+        (installed / "local.cfg").touch()
+        (source / "first.cfg").write_text("one")
+        with patch.multiple(dev, LOCAL=self.root, ROOT=self.root), patch.object(dev, "require_stopped"):
+            dev.stage_content()
+            (source / "first.cfg").rename(source / "second.cfg")
+            (source / "temporary.cfg").touch()
+            # Interrupt after data was copied, then change the source before the retry.
+            with patch.object(dev.shutil, "copy2", side_effect=OSError("interrupted")):
+                with self.assertRaisesRegex(OSError, "interrupted"):
+                    dev.stage_content()
+            self.assertTrue((installed / "temporary.cfg").is_file())
+            (source / "temporary.cfg").unlink()
+            dev.stage_content()
+            dev.stage_content()
+        self.assertEqual({p.name for p in installed.iterdir()}, {"local.cfg", "second.cfg"})
+        self.assertEqual((installed / "second.cfg").read_text(), "one")
+        self.assertEqual(json.loads((self.server / "Data/assemblies.json").read_text()),
+                         ["UOContent.dll", "Sanctuary.Content.dll"])
 
 
 if __name__ == "__main__":

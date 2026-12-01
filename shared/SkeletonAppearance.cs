@@ -24,7 +24,10 @@ public enum SkeletonAppearance : byte
     PlainSkeleton,
     Valkyrie,
     Spiderling,
-    SmallCorpse
+    SmallCorpse,
+    IceMageHat, IceMageStaff, IceMageRobe,
+    FireMageHat, FireMageStaff, FireMageRobe,
+    LightningMageHat, LightningMageStaff, LightningMageRobe
 }
 
 public static class SummonBodyAppearance
@@ -32,6 +35,11 @@ public static class SummonBodyAppearance
     public const ushort FirstBody = 2008;
     public const int Count = 9;
     public const ushort ValkyrieBody = FirstBody + 8;
+    // Virtual colour variants of the original three painted mage bodies.
+    public const ushort FirstElementalMage = 2036;
+    public static bool IsElementalMage(ushort body) => body >= FirstElementalMage && body < FirstElementalMage + 9;
+    public static int MageStyle(ushort body) => (body - FirstElementalMage) % 3;
+    public static int MageElement(ushort body) => (body - FirstElementalMage) / 3 + 1;
 
     public static ushort For(ushort graphic, SkeletonAppearance appearance) => (graphic, appearance) switch
     {
@@ -40,6 +48,8 @@ public static class SummonBodyAppearance
         (56 or 148, SkeletonAppearance.MageHat) => FirstBody + 2,
         (56, SkeletonAppearance.MageStaff) => FirstBody + 3,
         (56 or 148, SkeletonAppearance.MageRobe) => FirstBody + 4,
+        (56, >= SkeletonAppearance.IceMageHat and <= SkeletonAppearance.LightningMageRobe)
+            => (ushort)(FirstElementalMage + (int)appearance - (int)SkeletonAppearance.IceMageHat),
         (14, SkeletonAppearance.BloodGolem) => FirstBody + 5,
         (14, SkeletonAppearance.IronGolem) => FirstBody + 6,
         (14, SkeletonAppearance.FireGolem) => FirstBody + 7,
@@ -47,7 +57,7 @@ public static class SummonBodyAppearance
         _ => 0
     };
 
-    public static bool IsBody(ushort graphic) => graphic >= FirstBody && graphic < FirstBody + Count;
+    public static bool IsBody(ushort graphic) => graphic >= FirstBody && graphic < FirstBody + Count || IsElementalMage(graphic);
 }
 
 public static class SkeletonAppearanceProtocol
@@ -56,6 +66,15 @@ public static class SkeletonAppearanceProtocol
     public const byte Version = 1;
     public const int Length = 11;
     public const float SmallBodyScale = 0.50f;
+
+    public static SkeletonAppearance RaisedMage(int hardRank, int element)
+    {
+        var style = For(true, hardRank);
+        if (style == SkeletonAppearance.None || element is < 1 or > 3)
+            return style;
+        return (SkeletonAppearance)((int)SkeletonAppearance.IceMageHat + (element - 1) * 3
+            + (int)style - (int)SkeletonAppearance.MageHat);
+    }
 
     public static SkeletonAppearance For(bool mage, int hardRank) => (mage, hardRank) switch
     {

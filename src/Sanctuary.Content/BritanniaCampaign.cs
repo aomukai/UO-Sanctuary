@@ -51,6 +51,8 @@ public static class BritanniaCampaign
         {
             WindTown.StyleResident(creature, point, map);
             SpawnInDungeon(creature, point, map);
+            if (creature is Banker banker)
+                Timer.DelayCall(() => InsuranceClerks.EnsureAtBank(banker));
         };
         ClassMapHooks.StoryItemVisible = (viewer, item) => item is not CampaignArenaGate gate
             || CampaignArenas.VisibleTo(viewer, gate);

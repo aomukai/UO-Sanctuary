@@ -47,6 +47,15 @@ def check(port, combat=False):
         (profile / "macros.xml").write_text(
             '<macros><macro name="Save test desktop" key="115" alt="True" ctrl="True" shift="True">'
             '<actions><action code="32" subcode="0" submenutype="0"/></actions></macro></macros>')
+        if os.environ.get("SANCTUARY_TEST_MENUS_UI") == "1":
+            macros = profile / "macros.xml"
+            tree = ET.parse(macros)
+            for key, action, target in (("u", 8, 17), ("v", 9, 17), ("w", 9, 18)):
+                macro = ET.SubElement(tree.getroot(), "macro", name=f"Map {key}", key=str(ord(key)),
+                                      alt="False", ctrl="True", shift="False")
+                ET.SubElement(ET.SubElement(macro, "actions"), "action",
+                              code=str(action), subcode=str(target), submenutype="1")
+            tree.write(macros)
         if os.environ.get("SANCTUARY_TEST_PETS_UI") == "1":
             macros = profile / "macros.xml"
             macros.write_text(macros.read_text().replace("</macros>",

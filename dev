@@ -218,16 +218,55 @@ def stage_content():
     if not content.is_file():
         raise ValueError("Build project content first: ./dev build content (or ./dev build server)")
     destination = SERVER / "Assemblies/Sanctuary.Content.dll"
-    shutil.copy2(content, destination.with_suffix(".dll.pending"))
-    destination.with_suffix(".dll.pending").replace(destination)
-    shutil.copytree(ROOT / "data/Sanctuary", SERVER / "Data/Sanctuary", dirs_exist_ok=True)
     manifest = SERVER / "Data/assemblies.json"
     assemblies = json.loads(manifest.read_text())
+    if not isinstance(assemblies, list):
+        raise ValueError("Expected a list of assemblies in Data/assemblies.json")
+    source_data = ROOT / "data/Sanctuary"
+    if not source_data.is_dir():
+        raise ValueError("Sanctuary content data is missing from the checkout")
+    installed_data = SERVER / "Data/Sanctuary"
+    inventory = SERVER / ".sanctuary-content-files.json"
+    staging = inventory.with_suffix(".json.staging")
+    ownership = staging if staging.exists() else inventory
+    previous = json.loads(ownership.read_text()) if ownership.exists() else []
+    if not isinstance(previous, list) or not all(isinstance(name, str) for name in previous):
+        raise ValueError("Invalid installed content inventory")
+    current = {file.relative_to(source_data).as_posix() for file in source_data.rglob("*") if file.is_file()}
+    owned = set(previous) | current
+    data_root = installed_data.resolve()
+    for name in owned:
+        path = Path(name)
+        if (not path.parts or path.is_absolute() or ".." in path.parts
+                or not (data_root / path).resolve().is_relative_to(data_root)):
+            raise ValueError("Invalid path in installed content inventory")
+
+    # Keep the full ownership list across an interrupted stage, even if the
+    # checkout changes before the retry.
+    pending = inventory.with_suffix(".json.pending")
+    pending.write_text(json.dumps(sorted(owned), indent=2) + "\n")
+    pending.replace(staging)
+    retired_dirs = set()
+    for name in owned - current:
+        file = installed_data / name
+        if file.is_file() or file.is_symlink():
+            file.unlink()
+        retired_dirs.update(installed_data / parent for parent in Path(name).parents if parent.parts)
+    for directory in sorted(retired_dirs, key=lambda p: len(p.parts), reverse=True):
+        if directory.is_dir() and not directory.is_symlink() and not any(directory.iterdir()):
+            directory.rmdir()
+    shutil.copytree(source_data, installed_data, dirs_exist_ok=True)
+    shutil.copy2(content, destination.with_suffix(".dll.pending"))
+    destination.with_suffix(".dll.pending").replace(destination)
     if "Sanctuary.Content.dll" not in assemblies:
         assemblies.append("Sanctuary.Content.dll")
         pending = manifest.with_suffix(".json.pending")
         pending.write_text(json.dumps(assemblies, indent=2) + "\n")
         pending.replace(manifest)
+    pending = inventory.with_suffix(".json.pending")
+    pending.write_text(json.dumps(sorted(current), indent=2) + "\n")
+    pending.replace(inventory)
+    staging.unlink()
 
 
 def validate_data(path):
@@ -261,7 +300,7 @@ def configure(args, *, missing_only=False):
             "serverListing.serverName": "Sanctuary Local",
             "serverListing.address": "127.0.0.1", "serverListing.autoDetect": "False",
             "world.savePath": "Saves", "autosave.enabled": "True", "pathfinding.prebakeMaps": "False",
-            "accountHandler.enableAutoAccountCreation": "False",
+            "accountHandler.enableAutoAccountCreation": "False", "sanctuary.professions.enabled": "True",
         },
     }, expansion, {
         "ip": "127.0.0.1", "port": 2593, "ultimaonlinedirectory": str(data),
@@ -287,13 +326,19 @@ def use_install_directory(folder):
 
 
 def installation_ready():
+    if (SERVER / ".sanctuary-content-files.json.staging").exists():
+        return False
     if not all(path.is_file() for path in (
-        DOTNET, SERVER / "ModernUO.dll", SERVER / "Assemblies/Sanctuary.Content.dll",
+        DOTNET, SERVER / "Data/assemblies.json", SERVER / "Data/Sanctuary/talents.json",
+        SERVER / "ModernUO.dll", SERVER / "Assemblies/Sanctuary.Content.dll",
         SERVER / "Configuration/modernuo.json", SERVER / "Configuration/expansion.json",
         CLIENT / "cuo.dll", CLIENT / "settings.json",
     )):
         return False
     try:
+        assemblies = json.loads((SERVER / "Data/assemblies.json").read_text())
+        if not isinstance(assemblies, list) or "Sanctuary.Content.dll" not in assemblies:
+            return False
         settings = json.loads((CLIENT / "settings.json").read_text())
         validate_data(Path(settings["ultimaonlinedirectory"]))
     except (OSError, ValueError, KeyError, TypeError):
@@ -376,6 +421,11 @@ def prepare_launch(name, installed=False):
             paths.append(os.environ["LD_LIBRARY_PATH"])
         extra_env["LD_LIBRARY_PATH"] = os.pathsep.join(paths)
     return [DOTNET, folder / assembly, *arguments], folder, extra_env
+
+
+def prepare_launcher_launch(name):
+    # A complete installed game can outlive the intermediate content build.
+    return prepare_launch(name, installed=name == "server" and not (LOCAL / "content/Sanctuary.Content.dll").is_file())
 
 
 def launch(name, installed=False):
@@ -497,7 +547,7 @@ def main():
                 write_private_json(location, {"directory": str(folder)})
                 install_for_launcher(folder, progress)
 
-            run_launcher(folder, prepare_launch, command_environment, install_game=install,
+            run_launcher(folder, prepare_launcher_launch, command_environment, install_game=install,
                          game_installed=installation_ready(), launcher_lock=location.with_name("launcher.lock"))
         else:
             return doctor()

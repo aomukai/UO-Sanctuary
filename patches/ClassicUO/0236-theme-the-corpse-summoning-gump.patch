@@ -1,0 +1,20 @@
+diff --git a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryWorkshopTheme.cs b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryWorkshopTheme.cs
+--- a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryWorkshopTheme.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryWorkshopTheme.cs
+@@ -39,6 +39,7 @@
+     private const uint MountMarket = 0x6031E3F5;
+     private const uint MountListingPrice = 0xD102092E;
+     private const uint CorpseEscrow = 0x02570348;
++    private const uint CorpseSummon = 0x2D8F45D2;
+     private const uint Gambling = 0x5541378A;
+     private const uint RegionalGambling = 0xADA71DEC;
+ 
+@@ -52,7 +53,7 @@
+             or ProfessionTool or Inscription or EquipmentCraft or RuneCraft or Processing or Socket or Jewellery
+             or Essence or Survey or Repair or Alchemy or GemUpgrade or GemInsertion or Meal or TreasureKey
+             or FortificationCraft or Carpentry or MountConfirmation or MountMarket or MountListingPrice or CorpseEscrow
+-            or Gambling or RegionalGambling))
++            or CorpseSummon or Gambling or RegionalGambling))
+             return;
+ 
+         var children = gump.Children.ToArray();

@@ -1,0 +1,204 @@
+--- a/src/ClassicUO.Client/Game/GameActions.cs
++++ b/src/ClassicUO.Client/Game/GameActions.cs
+@@ -79,34 +79,8 @@
+             }
+         }
+ 
+-        public static void OpenSettings(World world, int page = 0)
+-        {
+-            if (ClassCombatClient.Enabled)
+-            {
+-                SanctuaryOptionsGump.Open(world, hotkeys: page == 4);
+-                return;
+-            }
+-
+-            OptionsGump opt = UIManager.GetGump<OptionsGump>();
+-
+-            if (opt == null)
+-            {
+-                OptionsGump optionsGump = new OptionsGump(world)
+-                {
+-                    X = (Client.Game.ClientBounds.Width >> 1) - 300,
+-                    Y = (Client.Game.ClientBounds.Height >> 1) - 250
+-                };
+-
+-                UIManager.Add(optionsGump);
+-                optionsGump.ChangePage(page);
+-                optionsGump.SetInScreen();
+-            }
+-            else
+-            {
+-                opt.SetInScreen();
+-                opt.BringOnTop();
+-            }
+-        }
++        public static void OpenSettings(World world, int page = 0) =>
++            SanctuaryOptionsGump.Open(world, hotkeys: page == 4);
+ 
+         public static void OpenStatusBar(World world)
+         {
+--- a/src/ClassicUO.Client/ClassicUO.Client.csproj
++++ b/src/ClassicUO.Client/ClassicUO.Client.csproj
+@@ -96,6 +96,7 @@
+     <Compile Include="../../../../shared/BeltLanternGraphics.cs" Link="Game/Data/BeltLanternGraphics.cs" />
+     <Compile Include="../../../../shared/LootProtocol.cs" Link="Game/Data/LootProtocol.cs" />
+     <Compile Include="../../../../shared/ClassGumpProtocol.cs" Link="Game/Data/ClassGumpProtocol.cs" />
++    <Compile Remove="Game/UI/Gumps/OptionsGump.cs" />
+     <Compile Remove="Game/UI/Gumps/CharCreation/CreateCharTradeGump.cs" />
+     <Compile Remove="Game/UI/Gumps/CharCreation/CreateCharCityGump.cs" />
+   </ItemGroup>
+--- a/src/ClassicUO.Client/Game/ClassCombatClient.cs
++++ b/src/ClassicUO.Client/Game/ClassCombatClient.cs
+@@ -349,7 +349,6 @@
+         {
+             UIManager.GetGump<TopBarGump>()?.Dispose();
+             UIManager.GetGump<MiniMapGump>()?.Dispose();
+-            UIManager.GetGump<OptionsGump>()?.Dispose();
+             SanctuarySkillsGump.ReplaceLegacy(world);
+         }
+         if (unchecked((int)(ack - _sequence)) >= 0)
+--- a/src/ClassicUO.Client/Game/Managers/MacroManager.cs
++++ b/src/ClassicUO.Client/Game/Managers/MacroManager.cs
+@@ -649,10 +649,7 @@
+ 
+                                     if (macro.Code == MacroType.Close)
+                                     {
+-                                        if (ClassCombatClient.Enabled)
+-                                            UIManager.GetGump<WorldMapGump>()?.Dispose();
+-                                        else
+-                                            UIManager.GetGump<MiniMapGump>()?.Dispose();
++                                        UIManager.GetGump<WorldMapGump>()?.Dispose();
+                                     }
+ 
+                                     break;
+@@ -661,10 +658,7 @@
+ 
+                                     if (macro.Code == MacroType.Close)
+                                     {
+-                                        if (ClassCombatClient.Enabled)
+-                                            UIManager.GetGump<SanctuaryOptionsGump>()?.Dispose();
+-                                        else
+-                                            UIManager.GetGump<OptionsGump>()?.Dispose();
++                                        UIManager.GetGump<SanctuaryOptionsGump>()?.Dispose();
+                                     }
+ 
+                                     break;
+@@ -807,7 +801,12 @@
+ 
+                                 case MacroSubType.Overview:
+ 
+-                                    if (macro.Code == MacroType.Close)
++                                    if (ClassCombatClient.Enabled)
++                                    {
++                                        if (macro.Code == MacroType.Close)
++                                            UIManager.GetGump<WorldMapGump>()?.Dispose();
++                                    }
++                                    else if (macro.Code == MacroType.Close)
+                                     {
+                                         UIManager.GetGump<MiniMapGump>()?.Dispose();
+                                     }
+--- a/src/ClassicUO.Client/Game/SanctuaryMenu.cs
++++ b/src/ClassicUO.Client/Game/SanctuaryMenu.cs
+@@ -78,7 +78,7 @@
+     {
+         var chat = UIManager.SystemChat;
+         var focus = UIManager.KeyboardFocusControl;
+-        if (!ClassCombatClient.Enabled || UIManager.IsModalOpen || chat == null || chat.IsActive
++        if (!world.InGame || UIManager.IsModalOpen || chat == null || chat.IsActive
+             || (focus != null && focus != chat.TextBoxControl))
+             return false;
+ 
+@@ -95,6 +95,9 @@
+                 options.CaptureKey(key, modified);
+             return true;
+         }
++
++        if (!ClassCombatClient.Enabled && !escape)
++            return false;
+ 
+         var binding = ProfileManager.CurrentProfile.SanctuaryForceMoveKey;
+         if (!modified && key == binding && IsForceMoveKey(binding, GetKeys(ProfileManager.CurrentProfile)))
+--- a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryOptionsGump.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryOptionsGump.cs
+@@ -12,10 +12,10 @@
+ 
+ internal sealed class SanctuaryOptionsGump : Gump
+ {
+-    private const int Graphics = 1, Sound = 2, Music = 3, Hotkeys = 4;
++    private const int Graphics = 1, Sound = 2, Music = 3, Hotkeys = 4, Gameplay = 5;
+     private const int PanelWidth = 466, PanelHeight = 375;
+     private readonly Profile _profile = ProfileManager.CurrentProfile;
+-    private readonly SanctuarySheetButton[] _tabs = new SanctuarySheetButton[4];
++    private readonly SanctuarySheetButton[] _tabs = new SanctuarySheetButton[5];
+     private readonly SanctuarySheetButton[] _bindings = new SanctuarySheetButton[SanctuaryMenu.DefaultKeys.Length];
+     private static readonly int ForceMoveBinding = SanctuaryMenu.DefaultKeys.Length;
+     private readonly SanctuarySheetButton _forceMoveButton;
+@@ -27,9 +27,9 @@
+     private bool _borderless, _drawRoofs, _highlightObjects, _transparency;
+     private DialogueTypeface _dialogueFont = Settings.GlobalSettings.DialogueFont;
+     private bool _sound, _footsteps, _music, _combatMusic, _loginMusic;
+-    private bool _speech;
++    private bool _speech, _backgroundAudio, _autoOpenCorpses;
+     private bool _classicMidi = Settings.GlobalSettings.SanctuaryClassicMidi;
+-    private readonly ValueSlider _fps, _worldZoom, _screenScale, _soundsVolume, _speechVolume, _musicVolume, _loginVolume;
++    private readonly ValueSlider _fps, _speechDelay, _worldZoom, _screenScale, _soundsVolume, _speechVolume, _musicVolume, _loginVolume;
+ 
+     private SanctuaryOptionsGump(World world, bool hotkeys) : base(world, 0, 0)
+     {
+@@ -40,11 +40,11 @@
+         Add(new SanctuaryBackdrop("character-frame", Width, Height) { CanCloseWithRightClick = true });
+         AddText("Options", 24, 16);
+ 
+-        string[] tabs = ["Graphics", "Sound", "Music", "Hotkeys"];
++        string[] tabs = ["Graphics", "Sound", "Music", "Hotkeys", "Gameplay"];
+         for (int i = 0; i < tabs.Length; i++)
+         {
+             int page = i + 1;
+-            _tabs[i] = Add(new SanctuarySheetButton(23 + i * 106, 45, 103, tabs[i], () => SelectTab(page)));
++            _tabs[i] = Add(new SanctuarySheetButton(23 + i * 85, 45, 81, tabs[i], () => SelectTab(page)));
+         }
+ 
+         Add(new Line(23, 81, 420, 1, 0xFF486581) { AcceptMouseInput = false });
+@@ -62,7 +62,7 @@
+         _screenScale = AddSlider("Interface scale", Graphics, 3, 50, 200, (int)Math.Round(100 * Client.Game.ScreenScale), "%");
+         AddToggle("Show roofs", Graphics, 4, _profile.DrawRoofs, value => _drawRoofs = value);
+         AddToggle("Highlight objects on hover", Graphics, 5, _profile.HighlightGameObjects, value => _highlightObjects = value);
+-        AddToggle("Circle of transparency", Graphics, 6, _profile.SanctuaryTransparency, value => _transparency = value);
++        AddToggle("Circle of transparency", Graphics, 6, _profile.TransparencyEnabled, value => _transparency = value);
+         AddDialogueFonts();
+ 
+         AddToggle("Sound effects", Sound, 0, _profile.EnableSound, value => _sound = value);
+@@ -72,6 +72,10 @@
+             Sound, 3, Settings.GlobalSettings.SanctuarySpeechEnabled, value => _speech = value);
+         _speechVolume = AddSlider(SanctuaryLocalization.Ui("Speech volume", "Sprachlautstärke", "音声の音量"),
+             Sound, 4, 0, 100, Settings.GlobalSettings.SanctuarySpeechVolume, "%");
++
++        AddToggle("Audio in background", Sound, 5, _profile.ReproduceSoundsInBackground, value => _backgroundAudio = value);
++        AddToggle("Open nearby corpses", Gameplay, 0, _profile.AutoOpenCorpses, value => _autoOpenCorpses = value);
++        _speechDelay = AddSlider("Overhead text duration", Gameplay, 1, 10, 1000, _profile.SpeechDelay, "%");
+ 
+         AddToggle("Game music", Music, 0, _profile.EnableMusic, value => _music = value);
+         _musicVolume = AddSlider("Music volume", Music, 1, 0, 100, _profile.MusicVolume, "%");
+@@ -282,13 +286,21 @@
+             game.GetScene<GameScene>()?.UpdateMaxDrawZ(true);
+         }
+         _profile.HighlightGameObjects = _highlightObjects;
+-        _profile.SanctuaryTransparency = _transparency;
++        _profile.TransparencyEnabled = _transparency;
+         if (_fps.Changed)
+             game.SetRefreshRate(_fps.Value);
+         if (_worldZoom.Changed)
+             _profile.DefaultScale = game.Scene.Camera.Zoom = 100f / _worldZoom.Value;
+         if (_screenScale.Changed)
+             game.ScreenScale = settings.ScreenScale = _screenScale.Value / 100f;
++
++        _profile.AutoOpenCorpses = _autoOpenCorpses;
++        if (_speechDelay.Changed)
++        {
++            _profile.ScaleSpeechDelay = true;
++            _profile.SpeechDelay = _speechDelay.Value;
++        }
++        _profile.ReproduceSoundsInBackground = _backgroundAudio;
+ 
+         bool resumeMusic = !_profile.EnableMusic && _music;
+         _profile.EnableSound = _sound;

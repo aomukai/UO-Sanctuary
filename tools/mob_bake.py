@@ -90,6 +90,7 @@ class MobCatalog:
                 or any(len(row) != len(LEVEL_COLUMNS) for row in levels["levels"])):
             raise ValueError("The mob creator’s stat tables do not match the pinned creature catalogue")
         self.levels = levels["levels"]
+        self.appearances = {row["id"]: row["body"] for row in load_json(balance / "monster-appearances.json")}
         self.sources = {
             variant["sourceStats"]["Id"]: variant["sourceStats"]
             for group in variants["groups"] for variant in group["variants"].values()
@@ -110,7 +111,8 @@ class MobCatalog:
             name for names in self.abilities_by_school.values() for name in names
         }
 
-    def bake(self, name, base, level, difficulty, abilities=(), custom_ability="", *, players=1, spawn_chance=None):
+    def bake(self, name, base, level, difficulty, abilities=(), custom_ability="", *, players=1,
+             spawn_chance=None, appearance=None):
         name = name.strip()
         if not name:
             raise ValueError("Enter a monster name")
@@ -178,6 +180,11 @@ class MobCatalog:
         }
         if chance is not None:
             mob["spawnChancePercent"] = chance
+        if appearance:
+            if appearance not in self.appearances:
+                raise ValueError("Choose an appearance from the monster catalogue")
+            mob["appearance"] = appearance
+            mob["body"] = self.appearances[appearance]
         return mob
 
 
@@ -205,6 +212,8 @@ def mob_sheet(title, mobs, source_commit):
         )
         if "spawnChancePercent" in mob:
             description += f' · {mob["spawnChancePercent"]}% spawn chance'
+        if "appearance" in mob:
+            description += " · " + mob["appearance"].replace("-", " ").title()
         sections.extend([
             f'## {markdown_text(mob["name"])}',
             description,

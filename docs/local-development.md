@@ -21,7 +21,7 @@ Keep native ModernUO and ClassicUO changes in the tracked [patch stacks](../patc
 
 ## Authored dialogue and reading
 
-Choose **English**, **Deutsch**, or **日本語** in the launcher before starting the client. The launcher passes this language to ClassicUO when it opens the game. In game, **Options → Sound** controls speech playback and its volume independently of effects and music.
+Choose **English**, **Deutsch**, or **日本語** in the launcher before starting the client. The launcher passes this language to ClassicUO when it opens the game. In game, **Options → Sound** controls background audio, speech playback, and speech volume. **Options → Gameplay** controls overhead text duration and whether nearby corpses open automatically. Fresh profiles use manual corpse opening.
 
 ### Launcher configuration and AI practice
 
@@ -63,7 +63,7 @@ On a disposable world, copy `layout.cfg` into `Data/Decoration/Trammel` and use 
 
 ## Installed updates
 
-Save the world and wait for the snapshot to finish before shutting down the relevant live processes. Keep a focused rollback copy for the parts being changed. Include saves and configuration for world migrations and profiles and any affected client data for client changes. Stage matching server/client files as needed. Verify startup and load the affected saved state on a disposable copy before normal use. The launcher’s **Save & Shut Down** provides the local save-and-stop path.
+Save the world and wait for the snapshot to finish before shutting down the relevant live processes. Keep a focused rollback copy for the parts being changed. Include saves and configuration for world migrations and profiles and any affected client data for client changes. Stage matching server/client files as needed. Verify startup and load the affected saved state on a disposable copy before normal use. The launcher’s **Save & Shut Down** provides the local save-and-stop path. Play stages a content build when present and can start a complete installed package after the intermediate build is cleaned up. Staging records the paths it installed in `.sanctuary-content-files.json` under the server directory. Subsequent updates retire removed package files. Files that predate the first inventory are only claimed if the current package supplies that path.
 
 ## Documentation maintenance
 

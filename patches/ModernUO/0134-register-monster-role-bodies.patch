@@ -1,0 +1,25 @@
+--- a/Distribution/Data/bodyTable.cfg
++++ b/Distribution/Data/bodyTable.cfg
+@@ -1163,3 +1163,22 @@
+ 2005	Monster
+ 2006	Monster
+ 2007	Monster
++
++# Sanctuary monster role appearances
++2019	Monster	# orc-archer
++2020	Monster	# orc-caster
++2021	Monster	# lizardman-warrior
++2022	Monster	# lizardman-archer
++2023	Monster	# lizardman-rogue
++2024	Monster	# lizardman-caster
++2025	Monster	# ratman-warrior
++2026	Monster	# ratman-archer
++2027	Monster	# ratman-caster
++2028	Monster	# ogre-warrior
++2029	Monster	# ogre-archer
++2030	Monster	# ogre-rogue
++2031	Monster	# ogre-caster
++2032	Monster	# troll-warrior
++2033	Monster	# troll-archer
++2034	Monster	# troll-rogue
++2035	Monster	# troll-caster

@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Server;
+using Server.Engines.Quests.Samurai;
 using Server.Items;
 using Server.Logging;
 using Server.Mobiles;
@@ -60,6 +61,7 @@ public static class RegionalGamblingChecks
                         && o.ItemLevel >= minimum && o.ItemLevel <= maximum), "Stock escaped its regional range");
             }
 
+            CheckTrophyDrops(player);
             var cove = RegionalGambling.Cove;
             var destard = RegionalGambling.Destard;
             const BountyGearCategory categoryToBuy = BountyGearCategory.Accessories;
@@ -176,6 +178,43 @@ public static class RegionalGamblingChecks
         int Gold() => pack.GetAmount(typeof(Gold));
         GambleResult Buy(GambleOffer item, BountyPayment payment) =>
             Gambling.BuyRegional(player, shigemori, shop, category, item, 99, payment, new GamblingChecks.Roll(), out _);
+    }
+
+    private sealed class TrophyRoll(int roll) : Random(37)
+    {
+        public override int Next(int maximum) => maximum == 2 ? roll : base.Next(maximum);
+    }
+
+    private static void CheckTrophyDrops(PlayerMobile player)
+    {
+        Check(new CoveEncounter("cove-orc-warrior", 19), Map.Trammel, _point, typeof(OrcEar), 0, 1);
+        Check(new CoveEncounter("cove-orc-warrior", 19), Map.Trammel, _point, typeof(OrcEar), 1, 0);
+        Check(new CoveEncounter("cove-orc-chief", 25), Map.Trammel, _point, typeof(OrcEar), 1, 1);
+        Check(new CoveEncounter("cove-skeleton", 20), Map.Trammel, _point, typeof(OrcEar), 0, 0);
+        Check(new DestardEncounter(DestardRole.Archdaemon), Map.Trammel, _point, typeof(DaemonHorn), 1, 1);
+        Check(new DestardEncounter(DestardRole.DaemonSpawn), Map.Trammel, _point, typeof(DaemonHorn), 0, 0);
+        var outdoors = new Point3D(260, 783, 0);
+        Check(new Ronin(), Map.Tokuno, outdoors, typeof(TokunoFinger), 0, 1);
+        Check(new YoungRonin(), Map.Tokuno, outdoors, typeof(TokunoFinger), 0, 0);
+        Check(new YoungNinja(), Map.Tokuno, outdoors, typeof(TokunoFinger), 0, 0);
+        Check(new EliteNinja(), Map.Malas, new Point3D(71, 29, -1), typeof(TokunoFinger), 0, 1);
+        Check(new FanDancer(), Map.Malas, new Point3D(96, 540, -1), typeof(TokunoFinger), 0, 1);
+        Check(new FanDancer(), Map.Tokuno, outdoors, typeof(TokunoFinger), 1, 0);
+        Check(new Ronin(), Map.Trammel, _point, typeof(TokunoFinger), 0, 0);
+        Check(new Ninja(), Map.Tokuno, outdoors, typeof(TokunoFinger), 0, 0);
+
+        void Check(BaseCreature creature, Map map, Point3D at, Type trophy, int roll, int expected)
+        {
+            var corpse = GearDropChecks.Body(creature, player, at, map);
+            try
+            {
+                var random = new TrophyRoll(roll);
+                RewardLife.Process(creature, corpse, random);
+                RewardLife.Process(creature, corpse, random);
+                Require(corpse.GetAmount(trophy) == expected, $"Wrong {trophy.Name} reward for {creature.GetType().Name} on {map}");
+            }
+            finally { corpse.Delete(); creature.Delete(); }
+        }
     }
 
     private static void CheckLegacyProfiles(PlayerMobile player)

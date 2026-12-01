@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 import re
+import struct
 import sys
 import unittest
 
@@ -51,6 +52,35 @@ class MobCreatorTests(unittest.TestCase):
         self.assertLess(lower["stats"]["life"], higher["stats"]["life"])
         self.assertLess(lower["stats"]["attacks"]["A1"]["maxDamage"], higher["stats"]["attacks"]["A1"]["maxDamage"])
         self.assertEqual(lower["stats"]["resistances"], higher["stats"]["resistances"])
+
+    def test_role_appearances_export_with_original_base_stats(self):
+        standard = self.catalog.bake("Fixture", RONIN, 24, "Normal")
+        self.assertNotIn("appearance", standard)
+        expected = {f"{species}-{role}" for species in ("orc", "lizardman", "ratman", "ogre", "troll")
+                    for role in ("warrior", "archer", "rogue", "caster")}
+        self.assertEqual(set(self.catalog.appearances), expected)
+        for key, body in self.catalog.appearances.items():
+            mob = self.catalog.bake("Fixture", RONIN, 24, "Normal", appearance=key)
+            self.assertEqual(mob, dict(standard, appearance=key, body=body))
+            self.assertIn(key.replace("-", " ").title(), mob_sheet("Looks", [mob], self.catalog.source_commit))
+        with self.assertRaisesRegex(ValueError, "appearance"):
+            self.catalog.bake("Fixture", RONIN, 24, "Normal", appearance="missing")
+
+    def test_custom_body_ids_address_complete_animation_blocks(self):
+        archive = ROOT / "art/monster-roles/monster-roles"
+        idx = archive.with_suffix(".idx").read_bytes()
+        data = archive.with_suffix(".mul").read_bytes()
+        custom = sorted(body for body in self.catalog.appearances.values() if body >= 2019)
+        self.assertEqual(custom, list(range(2019, 2036)))
+        self.assertEqual(len(idx), len(custom) * 22 * 5 * 12)
+        for body in custom:
+            for action in range(22):
+                for facing in range(5):
+                    entry = (((body - 2019) * 22 + action) * 5 + facing) * 12
+                    offset, length, _ = struct.unpack_from("<III", idx, entry)
+                    self.assertLessEqual(offset + length, len(data))
+                    frames, = struct.unpack_from("<I", data, offset + 512)
+                    self.assertGreaterEqual(frames, {0: 10, 2: 4, 4: 4, 12: 4}.get(action, 1))
 
     def test_player_count_scales_life_and_experience(self):
         base = self.catalog.bake("Guard", RONIN, 53, "Nightmare")["stats"]
