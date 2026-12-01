@@ -5,7 +5,7 @@ using Server;
 
 namespace Sanctuary;
 
-internal sealed record MountRecord(Serial Owner, string Stable, int Price, DateTime AbandonAt, DateTime BondAt);
+internal sealed record MountRecord(Serial Owner, string Stable, int Price, DateTime AbandonAt, DateTime BondAt, bool Renamed = false);
 internal sealed class MountProfiles() : GenericPersistence("SanctuaryMounts", 134)
 {
     internal readonly Dictionary<Serial, MountRecord> Mounts = new();
@@ -22,7 +22,7 @@ internal sealed class MountProfiles() : GenericPersistence("SanctuaryMounts", 13
 
     public override void Serialize(IGenericWriter writer)
     {
-        writer.Write(0);
+        writer.Write(1);
         writer.Write(_mounts.Length);
         foreach (var (id, record) in _mounts)
         {
@@ -32,6 +32,7 @@ internal sealed class MountProfiles() : GenericPersistence("SanctuaryMounts", 13
             writer.Write(record.Price);
             writer.Write(record.AbandonAt);
             writer.Write(record.BondAt);
+            writer.Write(record.Renamed);
         }
         writer.Write(_proceeds.Length);
         foreach (var (owner, gold) in _proceeds)
@@ -43,7 +44,8 @@ internal sealed class MountProfiles() : GenericPersistence("SanctuaryMounts", 13
 
     public override void Deserialize(IGenericReader reader)
     {
-        if (reader.ReadInt() != 0)
+        int version = reader.ReadInt();
+        if (version is < 0 or > 1)
             throw new InvalidOperationException("Unknown mount save version.");
 
         int count = reader.ReadInt();
@@ -51,7 +53,7 @@ internal sealed class MountProfiles() : GenericPersistence("SanctuaryMounts", 13
         {
             var id = (Serial)reader.ReadUInt();
             Mounts.Add(id, new((Serial)reader.ReadUInt(), reader.ReadString(), reader.ReadInt(),
-                reader.ReadDateTime(), reader.ReadDateTime()));
+                reader.ReadDateTime(), reader.ReadDateTime(), version >= 1 && reader.ReadBool()));
         }
         count = reader.ReadInt();
         for (int i = 0; i < count; i++)

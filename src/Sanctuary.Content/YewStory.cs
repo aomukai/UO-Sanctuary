@@ -19,7 +19,8 @@ internal enum YewProgress : byte
     Heartwood = 4,
     ReturnedRing = 8,
     Taming = 16,
-    Hellsteed = 32
+    Hellsteed = 32,
+    BeastFeeding = 64
 }
 
 public static class YewStory

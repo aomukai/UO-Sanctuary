@@ -26,7 +26,7 @@ public static class FoodEffects
         ClassFoodHooks.CarveBonus = (m, corpse) => !corpse.Carved && m is PlayerMobile p ? Bonus(p, "carving") : 0;
         ClassFoodHooks.ExtraCarvable = c => ClassProfessions.Enabled && Exotic(c) != null;
         ClassFoodHooks.ExtraCarved = ExtraCarved;
-        ClassFoodHooks.CanAcquire = (c, m) => CanAcquire(c, m, Core.TickCount);
+        ClassFoodHooks.CanAcquire = (c, m) => !BeastFeeding.PeacefulPair(c, m) && CanAcquire(c, m, Core.TickCount);
         ClassFoodHooks.AcquireDeadline = (c, deadline) => _deadlines.TryGetValue(c.Serial, out long until)
             && until - Core.TickCount > 0 && until - deadline < 0 ? until : deadline;
     }

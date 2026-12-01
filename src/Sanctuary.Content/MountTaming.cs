@@ -16,14 +16,15 @@ internal static class MountTaming
 
     internal static double RequiredSkill(BaseCreature creature) => creature switch
     {
-        Nightmare or Kirin or Unicorn => 105,
+        Nightmare => 100,
+        Kirin or Unicorn => 105,
         LesserHiryu => 110,
         Hiryu or CuSidhe => 115,
         FireSteed or HellSteed => 120,
         _ => creature.MinTameSkill
     };
 
-    private static bool Supported(BaseCreature creature) => creature is Horse or RidableLlama or DesertOstard or ForestOstard
+    internal static bool Supported(BaseCreature creature) => creature is Horse or RidableLlama or DesertOstard or ForestOstard
         or Ridgeback or SwampDragon or Beetle or FireBeetle or FrenziedOstard or Nightmare or Kirin or Unicorn
         or LesserHiryu or Hiryu or CuSidhe or FireSteed;
 
@@ -50,6 +51,11 @@ internal static class MountTaming
             owner.SendMessage("Stable or list your active mount before taming another.");
             return false;
         }
+        if (BeastFeeding.NeedsMeat(creature, mobile) && !BeastFeeding.Calm(mobile, creature))
+        {
+            mobile.SendMessage("You cannot approach this beast safely without the feeding technique and raw meat.");
+            return false;
+        }
         return true;
     }
 
@@ -64,23 +70,30 @@ internal static class MountTaming
             if (MountTravel.Adopt(owner, mount))
                 owner.SendMessage($"You have tamed {mount.Name}.");
         }
+        else if (owner.Skills.AnimalTaming.Base >= 100 && KeptAnimals.Eligible(creature))
+            KeptAnimals.Offer(owner, creature);
         else
-        {
-            creature.Animate(creature.Body.IsAnimal ? 3 : 17, 5, 1, true, false, 0);
-            creature.PlaySound(creature.GetIdleSound());
-            owner.SendMessage("You dismiss the animal, as you have no use for it.");
-            creature.Blessed = true;
-            creature.Tamable = false;
-            Timer.StartTimer(TimeSpan.FromSeconds(1), creature.Delete);
-        }
+            Release(owner, creature);
         CheckUnlock(owner);
         return true;
+    }
+
+    internal static void Release(PlayerMobile owner, BaseCreature creature)
+    {
+        creature.Animate(creature.Body.IsAnimal ? 3 : 17, 5, 1, true, false, 0);
+        creature.PlaySound(creature.GetIdleSound());
+        owner.SendMessage("You release the animal back into the wild.");
+        creature.Blessed = true;
+        creature.Tamable = false;
+        creature.Delete();
     }
 
     internal static bool Feed(BaseCreature creature, Mobile feeder)
     {
         if (MountTravel.Find(creature) is not { } record)
             return false;
+        if (creature is not BaseMount)
+            return true;
         if (feeder is not PlayerMobile owner || record.Owner != owner.Serial || !MountTravel.IsActive(record)
             || creature.IsBonded || owner.Skills.AnimalTaming.Base < RequiredSkill(creature))
             return true;
