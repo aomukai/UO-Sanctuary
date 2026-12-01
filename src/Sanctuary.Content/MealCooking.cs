@@ -10,7 +10,7 @@ using Server.Network;
 namespace Sanctuary;
 
 internal sealed record MealInput(Item Item, object Parent, int Amount, int Quantity, int Take, int Group,
-    int Art, int Hue, string Name, double Weight, ItemOrigin Origin, Poison Poison)
+    int Art, int Hue, string Name, double Weight, ItemOrigin Origin, Poison Poison) : WorkshopInput(Item, Take, Group)
 {
     internal static int Available(Item item) => item is SackFlour flour ? flour.Quantity : item.Amount;
     internal MealInput(Item item, int take, int group) : this(item, item.Parent, item.Amount, Available(item), take, group,
@@ -18,8 +18,8 @@ internal sealed record MealInput(Item Item, object Parent, int Amount, int Quant
     internal bool Valid(PlayerMobile owner) => RuneCrafting.Accessible(owner, Item) && Item.Parent == Parent
         && Item.Amount == Amount && Available(Item) == Quantity && Item.ItemID == Art && Item.Hue == Hue
         && Item.Name == Name && Item.Weight == Weight && Item.Origin == Origin && (Item as Food)?.Poison == Poison;
-    internal void Consume(int amount)
-    { if (Item is SackFlour flour) { flour.Quantity -= amount; } else { Item.Consume(amount); } }
+    internal override void Consume(int amount)
+    { if (Item is SackFlour flour) { flour.Quantity -= amount; } else { base.Consume(amount); } }
 }
 public sealed class MealRequest
 {
@@ -127,12 +127,7 @@ public static class MealCooking
         }
         else
         {
-            for (int group = 0; group <= q.Row.Ingredients.Length; group++)
-            {
-                int remaining = (Quantity(q.Row, group) + 1) / 2;
-                foreach (var input in q.Inputs)
-                { if (input.Group == group && remaining > 0) { int take = Math.Min(remaining, input.Take); input.Consume(take); remaining -= take; } }
-            }
+            WorkshopInput.ConsumeOnFailure(q.Inputs);
             output.Delete();
         }
         CraftTransactions.SpendUse(q.Owner, q.Tool, random);

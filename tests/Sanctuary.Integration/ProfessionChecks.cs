@@ -63,6 +63,11 @@ public static class ProfessionChecks
     {
         Require(ClassProfessions.Enabled && ClassProfessions.GoldPerTenth == 1, "Explicit test-world settings missing");
         Require(TradeSkills.Crafting.Length == 10 && TradeSkills.IsCraft((int)SkillName.Cartography), "Ten-craft catalogue wrong");
+        ReadOnlySpan<byte> version2Order = [18, 35, 44, 45, 0, 7, 8, 11, 12, 13, 23, 34, 37, 56];
+        Require(TradeSkills.SheetOrder.SequenceEqual(version2Order) && version2Order.Length == TradeSkills.Count,
+            "Trade skill sheet changed its version 2 wire order");
+        Require(!TradeSkills.IsCraft(256) && !TradeSkills.IsGathering(-221) && !TradeSkills.Includes(291),
+            "Out-of-range skill ID aliased a trade skill");
         var floor = CombatPractice.FindFloor(Map.Trammel, 5550, 1150);
         new Static(4015).MoveToWorld(floor, Map.Trammel);
         new Static(4017).MoveToWorld(floor, Map.Trammel);
@@ -126,7 +131,10 @@ public static class ProfessionChecks
         foreach (byte index in TradeSkills.Gathering)
         {
             var skill = (SkillName)index;
-            Training(gatherer, gatheringTrainer, skill);
+            if (skill == SkillName.AnimalTaming)
+                Require(!gatheringTrainer.Teach(skill, gatherer, 0, false), "Trainer offered quest-earned Animal Taming");
+            else
+                Training(gatherer, gatheringTrainer, skill);
             Require(!ClassProfessions.Profiles.Find(gatherer).Confirmed, "Gathering training selected a craft");
             Require(ClassSkills.CanGain(gatherer, skill), "Gathering was disabled");
         }
@@ -142,7 +150,7 @@ public static class ProfessionChecks
     {
         var skill = player.Skills[skillName];
         skill.Base = 0;
-        Require(trainer.Teach(skillName, player, 0, false), "Trainer did not offer active/gathering skill");
+        Require(trainer.Teach(skillName, player, 0, false), $"Trainer did not offer {skillName}");
         var partial = new Gold(137);
         Require(trainer.OnGoldGiven(player, partial) && partial.Deleted && skill.BaseFixedPoint == 137, "Partial payment not exact");
         var stale = new Gold(10);

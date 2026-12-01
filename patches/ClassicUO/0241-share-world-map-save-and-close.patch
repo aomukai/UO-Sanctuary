@@ -1,0 +1,69 @@
+--- a/src/ClassicUO.Client/ClassicUO.Client.csproj
++++ b/src/ClassicUO.Client/ClassicUO.Client.csproj
+@@ -96,6 +96,7 @@
+     <Compile Include="../../../../shared/BeltLanternGraphics.cs" Link="Game/Data/BeltLanternGraphics.cs" />
+     <Compile Include="../../../../shared/LootProtocol.cs" Link="Game/Data/LootProtocol.cs" />
+     <Compile Include="../../../../shared/ClassGumpProtocol.cs" Link="Game/Data/ClassGumpProtocol.cs" />
++    <Compile Remove="Game/UI/Controls/ArrowNumbersTextBox.cs" />
+     <Compile Remove="Game/UI/Controls/ClickableColorBox.cs" />
+     <Compile Remove="Game/UI/Controls/InfoBarBuilderControl.cs" />
+     <Compile Remove="Game/UI/Gumps/OptionsGump.cs" />
+--- a/src/ClassicUO.Client/Game/UI/Gumps/WorldMapGump.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/WorldMapGump.cs
+@@ -340,7 +340,7 @@
+             );
+ 
+             _options["add_marker_on_player"] = new ContextMenuItemEntry(ResGumps.AddMarkerOnPlayer, () => AddMarkerOnPlayer());
+-            _options["saveclose"] = new ContextMenuItemEntry(ResGumps.SaveClose, Dispose);
++            _options["saveclose"] = new ContextMenuItemEntry(ResGumps.SaveClose, SaveAndClose);
+ 
+             _options["show_grid_if_zoomed"] = new ContextMenuItemEntry(ResGumps.GridIfZoomed, () => { _showGridIfZoomed = !_showGridIfZoomed; SaveSettings();  }, true, _showGridIfZoomed);
+ 
+@@ -698,6 +698,13 @@
+                 (ushort)yMap,
+                 _map.GetTileZ(xMap, yMap)
+             );
++        }
++
++        internal void SaveAndClose()
++        {
++            Dispose();
++            if (ProfileManager.CurrentProfile is { } profile)
++                ProfileManager.Save(profile, ProfileManager.ProfilePath);
+         }
+ 
+         public override void Dispose()
+--- a/src/ClassicUO.Client/Game/SanctuaryMenu.cs
++++ b/src/ClassicUO.Client/Game/SanctuaryMenu.cs
+@@ -168,10 +168,7 @@
+                 break;
+             case SanctuaryWindow.WorldMap:
+                 if (UIManager.GetGump<WorldMapGump>() is { } map)
+-                {
+-                    map.Dispose();
+-                    ProfileManager.Save(ProfileManager.CurrentProfile, ProfileManager.ProfilePath);
+-                }
++                    map.SaveAndClose();
+                 else
+                     GameActions.OpenWorldMap(world);
+                 break;
+--- a/src/ClassicUO.Client/Game/Managers/MacroManager.cs
++++ b/src/ClassicUO.Client/Game/Managers/MacroManager.cs
+@@ -649,7 +649,7 @@
+ 
+                                     if (macro.Code == MacroType.Close)
+                                     {
+-                                        UIManager.GetGump<WorldMapGump>()?.Dispose();
++                                        UIManager.GetGump<WorldMapGump>()?.SaveAndClose();
+                                     }
+ 
+                                     break;
+@@ -804,7 +804,7 @@
+                                     if (ClassCombatClient.Enabled)
+                                     {
+                                         if (macro.Code == MacroType.Close)
+-                                            UIManager.GetGump<WorldMapGump>()?.Dispose();
++                                            UIManager.GetGump<WorldMapGump>()?.SaveAndClose();
+                                     }
+                                     else if (macro.Code == MacroType.Close)
+                                     {

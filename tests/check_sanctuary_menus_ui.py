@@ -65,10 +65,13 @@ def exercise(window, click, profile):
     assert zoom == initial_zoom + 1, f"Map zoom did not save the wheel change from {initial_zoom}: stored {zoom}"
     assert "world_map_position" in profile_values(), "Closing the map did not save its position"
     assert "18" not in desktop(), "M did not close the map"
-    for close in ("ctrl+v", "ctrl+w"):
+    for close, wheel, expected_zoom in (("ctrl+v", "5", initial_zoom), ("ctrl+w", "4", zoom)):
         key("ctrl+u")
         assert "18" in desktop(), "The Overview macro did not open the world map"
+        subprocess.run(["xdotool", "mousemove", "--window", window, "290", "260", "click", wheel], check=True)
+        time.sleep(0.35)
         key(close)
+        assert profile_values()["world_map_zoom_index"] == expected_zoom, f"{close} did not save map zoom on close"
         assert "18" not in desktop(), f"{close} did not close the world map"
 
     ox, oy = (width - 466) // 2, (height - 375) // 2

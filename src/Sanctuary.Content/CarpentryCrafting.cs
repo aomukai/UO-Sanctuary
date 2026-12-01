@@ -13,7 +13,7 @@ namespace Sanctuary;
 public sealed record CarpentryIngredient(string Type, int Amount);
 public sealed record CarpentryRecipe(string Type, string Name, string Category, double Skill, CarpentryIngredient[] Ingredients);
 internal sealed record CarpentryInput(Item Item, object Parent, int Amount, int Take, int Group, int Art, int Hue,
-    double Weight, ItemOrigin Origin)
+    double Weight, ItemOrigin Origin) : WorkshopInput(Item, Take, Group)
 {
     internal CarpentryInput(Item item, int take, int group) : this(item, item.Parent, item.Amount, take, group,
         item.ItemID, item.Hue, item.Weight, item.Origin) { }
@@ -153,12 +153,7 @@ public static class CarpentryCrafting
         if (success) { delivery.Commit(); }
         else
         {
-            for (int group = 0; group < q.Row.Ingredients.Length; group++)
-            {
-                int remaining = (q.Row.Ingredients[group].Amount + 1) / 2;
-                foreach (var input in q.Inputs)
-                { if (input.Group == group && remaining > 0) { int take = Math.Min(remaining, input.Take); input.Item.Consume(take); remaining -= take; } }
-            }
+            WorkshopInput.ConsumeOnFailure(q.Inputs);
             output.Delete();
         }
         CraftTransactions.SpendUse(q.Owner, q.Tool, random);
@@ -167,21 +162,5 @@ public static class CarpentryCrafting
         q.Owner.PlaySound(success ? 0x23D : 0x242);
         q.Owner.SendMessage(success ? "You crafted one object." : "The attempt failed: half of each material, rounded up, and one tool use were spent. Crafted-tool saving applies.");
         return true;
-    }
-    public static string Cost(CarpentryRecipe r)
-    {
-        var parts = new string[r.Ingredients.Length];
-        for (int i = 0; i < parts.Length; i++)
-        {
-            var input = r.Ingredients[i];
-            string name = input.Type switch
-            {
-                "Board" => "boards", "IronIngot" => "iron ingots", "Cloth" => "cloth",
-                "BarrelStaves" => "barrel staves", "BarrelLid" => "barrel lid", "BarrelHoops" => "barrel hoops",
-                "Keg" => "empty wooden keg", "Bottle" => "empty bottles", "BarrelTap" => "barrel tap", _ => input.Type
-            };
-            parts[i] = $"{input.Amount} {name}";
-        }
-        return string.Join(", ", parts);
     }
 }

@@ -5,13 +5,18 @@ namespace Sanctuary;
 public static class TradeSkills
 {
     public const byte AnimalTaming = 35;
-    public static ReadOnlySpan<byte> Gathering => [18, 35, 44, 45];
+    public static ReadOnlySpan<byte> Gathering => [18, AnimalTaming, 44, 45];
     public static ReadOnlySpan<byte> Crafting => [0, 7, 8, 11, 12, 13, 23, 34, 37, 56];
+    private static readonly byte[] _sheetOrder = [.. Gathering, .. Crafting];
+    public static ReadOnlySpan<byte> SheetOrder => _sheetOrder;
+    // Version 2 sends one value per skill, with no skill IDs in the packet.
     public const int Count = 14;
-    public static bool IsCraft(int index) => index is 0 or 7 or 8 or 11 or 12 or 13 or 23 or 34 or 37 or 56;
-    public static bool IsGathering(int index) => index is 18 or 35 or 44 or 45;
+    public static bool IsCraft(int index) => Contains(Crafting, index);
+    public static bool IsGathering(int index) => Contains(Gathering, index);
+    public static bool Includes(int index) => Contains(SheetOrder, index);
 
-    public static bool Includes(int index) => index is 0 or 7 or 8 or 11 or 12 or 13 or 18 or 23 or 34 or 35 or 37 or 44 or 45 or 56;
+    private static bool Contains(ReadOnlySpan<byte> skills, int index) =>
+        index is >= 0 and <= byte.MaxValue && skills.Contains((byte)index);
 }
 
 [Flags]

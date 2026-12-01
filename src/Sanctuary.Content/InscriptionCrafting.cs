@@ -119,12 +119,7 @@ public static class InscriptionCrafting
         }
         else
         {
-            for (int group = 0; group < q.Row.Ingredients.Length; group++)
-            {
-                int remaining = (q.Row.Ingredients[group].Amount + 1) / 2;
-                foreach (var input in q.Inputs)
-                { if (input.Group == group && remaining > 0) { int take = Math.Min(remaining, input.Take); input.Item.Consume(take); remaining -= take; } }
-            }
+            WorkshopInput.ConsumeOnFailure(q.Inputs);
             output.Delete(); bonus?.Delete();
         }
         CraftTransactions.SpendUse(q.Owner, q.Tool, random);
@@ -133,17 +128,5 @@ public static class InscriptionCrafting
         q.Owner.PlaySound(success ? 0x23D : 0x242);
         q.Owner.SendMessage(success ? "You inscribed one scroll or tome." : "The attempt failed: half of each material, rounded up, and one tool use were spent. Crafted-tool saving applies.");
         return true;
-    }
-    public static string Cost(InscriptionRecipe r)
-    {
-        var parts = new string[r.Ingredients.Length];
-        for (int i = 0; i < parts.Length; i++)
-        {
-            var input = r.Ingredients[i];
-            string name = input.Type switch
-            { "BlankScroll" => "blank scrolls", "BlackPearl" => "black pearl", "Bloodmoss" => "bloodmoss", "Leather" => "leather", _ => input.Type };
-            parts[i] = $"{input.Amount} {name}";
-        }
-        return string.Join(", ", parts);
     }
 }

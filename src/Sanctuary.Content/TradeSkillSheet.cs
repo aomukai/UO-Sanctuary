@@ -34,11 +34,7 @@ internal static class TradeSkillSheet
             craft = (byte)state.Craft;
         }
         writer.Write(craft);
-        foreach (byte skill in TradeSkills.Gathering)
-        {
-            writer.Write((ushort)player.Skills[(SkillName)skill].BaseFixedPoint);
-        }
-        foreach (byte skill in TradeSkills.Crafting)
+        foreach (byte skill in TradeSkills.SheetOrder)
         {
             writer.Write((ushort)player.Skills[(SkillName)skill].BaseFixedPoint);
         }
