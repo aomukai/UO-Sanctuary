@@ -14,7 +14,7 @@ public sealed record AlchemyReagent(string Type, string Name, int Amount);
 public sealed record AlchemyRecipe(RestorationKind Kind, int Tier, double Skill, int HealingTier, int Healing,
     int ManaTier, int Mana, int Bottles, AlchemyReagent[] Reagents = null);
 internal sealed record AlchemyInput(Item Item, object Parent, int Amount, int Take, int Group, int Art, int Hue,
-    string Name, double Weight, ItemOrigin Origin, RestorationKind? Kind, int Tier)
+    string Name, double Weight, ItemOrigin Origin, RestorationKind? Kind, int Tier) : WorkshopInput(Item, Take, Group)
 {
     internal AlchemyInput(Item item, int take, int group) : this(item, item.Parent, item.Amount, take, group,
         item.ItemID, item.Hue, item.Name, item.Weight, item.Origin, (item as RestorationPotion)?.Kind,
@@ -158,12 +158,7 @@ public static class AlchemyRestoratives
         if (success) { delivery.Commit(); }
         else
         {
-            for (int group = 0; group < 3 + (q.Row.Reagents?.Length ?? 0); group++)
-            {
-                int remaining = (Quantity(q.Row, group) + 1) / 2;
-                foreach (var input in q.Inputs)
-                { if (input.Group == group && remaining > 0) { int take = Math.Min(remaining, input.Take); input.Item.Consume(take); remaining -= take; } }
-            }
+            WorkshopInput.ConsumeOnFailure(q.Inputs);
             output.Delete();
         }
         CraftTransactions.SpendUse(q.Owner, q.Tool, random);

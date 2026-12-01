@@ -30,16 +30,6 @@ public static class DiabloClasses
         _ => throw new ArgumentOutOfRangeException(nameof(characterClass))
     };
 
-    // Class selection precedes the appearance/sex controls.
-    public static string SelectionName(DiabloClass characterClass) => characterClass switch
-    {
-        DiabloClass.Amazon => "Gargarean / Amazon",
-        DiabloClass.Sorceress => "Sorcerer / Sorceress",
-        DiabloClass.Druid => "Druid / Druidess",
-        DiabloClass.Warlock => "Warlock / Witch",
-        _ => DisplayName(characterClass, false)
-    };
-
     public static bool TryFromDisplayName(ReadOnlySpan<char> name, out DiabloClass characterClass)
     {
         for (int id = (int)DiabloClass.Amazon; id <= (int)DiabloClass.Warlock; id++)

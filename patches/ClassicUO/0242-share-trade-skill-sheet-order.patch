@@ -1,0 +1,13 @@
+--- a/src/ClassicUO.Client/Game/UI/Gumps/SanctuarySkillsGump.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/SanctuarySkillsGump.cs
+@@ -53,9 +53,7 @@
+ 
+         var skills = Client.Game.UO.FileManager.Skills.Skills;
+         int slot = 0;
+-        foreach (byte id in TradeSkills.Gathering)
+-            _rows[slot++] = Add(new SkillRow(id, skills[id].Name));
+-        foreach (byte id in TradeSkills.Crafting)
++        foreach (byte id in TradeSkills.SheetOrder)
+             _rows[slot++] = Add(new SkillRow(id, skills[id].Name));
+         _sortedRows = _rows.OrderBy(row => row.SkillName, StringComparer.CurrentCultureIgnoreCase).ToArray();
+         _leftHeading.IsVisible = _rightHeading.IsVisible = _divider.IsVisible = false;

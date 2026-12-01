@@ -34,8 +34,23 @@ public static class InscriptionChecks
         CraftFacilities.Register(new(SkillName.Inscribe,"Trammel",p.X+1,p.Y,p.Z,0xB4A)); p.Skills.Inscribe.SetLockNoRelay(SkillLock.Locked); return p;
     }
     internal static CraftTransactions.Request Ticket(InscriptionRequest q) => new(q.Owner,DefInscription.CraftSystem,q.Recipe,null,q.Tool,0) { Scribing=q };
-    internal static void Inputs(PlayerMobile p,InscriptionRecipe row)
-    { foreach(var i in row.Ingredients) { var item=EquipmentCrafting.Resolve(i.Type).CreateInstance<Item>(); item.Amount=i.Amount; p.Backpack.DropItem(item); } }
+    internal static void Inputs(PlayerMobile p, InscriptionRecipe row, bool splitStacks = false)
+    {
+        foreach (var ingredient in row.Ingredients)
+        {
+            var type = EquipmentCrafting.Resolve(ingredient.Type);
+            var stack = type.CreateInstance<Item>();
+            stack.Amount = ingredient.Amount;
+            if (splitStacks && stack.Amount > 1)
+            {
+                var single = type.CreateInstance<Item>();
+                single.Amount = 1;
+                p.Backpack.DropItem(single);
+                stack.Amount--;
+            }
+            p.Backpack.DropItem(stack);
+        }
+    }
     private static void Check()
     {
         var saved=new List<Saved>();
@@ -50,7 +65,7 @@ public static class InscriptionChecks
             Require(output.Origin==ItemOrigin.Crafted && output.PlayerConstructed && pen.UsesRemaining==99,"Craft provenance/cost wrong");
             foreach(var i in row.Ingredients) { Require(p.Backpack.GetAmount(EquipmentCrafting.Resolve(i.Type))==0,"Craft input not consumed"); }
             if(output is UtilityTome t) { Require(t.Charges==row.Charges && t.Capacity==row.Charges && t.Quality==CraftQuality.Average,"Wrong tome ladder"); saved.Add(new(p.Serial.Value,t.Serial.Value,t.Charges,t.Capacity,t.Quality,t.Origin,t.GetType().Name)); }
-            Inputs(p,row); q=InscriptionCrafting.Quote(p,pen,row); Require(CraftTransactions.Complete(Ticket(q),new Roll(1)),"Failure not committed");
+            Inputs(p,row,splitStacks:true); q=InscriptionCrafting.Quote(p,pen,row); Require(CraftTransactions.Complete(Ticket(q),new Roll(1)),"Failure not committed");
             foreach(var i in row.Ingredients) { Require(p.Backpack.GetAmount(EquipmentCrafting.Resolve(i.Type))==i.Amount-(i.Amount+1)/2,"Failure loss wrong"); }
             Require(pen.UsesRemaining==98,"Failure pen use wrong");
         }

@@ -143,15 +143,6 @@ public static class EquipmentCrafting
         // Source loot tiers do not require enabling a crafting recipe for the appearance.
         return EquipmentBalance.LootTierIdentity(type, tier, code, normal);
     }
-    public static string Cost(EquipmentRecipe row, int start = 0)
-    {
-        int count = Math.Min(2, row.Ingredients.Length - start);
-        if (count <= 0) { return ""; }
-        var first = row.Ingredients[start];
-        if (count == 1) { return $"{first.Amount} {first.Type}"; }
-        var second = row.Ingredients[start + 1];
-        return $"{first.Amount} {first.Type} + {second.Amount} {second.Type}";
-    }
     public static CraftItem Prepare(EquipmentRecipe row, Item material)
     {
         if (Array.IndexOf(Recipes, row) < 0 && !JewelleryCrafting.Contains(row) || material == null) { return null; }
