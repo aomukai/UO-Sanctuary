@@ -1,0 +1,83 @@
+diff --git a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryDialogueGump.cs b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryDialogueGump.cs
+--- a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryDialogueGump.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryDialogueGump.cs
+@@ -94,8 +94,20 @@
+         int artSize = Math.Min(206, Math.Min(Width / 3, Height - artTop - (compact ? 95 : 140)));
+         int textX = pad + artSize + gap;
+         int textWidth = Width - textX - pad;
+-        int topicHeight = compact ? 26 : 34, step = topicHeight + 6;
+-        int topicTop = Height - pad - _topics.Length * step + 6;
++        int topicHeight = compact ? 26 : 34;
++        int topicTop = Height - pad;
++        var replies = new SanctuarySheetButton[_topics.Length];
++        for (int i = _topics.Length - 1; i >= 0; i--)
++        {
++            byte choice = (byte)i;
++            var reply = new SanctuarySheetButton(textX, 0, textWidth, _topics[i], () => Choose(choice),
++                height: topicHeight, font: textFont, textScale: topicScale, wrapCaption: true);
++            topicTop -= reply.Height;
++            reply.Y = topicTop;
++            replies[i] = reply;
++            topicTop -= 6;
++        }
++        topicTop += 6;
+         Add(new SanctuaryBackdrop("character-frame", Width, Height) { CanCloseWithRightClick = true });
+         Add(new Line(pad, artTop - 13, Width - pad * 2, 1, 0xFF486581) { AcceptMouseInput = false });
+         Add(new Line(pad, artTop, artSize, artSize, 0xFF567B98) { AcceptMouseInput = false });
+@@ -122,12 +134,8 @@
+                 Add(new Label(player.Name ?? "", true, 0x0481, maxwidth: nameWidth, font: textFont, scale: topicScale)
+                     { X = pad + badgeSize + 8, Y = badgeTop + 10 });
+         }
+-        for (int i = 0; i < _topics.Length; i++)
+-        {
+-            byte choice = (byte)i;
+-            Add(new SanctuarySheetButton(textX, topicTop + i * step, textWidth, _topics[i], () => Choose(choice),
+-                height: topicHeight, font: textFont, textScale: topicScale));
+-        }
++        foreach (var reply in replies)
++            Add(reply);
+         Add(new SanctuarySheetButton(pad, Height - pad - topicHeight, artSize, "Farewell", Dispose,
+             height: topicHeight, font: textFont, textScale: topicScale));
+     }
+diff --git a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryJournalGump.cs b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryJournalGump.cs
+--- a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryJournalGump.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryJournalGump.cs
+@@ -73,20 +73,22 @@
+     private readonly Line _primaryFill;
+ 
+     public SanctuarySheetButton(int x, int y, int width, string text, Action activate, bool primary = false,
+-        int height = 25, byte font = 1, float textScale = 1f)
++        int height = 25, byte font = 1, float textScale = 1f, bool wrapCaption = false)
+     {
+         X = x;
+         Y = y;
+         Width = width;
+-        Height = height;
++        _label = new Label(text, true, 0x481, maxwidth: wrapCaption ? width - 16 : 0,
++            font: font, align: wrapCaption ? TEXT_ALIGN_TYPE.TS_CENTER : TEXT_ALIGN_TYPE.TS_LEFT, scale: textScale);
++        Height = wrapCaption ? Math.Max(height, _label.Height + 10) : height;
+         AcceptMouseInput = true;
+         WantUpdateSize = false;
+         _activate = activate;
+         Add(new Line(0, 0, width, Height, 0xFF557B98) { AcceptMouseInput = false });
+         Add(new Line(1, 1, width - 2, Height - 2, 0xFF292D42u) { AcceptMouseInput = false });
+         _primaryFill = Add(new Line(1, 1, width - 2, Height - 2, 0xFF335C77u) { AcceptMouseInput = false, IsVisible = primary });
+-        _label = Add(new Label("", true, 0x481, font: font, scale: textScale));
+-        SetCaption(text);
++        Add(_label);
++        CenterCaption();
+     }
+ 
+     public void SetPrimary(bool primary) => _primaryFill.IsVisible = primary;
+@@ -97,6 +99,11 @@
+             return;
+ 
+         _label.Text = text;
++        CenterCaption();
++    }
++
++    private void CenterCaption()
++    {
+         _label.X = (Width - _label.Width) / 2;
+         _label.Y = (Height - _label.Height) / 2;
+     }

@@ -14,9 +14,17 @@ public sealed record CharacterProfile(DiabloClass Class, int Level, long Experie
 public sealed record ClassHistorySnapshot(CharacterProfile Profile, StatAllocation Allocation,
     IReadOnlyDictionary<string, byte> Ranks);
 
+[Flags]
+internal enum MerchantVisits : byte
+{
+    None = 0,
+    DanAsmodeus = 1,
+    LongWinfeng = 2
+}
+
 public sealed class CharacterProfiles : GenericPersistence
 {
-    private const int SaveVersion = 17;
+    private const int SaveVersion = 18;
 
     private sealed class History(CharacterProfile profile)
     {
@@ -43,6 +51,7 @@ public sealed class CharacterProfiles : GenericPersistence
         internal bool ReceivedIoloRunebook;
         internal bool WolfgangOpenedUp;
         internal HedgeMazeProgress HedgeMaze;
+        internal MerchantVisits VisitedMerchants;
         internal readonly Dictionary<DiabloClass, History> Classes = new();
     }
     private Dictionary<Serial, Character> _characters = new();
@@ -400,6 +409,15 @@ public sealed class CharacterProfiles : GenericPersistence
             character.BritainDiscoveries &= ~discovery;
     }
 
+    internal bool HasVisitedMerchant(Serial serial, MerchantVisits merchant) =>
+        _characters.TryGetValue(serial, out var character) && (character.VisitedMerchants & merchant) != 0;
+
+    internal void RecordMerchantVisit(Serial serial, MerchantVisits merchant)
+    {
+        if (_characters.TryGetValue(serial, out var character))
+            character.VisitedMerchants |= merchant;
+    }
+
     internal bool HasHedgeMazeProgress(Serial serial, HedgeMazeProgress flag) =>
         _characters.TryGetValue(serial, out var character) && (character.HedgeMaze & flag) != 0;
 
@@ -656,6 +674,7 @@ public sealed class CharacterProfiles : GenericPersistence
             writer.Write(character.ReceivedIoloRunebook);
             writer.Write(character.WolfgangOpenedUp);
             writer.Write((byte)character.HedgeMaze);
+            writer.Write((byte)character.VisitedMerchants);
             writer.Write((byte)(character.DiscoveryOrder?.Count ?? 0));
             if (character.DiscoveryOrder != null)
                 foreach (byte bit in character.DiscoveryOrder)
@@ -744,6 +763,13 @@ public sealed class CharacterProfiles : GenericPersistence
                         throw new InvalidDataException("Invalid Hedge Maze progress.");
                     if (version == 13 && (character.HedgeMaze & HedgeMazeProgress.DaemonBanished) != 0)
                         character.BritainDiscoveries |= StoryDiscoveries.HedgeOrvath;
+                }
+                if (version >= 18)
+                {
+                    character.VisitedMerchants = (MerchantVisits)reader.ReadByte();
+                    const MerchantVisits known = MerchantVisits.DanAsmodeus | MerchantVisits.LongWinfeng;
+                    if ((character.VisitedMerchants & ~known) != 0)
+                        throw new InvalidDataException("Invalid merchant visits.");
                 }
                 if (version >= 17)
                 {

@@ -55,12 +55,13 @@ public static partial class Gambling
             || offer.ItemLevel < Math.Clamp(quotedLevel - 5, 5, 99) || offer.ItemLevel > Math.Clamp(quotedLevel + 4, 5, 99)
             || EquipmentBalance.Base(offer.Code).QualityLevel > offer.ItemLevel)
         { return GambleResult.Invalid; }
-        return Purchase(p, offer, typeof(Gold), offer.Price, random);
+        return Purchase(p, offer, typeof(Gold), offer.Price, random, out _);
     }
 
     private static GambleResult Purchase(PlayerMobile p, GambleOffer offer, Type currency, int price, Random random,
-        int? regionalLevelCap = null)
+        out Item purchased, int? regionalLevelCap = null)
     {
+        purchased = null;
         int remaining = price;
         var consumes = new List<(Item Item, int Amount)>();
         foreach (var stack in p.Backpack.FindItemsByType(currency, true))
@@ -81,6 +82,7 @@ public static partial class Gambling
             if (delivery == null) { return GambleResult.NoCapacity; }
             if (bank && !Banker.Withdraw(p, price)) { return GambleResult.NoFunds; }
             delivery.Commit(); committed = true;
+            purchased = item;
             p.PlaySound(0x32);
             return GambleResult.Purchased;
         }

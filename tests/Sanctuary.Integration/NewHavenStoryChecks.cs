@@ -34,7 +34,7 @@ public static class NewHavenStoryChecks
     private static HavenEncounter _assistTarget;
     private static HavenEncounter _barkTarget;
     private static MercenaryCareState _barkCare;
-    private static long _urgentBarkDeadline;
+    private static CompanionBarks _urgentBarks;
     private static WarlockGoatmanBody _assistDaemon;
     private static WarlockGoatmanBody _mineDaemon;
     private static Point3D _mineDaemonExit;
@@ -49,6 +49,7 @@ public static class NewHavenStoryChecks
 
     public static void Configure()
     {
+        Register("shovel-restock", CheckShovelRestock);
         Register("elin-greetings", () =>
         {
             var player = new PlayerMobile();
@@ -716,6 +717,7 @@ public static class NewHavenStoryChecks
             Core.LoopContext.Post(() => CheckAssistImpact(Core.TickCount + 6500)));
         Register("bark-stocked", () =>
         {
+            CheckBarkPolicy();
             var player = Avatar;
             var iolo = CheckCompanion();
             FixtureSpace.Corridor(player, 6560, 14, 3600);
@@ -727,6 +729,10 @@ public static class NewHavenStoryChecks
             _barkTarget.AIObject.AITimer.Stop();
             iolo.Combatant = _barkTarget;
             Require(iolo.Combatant == _barkTarget, "Iolo did not engage the bark test enemy");
+            // Start inside a fight so an opening quip cannot spend the cooldown before the healing checks.
+            const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            typeof(Iolo).GetField("_barkMap", fields).SetValue(iolo, iolo.Map);
+            typeof(Iolo).GetField("_fightQuietUntil", fields).SetValue(iolo, Core.TickCount + 5000);
             _barkCare = MercenaryCare.States[iolo.Serial];
             MercenaryCare.States[iolo.Serial] = _barkCare with { Healing = [1, 0, 0, 0, 0], NextDrinkUtc = TimedEffects.Now.AddMinutes(1) };
             iolo.Hits = iolo.HitsMax / 3;
@@ -740,22 +746,26 @@ public static class NewHavenStoryChecks
             iolo.Hits = iolo.HitsMax / 3;
             iolo.OnThink();
             Require(BarkWarning(iolo) == 1, "Empty pouch and low health did not trigger a composed bark");
-            Require(BarkDeadline(iolo, "_nextComposedBark") >= Core.TickCount + 119_900,
-                "The composed bark did not set a two-minute cooldown");
+            Require(BarkState(iolo).NextRoutine >= Core.TickCount + 3_599_900,
+                "The composed bark did not set an hour-long routine cooldown");
         });
         Register("bark-urgent", () =>
         {
             var iolo = CheckCompanion();
-            Require(Core.TickCount < BarkDeadline(iolo, "_nextBark"), "The ordinary bark cooldown expired before the urgency check");
+            var before = BarkState(iolo);
+            Require(!before.RoutineReady(Core.TickCount), "The ordinary bark cooldown expired before the urgency check");
             iolo.Damage(iolo.Hits - iolo.HitsMax / 5, _barkTarget);
-            Require(BarkWarning(iolo) == 2, "The urgent line did not fire immediately during the ordinary cooldown");
-            _urgentBarkDeadline = BarkDeadline(iolo, "_nextBark");
+            _urgentBarks = BarkState(iolo);
+            Require(BarkWarning(iolo) == 2 && _urgentBarks.LastLine != before.LastLine
+                && _urgentBarks.NextRoutine == before.NextRoutine, "The urgent line did not fire independently of the routine cooldown");
         });
         Register("bark-cleanup", () =>
         {
             var iolo = CheckCompanion();
             iolo.Damage(1, _barkTarget);
-            Require(BarkDeadline(iolo, "_nextBark") == _urgentBarkDeadline, "Iolo repeated his urgent bark in the same fight");
+            var after = BarkState(iolo);
+            Require(after.NextRoutine == _urgentBarks.NextRoutine && after.LastLine == _urgentBarks.LastLine,
+                "Iolo repeated his urgent bark in the same fight");
             _barkTarget.Delete();
             iolo.Combatant = null;
             iolo.Hits = iolo.HitsMax;
@@ -792,8 +802,24 @@ public static class NewHavenStoryChecks
     private static int BarkWarning(Iolo iolo) =>
         (int)typeof(Iolo).GetField("_warningSpoken", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(iolo);
 
-    private static long BarkDeadline(Iolo iolo, string name) =>
-        (long)typeof(Iolo).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(iolo);
+    private static CompanionBarks BarkState(Iolo iolo) =>
+        (CompanionBarks)typeof(Iolo).GetField("_combatBarks", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(iolo);
+
+    private static void CheckBarkPolicy()
+    {
+        var barks = new CompanionBarks();
+        string[] routine = ["First routine line", "Second routine line"];
+        const long start = 100, next = start + 3_600_000;
+        Require(barks.Take(routine, start) != null && barks.NextRoutine == next
+            && barks.Take(["Skill line"], next - 1) == null, "The first routine bark did not throttle other lines for an hour");
+        Require(barks.Take(["Urgent warning"], start + 1, immediate: true) == "Urgent warning"
+            && barks.Take(["Resurrection line"], start + 2, immediate: true) == "Resurrection line"
+            && barks.Take(["Resurrection line"], start + 3, immediate: true) == null && barks.NextRoutine == next,
+            "Immediate barks moved the routine deadline or repeated the same line");
+        string line = barks.Take(routine, next);
+        Require(line != null && barks.Take(routine, next + 3_600_000) is { } later && later != line,
+            "The routine cooldown did not expire exactly on time or allowed a repeat");
+    }
 
     private static void CheckKrulgAttack(long deadline)
     {
@@ -884,6 +910,72 @@ public static class NewHavenStoryChecks
                 _lesserDaemon.Location, _bandit.Location);
         else
             Timer.StartTimer(TimeSpan.FromMilliseconds(100), () => CheckBanditImpact(deadline));
+    }
+
+    private static void CheckShovelRestock()
+    {
+        var player = new PlayerMobile { Player = true, Body = 0x190 };
+        var merchant = new JensWon();
+        var restock = typeof(JensWon).GetField("_restockAt", BindingFlags.Instance | BindingFlags.NonPublic);
+        var pack = new Backpack();
+        player.AddItem(pack);
+
+        try
+        {
+            FixtureSpace.Corridor(player, 6560, 14, 3600);
+            merchant.MoveToWorld(player.Location, player.Map);
+            var regular = Quote(100);
+            Require(merchant.Script[0].Line.StartsWith("One hundred gold"), "Jens did not explain his usual price");
+            regular.Select(player, merchant);
+            Require(RestockAt() == default, "An unfunded shovel order started a restock");
+
+            pack.DropItem(new Gold(1000));
+            regular.Select(player, merchant);
+            Require(RestockAt() == Core.Now.AddMinutes(10) && Gold() == 900 && Shovels() == 1,
+                "The first shovel did not cost 100 gold and start a ten-minute restock");
+            Require(merchant.Script[0] is { Replies.Length: 0 } shortage
+                && shortage.Line.StartsWith("Supply chain shortages.") && shortage.Line.Contains("10:00"),
+                "Jens did not explain the shortage and show the restock time");
+
+            restock.SetValue(merchant, Core.Now.AddTicks(1));
+            regular.Select(player, merchant);
+            Require(merchant.Script[0].Replies.Length == 0 && Gold() == 900 && Shovels() == 1,
+                "An old quote bypassed the last moment of the shortage");
+
+            restock.SetValue(merchant, Core.Now);
+            var premium = Quote(300);
+            Require(merchant.Script[0].Line.Contains("three hundred if you must") && merchant.Script[0].Line.Contains("2:00"),
+                "Jens did not explain his premium price and how long it lasts");
+            regular.Select(player, merchant);
+            Require(Gold() == 900 && Shovels() == 1 && RestockAt() == Core.Now,
+                "Jens charged a premium against a regular-price quote");
+            premium.Select(player, merchant);
+            Require(RestockAt() == Core.Now.AddMinutes(10) && Gold() == 600 && Shovels() == 2,
+                "A premium purchase did not cost triple or restart the restock");
+
+            restock.SetValue(merchant, Core.Now.AddMinutes(-2).AddTicks(1));
+            premium = Quote(300);
+            restock.SetValue(merchant, Core.Now.AddMinutes(-2));
+            Quote(100);
+            premium.Select(player, merchant);
+            Require(RestockAt() == Core.Now.AddMinutes(10) && Gold() == 500 && Shovels() == 3,
+                "Jens did not charge the normal price at the end of the two-minute window");
+        }
+        finally
+        {
+            merchant.Delete();
+            player.Delete();
+        }
+
+        DateTime RestockAt() => (DateTime)restock.GetValue(merchant);
+        int Gold() => pack.GetAmount(typeof(Gold));
+        int Shovels() => pack.GetAmount(typeof(HavenCryptShovel));
+        ScriptedDialogue.Reply Quote(int price)
+        {
+            var reply = merchant.Script[0].Replies.SingleOrDefault();
+            Require(reply?.Text == $"Buy shovel · {price} gold", $"Jens did not quote {price} gold");
+            return reply;
+        }
     }
 
     private static void CheckIoloMineTopics(PlayerMobile player, Iolo iolo, bool explored)

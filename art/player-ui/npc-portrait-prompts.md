@@ -234,3 +234,25 @@ The built-in ImageGen tool painted [Celeste in Covetous](portrait-npc-celeste.pn
 The built-in ImageGen tool painted Shigemori for the Tokuno bounty exchange. [Shigemori portrait](portrait-npc-shigemori.png)
 
 > Use case: stylized-concept. Paint a single square head-and-shoulders dialogue portrait of Shigemori, an original samurai and shrewd gambler in the island town of Tokuno, for Sanctuary’s fantasy RPG. He is a weathered man in his late forties with East Asian features, dark hair pulled into a tidy topknot, a short black moustache with a little grey, and a reserved, appraising expression with a faint smile. Both unobscured eyes look directly at the player even if his shoulders turn slightly. Give him practical dark indigo and iron lamellar samurai armour over a muted rust-red collar. Match the look of hand-painted late-1990s CRPG portraits, with rich oil-and-gouache texture, warm amber light, and a simple dark brown background. Full-bleed close framing with the hairline inside the square and a face readable at 100 pixels. No text, border, helmet, weapon, hand, or other figure.
+
+### Authored merchants
+
+These three fictional merchants have standalone portraits painted with the built-in ImageGen tool.
+
+#### Dan Asmodeus
+
+The likeness revision used the first Dan painting and [Anthropic’s Dario Amodei headshot](https://www.anthropic.com/events/builder-summit-bengaluru). [Dan portrait](portrait-npc-danasmodeus.png)
+
+> Use case: precise-object-edit. Revise image 1, the painted Sanctuary dialogue portrait of the fictional alchemist Dan Asmodeus. Use image 2, Anthropic's photograph of Dario Amodei, strictly as the likeness reference for the face, curly hair and glasses. Rebuild the head shape to match the photo closely: visibly fuller, rounder cheeks, a wider and softer lower face, shorter rounded chin, lighter curly brown hair with subtle grey, and dark rounded panto glasses like the reference. Keep the actual proportions and feature placement from the photo. His eyes meet the player's gaze through clear lenses. Give him a subdued, gloomy expression appropriate to his character. Keep image 1's all-black medieval alchemist clothing, dim apothecary background, warm amber lighting, visible oil-and-gouache brushwork, square head-and-shoulders framing, and face readability at 100 pixels. Keep every item from the photo outside the face and hair out of the result. No modern clothing, lettering, border, or watermark.
+
+#### Samuel Newman
+
+[Samuel portrait](portrait-npc-samuelnewman.png)
+
+> Use case: stylized-concept. Paint one original square full-bleed Sanctuary dialogue portrait, in the style of a late-1990s isometric fantasy CRPG. Tight head-and-shoulders framing, whole hairline inside the frame, facial features clearly readable at 100 pixels. Original oil-and-gouache painting with richly visible brushwork, warm amber side lighting, deep shadows, and a low-detail brown backdrop. Both eyes clearly visible and meeting the player's gaze. Keep the face recognizably like the person named, in a medieval Ultima-style fantasy setting. No text, watermark, border, modern clothes, or other figures. Samuel Newman, an enthusiastic medieval weaponsmith with the recognizable face of Sam Altman. Preserve his distinctive face, short dark wavy hair, pale eyes, and a lively half-smile as though pitching a bold idea. An umber leather smith's apron lies over a plain rust-colored linen shirt. A little forge glow in the dark background. Clean, clearly visible face.
+
+#### Long Winfeng
+
+[Long portrait](portrait-npc-longwinfeng.png)
+
+> Use case: stylized-concept. Paint one original square full-bleed Sanctuary dialogue portrait, in the style of a late-1990s isometric fantasy CRPG. Tight head-and-shoulders framing, whole hairline inside the frame, facial features clearly readable at 100 pixels. Original oil-and-gouache painting with richly visible brushwork, warm amber side lighting, deep shadows, and a low-detail brown backdrop. Both eyes clearly visible and meeting the player's gaze. Keep the face recognizably like the person named, in a medieval Ultima-style fantasy setting. No text, watermark, border, modern clothes, or other figures. Long Winfeng, a meticulous medieval merchant who repairs and recharges enchanted equipment, with the recognizable face of Liang Wenfeng. Preserve his distinctive short, tidy side-parted black hair, clean-shaven face and thoughtful direct expression. He wears a practical dark teal cross-collar robe with a subtle bronze clasp and a charcoal inner layer. His composed expression suggests earnest conviction. Shadowed wooden workroom, perhaps a faint brass detail in the background.
