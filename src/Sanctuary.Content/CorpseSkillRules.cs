@@ -126,8 +126,8 @@ public static class CorpseSkillRules
         var profile=CreatureProfiles.For(creature);var difficulty=MonsterVariants.Difficulty(creature);
         var policy=CreatureGold.Policy(creature.GetType(),difficulty);int level=CreatureProfiles.Level(creature);
         string source=profile.Rewards.Reference??CreatureProfiles.Definition(creature).Reference;
-        if(creature is EncounterCreature or BaseVendor || creature.Controlled || creature.Summoned || creature.IsAnimatedDead || creature.NoKillAwards
-            || creature is GraveyardUndead{Raised:true} || profile.Traits.Boss==true || PaladinConversion.SourceRule(creature)?.Boss==true || level is <1 or >99
+        if(creature is EncounterCreature || !RewardLife.EligibleCreature(creature)
+            || profile.Traits.Boss==true || PaladinConversion.SourceRule(creature)?.Boss==true || level is <1 or >99
             || policy is not{Eligible:true,TreasureClass:not null} || source==null || policy.Reference!=source
             || difficulty!=MonsterDifficulty.Normal && profile.Rewards.Level!=level){return null;}
         // The approved ordinary world catalogue already resolved difficulty/TC

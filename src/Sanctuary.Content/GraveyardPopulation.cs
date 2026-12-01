@@ -47,10 +47,11 @@ public static class GraveyardPopulation
 
     internal static int InstallSpawners(string fileName, bool relocate = false, bool refreshCounts = false)
     {
-        var definitions = JsonSerializer.Deserialize<SpawnerDto[]>(
-            File.ReadAllText(Path.Join(Core.BaseDirectory, "Data", "Sanctuary", fileName)), SpawnerJsonSerializer.Options);
-        return InstallSpawners(definitions, relocate, refreshCounts);
+        return InstallSpawners(ReadSpawners(fileName), relocate, refreshCounts);
     }
+
+    internal static SpawnerDto[] ReadSpawners(string fileName) => JsonSerializer.Deserialize<SpawnerDto[]>(
+        File.ReadAllText(Path.Join(Core.BaseDirectory, "Data", "Sanctuary", fileName)), SpawnerJsonSerializer.Options);
 
     internal static int InstallSpawners(IEnumerable<SpawnerDto> definitions, bool relocate = false, bool refreshCounts = false)
     {

@@ -4,6 +4,12 @@ Build towns around residents, trades, homes, and roads. Give recurring enemies p
 
 ## Spawners
 
+### Britannia wildlife
+
+Trammel’s ambient wildlife provides hides, meat, wool and scenery. Grey wildlife gives no kill rewards. Stock sites keep small groups of up to four animals. In the outdoor parts of the map between them, each suitable 64-by-64-tile area can support another pair. Deer and birds frequent woodland, cows and bulls appear at farm sites, and rabbits populate snowfields. The four authored New Haven wildlife sites also supply prey.
+
+Use the mob creator and a dedicated spawner for a predatory encounter. Give it a level, a place in the world and a reason to fight. Ordinary bears, wolves, big cats, snakes and alligators have been retired from the automatic wildlife pools. The Fens’ levelled alligators are authored encounters. Regular alligators yield plain hides even when their combat level is high. [Wildlife population](../src/Sanctuary.Content/BritanniaWildlife.cs) · [Corpse skinning](../src/Sanctuary.Content/CorpseSkinning.cs)
+
 ### Draft a spawn plan
 
 Browse the illustrated [custom asset catalogue](custom-assets.md) for monster appearances, summon costumes, boss arenas and their in-game IDs.

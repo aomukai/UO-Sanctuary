@@ -87,6 +87,7 @@ public static class GearDropChecks
         var p = Player(); var mfItems = FindEquipment(p); int find = GearDrops.MagicFind(p);
         Require(find > 0 && ClassStats.Snapshot(p)[(int)StatField.MagicFind] == find, "MF snapshot/status missing");
         var victim = new Skeleton(); var body = Body(victim, p);
+        Require(RewardLife.KillRecoveryEligible(victim, p), "Ordinary hostile lost kill recovery");
         var native = new Gold(999); body.DropItem(native);
         // Skeleton: equipment branch -> weap3 -> hax -> UO variant -> Magic.
         Require(!RewardLife.Process(victim, body, new PathRoll(121, 0, 0, 0, -1, -1, -1, 0)) && native.Deleted,
@@ -300,17 +301,22 @@ public static class GearDropChecks
     private static void Exclusions(PlayerMobile p)
     {
         foreach (var victim in new BaseCreature[] { new Skeleton { Controlled = true, ControlMaster = p }, new Skeleton { Summoned = true, SummonMaster = p },
-            new Skeleton { NoKillAwards = true }, new Cow(), new Blacksmith() })
+            new Skeleton { NoKillAwards = true }, new Cow { FightMode = FightMode.Aggressor }, new GrizzlyBear(), new Blacksmith() })
         {
+            Require(!RewardLife.KillRecoveryEligible(victim, p),
+                $"Unexpected kill recovery for {victim.GetType().Name} (controlled={victim.Controlled}, summoned={victim.Summoned})");
             var body = Body(victim, p); RewardLife.Process(victim, body, new PathRoll(121, 0, 0, 0, -1, -1, -1, 0));
             Require(body.Items.All(i => !ClassGear.Converted(i)), "Excluded victim generated gear"); body.Delete(); victim.Delete();
         }
         var raised = new GraveyardSkeleton(); typeof(GraveyardUndead).GetMethod("MarkRaised", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(raised, [true]);
+        Require(!RewardLife.KillRecoveryEligible(raised, p), "Revived life allowed kill recovery");
         var raisedBody = Body(raised, p); RewardLife.Process(raised, raisedBody, new PathRoll(121));
         Require(raisedBody.Items.Count == 0, "Revived life generated gear"); raisedBody.Delete(); raised.Delete();
         foreach (Mobile credit in new Mobile[] { null, new PlayerMobile { Body = 0x190 } })
         {
-            var victim = new Skeleton(); var body = Body(victim, credit); RewardLife.Process(victim, body, new PathRoll(121));
+            var victim = new Skeleton(); var body = Body(victim, credit);
+            Require(!RewardLife.KillRecoveryEligible(victim, credit as PlayerMobile), "Uncredited/nonclass kill allowed recovery");
+            RewardLife.Process(victim, body, new PathRoll(121));
             Require(body.Items.Count == 0, "Uncredited/nonclass reward generated"); body.Delete(); victim.Delete(); credit?.Delete();
         }
         var pet = new Skeleton { Controlled = true, ControlMaster = p }; var enemy = new Skeleton();
