@@ -2,10 +2,7 @@
 using System;
 using System.Collections.Generic;
 using Server;
-using Server.Gumps;
 using Server.Items;
-using Server.Mobiles;
-using Server.Network;
 
 namespace Sanctuary;
 
@@ -50,43 +47,5 @@ public static class JewelleryCrafting
             || state.MaterialRolls.Length != 0 || state.DurabilityPercent != 0) { return false; }
         // Craft-time levels are saved values, not a reference to today's tuning.
         return ((BaseJewel)item).Resource == CraftResource.Iron;
-    }
-}
-
-public sealed class JewelleryGump : DynamicGump
-{
-    private readonly PlayerMobile _owner;
-    private readonly TinkerTools _tool;
-    private readonly NetState _connection;
-    private bool _used;
-    public override bool Singleton => true;
-    private JewelleryGump(PlayerMobile player, TinkerTools tool) : base(35, 25)
-    { _owner = player; _tool = tool; _connection = player.NetState; }
-    public static void DisplayTo(PlayerMobile player, TinkerTools tool)
-    {
-        if (player.NetState != null && MaterialProcessing.ToolValid(player, tool)
-            && ClassProfessions.Request(player, SkillName.Tinkering, tool, true)) { player.SendGump(new JewelleryGump(player, tool)); }
-    }
-    protected override void BuildLayout(ref DynamicGumpBuilder b)
-    {
-        b.AddPage(); b.AddBackground(0, 0, 565, 435, 5054);
-        b.AddLabel(22, 18, 0x481, "Craft white jewellery");
-        b.AddLabel(22, 48, 0x47E, "Iron ingots; one tool use per attempt. No sockets.");
-        for (int i = 0; i < TieredImbuing.Jewellery.Length; i++)
-        {
-            var band = TieredImbuing.Jewellery[i]; int y = 90 + i * 60;
-            b.AddButton(22, y, 4005, 4007, i * 2 + 1); b.AddLabel(57, y, 0x481, $"{band.Name} ring");
-            b.AddButton(295, y, 4005, 4007, i * 2 + 2); b.AddLabel(330, y, 0x481, $"{band.Name} amulet");
-            b.AddLabel(57, y + 25, 0x47E, $"Skill {band.Skill}; {band.Ingots} ingots; ilvl {band.ItemLevel}; equip {band.EquipLevel}");
-        }
-        b.AddButton(510, 18, 4017, 4019, 0);
-    }
-    public override void OnResponse(NetState sender, in RelayInfo info)
-    {
-        if (_used || !ReferenceEquals(sender, _connection) || sender.Mobile != _owner) { return; }
-        _used = true;
-        if (info.ButtonID < 1 || info.ButtonID > JewelleryCrafting.Recipes.Length || !MaterialProcessing.ToolValid(_owner, _tool)
-            || !ClassProfessions.Active(_owner, SkillName.Tinkering)) { return; }
-        EquipmentCraftGump.ChooseMaterial(_owner, _tool, JewelleryCrafting.Recipes[info.ButtonID - 1]);
     }
 }

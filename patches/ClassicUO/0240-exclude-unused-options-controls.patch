@@ -1,0 +1,11 @@
+--- a/src/ClassicUO.Client/ClassicUO.Client.csproj
++++ b/src/ClassicUO.Client/ClassicUO.Client.csproj
+@@ -96,6 +96,8 @@
+     <Compile Include="../../../../shared/BeltLanternGraphics.cs" Link="Game/Data/BeltLanternGraphics.cs" />
+     <Compile Include="../../../../shared/LootProtocol.cs" Link="Game/Data/LootProtocol.cs" />
+     <Compile Include="../../../../shared/ClassGumpProtocol.cs" Link="Game/Data/ClassGumpProtocol.cs" />
++    <Compile Remove="Game/UI/Controls/ClickableColorBox.cs" />
++    <Compile Remove="Game/UI/Controls/InfoBarBuilderControl.cs" />
+     <Compile Remove="Game/UI/Gumps/OptionsGump.cs" />
+     <Compile Remove="Game/UI/Gumps/CharCreation/CreateCharTradeGump.cs" />
+     <Compile Remove="Game/UI/Gumps/CharCreation/CreateCharCityGump.cs" />
