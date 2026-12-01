@@ -19,6 +19,8 @@ Trainers teach through 30.0 at 1 gold per 0.1. Practice consumes ingredients and
 | Tailoring | Tailoring kit. Cloth, leather, studded, and heavy bone gear. |
 | Tinkering | Tinker’s tools. Tools, keys, white jewellery, gem upgrades, and sockets. |
 
+For a first stack of plain leather, use a bladed weapon on a wild cow’s corpse. A cow yields 12 regular hides before harvesting bonuses. Move the hides to your backpack and cut them with scissors. Each hide makes one piece of plain leather.
+
 Basic resource processing can be performed without choosing its associated crafting job. Native equipment requirements still apply, such as a forge for smelting and a loom for cloth. Many gathering yields can be used in crafting or sold. Town vendors supply tools, reagents, bottles and selected consumables. [Stations](../src/Sanctuary.Content/CraftFacilities.cs) · [Town markets](../data/Sanctuary/Balance/town-markets.json)
 
 ## Equipment lifecycle

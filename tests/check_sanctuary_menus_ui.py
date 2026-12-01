@@ -9,7 +9,7 @@ import xml.etree.ElementTree as ET
 from PIL import ImageGrab
 
 
-def exercise(window, click, profile):
+def exercise(window, click, profile, marker_dir):
     geometry = subprocess.check_output(["xdotool", "getwindowgeometry", "--shell", window], text=True)
     bounds = dict(line.split("=", 1) for line in geometry.splitlines() if "=" in line)
     wx, wy, width, height = (int(bounds[key]) for key in ("X", "Y", "WIDTH", "HEIGHT"))
@@ -74,6 +74,31 @@ def exercise(window, click, profile):
         assert profile_values()["world_map_zoom_index"] == expected_zoom, f"{close} did not save map zoom on close"
         assert "18" not in desktop(), f"{close} did not close the world map"
 
+    key("m")
+    deadline = time.monotonic() + 45
+    while time.monotonic() < deadline:
+        journal_text = "".join(path.read_text(errors="replace") for path in (marker_dir / "JournalLogs").glob("*_journal.txt"))
+        if "WorldMap loaded!" in journal_text and "WorldMap markers loaded (4)" in journal_text:
+            break
+        time.sleep(0.2)
+    else:
+        raise AssertionError("Map texture or markers did not finish loading after repeated opens")
+    # The stock manager is taller than the initial 480px window. Expose its category tabs.
+    subprocess.run(["xdotool", "windowsize", window, "850", "650"], check=True)
+    time.sleep(0.5)
+    subprocess.run(["xdotool", "mousemove", "--window", window, "280", "370", "click", "3"], check=True)
+    time.sleep(0.3)
+    click(335, 538)  # Markers Manager, fifth entry from the bottom
+    click(571, 161)  # Remove the second user marker
+    click(505, 530)  # Switch to the imported category before closing the manager
+    subprocess.run(["xdotool", "mousemove", "--window", window, "100", "100", "click", "3"], check=True)
+    time.sleep(0.3)
+    assert (marker_dir / "userMarkers.usr").read_text().splitlines() == ["12,24,0,Home,,blue,7"], \
+        "Changing categories lost the user markers or reset their zoom"
+    subprocess.run(["xdotool", "windowsize", window, str(width), str(height)], check=True)
+    time.sleep(0.5)
+    key("m")
+
     ox, oy = (width - 466) // 2, (height - 375) // 2
     options_area = (ox + 3, oy + 3, 16, 16)
     key("Escape")
@@ -135,6 +160,9 @@ def exercise(window, click, profile):
     click(ox + 400, oy + 351)
 
     values = profile_values()
+    assert values["tooltip_display_zoom"] == 125, "Saving Options lost a live setting inherited from an older profile"
+    assert values["world_map_show_marker_icons"] is False, "Reopening the map reset marker icon visibility"
+    assert "counter_bar_cell_size" not in values and "smooth_movements" not in values
     assert 48 <= values["sound_volume"] <= 52, values["sound_volume"]
     assert values["auto_open_corpses"] is True
     assert values["scale_speech_delay"] is True

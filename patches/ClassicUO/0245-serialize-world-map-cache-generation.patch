@@ -1,0 +1,272 @@
+--- a/src/ClassicUO.Client/Game/UI/Gumps/WorldMapGump.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/WorldMapGump.cs
+@@ -26,7 +26,6 @@
+ using System.Runtime.InteropServices;
+ using System.Text;
+ using System.Text.Json.Serialization;
+-using System.Threading;
+ using System.Threading.Tasks;
+ using System.Xml;
+ using static ClassicUO.Game.UI.Gumps.WorldMapGump;
+@@ -55,7 +54,7 @@
+         private static readonly float[] _zooms = new float[10] { 0.125f, 0.25f, 0.5f, 0.75f, 1f, 1.5f, 2f, 4f, 6f, 8f };
+         private static readonly Color _semiTransparentWhiteForGrid = new Color(255, 255, 255, 56);
+         private static Point _last_position = new Point(100, 100);
+-        private static Texture2D _mapTexture;
++        private Texture2D _mapTexture;
+         private Map.Map _map = null;
+ 
+         private Point _center, _lastScroll, _mouseCenter, _scroll;
+@@ -89,9 +88,10 @@
+         private bool _allowPositionalTarget = false;
+         private WMapMarker _gotoMarker;
+ 
+-        private int _mapLoading;
+-        private uint _mapLoadingTime;
+-        private Task _loadingTask;
++        // ChangeMap runs on the UI thread. All map windows share the disk cache writer.
++        private static Task _cacheWriter = Task.CompletedTask;
++        private Task<string> _pendingMap;
++        private bool _retryingCache;
+ 
+         public WorldMapGump(World world) : base
+         (
+@@ -349,7 +349,8 @@
+ 
+             _options["reset_map_cache"] = new ContextMenuItemEntry(ResGumps.ResetMapsCache, () =>
+             {
+-                Directory.GetFiles(_mapsCachePath, "*.png").ForEach(s => File.Delete(s));
++                if (Directory.Exists(_mapsCachePath))
++                    Directory.GetFiles(_mapsCachePath, "*.png").ForEach(s => File.Delete(s));
+             }, false);
+         }
+ 
+@@ -543,19 +544,47 @@
+             if (_map.Index != World.MapIndex && !_freeView)
+                 ChangeMap(World.MapIndex);
+ 
++            if (_pendingMap is { IsCompletedSuccessfully: true } finished)
++            {
++                _pendingMap = null;
++                if (finished.Result is { } path)
++                {
++                    try
++                    {
++                        using var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
++                        var texture = Texture2D.FromStream(Client.Game.GraphicsDevice, stream);
++                        _mapTexture?.Dispose();
++                        _mapTexture = texture;
++                        GameActions.Print(World, ResGumps.WorldMapLoaded, 0x48);
++                    }
++                    catch (Exception ex)
++                    {
++                        Log.Error($"Cannot display cached world map: {ex}");
++                        if (!_retryingCache)
++                            QueueMap(_map, rebuild: true);
++                    }
++                }
++            }
++
+             World.WMapManager.RequestServerPartyGuildInfo();
+         }
+ 
+         public void ChangeMap(int index)
+         {
++            if ((uint)index >= MapLoader.MAPS_COUNT)
++                return;
++
+             Client.Game.UO.FileManager.Maps.LoadMap(index, World.ClientFeatures.Flags.HasFlag(CharacterListFlags.CLF_UNLOCK_FELUCCA_AREAS));
+-            _map = new Map.Map(World, index);
+-
+-
+-            if (_loadingTask is { Status: TaskStatus.Running })
+-                _loadingTask = _loadingTask.ContinueWith(_ => LoadMap(index));
+-            else
+-                _loadingTask = Task.Run(() => LoadMap(index));
++            var map = new Map.Map(World, index);
++            _map = map;
++            QueueMap(map, rebuild: false);
++        }
++
++        private void QueueMap(Map.Map map, bool rebuild)
++        {
++            _retryingCache = rebuild;
++            _pendingMap = _cacheWriter.ContinueWith(_ => PrepareMap(map, rebuild), TaskScheduler.Default);
++            _cacheWriter = _pendingMap;
+         }
+ 
+         #endregion
+@@ -714,6 +743,9 @@
+         {
+             SaveSettings();
+             World.WMapManager.SetEnable(false);
++            _pendingMap = null;
++            _mapTexture?.Dispose();
++            _mapTexture = null;
+ 
+             Client.Game.UO.GameCursor.IsDraggingCursorForced = false;
+ 
+@@ -1104,17 +1136,11 @@
+ 
+         #region Loading
+ 
+-        private unsafe void LoadMap(int mapIndex)
+-        {
+-            if (mapIndex < 0 || mapIndex > MapLoader.MAPS_COUNT)
+-            {
+-                return;
+-            }
+-
+-            if (!World.InGame)
+-            {
+-                return;
+-            }
++        private unsafe string PrepareMap(Map.Map map, bool rebuild)
++        {
++            if (!World.InGame || IsDisposed)
++                return null;
++            int mapIndex = map.Index;
+ 
+             try
+             {
+@@ -1126,8 +1152,6 @@
+ 
+                 int fixedWidth = Client.Game.UO.FileManager.Maps.MapBlocksSize[mapIndex, 0];
+                 int fixedHeight = Client.Game.UO.FileManager.Maps.MapBlocksSize[mapIndex, 1];
+-
+-                _mapTexture?.Dispose();
+ 
+                 var mapFile = Client.Game.UO.FileManager.Maps.GetMapFile(mapIndex);
+                 var staticFile = Client.Game.UO.FileManager.Maps.GetStaticFile(mapIndex);
+@@ -1169,12 +1193,12 @@
+                     _mapCache[mapFile.FilePath] = fileMapPath;
+                 }
+ 
+-                if (!File.Exists(fileMapPath))
+-                {
++                if (rebuild || !File.Exists(fileMapPath))
++                {
++                    UOFile fileMap = null;
++                    UOFile fileStatics = null;
+                     try
+                     {
+-                        var map = _map;
+-                        Interlocked.Increment(ref _mapLoading);
+ 
+                         var size = (realWidth + OFFSET_PIX) * (realHeight + OFFSET_PIX);
+                         var allZ = new sbyte[size];
+@@ -1191,10 +1215,6 @@
+                         var huesLoader = Client.Game.UO.FileManager.Hues;
+ 
+                         int bx, by, mapX = 0, mapY = 0, x, y;
+-
+-                        // Workaroud to avoid accessing map files from 2 sources at the same time
+-                        UOFile fileMap = null;
+-                        UOFile fileStatics = null;
+ 
+                         for (bx = 0; bx < fixedWidth; ++bx)
+                         {
+@@ -1263,9 +1283,6 @@
+                                 }
+                             }
+                         }
+-
+-                        fileMap?.Dispose();
+-                        fileStatics?.Dispose();
+ 
+                         int real_width_less_one = realWidth - 1;
+                         int real_height_less_one = realHeight - 1;
+@@ -1319,22 +1336,6 @@
+                         }
+ 
+ 
+-                        //var quantizer = new OctreeQuantizer();
+-                        //for (var i = 0; i < buffer.Length; i++)
+-                        //{
+-                        //    quantizer.AddColor(buffer[i]);
+-                        //}
+-
+-                        //var palette = quantizer.GetPalette(256);
+-
+-                        //for (var i = 0; i < buffer.Length; i++)
+-                        //{
+-                        //    var paletteIndex = quantizer.GetPaletteIndex(buffer[i]);
+-                        //    buffer[i] = palette[paletteIndex];
+-                        //}
+-
+-                        //quantizer.Clear();
+-
+                         var imageEncoder = new PngEncoder
+                         {
+                             ColorType = PngColorType.Palette,
+@@ -1346,32 +1347,29 @@
+                         };
+ 
+                         Directory.CreateDirectory(_mapsCachePath);
+-                        using var stream2 = File.Create(fileMapPath);
+-                        img.Save(stream2, imageEncoder);
+-                    }
+-                    catch (Exception ex)
+-                    {
+-                        Log.Error($"error loading worldmap: {ex}");
+-
+-                        return;
++                        string temporary = fileMapPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
++                        try
++                        {
++                            using (var stream = File.Create(temporary))
++                                img.Save(stream, imageEncoder);
++                            // Other clients may finish generating the same immutable tile image first.
++                            try { File.Move(temporary, fileMapPath, overwrite: rebuild); }
++                            catch (IOException) when (!rebuild && File.Exists(fileMapPath)) { }
++                        }
++                        finally { File.Delete(temporary); }
+                     }
+                     finally
+                     {
+-                        Interlocked.Decrement(ref _mapLoading);
+-                    }
+-                }
+-
+-                if (File.Exists(fileMapPath))
+-                {
+-                    using var stream = File.OpenRead(fileMapPath);
+-                    _mapTexture = Texture2D.FromStream(Client.Game.GraphicsDevice, stream);
+-                }
+-
+-                GameActions.Print(World, ResGumps.WorldMapLoaded, 0x48);
+-            }
+-            catch (ThreadInterruptedException)
+-            {
+-                _mapLoading = 0;
++                        fileMap?.Dispose();
++                        fileStatics?.Dispose();
++                    }
++                }
++                return fileMapPath;
++            }
++            catch (Exception ex)
++            {
++                Log.Error($"error loading worldmap: {ex}");
++                return null;
+             }
+         }
+ 
+@@ -1893,16 +1891,11 @@
+                     layerDepth
+                 );
+ 
+-                if (_mapLoading == 1)
++                if (_pendingMap != null)
+                 {
+                     if (batcher.ClipBegin(gX, gY, gWidth, gHeight))
+                     {
+                         var str = "Please wait, I'm making the map file...".AsSpan();
+-                        //str = str[..(str.Length - (int)_mapLoadingTime % 3)];
+-
+-                        //if (Time.Ticks > _mapLoadingTime)
+-                        //    _mapLoadingTime = Time.Ticks + 1000;
+-
+                         var strSize = Fonts.Bold.MeasureString(str);
+                         var pos = strSize * -0.5f;
+                         pos.X += gX + halfWidth;

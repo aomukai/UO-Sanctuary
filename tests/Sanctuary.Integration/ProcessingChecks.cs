@@ -342,6 +342,7 @@ public static class ProcessingChecks
         try
         {
             Check(new Cow(), MonsterDifficulty.Normal, sword, CraftResource.RegularLeather);
+            Check(new Alligator(), MonsterDifficulty.Hell, sword, CraftResource.RegularLeather);
             Check(new Daemon(), MonsterDifficulty.Normal, sword, CraftResource.RegularLeather);
             Check(new Dragon(), MonsterDifficulty.Normal, sword, CraftResource.SpinedLeather);
             Check(new Dragon(), MonsterDifficulty.Nightmare, axe, CraftResource.HornedLeather);

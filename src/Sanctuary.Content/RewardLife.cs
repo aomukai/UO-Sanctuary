@@ -13,9 +13,16 @@ public sealed record RewardLife(BaseCreature Creature, Corpse Corpse, PlayerMobi
 {
     internal bool BowCarrier { get; init; }
 
-    internal static bool KillRecoveryEligible(BaseCreature creature,PlayerMobile player)=>creature is{Deleted:false}
-        &&creature is not BaseVendor&&!creature.Controlled&&!creature.Summoned&&!creature.IsAnimatedDead&&!creature.NoKillAwards
-        &&creature is not GraveyardUndead{Raised:true}&&player is{Deleted:false}&&ClassCombat.Enabled(player);
+    internal static bool EligibleCreature(BaseCreature creature) =>
+        creature is { Deleted: false, Controlled: false, Summoned: false, IsAnimatedDead: false, NoKillAwards: false }
+        and not BaseVendor and not GraveyardUndead { Raised: true }
+        && !BritanniaWildlife.IsNeutralAnimal(creature);
+
+    private static bool EligiblePlayer(PlayerMobile player) => player is { Deleted: false } && ClassCombat.Enabled(player);
+
+    internal static bool KillRecoveryEligible(BaseCreature creature, PlayerMobile player) =>
+        EligibleCreature(creature) && EligiblePlayer(player);
+
     public static bool Process(BaseCreature creature, Container container) => Process(creature, container, Random.Shared);
     internal static bool Process(BaseCreature creature, Container container, Random random)
     {
@@ -43,9 +50,8 @@ public sealed record RewardLife(BaseCreature Creature, Corpse Corpse, PlayerMobi
                 if (!TreasureHunts.FishingReward(item) && !ReviveBeforeDeath.PreserveLoot(creature,corpse,item)) { item.Delete(); }
             }
         }
-        if (creature is BaseVendor || creature.Controlled || creature.Summoned || creature.IsAnimatedDead
-            || creature.NoKillAwards || creature is GraveyardUndead { Raised: true }
-            || ClassLoot.Killer(creature) is not { Deleted: false } player || !ClassCombat.Enabled(player))
+        var player = EligibleCreature(creature) ? ClassLoot.Killer(creature) : null;
+        if (!EligiblePlayer(player))
         {
             if (!creature.Controlled) { TreasureHunts.DiscardFishing(corpse); }
             return false;

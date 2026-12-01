@@ -1,0 +1,496 @@
+--- a/src/ClassicUO.Client/Game/UI/Gumps/WorldMapGump.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/WorldMapGump.cs
+@@ -48,7 +48,7 @@
+         private static readonly string _mapFilesPath = Path.Combine(CUOEnviroment.ExecutablePath, "Data", "Client");
+         private static readonly string _mapIconsPath = Path.Combine(CUOEnviroment.ExecutablePath, "Data", "Client", "MapIcons");
+         private static readonly string _mapsCachePath = Path.Combine(CUOEnviroment.ExecutablePath, "Data", "Client", "MapsCache");
+-        private static readonly string UserMarkersFilePath = Path.Combine(CUOEnviroment.ExecutablePath, "Data", "Client", $"{USER_MARKERS_FILE}.usr");
++        internal static readonly string UserMarkersFilePath = Path.Combine(_mapFilesPath, $"{USER_MARKERS_FILE}.usr");
+         private static readonly Dictionary<string, string> _mapCache = new();
+         public static readonly List<WMapMarkerFile> _markerFiles = new List<WMapMarkerFile>();
+         public static readonly Dictionary<string, Texture2D> _markerIcons = new Dictionary<string, Texture2D>();
+@@ -201,6 +201,7 @@
+             _showMarkers = ProfileManager.CurrentProfile.WorldMapShowMarkers;
+             _showMultis = ProfileManager.CurrentProfile.WorldMapShowMultis;
+             _showMarkerNames = ProfileManager.CurrentProfile.WorldMapShowMarkersNames;
++            _showMarkerIcons = ProfileManager.CurrentProfile.WorldMapShowMarkerIcons;
+ 
+ 
+             _hiddenMarkerFiles = string.IsNullOrEmpty(ProfileManager.CurrentProfile.WorldMapHiddenMarkerFiles) ? new List<string>() : ProfileManager.CurrentProfile.WorldMapHiddenMarkerFiles.Split(',').ToList();
+@@ -243,6 +244,7 @@
+             ProfileManager.CurrentProfile.WorldMapShowMarkers = _showMarkers;
+             ProfileManager.CurrentProfile.WorldMapShowMultis = _showMultis;
+             ProfileManager.CurrentProfile.WorldMapShowMarkersNames = _showMarkerNames;
++            ProfileManager.CurrentProfile.WorldMapShowMarkerIcons = _showMarkerIcons;
+ 
+             ProfileManager.CurrentProfile.WorldMapHiddenMarkerFiles = string.Join(",", _hiddenMarkerFiles);
+             ProfileManager.CurrentProfile.WorldMapHiddenZoneFiles = string.Join(",", _hiddenZoneFiles);
+@@ -333,9 +335,10 @@
+             _options["markers_manager"] = new ContextMenuItemEntry(ResGumps.MarkersManager,
+                 () =>
+                 {
+-                    var mm = new MarkersManagerGump(World);
+-
+-                    UIManager.Add(mm);
++                    if (UIManager.GetGump<MarkersManagerGump>() is { } manager)
++                        manager.BringOnTop();
++                    else
++                        UIManager.Add(new MarkersManagerGump(World));
+                 }
+             );
+ 
+@@ -788,6 +791,8 @@
+             public string MarkerIconName { get; set; }
+             public int ZoomIndex { get; set; }
+             public string ColorName { get; set; }
++
++            internal string ToMarkerLine() => $"{X},{Y},{MapId},{Name},{MarkerIconName},{ColorName},{ZoomIndex}";
+         }
+ 
+         internal class WMapMarkerFile
+@@ -1515,6 +1520,8 @@
+             {
+                 if (World.InGame)
+                 {
++                    UIManager.GetGump<UserMarkersGump>()?.Dispose();
++                    UIManager.GetGump<MarkersManagerGump>()?.Dispose();
+                     _mapMarkersLoaded = false;
+ 
+                     GameActions.Print(World, ResGumps.LoadingWorldMapMarkers, 0x2A);
+@@ -1697,50 +1704,10 @@
+                                     }
+                                 }
+                             }
+-                            else if (mapFile != null && Path.GetExtension(mapFile).ToLower().Equals(".usr"))
++                            else
+                             {
+-                                markerFile.Markers = LoadUserMarkers();
+-                                markerFile.IsEditable = true;
+-                            }
+-                            else if (mapFile != null) //CSV x,y,mapindex,name of marker,iconname,color,zoom
+-                            {
+-                                using (StreamReader reader = new StreamReader(File.Open(mapFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)))
+-                                {
+-                                    while (!reader.EndOfStream)
+-                                    {
+-                                        string line = reader.ReadLine();
+-
+-                                        if (string.IsNullOrEmpty(line))
+-                                        {
+-                                            return;
+-                                        }
+-
+-                                        string[] splits = line.Split(',');
+-
+-                                        if (splits.Length <= 1)
+-                                        {
+-                                            continue;
+-                                        }
+-
+-                                        WMapMarker marker = new WMapMarker
+-                                        {
+-                                            X = int.Parse(splits[0]),
+-                                            Y = int.Parse(splits[1]),
+-                                            MapId = int.Parse(splits[2]),
+-                                            Name = splits[3],
+-                                            MarkerIconName = splits[4].ToLower(),
+-                                            Color = GetColor(splits[5]),
+-                                            ZoomIndex = splits.Length == 7 ? int.Parse(splits[6]) : 3
+-                                        };
+-
+-                                        if (_markerIcons.TryGetValue(splits[4].ToLower(), out Texture2D value))
+-                                        {
+-                                            marker.MarkerIcon = value;
+-                                        }
+-
+-                                        markerFile.Markers.Add(marker);
+-                                    }
+-                                }
++                                markerFile.IsEditable = mapFile == UserMarkersFilePath;
++                                markerFile.Markers = ReadMarkerFile(mapFile, markerFile.IsEditable);
+                             }
+ 
+                             if (markerFile.Markers.Count > 0)
+@@ -1791,23 +1758,16 @@
+                 return;
+             }
+ 
++            markerName = markerName?.Replace(",", "");
+             if (string.IsNullOrWhiteSpace(markerName))
+             {
+                 GameActions.Print(World, ResGumps.InvalidMarkerName, 0x2A);
++                return;
+             }
+ 
+             var markerColor = "blue";
+             var markerIcon = "";
+             var markerZoomLevel = 3;
+-
+-            var markerCsv = $"{World.Player.X},{World.Player.Y},{_map.Index},{markerName},{markerIcon},{markerColor},{markerZoomLevel}";
+-
+-            using (var fileStream = File.Open(UserMarkersFilePath, FileMode.OpenOrCreate, FileAccess.Write, FileShare.Write))
+-            using (var streamWriter = new StreamWriter(fileStream))
+-            {
+-                streamWriter.BaseStream.Seek(0, SeekOrigin.End);
+-                streamWriter.WriteLine(markerCsv);
+-            }
+ 
+             var mapMarker = new WMapMarker
+             {
+@@ -1828,54 +1788,56 @@
+ 
+             var mapMarkerFile = _markerFiles.FirstOrDefault(x => x.FullPath == UserMarkersFilePath);
+ 
++            File.AppendAllText(UserMarkersFilePath, mapMarker.ToMarkerLine() + Environment.NewLine);
+             mapMarkerFile?.Markers.Add(mapMarker);
+         }
+ 
+-        /// <summary>
+-        /// Reload User Markers File after Changes
+-        /// </summary>
+-        internal static void ReloadUserMarkers()
+-        {
+-            var userFile = _markerFiles.FirstOrDefault(f => f.Name == USER_MARKERS_FILE);
+-
+-            if (userFile == null)
+-            {
+-                return;
+-            }
+-
+-            userFile.Markers = LoadUserMarkers();
+-        }
+-
+-        /// <summary>
+-        /// Load User Markers to List of Markers
+-        /// </summary>
+-        /// <returns>List of loaded Markers</returns>
+-        internal static List<WMapMarker> LoadUserMarkers()
+-        {
+-            List<WMapMarker> tempList = new List<WMapMarker>();
+-
+-            using (StreamReader reader = new StreamReader(UserMarkersFilePath))
+-            {
+-                while (!reader.EndOfStream)
+-                {
+-                    string line = reader.ReadLine();
+-
+-                    if (string.IsNullOrEmpty(line))
+-                    {
+-                        continue;
+-                    }
+-
+-                    string[] splits = line.Split(',');
+-
+-                    if (splits.Length <= 1)
+-                    {
+-                        continue;
+-                    }
+-                    tempList.Add(ParseMarker(splits));
+-                }
+-            }
+-
+-            return tempList;
++        internal static void SaveUserMarkers(List<WMapMarker> markers)
++        {
++            string temporary = UserMarkersFilePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
++            try
++            {
++                File.WriteAllLines(temporary, markers.Select(marker => marker.ToMarkerLine()));
++                File.Move(temporary, UserMarkersFilePath, true);
++            }
++            finally
++            {
++                File.Delete(temporary);
++            }
++        }
++
++        private static List<WMapMarker> ReadMarkerFile(string path, bool userMarkers)
++        {
++            var markers = new List<WMapMarker>();
++            using var reader = new StreamReader(File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
++            while (reader.ReadLine() is { } line)
++            {
++                string[] fields = line.Split(',');
++                if (fields.Length < 6)
++                    continue;
++
++                // Editable markers use the field limits of the original user marker file.
++                if (userMarkers)
++                {
++                    fields[0] = Truncate(fields[0], 4);
++                    fields[1] = Truncate(fields[1], 4);
++                    fields[3] = Truncate(fields[3], 25);
++                    fields[5] = Truncate(fields[5], 10);
++                }
++                int zoom = 3;
++                if (!int.TryParse(fields[0], out int x) || !int.TryParse(fields[1], out int y)
++                    || !int.TryParse(fields[2], out int map) || (fields.Length == 7 && !int.TryParse(fields[6], out zoom)))
++                    continue;
++
++                string icon = fields[4].ToLower();
++                _markerIcons.TryGetValue(icon, out var texture);
++                markers.Add(new WMapMarker
++                {
++                    X = x, Y = y, MapId = map, Name = fields[3], MarkerIconName = icon,
++                    MarkerIcon = texture, ColorName = fields[5], Color = GetColor(fields[5]), ZoomIndex = zoom
++                });
++            }
++            return markers;
+         }
+ 
+         #endregion
+@@ -3240,33 +3202,6 @@
+ 
+ 
+         /// <summary>
+-        /// Parser String to Marker
+-        /// </summary>
+-        /// <param name="splits">Array of string contain information about Marker</param>
+-        /// <returns>Marker</returns>
+-        internal static WMapMarker ParseMarker(string[] splits)
+-        {
+-            WMapMarker marker = new WMapMarker
+-            {
+-                X = int.Parse(Truncate(splits[0], 4)),
+-                Y = int.Parse(Truncate(splits[1], 4)),
+-                MapId = int.Parse(splits[2]),
+-                Name = Truncate(splits[3], 25),
+-                MarkerIconName = splits[4].ToLower(),
+-                Color = GetColor(Truncate(splits[5], 10)),
+-                ColorName = Truncate(splits[5], 10),
+-                ZoomIndex = splits.Length == 7 ? int.Parse(splits[6]) : 3
+-            };
+-
+-            if (_markerIcons.TryGetValue(splits[4].ToLower(), out Texture2D value))
+-            {
+-                marker.MarkerIcon = value;
+-            }
+-
+-            return marker;
+-        }
+-
+-        /// <summary>
+         /// Truncate string to max length
+         /// </summary>
+         /// <param name="s">String</param>
+--- a/src/ClassicUO.Client/Game/UI/Gumps/MarkersManagerGump.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/MarkersManagerGump.cs
+@@ -20,19 +20,15 @@
+         private const int HEIGHT = 500;
+         private const ushort HUE_FONT = 0xFFFF;
+ 
+-        private bool _isMarkerListModified;
+-
+         private ScrollArea _scrollArea;
+         private readonly SearchTextBoxControl _searchTextBox;
+ 
+         private string _searchText = "";
+         private int _categoryId = 0;
+ 
+-        private static List<WMapMarker> _markers = new List<WMapMarker>();
++        private List<WMapMarker> _markers = new List<WMapMarker>();
+ 
+         private static readonly List<WMapMarkerFile> _markerFiles = WorldMapGump._markerFiles;
+-
+-        private readonly string _userMarkersFilePath = Path.Combine(CUOEnviroment.ExecutablePath, "Data", "Client", $"{USER_MARKERS_FILE}.usr");
+ 
+         private readonly int MARKERS_CATEGORY_GROUP_INDEX = 10;
+ 
+@@ -233,7 +229,6 @@
+ 
+                 var newElement = new MakerManagerControl(this, marker.value, i, marker.idx, isEditable);
+                 newElement.RemoveMarkerEvent += MarkerRemoveEventHandler;
+-                newElement.EditMarkerEvent += MarkerEditEventHandler;
+ 
+                 _scrollArea.Add(newElement);
+                 i += 25;
+@@ -250,8 +245,7 @@
+                 Remove(_scrollArea);
+                 //Redraw List
+                 DrawArea(_markerFiles[_categoryId].IsEditable);
+-                //Mark list as Modified
+-                _isMarkerListModified = true;
++                SaveUserMarkers(_markers);
+             }
+         }
+ 
+@@ -288,30 +282,6 @@
+             DrawArea(_markerFiles[_categoryId].IsEditable);
+         }
+ 
+-        private void MarkerEditEventHandler(object sender, EventArgs e)
+-        {
+-            _isMarkerListModified = true;
+-        }
+-
+-        public override void Dispose()
+-        {
+-            if (_isMarkerListModified)
+-            {
+-                using (StreamWriter writer = new StreamWriter(_userMarkersFilePath, false))
+-                {
+-                    foreach (var marker in _markers)
+-                    {
+-                        var newLine = $"{marker.X},{marker.Y},{marker.MapId},{marker.Name},{marker.MarkerIconName},{marker.ColorName},4";
+-
+-                        writer.WriteLine(newLine);
+-                    }
+-                }
+-                _isMarkerListModified = false;
+-                ReloadUserMarkers();
+-            }
+-            base.Dispose();
+-        }
+-
+         internal class DrawTexture : Control
+         {
+             public Texture2D Texture;
+@@ -338,7 +308,7 @@
+         private sealed class MakerManagerControl : Control
+         {
+             private readonly MarkersManagerGump _gump;
+-            private readonly WMapMarker _marker;
++            private WMapMarker _marker;
+             private readonly int _y;
+             private readonly int _idx;
+             private readonly bool _isEditable;
+@@ -351,7 +321,6 @@
+             private DrawTexture _iconTexture;
+ 
+             public event EventHandler RemoveMarkerEvent;
+-            public event EventHandler EditMarkerEvent;
+ 
+             private enum ButtonsOption
+             {
+@@ -428,6 +397,7 @@
+             {
+                 if (sender is WMapMarker editedMarker)
+                 {
++                    _marker = editedMarker;
+                     _labelName.Text = editedMarker.Name;
+                     _labelColor.Text = editedMarker.ColorName;
+                     _labelX.Text = editedMarker.X.ToString();
+@@ -439,7 +409,7 @@
+                     }
+                         
+ 
+-                    EditMarkerEvent.Raise();
++
+                 }
+             }
+ 
+@@ -452,7 +422,7 @@
+ 
+                         existingGump?.Dispose();
+ 
+-                        var editUserMarkerGump = new UserMarkersGump(_gump.World, _marker.X, _marker.Y, _markers, _marker.ColorName, _marker.MarkerIconName, true, _idx);
++                        var editUserMarkerGump = new UserMarkersGump(_gump.World, _marker.X, _marker.Y, _gump._markers, _marker.ColorName, _marker.MarkerIconName, true, _idx);
+                         editUserMarkerGump.EditEnd += OnEditEnd;
+ 
+                         UIManager.Add(editUserMarkerGump);
+--- a/src/ClassicUO.Client/Game/UI/Gumps/UserMarkerGump.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/UserMarkerGump.cs
+@@ -28,7 +28,7 @@
+         private readonly string[] _icons;
+ 
+         private readonly List<WMapMarker> _markers;
+-        private readonly int _markerIdx;
++        private readonly WMapMarker _original;
+ 
+         private const int MAX_CORD_LEN = 10;
+         private const int MAX_NAME_LEN = 25;
+@@ -37,8 +37,6 @@
+         private readonly int _mapMaxX;
+         private readonly int _mapMaxY;
+ 
+-        private readonly string _userMarkersFilePath = Path.Combine(CUOEnviroment.ExecutablePath, "Data", "Client", $"{USER_MARKERS_FILE}.usr");
+-
+         public event EventHandler EditEnd;
+ 
+         private enum ButtonsOption
+@@ -56,12 +54,12 @@
+             _mapMaxY = Client.Game.UO.FileManager.Maps.MapsDefaultSize[world.MapIndex, 1];
+ 
+             _markers = markers;
+-            _markerIdx = markerIdx;
++            _original = isEdit ? markers[markerIdx] : null;
+ 
+             _colors = new[] { "none", "red", "green", "blue", "purple", "black", "yellow", "white" };
+             _icons = _markerIcons.Keys.ToArray();
+ 
+-            var markerName = _markerIdx < 0 ? ResGumps.MarkerDefName : _markers[_markerIdx].Name;
++            var markerName = _original?.Name ?? ResGumps.MarkerDefName;
+ 
+             int selectedIcon = Array.IndexOf(_icons, icon);
+             if (selectedIcon < 0)
+@@ -266,7 +264,14 @@
+             if (editedMarker == null)
+                 return;
+ 
+-            _markers[_markerIdx] = editedMarker;
++            int index = _markers.IndexOf(_original);
++            if (index < 0)
++            {
++                Dispose();
++                return;
++            }
++            _markers[index] = editedMarker;
++            SaveUserMarkers(_markers);
+ 
+             EditEnd.Raise(editedMarker);
+ 
+@@ -275,7 +280,7 @@
+ 
+         private void AddNewMarker()
+         {
+-            if (!File.Exists(_userMarkersFilePath))
++            if (!File.Exists(UserMarkersFilePath))
+             {
+                 return;
+             }
+@@ -286,10 +291,7 @@
+                 return;
+             }
+ 
+-            var newLine = $"{newMarker.X},{newMarker.Y},{newMarker.MapId},{newMarker.Name},{newMarker.MarkerIconName},{newMarker.ColorName},4\r";
+-
+-            File.AppendAllText(_userMarkersFilePath, newLine);
+-
++            File.AppendAllText(UserMarkersFilePath, newMarker.ToMarkerLine() + Environment.NewLine);
+             _markers.Add(newMarker);
+ 
+             Dispose();
+@@ -313,12 +315,9 @@
+                 return null;
+             }
+ 
+-            var markerName = _markerName.Text;
+-            if (string.IsNullOrEmpty(markerName))
+-                return null;
+-
+-            if (markerName.Contains(","))
+-                markerName = markerName.Replace(",", "");
++            var markerName = _markerName.Text.Replace(",", "");
++            if (string.IsNullOrWhiteSpace(markerName))
++                return null;
+ 
+             var mapIdx = World.MapIndex;
+             var color = _colors[_colorsCombo.SelectedIndex];
+@@ -326,6 +325,7 @@
+ 
+             var marker = new WMapMarker
+             {
++                ZoomIndex = _original?.ZoomIndex ?? 4,
+                 Name = markerName,
+                 X = x,
+                 Y = y,
+--- a/src/ClassicUO.Client/Configuration/Profile.cs
++++ b/src/ClassicUO.Client/Configuration/Profile.cs
+@@ -325,6 +325,7 @@
+         public bool WorldMapShowGroupName { get; set; } = true;
+         public bool WorldMapShowGroupBar { get; set; } = true;
+         public bool WorldMapShowMarkers { get; set; } = true;
++        public bool WorldMapShowMarkerIcons { get; set; } = true;
+         public bool WorldMapShowMarkersNames { get; set; } = true;
+         public bool WorldMapShowMultis { get; set; } = true;
+         public string WorldMapHiddenMarkerFiles { get; set; } = string.Empty;

@@ -1,0 +1,103 @@
+--- a/src/ClassicUO.Client/Configuration/Profile.cs
++++ b/src/ClassicUO.Client/Configuration/Profile.cs
+@@ -109,8 +109,6 @@
+         // visual
+         public bool EnabledCriminalActionQuery { get; set; } = true;
+         public bool EnabledBeneficialCriminalActionQuery { get; set; } = false;
+-        public bool EnableStatReport { get; set; } = true;
+-        public bool EnableSkillReport { get; set; } = true;
+         public bool UseOldStatusGump { get; set; }
+         public bool StatusGumpBarMutuallyExclusive { get; set; } = true;
+         public int BackpackStyle { get; set; }
+@@ -148,7 +146,6 @@
+         public int VendorGumpHeight { get; set; } = 60;   //original vendor gump size
+         public float DefaultScale { get; set; } = 1.0f;
+         public bool EnableMousewheelScaleZoom { get; set; }
+-        public bool SaveScaleAfterClose { get; set; }
+         public bool RestoreScaleAfterUnpressCtrl { get; set; }
+         public bool BandageSelfOld { get; set; } = true;
+         public bool EnableDeathScreen { get; set; } = true;
+@@ -169,14 +166,12 @@
+         public bool DiabloRun { get; set; } = true;
+         public bool AlwaysRunUnlessHidden { get; set; }
+         public bool FastRotation { get; set; }
+-        public bool SmoothMovements { get; set; } = true;
+         public bool HoldDownKeyTab { get; set; } = true;
+         public bool HoldShiftForContext { get; set; } = false;
+         public bool HoldShiftToSplitStack { get; set; } = false;
+ 
+         // general
+         [JsonConverter(typeof(Point2Converter))] public Point WindowClientBounds { get; set; } = new Point(600, 480);
+-        [JsonConverter(typeof(Point2Converter))] public Point ContainerDefaultPosition { get; set; } = new Point(24, 24);
+         [JsonConverter(typeof(Point2Converter))] public Point CombatDockOffset { get; set; }
+         public string SanctuaryMenuKeys { get; set; } = SanctuaryMenu.DefaultKeys;
+         public SDL.SDL_Keycode SanctuaryForceMoveKey { get; set; } = SanctuaryMenu.DefaultForceMoveKey;
+@@ -212,7 +207,6 @@
+         public int AutoOpenCorpseRange { get; set; } = 2;
+         public int CorpseOpenOptions { get; set; } = 3;
+         public bool SkipEmptyCorpse { get; set; }
+-        public bool DisableDefaultHotkeys { get; set; }
+         public bool DisableArrowBtn { get; set; }
+         public bool DisableTabBtn { get; set; }
+         public bool DisableCtrlQWBtn { get; set; }
+@@ -232,7 +226,6 @@
+         public bool DragSelectAsAnchor { get; set; } = false;
+         public NameOverheadTypeAllowed NameOverheadTypeAllowed { get; set; } = NameOverheadTypeAllowed.All;
+         public bool NameOverheadToggled { get; set; } = false;
+-        public bool NameOverheadShowGump { get; set; } = true;
+         public bool NameOverheadShowHpBar { get; set; } = true;
+         public bool ShowTargetRangeIndicator { get; set; }
+         public bool PartyInviteGump { get; set; }
+@@ -248,7 +241,6 @@
+         public bool CounterBarDisplayAbbreviatedAmount { get; set; }
+         public int CounterBarAbbreviatedAmount { get; set; } = 1000;
+         public int CounterBarHighlightAmount { get; set; } = 5;
+-        public int CounterBarCellSize { get; set; } = 40;
+ 
+         public bool ShowSkillsChangedMessage { get; set; } = true;
+         public int ShowSkillsChangedDeltaValue { get; set; } = 1;
+@@ -264,8 +256,6 @@
+ 
+         public bool PartyAura { get; set; }
+ 
+-        public bool UseXBR { get; set; } = true;
+-
+         public bool HideChatGradient { get; set; } = false;
+ 
+         public bool StandardSkillsGump { get; set; } = true;
+@@ -304,7 +294,6 @@
+         public bool HighlightContainerWhenSelected { get; set; }
+ 
+         public bool UseNewTargetSystem { get; set; } = true;
+-        public bool UseKrEquipUnequipPacket { get; set; }
+         public bool ShowHouseContent { get; set; }
+         public bool SaveHealthbars { get; set; }
+         public bool TextFading { get; set; } = true;
+--- a/src/ClassicUO.Client/Configuration/ProfileManager.cs
++++ b/src/ClassicUO.Client/Configuration/ProfileManager.cs
+@@ -51,12 +51,7 @@
+             ValidateFields(CurrentProfile);
+         }
+ 
+-        public static void SetProfileAsDefault(Profile profile)
+-        {
+-            Save(profile, RootPath, "default.json");
+-        }
+-
+-        public static Profile NewFromDefault()
++        private static Profile NewFromDefault()
+         {
+             var profile = ConfigurationResolver.Load<Profile>(Path.Combine(RootPath, "default.json"), ProfileJsonContext.DefaultToUse.Profile) ?? new Profile();
+             profile.StoryJournalBookmarks = new();
+@@ -115,9 +110,9 @@
+             CurrentProfile = null;
+         }
+ 
+-        internal static void Save(Profile profile, string path, string filename = "profile.json")
++        internal static void Save(Profile profile, string path)
+         {
+-            ConfigurationResolver.Save(profile, Path.Combine(path, filename), ProfileJsonContext.DefaultToUse.Profile);
++            ConfigurationResolver.Save(profile, Path.Combine(path, "profile.json"), ProfileJsonContext.DefaultToUse.Profile);
+             if (GlobalProfile != null)
+             {
+                 ConfigurationResolver.Save(GlobalProfile, Path.Combine(RootPath, "globalprofile.json"), ProfileJsonContext.DefaultToUse.GlobalProfile);
