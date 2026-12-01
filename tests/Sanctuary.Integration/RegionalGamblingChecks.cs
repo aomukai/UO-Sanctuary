@@ -119,7 +119,7 @@ public static class RegionalGamblingChecks
 
             int Gold() => player.Backpack.GetAmount(typeof(Gold));
             GambleResult Buy(ConversationNpc npc, RegionalGambleShop shop, GambleOffer offer, BountyPayment pay) =>
-                Gambling.BuyRegional(player, npc, shop, categoryToBuy, offer, 99, pay, new GamblingChecks.Roll());
+                Gambling.BuyRegional(player, npc, shop, categoryToBuy, offer, 99, pay, new GamblingChecks.Roll(), out _);
         }
         finally
         {
@@ -175,7 +175,7 @@ public static class RegionalGamblingChecks
         void Choose(string choice) => Page(player).Replies.Single(r => r.Text == choice).Select(player, shigemori);
         int Gold() => pack.GetAmount(typeof(Gold));
         GambleResult Buy(GambleOffer item, BountyPayment payment) =>
-            Gambling.BuyRegional(player, shigemori, shop, category, item, 99, payment, new GamblingChecks.Roll());
+            Gambling.BuyRegional(player, shigemori, shop, category, item, 99, payment, new GamblingChecks.Roll(), out _);
     }
 
     private static void CheckLegacyProfiles(PlayerMobile player)

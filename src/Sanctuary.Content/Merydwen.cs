@@ -222,7 +222,7 @@ public partial class Merydwen : ConversationNpc, IClassCompanion
             ControlTarget = owner;
             ControlOrder = OrderType.Guard;
             if (this is not Nightwind)
-                SayBark(owner, _afterResurrection, Core.TickCount, force: true);
+                SayBark(owner, _afterResurrection, Core.TickCount, immediate: true);
         }
     }
 }

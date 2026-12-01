@@ -159,6 +159,8 @@ public sealed class RepairGump : DynamicGump
                 string amount = result.Charges > 0 ? $" {restored} restored: {result.Charges}." : "";
                 _owner.SendMessage($"Work complete. Maximum durability lost: {result.LostMaximum}.{amount}");
                 if (result.SavedResources) { _owner.SendMessage("Your materials and essence were saved."); }
+                if (_request.Durability && _vendor is LongWinfeng longWinfeng)
+                    longWinfeng.AfterRepair(_owner);
             }
             else { _owner.SendMessage("Nothing was consumed. Check the item, resources, tool/workshop or merchant, then try again."); }
             return;

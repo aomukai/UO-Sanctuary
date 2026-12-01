@@ -26,7 +26,7 @@ public static class BritainStoryChecks
     private static WarlockGoatmanBody _travelSummon;
     private static Runebook _runebookFixture;
     private static RunebookEntry _boundaryRune;
-    private static long _urgentDeadline;
+    private static CompanionBarks _urgentBarks;
     private static readonly StoryDiscoveries _chapter =
         StoryDiscoveries.MetGeoffrey | StoryDiscoveries.RoyalAudience | StoryDiscoveries.IoloRetired;
 
@@ -220,10 +220,13 @@ public static class BritainStoryChecks
             Require(BarbarianShout.State(player)?.Supplier == wolfgang.Serial.Value
                 && BarbarianShout.Defense(wolfgang) > 0 && _secondFoe.Combatant == wolfgang,
                 "Wolfgang did not bolster the player and draw an ordinary foe");
+            var before = BarkState(wolfgang);
+            Require(!before.RoutineReady(Core.TickCount), "Wolfgang’s Shout did not set the routine bark cooldown");
             wolfgang.Damage(wolfgang.HitsMax * 9 / 10, _foe);
-            _urgentDeadline = BarkDeadline(wolfgang);
-            Require(wolfgang.Hits * 4 < wolfgang.HitsMax && _urgentDeadline > Core.TickCount,
-                "Wolfgang did not ask for urgent help after the hit");
+            _urgentBarks = BarkState(wolfgang);
+            Require(wolfgang.Hits * 4 < wolfgang.HitsMax && _urgentBarks.LastLine != before.LastLine
+                && _urgentBarks.NextRoutine == before.NextRoutine,
+                "Wolfgang did not ask for urgent help independently of the routine cooldown");
         });
         Register("wolfgang-win", () =>
         {
@@ -231,7 +234,9 @@ public static class BritainStoryChecks
             Require(_foe.Hits < _foe.HitsMax || _secondFoe.Hits < _secondFoe.HitsMax,
                 $"Wolfgang's timed melee missed both foes. He is at {wolfgang.Location} fighting {wolfgang.Combatant}.");
             wolfgang.Damage(1, _foe.Alive ? _foe : _secondFoe);
-            Require(BarkDeadline(wolfgang) == _urgentDeadline, "Wolfgang repeated his urgent line in the same fight");
+            var after = BarkState(wolfgang);
+            Require(after.NextRoutine == _urgentBarks.NextRoutine && after.LastLine == _urgentBarks.LastLine,
+                "Wolfgang repeated his urgent line in the same fight");
             _foe.Damage(10_000, Player);
             _secondFoe.Damage(10_000, Player);
             wolfgang.Combatant = null;
@@ -1052,8 +1057,8 @@ public static class BritainStoryChecks
         static SHTeleComponent[] Pieces(SHTeleporter hole) => [hole.UpTele, hole.RightTele, hole.DownTele, hole.LeftTele];
     }
 
-    private static long BarkDeadline(Wolfgang wolfgang) =>
-        (long)typeof(Wolfgang).GetField("_nextBark", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(wolfgang);
+    private static CompanionBarks BarkState(Wolfgang wolfgang) =>
+        (CompanionBarks)typeof(Wolfgang).GetField("_combatBarks", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(wolfgang);
 
     private static Wolfgang CheckWolfgang(PlayerMobile player)
     {

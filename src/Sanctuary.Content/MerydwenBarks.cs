@@ -19,9 +19,9 @@ public partial class Merydwen
         "Try to leave my arrows in one piece.",
         "Finally. Something I can settle with a bow."
     ];
-    private static readonly string[] _guided = ["Run. It likes a chase.", "That one’s got your name on it."];
-    private static readonly string[] _sight = ["Found your weak spot.", "There. Make it hurt."];
-    private static readonly string[] _strafe = ["Enough for the whole crew!", "One each. Mind your manners."];
+    private static readonly string[] _guided = ["Run. It likes a chase.", "That one’s got your name on it.", "Go on, duck. See if it cares."];
+    private static readonly string[] _sight = ["Found your weak spot.", "There. Make it hurt.", "There’s a gap in that armour. Use it."];
+    private static readonly string[] _strafe = ["Enough for the whole crew!", "One each. Mind your manners.", "Stand closer. Saves me turning."];
     private static readonly string[] _closing =
     [
         "You’re supposed to stay over THERE.", "A little room to draw, darling!", "Get this bastard off me!",
@@ -38,6 +38,12 @@ public partial class Merydwen
         "I can’t—cover me!", "Don’t you bloody leave me here.", "Tell me you’ve got a potion.",
         "I’m still here. Help me!", "I thought I could take that.", "Please. I need a hand."
     ];
+    private static readonly string[] _nightwindUrgent =
+    [
+        "Cover me, Avatar. I need healing.",
+        "I am badly hurt. Help me fall back.",
+        "Keep them off me. My last potion is gone."
+    ];
     private static readonly string[] _healed =
     [
         "Good. I was rather attached to my blood.", "That goes on your side of the ledger.",
@@ -51,15 +57,18 @@ public partial class Merydwen
     private static readonly string[] _afterResurrection =
     [
         "That is staying out of the tavern story.", "Did you keep my bow?", "You paid to bring me back?",
-        "I remember falling. Then… nothing.", "Let’s not do that again."
+        "I remember falling. Then… nothing.", "Let’s not do that again.",
+        "Next time, remind me to duck."
     ];
 
     private const int VoiceHue = 0x0030;
-    private const int BarkIntervalMs = 7000, RepeatIntervalMs = 120_000, FightQuietMs = 5000;
-    private long _fightUntil, _nextBark, _nextOpening, _nextWarning;
+    private const int FightQuietMs = 5000;
+    private long _fightUntil;
+    private protected CompanionBarks _combatBarks;
     private bool _urgentSpoken, _enemyClose, _thanked;
     private int _lowestHits = int.MaxValue;
     private Map _barkMap;
+    private string[] UrgentBarks => this is Nightwind ? _nightwindUrgent : _urgent;
 
     private bool BarkEnemy(PlayerMobile owner, Mobile foe) => foe is { Deleted: false, Alive: true }
         && foe.Map == Map && Math.Abs(Z - foe.Z) < 16 && InRange(foe, RangePerception) && ClassCombat.IsHostile(owner, foe);
@@ -79,6 +88,7 @@ public partial class Merydwen
         }
 
         long now = Core.TickCount;
+        bool routineReady = this is not Nightwind && _combatBarks.RoutineReady(now);
         bool fighting = BarkEnemy(owner, Combatant);
         bool closing = fighting && InRange(Combatant, 2) && Combatant.Combatant == this;
         foreach (var aggression in Aggressors)
@@ -99,10 +109,13 @@ public partial class Merydwen
 
         if (now >= _fightUntil)
         {
-            if (!_thanked && Hits - _lowestHits >= Math.Max(1, HitsMax / 10))
-                SayBark(owner, _healed, now);
-            else if (Random.Shared.Next(4) == 0)
-                SayBark(owner, _afterFight, now);
+            if (routineReady)
+            {
+                if (!_thanked && Hits - _lowestHits >= Math.Max(1, HitsMax / 10))
+                    SayBark(owner, _healed, now);
+                else if (Random.Shared.Next(4) == 0)
+                    SayBark(owner, _afterFight, now);
+            }
             ResetFight();
             return;
         }
@@ -110,21 +123,15 @@ public partial class Merydwen
         if (Hits * 2L < HitsMax)
             _lowestHits = Math.Min(_lowestHits, Hits);
         if (Hits * 4L < HitsMax && !_urgentSpoken && MercenaryCare.Stock(this) == 0)
-            _urgentSpoken = SayBark(owner, _urgent, now, force: true);
-        else if (now >= _nextBark)
+            _urgentSpoken = SayBark(owner, UrgentBarks, now, immediate: true);
+        else if (routineReady)
         {
-            if (Hits * 2L < HitsMax && now >= _nextWarning && !_urgentSpoken && MercenaryCare.Stock(this) == 0)
-            {
-                if (SayBark(owner, _wounded, now))
-                    _nextWarning = now + RepeatIntervalMs;
-            }
+            if (Hits * 2L < HitsMax && !_urgentSpoken && MercenaryCare.Stock(this) == 0)
+                SayBark(owner, _wounded, now);
             else if (!_thanked && Hits - _lowestHits >= Math.Max(1, HitsMax / 10))
                 _thanked = SayBark(owner, _healed, now);
-            else if (starting && now >= _nextOpening && Random.Shared.Next(10) == 0)
-            {
-                if (SayBark(owner, _opening, now))
-                    _nextOpening = now + RepeatIntervalMs;
-            }
+            else if (starting && Random.Shared.Next(10) == 0)
+                SayBark(owner, _opening, now);
             else if (closing && !_enemyClose && Random.Shared.Next(5) == 0)
                 SayBark(owner, _closing, now);
         }
@@ -148,16 +155,15 @@ public partial class Merydwen
         _fightUntil = now + FightQuietMs;
         _lowestHits = Math.Min(_lowestHits, remaining);
         if (remaining * 4L < HitsMax && !_urgentSpoken && MercenaryCare.Stock(this) == 0)
-            _urgentSpoken = SayBark(owner, _urgent, now, force: true);
+            _urgentSpoken = SayBark(owner, UrgentBarks, now, immediate: true);
     }
 
-    private bool SayBark(PlayerMobile owner, string[] lines, long now, bool force = false)
+    private bool SayBark(PlayerMobile owner, string[] lines, long now, bool immediate = false)
     {
-        if (!force && now < _nextBark || owner.NetState is not { Running: true } connection
-            || !owner.InRange(this, 12) || !owner.CanSee(this))
+        if (owner.NetState is not { Running: true } connection || !owner.InRange(this, 12) || !owner.CanSee(this)
+            || _combatBarks.Take(lines, now, immediate) is not { } line)
             return false;
-        PrivateOverheadMessage(MessageType.Regular, VoiceHue, false, lines[Random.Shared.Next(lines.Length)], connection);
-        _nextBark = now + BarkIntervalMs;
+        PrivateOverheadMessage(MessageType.Regular, VoiceHue, false, line, connection);
         return true;
     }
 

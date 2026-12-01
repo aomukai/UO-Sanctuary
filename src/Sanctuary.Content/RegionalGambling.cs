@@ -11,10 +11,20 @@ internal enum BountyGearCategory { Armour, Weapons, Accessories }
 internal enum BountyPayment { Trophies, Gold }
 
 internal sealed record RegionalGambleShop(string Title, Type TrophyType, string Trophies,
-    int GoldPerTrophy, int MinimumLevel, int MaximumLevel, Func<PlayerMobile, long> TurnIns)
+    int GoldPerTrophy, int MinimumLevel, int MaximumLevel, Func<PlayerMobile, long> TurnIns,
+    (string SpeakerId, string Line)? PoorDraw = null)
 {
     internal bool Unlocked(PlayerMobile player) => TurnIns(player) >= RegionalGambling.UnlockCount;
     internal int GoldPrice(int trophies) => checked(trophies * GoldPerTrophy);
+
+    internal string CommentOnGamble(ConversationNpc speaker, GearRarity rarity, Random random)
+    {
+        if (PoorDraw is not { } comment || rarity is not (GearRarity.Normal or GearRarity.Magic) || random.Next(10) != 0)
+            return null;
+
+        AuthoredWriting.Bark(speaker, comment.SpeakerId + ".unfortunate_draw", comment.SpeakerId, comment.Line);
+        return comment.Line;
+    }
 
     internal (int Minimum, int Maximum) ItemLevels(int level)
     {
@@ -28,11 +38,13 @@ internal static class RegionalGambling
     internal const int UnlockCount = 50;
     internal const int CoveGoldPerEar = 50;
     internal static readonly RegionalGambleShop Cove = new("Cove bounty exchange", typeof(OrcEar), "ears",
-        CoveGoldPerEar, 5, 30, player => Gambling.Profiles.CoveTurnIns(player));
+        CoveGoldPerEar, 5, 30, player => Gambling.Profiles.CoveTurnIns(player),
+        ("jaana", "Ah, too bad. But don't worry, they can't hear you getting angry over what you bought for their ears."));
     internal static readonly RegionalGambleShop Destard = new("Destard bounty exchange", typeof(DaemonHorn), "horns",
         DestardBounty.GoldPerHorn, 30, 60, player => DestardBounty.For(player)?.Horns ?? 0);
     internal static readonly RegionalGambleShop Tokuno = new("Tokuno bounty exchange", typeof(TokunoFinger), "fingers",
-        200, 60, 99, player => Gambling.Profiles.TokunoTurnIns(player));
+        200, 60, 99, player => Gambling.Profiles.TokunoTurnIns(player),
+        ("shigemori", "An unfortunate draw. Still, those weren’t your fingers. You remain ahead."));
 
     internal static readonly ScriptedDialogue.Reply ExchangeItems =
         new("Exchange for Items", 0, (player, speaker) => Open(player, (ConversationNpc)speaker),
@@ -114,8 +126,9 @@ public static partial class Gambling
         && EquipmentCrafting.EquipFloor(Enum.Parse<GearTier>(basis.Tier)) <= maximum;
 
     internal static GambleResult BuyRegional(PlayerMobile player, ConversationNpc npc, RegionalGambleShop shop,
-        BountyGearCategory category, GambleOffer offer, int quotedLevel, BountyPayment payment, Random random)
+        BountyGearCategory category, GambleOffer offer, int quotedLevel, BountyPayment payment, Random random, out string comment)
     {
+        comment = null;
         if (!RegionalGambling.CanUse(player, npc, shop) || Level(player) != quotedLevel || offer == null
             || !_bases.TryGetValue(offer.Code, out var basis) || Array.IndexOf(basis.Variants, offer.Variant) < 0
             || !InCategory(offer.Variant, category) || offer.Price != TrophyPrice(offer.Code) || !Enum.IsDefined(payment))
@@ -127,8 +140,11 @@ public static partial class Gambling
             || offer.ItemLevel > maximum)
             return GambleResult.Invalid;
 
-        return payment == BountyPayment.Gold
-            ? Purchase(player, offer, typeof(Gold), shop.GoldPrice(offer.Price), random, shop.MaximumLevel)
-            : Purchase(player, offer, shop.TrophyType, offer.Price, random, shop.MaximumLevel);
+        Type currency = payment == BountyPayment.Gold ? typeof(Gold) : shop.TrophyType;
+        int price = payment == BountyPayment.Gold ? shop.GoldPrice(offer.Price) : offer.Price;
+        var result = Purchase(player, offer, currency, price, random, out var item, shop.MaximumLevel);
+        if (result == GambleResult.Purchased && ClassGear.State(item) is { } state)
+            comment = shop.CommentOnGamble(npc, state.Roll.Rarity, random);
+        return result;
     }
 }

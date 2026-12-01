@@ -92,10 +92,10 @@ public static partial class TownMarkets
         string name = vendor.GetType().Name.Replace("Guildmaster", "", StringComparison.Ordinal);
         return name switch
         {
-            "Blacksmith" or "Weaponsmith" or "Armorer" => MarketRole.Smith,
+            "Blacksmith" or "Weaponsmith" or "Armorer" or nameof(SamuelNewman) => MarketRole.Smith,
             "Tailor" or "Cobbler" or "Weaver" or "Furtrader" => MarketRole.Tailor,
             "Bowyer" or "Ranger" => MarketRole.Bowyer, "Carpenter" => MarketRole.Carpenter,
-            "Alchemist" or "Herbalist" => MarketRole.Alchemist, "Cook" or "Baker" or "InnKeeper" => MarketRole.Cook,
+            "Alchemist" or "Herbalist" or nameof(DanAsmodeus) => MarketRole.Alchemist, "Cook" or "Baker" or "InnKeeper" => MarketRole.Cook,
             "Mapmaker" => MarketRole.Cartographer, "Scribe" or "Mage" => MarketRole.Scribe,
             "Tinker" => MarketRole.Tinker, "Jeweler" => MarketRole.Jeweller,
             "Miner" => MarketRole.Miner, "Lumberjack" => MarketRole.Lumberjack,
@@ -177,6 +177,7 @@ public static partial class TownMarkets
             foreach (var row in Supplies)
             {
                 if (!row.Roles.Contains(role) && !(role == MarketRole.Provisioner && row.Type is "Bottle" or "Apple")) { continue; }
+                if (vendor is DanAsmodeus && row.Kind == null) { continue; }
                 if (state.Offers.Exists(o => !o.Equipment && o.Supply == SupplyId(row))) { continue; }
                 var item = Supply(row); shelf.DropItem(item);
                 state.Offers.Add(new(item.Serial, row.Price, false, SupplyId(row)));
@@ -201,6 +202,8 @@ public static partial class TownMarkets
         foreach (var rarity in new[] { GearRarity.Normal, GearRarity.Magic })
         {
             var pool = Candidates(state.Role, level, rarity);
+            if (vendor is SamuelNewman)
+                pool = pool.Where(row => typeof(BaseWeapon).IsAssignableFrom(EquipmentCrafting.Resolve(row.Type))).ToArray();
             if (pool.Length == 0) { continue; }
             int count = rarity == GearRarity.Normal ? Settings.WhiteOffers : Settings.MagicOffers;
             for (int i = 0; i < count; i++)

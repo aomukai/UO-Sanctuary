@@ -8,7 +8,9 @@ Find Elara the Scholar in the north mage tower for identification (50 gold), Ide
 
 ### Graveyard crypts
 
-Jens Won sells one shovel for 100 gold at `(3555, 2456, 15)` and restocks every five minutes. Carry it in your backpack and double-click it within eight tiles of `(3599, 2452)` to spend it on a random one of four fixed crypts. The arrival room is quiet and holds **a rope back to the graveyard**. The other rooms and corridors contain Haven ghosts. Look for optional chests and left-click their gold once to take it. A cleared room remains cleared throughout the visit. A new visit to a vacant crypt gets fresh encounters and treasure rolls. A defeat inside sends you and your corpse back to the graveyard. [Crypt implementation](../src/Sanctuary.Content/HavenCrypts.cs)
+Jens Won sells shovels at `(3555, 2456, 15)`. After each sale he takes 10 minutes to restock. A shovel costs 300 gold for the first two minutes after restocking, then returns to 100 gold. A purchase at either price starts a fresh restock.
+
+Carry the shovel in your backpack and double-click it within eight tiles of `(3599, 2452)` to spend it on a random one of four fixed crypts. The arrival room is quiet and holds **a rope back to the graveyard**. The other rooms and corridors contain Haven ghosts. Look for optional chests and left-click their gold once to take it. A cleared room remains cleared throughout the visit. A new visit to a vacant crypt gets fresh encounters and treasure rolls. A defeat inside sends you and your corpse back to the graveyard. [Crypt implementation](../src/Sanctuary.Content/HavenCrypts.cs)
 
 ## Progression and controls
 

@@ -11,6 +11,12 @@ namespace Sanctuary;
 [SerializationGenerator(0)]
 public partial class Nightwind : Merydwen
 {
+    private static readonly string[] _scoutBarks =
+    [
+        "Scout ahead. Hold a moment.",
+        "Hold. A scout is moving ahead.",
+        "Wait. That scout must not reach the fort."
+    ];
     private long _nextScoutShot;
 
     [Constructible]
@@ -173,7 +179,8 @@ public partial class Nightwind : Merydwen
 
         _nextScoutShot = Core.TickCount + 10000;
         Direction = GetDirectionTo(scout);
-        Say("Scout ahead. Hold a moment.");
+        if (_combatBarks.Take(_scoutBarks, Core.TickCount) is { } line)
+            Say(line);
         bow.PlaySwingAnimation(this);
         MovingParticles(scout, bow.EffectID, 18, 1, false, false, 0, 0, 0, 0, 0, EffectLayer.RightHand, 0);
         PlaySound(SpellEffectSounds.AmazonBowRelease);

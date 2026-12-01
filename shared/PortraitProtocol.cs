@@ -126,7 +126,10 @@ public enum NpcPortrait : ushort
     Ovummutt,
     EdgarDerane,
     MerydwenMedallion,
-    Shigemori
+    Shigemori,
+    DanAsmodeus,
+    SamuelNewman,
+    LongWinfeng
 }
 
 public enum MerydwenStage : byte

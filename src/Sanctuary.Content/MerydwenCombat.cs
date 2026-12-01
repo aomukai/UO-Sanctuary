@@ -18,7 +18,7 @@ public partial class Merydwen
         if (Recruited)
             RangeFight = Weapon is BaseRanged bow && !ClassGear.Broken(bow) ? Math.Min(BowRange, bow.MaxRange) : 1;
         base.OnThink();
-        if (Recruited && this is not Nightwind && !Mounted)
+        if (Recruited && !Mounted)
             ObserveBarks();
     }
 

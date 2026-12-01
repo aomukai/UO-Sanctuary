@@ -95,7 +95,7 @@ public static class EquipmentRepairs
     }
     private static void AddEntries(BaseVendor vendor, Mobile from, ref PooledRefList<ContextMenuEntry> entries)
     {
-        if (ClassProfessions.Enabled && from is PlayerMobile && ServiceSkill(vendor) != null)
+        if (ClassProfessions.Enabled && from is PlayerMobile && OffersService(vendor))
         { entries.Add(new ServiceEntry(vendor)); }
     }
     private sealed class ServiceEntry(BaseVendor vendor) : ContextMenuEntry(1044260, 3)
@@ -111,6 +111,9 @@ public static class EquipmentRepairs
         MarketRole.Bowyer or MarketRole.Carpenter => SkillName.Fletching,
         MarketRole.Tinker or MarketRole.Jeweller => SkillName.Tinkering, _ => null
     };
+    private static bool OffersService(BaseVendor vendor, SkillName? skill = null) =>
+        vendor is LongWinfeng || ServiceSkill(vendor) is { } offered && (skill == null || offered == skill);
+
     public static SkillName? Skill(Item item) => item is BaseJewel ? SkillName.Tinkering : GearDetails.Read(item).Material switch
     {
         GearMaterial.Metal => SkillName.Blacksmith, GearMaterial.Wood => SkillName.Fletching,
@@ -119,7 +122,7 @@ public static class EquipmentRepairs
     public static bool Ready(PlayerMobile player) => ClassProfessions.Enabled && EquipmentEconomy.Ready(player)
         && player.CanBeginAction<CraftSystem>();
     public static bool ServiceReady(PlayerMobile player, BaseVendor vendor) => Ready(player)
-        && vendor is { Deleted: false, Alive: true, IsActiveVendor: true } && ServiceSkill(vendor) != null
+        && vendor is { Deleted: false, Alive: true, IsActiveVendor: true } && OffersService(vendor)
         && player.Map == vendor.Map && player.InRange(vendor, 3) && player.InLOS(vendor) && vendor.CheckVendorAccess(player);
     private static bool ItemReady(PlayerMobile player, Item item) => Ready(player)
         && item is { Deleted: false, Movable: true, Amount: 1, IsLockedDown: false, IsSecure: false }
@@ -167,7 +170,7 @@ public static class EquipmentRepairs
         bool durability = true, int charges = 0, Random random = null, string chargeKey = null)
     {
         if (!ItemReady(player, item) || NamedGear.Ethereal(item) || Skill(item) is not { } skill || (tool == null) == (vendor == null)
-            || (vendor != null ? !ServiceReady(player, vendor) || ServiceSkill(vendor) != skill : !ToolReady(player, tool, skill)))
+            || (vendor != null ? !ServiceReady(player, vendor) || !OffersService(vendor, skill) : !ToolReady(player, tool, skill)))
         { return null; }
         var native = GearDetails.Read(item);
         bool damaged = native.MaximumDurability > 0 && native.Durability >= 0 && native.Durability < native.MaximumDurability;
@@ -223,7 +226,8 @@ public static class EquipmentRepairs
             Owner = player, Item = item, Tool = tool, Vendor = vendor, Skill = skill,
             SkillValue = vendor == null ? player.Skills[skill].Base : Settings.NpcSkill,
             Durability = durability, RestoreCharges = restore, Charges = current, Capacity = capacity, Charge = charge,
-            Gold = vendor == null ? 0 : band.Gold, Native = native, Tier = tier, Rarity = rarity,
+            Gold = vendor == null ? 0 : vendor is LongWinfeng ? band.Gold * LongWinfeng.FeeMultiplier : band.Gold,
+            Native = native, Tier = tier, Rarity = rarity,
             Costs = costs.ToArray(), Parent = item.Parent, ToolParent = tool?.Parent, Uses = tool?.UsesRemaining ?? 0,
             Origin = item.Origin, State = state, Connection = player.NetState
         };
@@ -245,7 +249,7 @@ public static class EquipmentRepairs
         if (!ItemReady(player, item) || !ReferenceEquals(player.NetState, request.Connection)
             || !ReferenceEquals(item.Parent, request.Parent) || item.Origin != request.Origin
             || !ReferenceEquals(ClassGear.State(item), request.State) || GearDetails.Read(item) != request.Native
-            || (request.Vendor != null ? !ServiceReady(player, request.Vendor) || ServiceSkill(request.Vendor) != request.Skill
+            || (request.Vendor != null ? !ServiceReady(player, request.Vendor) || !OffersService(request.Vendor, request.Skill)
                 : !ToolReady(player, request.Tool, request.Skill) || request.Tool.UsesRemaining != request.Uses
                     || !ReferenceEquals(request.Tool.Parent, request.ToolParent) || player.Skills[request.Skill].Base != request.SkillValue))
         { return false; }

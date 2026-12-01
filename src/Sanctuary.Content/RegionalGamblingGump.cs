@@ -18,11 +18,12 @@ internal sealed class RegionalGamblingGump : DynamicGump
     private readonly int _level;
     private readonly GambleOffer[] _stock;
     private readonly long _session;
+    private readonly string _comment;
 
     public override bool Singleton => true;
 
     private RegionalGamblingGump(PlayerMobile player, ConversationNpc npc, RegionalGambleShop shop,
-        BountyGearCategory category, int level, GambleOffer[] stock) : base(30, 30)
+        BountyGearCategory category, int level, GambleOffer[] stock, string comment = null) : base(30, 30)
     {
         _player = player;
         _npc = npc;
@@ -31,6 +32,7 @@ internal sealed class RegionalGamblingGump : DynamicGump
         _category = category;
         _level = level;
         _stock = stock;
+        _comment = comment;
         _session = GamblingGump.Start(player.Serial);
     }
 
@@ -63,8 +65,12 @@ internal sealed class RegionalGamblingGump : DynamicGump
             b.AddLabel(x + 35, 51, selected ? 0x34 : 0x481, category.ToString());
         }
 
-        b.AddLabel(22, 85, 0x481, "Tier and properties are revealed after purchase.");
-        b.AddImageTiled(22, 105, 511, 1, 2624);
+        if (_comment == null)
+            b.AddLabel(22, 85, 0x481, "Tier and properties are revealed after purchase.");
+        else
+            b.AddHtml(22, 74, 511, 36, $"<BASEFONT COLOR=#FFFFFF>{_comment}</BASEFONT>",
+                background: false, scrollbar: false);
+        b.AddImageTiled(22, _comment == null ? 105 : 110, 511, 1, 2624);
         for (int i = 0; i < _stock.Length; i++)
         {
             int y = 110 + i * 40;
@@ -114,7 +120,7 @@ internal sealed class RegionalGamblingGump : DynamicGump
             return;
 
         var result = Gambling.BuyRegional(_player, _npc, _shop, _category, offer, _level,
-            gold ? BountyPayment.Gold : BountyPayment.Trophies, Random.Shared);
+            gold ? BountyPayment.Gold : BountyPayment.Trophies, Random.Shared, out var comment);
         _player.SendMessage(result switch
         {
             GambleResult.Purchased => "The revealed item is in your backpack.",
@@ -125,6 +131,6 @@ internal sealed class RegionalGamblingGump : DynamicGump
         });
         if (result is GambleResult.Purchased or GambleResult.Refunded)
             _stock[index] = null;
-        _player.SendGump(new RegionalGamblingGump(_player, _npc, _shop, _category, _level, _stock));
+        _player.SendGump(new RegionalGamblingGump(_player, _npc, _shop, _category, _level, _stock, comment));
     }
 }

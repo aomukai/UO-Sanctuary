@@ -90,7 +90,6 @@ def exercise(window, click, profile):
         exercise_britain(window, click, command, key)
         return
     command("bark-stocked")
-    time.sleep(7.2)
     command("bark-composed")
     client_capture(window, "iolo-composed-bark.png")
     command("bark-urgent")

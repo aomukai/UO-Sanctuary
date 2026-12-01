@@ -10,8 +10,6 @@ namespace Sanctuary;
 
 public partial class Iolo
 {
-    private const int BarkPauseMs = 7000;
-    private const int RepeatBarkMs = 120_000;
     private const int FightQuietMs = 5000;
 
     private static readonly string[] _enteringCombat =
@@ -47,7 +45,8 @@ public partial class Iolo
         "Cover me! I must fall back!",
         "My friend, this grows serious. Help me!",
         "Too much blood lost. We need some distance!",
-        "I have a few more songs to teach. A hand, please!"
+        "I have a few more songs to teach. A hand, please!",
+        "Keep me upright, Avatar. I can still shoot!"
     ];
 
     private static readonly string[] _reachedInMelee =
@@ -71,7 +70,8 @@ public partial class Iolo
 
     private HashSet<Mobile> _barkFoes, _barkMeleeFoes;
     private Map _barkMap;
-    private long _fightQuietUntil, _nextBark, _nextOpeningBark, _nextComposedBark;
+    private long _fightQuietUntil;
+    private CompanionBarks _combatBarks;
     private bool _difficultFight;
     private int _warningSpoken;
 
@@ -85,6 +85,7 @@ public partial class Iolo
         PrepareBarkMap();
 
         long now = Core.TickCount;
+        bool routineReady = _combatBarks.RoutineReady(now);
         bool fighting = ObserveFoe(owner, Combatant);
         foreach (var aggression in Aggressors)
             if (!aggression.Expired && aggression.Attacker.Combatant == this)
@@ -98,7 +99,7 @@ public partial class Iolo
                 continue;
             fighting = true;
             (_barkFoes ??= []).Add(foe);
-            if ((_barkMeleeFoes ??= []).Add(foe))
+            if ((_barkMeleeFoes ??= []).Add(foe) && routineReady)
                 meleeBark |= Random.Shared.Next(100) < 20;
         }
 
@@ -107,7 +108,7 @@ public partial class Iolo
         {
             bool difficultVictory = _difficultFight && _barkFoes?.Any(foe => foe.Hits <= 0) == true;
             EndBarkFight();
-            if (difficultVictory && listener != null && now >= _nextBark && Random.Shared.Next(4) == 0)
+            if (difficultVictory && listener != null && routineReady && Random.Shared.Next(4) == 0)
                 Bark(listener, _afterDifficultFight, now);
             return;
         }
@@ -125,17 +126,15 @@ public partial class Iolo
         {
             WarnUrgently(listener, now);
         }
-        else if (now >= _nextBark)
+        else if (routineReady)
         {
-            if (warning == 1 && _warningSpoken == 0 && now >= _nextComposedBark && MercenaryCare.Stock(this) == 0)
+            if (warning == 1 && _warningSpoken == 0 && MercenaryCare.Stock(this) == 0)
             {
                 _warningSpoken = 1;
-                _nextComposedBark = now + RepeatBarkMs;
                 Bark(listener, _composedWarning, now);
             }
-            else if (starting && now >= _nextOpeningBark && Random.Shared.Next(100) < 10)
+            else if (starting && Random.Shared.Next(100) < 10)
             {
-                _nextOpeningBark = now + RepeatBarkMs;
                 Bark(listener, _enteringCombat, now);
             }
             else if (meleeBark)
@@ -204,15 +203,15 @@ public partial class Iolo
         _warningSpoken = 0;
     }
 
-    private void Bark(NetState listener, string[] lines, long now)
+    private void Bark(NetState listener, string[] lines, long now, bool immediate = false)
     {
-        PrivateOverheadMessage(MessageType.Regular, VoiceHue, false, lines[Random.Shared.Next(lines.Length)], listener);
-        _nextBark = now + BarkPauseMs;
+        if (_combatBarks.Take(lines, now, immediate) is { } line)
+            PrivateOverheadMessage(MessageType.Regular, VoiceHue, false, line, listener);
     }
 
     private void WarnUrgently(NetState listener, long now)
     {
         _warningSpoken = 2;
-        Bark(listener, _urgentWarning, now);
+        Bark(listener, _urgentWarning, now, immediate: true);
     }
 }

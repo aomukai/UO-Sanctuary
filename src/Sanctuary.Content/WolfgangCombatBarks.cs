@@ -10,8 +10,6 @@ namespace Sanctuary;
 
 public partial class Wolfgang
 {
-    private const int BarkPauseMs = 7000;
-    private const int RepeatBarkMs = 120_000;
     private const int FightQuietMs = 5000;
 
     private static readonly string[] _opening =
@@ -36,7 +34,9 @@ public partial class Wolfgang
         "Come and break yourselves!",
         "Is that all you’ve got?",
         "Try that again! I dare you!",
-        "You’ll have to go through me!"
+        "You’ll have to go through me!",
+        "Form on me, Avatar!",
+        "Come on! I’m right here!"
     ];
 
     private static readonly string[] _composed =
@@ -63,6 +63,7 @@ public partial class Wolfgang
         "Cover me! I need to step back.",
         "I thought the armour would… please, help!"
     ];
+    private static readonly string[] _rareUrgent = ["I don’t want to die here!"];
 
     private static readonly string[] _healed =
     [
@@ -88,7 +89,8 @@ public partial class Wolfgang
 
     private HashSet<Mobile> _foes;
     private Map _fightMap;
-    private long _fightQuietUntil, _nextBark, _nextOpening, _nextComposed;
+    private long _fightQuietUntil;
+    private CompanionBarks _combatBarks;
     private int _warningSpoken, _lowestWound = int.MaxValue;
     private bool _thanked;
 
@@ -118,8 +120,8 @@ public partial class Wolfgang
             EndBarkFight();
             if (difficultVictory && owner.InRange(this, 12))
                 ClassCreation.Profiles.RecordWolfgangTrust(owner.Serial);
-            if (difficultVictory && listener != null && now >= _nextBark && Random.Shared.Next(4) == 0)
-                Bark(listener, Pick(_afterFight), now);
+            if (difficultVictory && listener != null && _combatBarks.RoutineReady(now) && Random.Shared.Next(4) == 0)
+                Bark(listener, _afterFight, now);
             return;
         }
 
@@ -133,23 +135,20 @@ public partial class Wolfgang
         {
             Urgent(listener, now);
         }
-        else if (now >= _nextBark)
+        else if (_combatBarks.RoutineReady(now))
         {
-            if (warning == 1 && _warningSpoken == 0 && now >= _nextComposed && MercenaryCare.Stock(this) == 0)
+            if (warning == 1 && _warningSpoken == 0 && MercenaryCare.Stock(this) == 0)
             {
                 _warningSpoken = 1;
-                _nextComposed = now + RepeatBarkMs;
-                Bark(listener, Pick(_composed), now);
+                Bark(listener, _composed, now);
             }
             else if (!_thanked && Hits - _lowestWound >= Math.Max(1, HitsMax / 10))
             {
-                _thanked = true;
-                Bark(listener, Pick(_healed), now);
+                _thanked = Bark(listener, _healed, now);
             }
-            else if (starting && now >= _nextOpening && Random.Shared.Next(10) == 0)
+            else if (starting && Random.Shared.Next(10) == 0)
             {
-                _nextOpening = now + RepeatBarkMs;
-                Bark(listener, Pick(_opening), now);
+                Bark(listener, _opening, now);
             }
         }
     }
@@ -178,8 +177,8 @@ public partial class Wolfgang
     private void TryShoutBark(PlayerMobile owner)
     {
         long now = Core.TickCount;
-        if (now >= _nextBark && Listener(owner) is { } listener)
-            Bark(listener, Pick(_shouts), now);
+        if (_combatBarks.RoutineReady(now) && Listener(owner) is { } listener)
+            Bark(listener, _shouts, now);
     }
 
     private NetState Listener(PlayerMobile owner) =>
@@ -216,14 +215,15 @@ public partial class Wolfgang
     private void Urgent(NetState listener, long now)
     {
         _warningSpoken = 2;
-        Bark(listener, Random.Shared.Next(40) == 0 ? "I don’t want to die here!" : Pick(_urgent), now);
+        if (Random.Shared.Next(40) != 0 || !Bark(listener, _rareUrgent, now, immediate: true))
+            Bark(listener, _urgent, now, immediate: true);
     }
 
-    private static string Pick(string[] lines) => lines[Random.Shared.Next(lines.Length)];
-
-    private void Bark(NetState listener, string text, long now)
+    private bool Bark(NetState listener, string[] lines, long now, bool immediate = false)
     {
+        if (_combatBarks.Take(lines, now, immediate) is not { } text)
+            return false;
         PrivateOverheadMessage(MessageType.Regular, 0x0021, false, text, listener);
-        _nextBark = now + BarkPauseMs;
+        return true;
     }
 }
