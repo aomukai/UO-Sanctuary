@@ -16,11 +16,13 @@ public sealed class EssenceGump : DynamicGump
     private readonly EssenceQuote _quote;
     private readonly NetState _connection;
     private readonly int _rareChance;
+    private readonly bool _recipes;
     private bool _used;
     public override bool Singleton => true;
-    private EssenceGump(PlayerMobile player, EssenceQuote quote) : base(100, 80)
+    private EssenceGump(PlayerMobile player, EssenceQuote quote, bool recipes = false) : base(100, 80)
     {
         _owner = player.Serial;
+        _recipes = recipes;
         _quote = quote; _connection = player.NetState; _rareChance = TieredImbuing.RareChance(player);
     }
     public static void Initialize()
@@ -50,6 +52,21 @@ public sealed class EssenceGump : DynamicGump
         builder.AddBackground(0, 0, 490, 380, 5054);
         builder.AddLabel(22, 16, 0x481, "Imbuing and Salvage");
         builder.AddButton(445, 16, 4017, 4019, 0);
+        if (_recipes)
+        {
+            builder.AddLabel(22, 48, 0x47E, "Choose a recipe, then select a white base in your backpack.");
+            for (int i = 0; i < ImbuingRecipes.All.Length; i++)
+            {
+                var recipe = ImbuingRecipes.All[i];
+                int y = 80 + i * 59;
+                builder.AddButton(22, y, 4005, 4007, 10 + i);
+                builder.AddLabel(57, y, 0x481, $"{recipe.Name} · {recipe.Gem} · {recipe.Stats[0].Label.TrimStart('%', ' ')}");
+                builder.AddLabel(57, y + 23, 0x47E, recipe.Bases);
+            }
+            builder.AddButton(22, 324, 4017, 4019, 5);
+            builder.AddLabel(57, 324, 0x481, "Back");
+            return;
+        }
         var row = EquipmentEconomy.Settings;
         if (_quote == null)
         {
@@ -62,6 +79,8 @@ public sealed class EssenceGump : DynamicGump
             builder.AddLabel(22, 221, 0x481, "Salvage: matching tool; no skill, tool use or gold cost.");
             builder.AddLabel(22, 246, 0x481, "Imbuing: tier/grade skill and costs; ladle + town cauldron.");
             builder.AddLabel(22, 271, 0x481, $"Imbue result: {100 - _rareChance}% magic / {_rareChance}% rare.");
+            builder.AddButton(22, 294, 4005, 4007, 4);
+            builder.AddLabel(57, 294, 0x481, "Imbuing recipes");
             builder.AddButton(22, 324, 4005, 4007, 1);
             builder.AddLabel(57, 324, 0x481, "Salvage with tool");
             builder.AddButton(255, 324, 4005, 4007, 2);
@@ -95,6 +114,14 @@ public sealed class EssenceGump : DynamicGump
             }
             builder.AddLabel(22, 202, 0x47E, "Each output rolls independently after confirmation.");
             builder.AddLabel(22, 227, 0x21, "The item is lost even if both rolls return nothing.");
+        }
+        else if (_quote.Recipe is { } recipe)
+        {
+            builder.AddLabel(22, 96, 0x481, $"{recipe.Name} · guaranteed properties");
+            builder.AddHtml(22, 122, 440, 58, $"<BASEFONT COLOR=#FFFFFF>{recipe.Preview(_quote.GemGrade)}</BASEFONT>");
+            builder.AddLabel(22, 183, 0x481, $"1 {_quote.GemGrade} {recipe.Gem} and {_quote.Essence} Magic Essence");
+            builder.AddLabel(22, 212, 0x47E, $"Imbuing {TieredImbuing.Cost(item).Skill} · {_rareChance}% Rare, otherwise Magic.");
+            builder.AddLabel(22, 238, 0x47E, "Uses one ladle charge at the town cauldron.");
         }
         else
         {
@@ -158,16 +185,31 @@ public sealed class EssenceGump : DynamicGump
             }
             return;
         }
-        if (info.ButtonID is 1 or 2)
+        if (!_recipes && info.ButtonID == 4) { player.SendGump(new EssenceGump(player, null, true)); return; }
+        if (_recipes && info.ButtonID == 5) { DisplayTo(player); return; }
+        int index = info.ButtonID - 10;
+        var recipe = _recipes && index >= 0 && index < ImbuingRecipes.All.Length ? ImbuingRecipes.All[index] : null;
+        if (!_recipes && info.ButtonID is (1 or 2) || recipe != null)
         {
-            if (player.Target != null)
-            {
-                player.SendMessage("Finish your current target first.");
-                return;
-            }
-            player.SendMessage("Select one eligible item in your backpack. A confirmation follows.");
-            player.Target = new EssenceTarget(info.ButtonID == 1 ? EssenceAction.Salvage : EssenceAction.Imbue, null, player.NetState);
+            BeginTarget(player, info.ButtonID == 1 ? EssenceAction.Salvage : EssenceAction.Imbue, null, recipe);
         }
+    }
+
+    internal static void SelectBase(PlayerMobile player, ImbuingLadle ladle, ImbuingRecipe recipe = null) =>
+        BeginTarget(player, EssenceAction.Imbue, ladle, recipe);
+
+    internal static void SelectSalvage(PlayerMobile player) => BeginTarget(player, EssenceAction.Salvage, null, null);
+
+    private static void BeginTarget(PlayerMobile player, EssenceAction action, BaseTool tool, ImbuingRecipe recipe)
+    {
+        if (player.Target != null)
+        {
+            player.SendMessage("Finish your current target first.");
+            return;
+        }
+        player.SendMessage(recipe == null ? "Select eligible equipment in your backpack. A confirmation follows."
+            : $"{recipe.Name}: {recipe.Bases}. Select a white base in your backpack.");
+        player.Target = new EssenceTarget(action, tool, player.NetState, recipe);
     }
     public static void TargetSalvage(PlayerMobile player, BaseTool tool)
     {
@@ -175,7 +217,7 @@ public sealed class EssenceGump : DynamicGump
         player.SendMessage("Select eligible backpack equipment for this tool. Salvage costs no skill, uses or gold; confirmation follows.");
         player.Target = new EssenceTarget(EssenceAction.Salvage, tool, player.NetState);
     }
-    private sealed class EssenceTarget(EssenceAction action, BaseTool tool, NetState connection) : Target(1, false, TargetFlags.None)
+    private sealed class EssenceTarget(EssenceAction action, BaseTool tool, NetState connection, ImbuingRecipe recipe = null) : Target(1, false, TargetFlags.None)
     {
         protected override void OnTarget(Mobile from, object selected)
         {
@@ -185,7 +227,7 @@ public sealed class EssenceGump : DynamicGump
             }
             if (action == EssenceAction.Imbue && !ClassProfessions.Request(player, SkillName.Imbuing, selected as Item, true))
             { return; }
-            var quote = EquipmentEconomy.Quote(player, selected as Item, action, tool);
+            var quote = EquipmentEconomy.Quote(player, selected as Item, action, tool, recipe);
             if (quote == null)
             {
                 if (action == EssenceAction.Salvage && selected is Item item)
@@ -193,6 +235,7 @@ public sealed class EssenceGump : DynamicGump
                     player.SendMessage(ClassGear.State(item) is { Gambled: true } ? "Gambled gear cannot be salvaged."
                         : $"Salvage needs an accessible {EquipmentSalvage.ToolName(item)} and unprotected dropped or crafted backpack gear.");
                 }
+                else if (recipe != null) { player.SendMessage($"{recipe.Name} needs an eligible white base. {recipe.Bases}."); }
                 else { player.SendMessage("Use unprotected dropped or crafted white equipment in your backpack."); }
                 return;
             }

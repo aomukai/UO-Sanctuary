@@ -1,0 +1,51 @@
+diff --git a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryWorkshopTheme.cs b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryWorkshopTheme.cs
+--- a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryWorkshopTheme.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryWorkshopTheme.cs
+@@ -53,7 +53,7 @@
+ 
+     internal static void Apply(Gump gump)
+     {
+-        if (!ClassCombatClient.Enabled || gump.ServerSerial is not (
++        if (gump.ServerSerial is not (
+             Moongate or Craft or CraftItem or MakersMark or ProfessionChoice or ProfessionTraining or Profession
+             or ProfessionTool or Inscription or EquipmentCraft or RuneCraft or Processing or Socket or Jewellery
+             or Essence or Survey or Repair or Alchemy or GemUpgrade or GemInsertion or Meal or TreasureKey
+@@ -63,7 +63,7 @@
+ 
+         var children = gump.Children.ToArray();
+         var frame = children.OfType<ResizePic>().FirstOrDefault(pic => pic.X == 0 && pic.Y == 0 && pic.Graphic == 5054);
+-        if (frame == null)
++        if (frame == null || !ClassCombatClient.Enabled && !(gump.ServerSerial == Moongate && frame.Width == 475))
+             return;
+ 
+         int width = frame.Width, height = frame.Height;
+@@ -72,6 +72,7 @@
+         gump.X = Math.Clamp(gump.X, 0, Math.Max(0, Client.Game.ClientBounds.Width - width));
+         gump.Y = Math.Clamp(gump.Y, 0, Math.Max(0, Client.Game.ClientBounds.Height - height));
+ 
++        bool travelMenu = gump.ServerSerial == Moongate && width == 475;
+         bool previewAvailable = true;
+         foreach (var control in children)
+         {
+@@ -125,9 +126,18 @@
+                             price.Text = "Portrait unavailable";
+                         break;
+                     }
+-                    StyleButton(gump, button, children, width);
+-                    break;
+-                case RadioButton destination when gump.ServerSerial == Moongate && width == 475:
++                    if (travelMenu && button.ButtonAction == ButtonAction.SwitchPage &&
++                        children.OfType<Label>().FirstOrDefault(item => item.Page == button.Page
++                            && item.X == button.X + 35 && item.Y == button.Y) is { } facet)
++                    {
++                        Replace(gump, button, new SanctuarySheetButton(button.X, button.Y, 137, facet.Text,
++                            () => Activate(gump, button), primary: button.Page == button.ToPage, height: 23));
++                        facet.Dispose();
++                    }
++                    else
++                        StyleButton(gump, button, children, width);
++                    break;
++                case RadioButton destination when travelMenu:
+                     StyleChoice(gump, destination, width - destination.X - 22, 23);
+                     break;
+                 case RadioButton choice when gump.ServerSerial is Wardrobe or EarnedTitle:

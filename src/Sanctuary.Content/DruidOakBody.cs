@@ -18,9 +18,8 @@ internal sealed record OakBodyState(uint Owner,OakBirth Birth,MonsterDifficulty 
     public DiabloClass? ItemCasterClass { get; init; }
 }
 
-// Saved vulnerable spirit and explicit source motion/recovery/aura consumers.
-// The base keeps its Oak serialization identity; mapped spirit subclasses
-// reuse the same saved body and motion without native skeleton combat.
+// The shared spirit body retains its Oak serialization identity. Its subclasses
+// share the same motion and aura state without native skeleton combat.
 [SerializationGenerator(0)]
 public partial class DruidOakBody:SkeletonGuardian,ISourceLifeMaximum
 {
@@ -67,8 +66,23 @@ public partial class DruidOakBody:SkeletonGuardian,ISourceLifeMaximum
     public override (int Min,int Max) SkillWeaponDamage=>(0,0);
     public DruidOakBody()
     {
-        Name="Oak Sage [placeholder]";Body=0x3A;BaseSoundID=-1;CantWalk=true;ControlSlots=0;
+        SetSpiritAppearance(creating: true);
+        BaseSoundID=-1;CantWalk=true;ControlSlots=0;
         AIObject?.AITimer.Stop();SetHits(60);SetDamage(0,0);
+    }
+    private void SetSpiritAppearance(bool creating)
+    {
+        var (name, hue) = SpiritAbility switch
+        {
+            CombatAbility.OakSage => ("Oak Sage", 0x42),
+            CombatAbility.HeartOfWolverine => ("Heart of Wolverine", 0x2C),
+            CombatAbility.SpiritOfBarbs => ("Spirit of Barbs", 0x36),
+            _ => throw new ArgumentOutOfRangeException(nameof(SpiritAbility))
+        };
+        if (creating || RawName == name + " [placeholder]")
+            Name = name;
+        Body = 0x3A;
+        Hue = hue;
     }
     public override TimeSpan BeginMelee(Mobile target)=>TimeSpan.FromSeconds(1);
     public override void OnThink(){AIObject?.AITimer.Stop();Combatant=null;FocusMob=null;Warmode=false;}
@@ -153,7 +167,16 @@ public partial class DruidOakBody:SkeletonGuardian,ISourceLifeMaximum
         RestorePrepared(Prepared with{NextRecoveryUtc=next});AIObject?.AITimer.Stop();
     }
     [AfterDeserialization]private void AfterOakLoad()
-    {AIObject?.AITimer.Stop();_prepared=JsonSerializer.Deserialize<OakBodyState>(_saved);Validate(_prepared,SpiritAbility);RestorePrepared(_prepared);Loaded=true;DruidOaks.Track(this);}
+    {
+        SetSpiritAppearance(creating: false);
+        AIObject?.AITimer.Stop();
+        var state=JsonSerializer.Deserialize<OakBodyState>(_saved);
+        Validate(state,SpiritAbility);
+        // Old builds overwrote the detour error when the suspended controller's next decision came due.
+        if(state.Controller is {Fault: "Oak source AStar fallback remains unimplemented" or "Invalid saved Oak world state"} controller)
+            state=state with{Controller=DruidOakWorld.Park(controller) with{Fault=null}};
+        RestorePrepared(state);Loaded=true;DruidOaks.Track(this);
+    }
     public override void SuspendActions()
     {
         base.SuspendActions();StopAura();

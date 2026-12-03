@@ -52,7 +52,7 @@ class LocalConfigurationTests(unittest.TestCase):
         expansion = json.loads((self.server / "Configuration/expansion.json").read_text())
         self.assertEqual(expansion["Id"], 8)
         self.assertEqual({name for name, enabled in expansion["MapSelectionFlags"].items() if enabled},
-                         {"Felucca", "Trammel"})
+                         {"Felucca", "Trammel", "Ilshenar", "Malas", "Tokuno", "TerMur"})
         files = [server_file, self.server / "Configuration/expansion.json", self.client / "settings.json"]
         before = [path.read_bytes() for path in files]
         with self.assertRaisesRegex(ValueError, "already exists"):

@@ -26,6 +26,15 @@ public static class NewHavenInn
                 return false;
             if (viewer is PlayerMobile ghostViewer && target is HedgeHouseGhost ghost && !ghost.VisibleTo(ghostViewer))
                 return false;
+            if (!NightwindStory.Visible(viewer, target)) return false;
+            if (target is BessWren bess && viewer is PlayerMobile visitor && !bess.VisibleTo(visitor)) return false;
+            if (viewer is PlayerMobile zentoViewer && !ZentoSuccession.Visible(zentoViewer, target)) return false;
+            if (target is Zevior mystic)
+                return mystic.VisibleTo(viewer);
+            if (target is RedMoon fox)
+                return fox.VisibleTo(viewer);
+            if (target is Fujimoto ronin)
+                return ronin.VisibleTo(viewer);
             if (target is Celeste celeste)
                 return celeste.VisibleTo(viewer);
             if (target is GrindHrodisson grind)

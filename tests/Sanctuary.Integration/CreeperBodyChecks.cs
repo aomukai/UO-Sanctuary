@@ -53,8 +53,8 @@ public static class CreeperBodyChecks
         var p=Fresh();var supplier=Supplier();var at=TimedEffects.Now.AddHours(1);var body=DruidCreeperBody.CreatePrepared(p,Point(p),at);var inner=AmazonInnerSight.Snapshot();
         try
         {
-            Require(body.ControlMaster==p && body.Permitted(p) && body.SummonClass==DiabloClass.Druid && body.CanBeDamaged()
-                && body is{Blessed:false,BleedImmune:false,PoisonImmune:null,CanRegenHits:false,CanRegenMana:false,CanRegenStam:false,ControlSlots:0},"Creeper inherited skeleton/Raven immunity or owner routing");
+            Require(body.ControlMaster==p && body.Permitted(p) && body.SummonClass==DiabloClass.Druid && !body.CanBeDamaged()
+                && body is{Blessed:true,CanTarget:false,BleedImmune:false,PoisonImmune:null,CanRegenHits:false,CanRegenMana:false,CanRegenStam:false,ControlSlots:0},"Incorrect Creeper protection or ownership");
             Require(body.Prepared.Snapshot is{OwnerLevel:99,RabiesHardRank:1,Birth.Rank:1,Birth.Level:75,Birth.Life256:12800,Birth.Defense:25,Birth.Attack:0,Birth.Regeneration256:9}
                 && ClassStats.Level(body)==75 && CreatureProfiles.NativeAttack(body)==0 && ClassStats.Defense(body)==25,"Creeper copied Raven/owner level-based defense or AR");
             Require(body.MaximumLife256==12800 && SkillHealth.Balance256(body)==12800 && body.HitsMax==50 && BattleOrders.Regeneration256(body)==9,"Creeper noRatio life/regen");

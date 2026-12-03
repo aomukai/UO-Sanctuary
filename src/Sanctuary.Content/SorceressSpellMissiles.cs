@@ -438,14 +438,14 @@ internal static partial class SorceressSpellMissiles
         if (loss > 0) { SorceressVisuals.Impact(target, flight.Ability); }
         return loss;
     }
-    internal static int ImpactPrepared(PlayerMobile owner,Mobile target,string key,string element,int raw,FirestormModifiers captured,DateTime at,int coldFrames=0,bool freeze=false,int damageRate=0,bool? missileReaction=null,int stunFrames=0)
+    internal static int ImpactPrepared(Mobile owner,Mobile target,string key,string element,int raw,FirestormModifiers captured,DateTime at,int coldFrames=0,bool freeze=false,int damageRate=0,bool? missileReaction=null,int stunFrames=0)
     {
         SorceressEffects.MissileHit(owner,target,key);
         // New separately pinned profiles can supply GetHit/KnockBack context
         // without being inserted into the historical summon missile catalog.
         if(missileReaction is{} reaction?ClassAvoidance.Missile(target,reaction):ClassAvoidance.Missile(target,key)){return 0;}
         owner.DoHarmful(target,true);
-        var modifiers=captured with{Potion=CombatPotions.BonusAt(owner,"magical-penetration",at)};
+        var modifiers=owner is PlayerMobile player ? captured with{Potion=CombatPotions.BonusAt(player,"magical-penetration",at)} : captured;
         var packet=element=="cold"?new GearDamage(0,0,raw/256.0,0,0):element=="ltng"?new(0,0,0,raw/256.0,0):new(0,raw/256.0,0,0,0);
         var parts=SkillCombat.MitigatePrepared(owner,target,DruidMoltenBoulder.Potion(modifiers,packet),damageRate);
         if(freeze){FreezeStates.Apply(owner,target,coldFrames,TimedEffects.TickAt(at));}

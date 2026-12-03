@@ -1,0 +1,60 @@
+diff --git a/Projects/Server/Items/Item.cs b/Projects/Server/Items/Item.cs
+--- a/Projects/Server/Items/Item.cs
++++ b/Projects/Server/Items/Item.cs
+@@ -2645,6 +2645,7 @@
+         try
+         {
+             GetProperties(list);
++            if (Parent == null) ItemStateHooks.WorldProperties?.Invoke(this, list);
+             AppendChildProperties(list);
+             list.Terminate();
+         }
+diff --git a/Projects/Server/Items/ItemStateHooks.cs b/Projects/Server/Items/ItemStateHooks.cs
+--- a/Projects/Server/Items/ItemStateHooks.cs
++++ b/Projects/Server/Items/ItemStateHooks.cs
+@@ -5,6 +5,7 @@
+ // Optional content-owned state follows native item copies without an engine dependency on content.
+ public static class ItemStateHooks
+ {
++    public static Action<Item, IPropertyList> WorldProperties { get; set; }
+     public static Action<Item, Item> Copied { get; set; }
+     public static Func<Item, Item, bool> CanStack { get; set; }
+     public static Func<Mobile, Item, bool> Use { get; set; }
+diff --git a/Projects/UOContent/Engines/Spawners/BaseSpawner.cs b/Projects/UOContent/Engines/Spawners/BaseSpawner.cs
+--- a/Projects/UOContent/Engines/Spawners/BaseSpawner.cs
++++ b/Projects/UOContent/Engines/Spawners/BaseSpawner.cs
+@@ -289,6 +289,8 @@
+     }
+ 
+     public override string DefaultName => "Spawner";
++    public static Action<BaseSpawner, Mobile> ResidentSpawned { get; set; }
++
+     public bool IsFull => Spawned?.Count >= _count;
+     public bool IsEmpty => Spawned?.Count == 0;
+ 
+@@ -1129,6 +1131,7 @@
+ 
+                 m.Spawner = this;
+                 m.OnAfterSpawn();
++                ResidentSpawned?.Invoke(this, m);
+                 OnSpawned(entry, m);
+             }
+             else if (entity is Item item)
+diff --git a/Projects/UOContent/Items/Addons/AddonComponent.cs b/Projects/UOContent/Items/Addons/AddonComponent.cs
+--- a/Projects/UOContent/Items/Addons/AddonComponent.cs
++++ b/Projects/UOContent/Items/Addons/AddonComponent.cs
+@@ -142,7 +142,13 @@
+             }
+         }
+ 
+-        public override void OnDoubleClick(Mobile from) => _addon?.OnComponentUsed(this, from);
++        public static System.Func<Mobile, AddonComponent, bool> UsePublicStation { get; set; }
++
++        public override void OnDoubleClick(Mobile from)
++        {
++            if (UsePublicStation?.Invoke(from, this) != true)
++                _addon?.OnComponentUsed(this, from);
++        }
+ 
+         public override void OnLocationChange(Point3D old)
+         {

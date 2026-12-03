@@ -18,10 +18,9 @@ public static class BeastFeeding
 
     public static void Initialize() => Timer.StartTimer(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1), Observe);
 
-    internal static bool NeedsMeat(BaseCreature beast, Mobile tamer) => beast is BaseMount && MountTaming.Supported(beast)
+    internal static bool NeedsMeat(BaseCreature beast) => beast is BaseMount && MountTaming.Supported(beast)
         && (beast.CanAngerOnTame || beast.SubdueBeforeTame || beast.FightMode is FightMode.Closest
-            or FightMode.Weakest or FightMode.Strongest || beast.AlwaysMurderer
-            || beast.FightMode == FightMode.Evil && tamer.Karma < 0);
+            or FightMode.Weakest or FightMode.Strongest || beast.AlwaysMurderer);
 
     private static bool Trained(PlayerMobile owner) => owner.Alive && owner.Skills.AnimalTaming.Base >= 100
         && YewStory.Has(owner, YewProgress.BeastFeeding);
@@ -32,7 +31,7 @@ public static class BeastFeeding
         && owner.Combatant != beast;
 
     internal static bool Calm(Mobile tamer, BaseCreature beast) => tamer is PlayerMobile owner
-        && NeedsMeat(beast, owner) && Trained(owner) && InReach(owner, beast) && Feed(owner, beast, Core.TickCount);
+        && NeedsMeat(beast) && Trained(owner) && InReach(owner, beast) && Feed(owner, beast, Core.TickCount);
 
     internal static bool PeacefulPair(Mobile actor, Mobile target)
     {
@@ -50,7 +49,7 @@ public static class BeastFeeding
         foreach (var client in NetState.Instances)
             if (client.Mobile is PlayerMobile owner && Trained(owner) && owner.Map is { } map && map != Map.Internal)
                 foreach (var beast in map.GetMobilesInRange<BaseMount>(owner.Location, Core.GlobalMaxUpdateRange))
-                    if (NeedsMeat(beast, owner) && InReach(owner, beast))
+                    if (NeedsMeat(beast) && InReach(owner, beast))
                         Feed(owner, beast, Core.TickCount);
     }
 

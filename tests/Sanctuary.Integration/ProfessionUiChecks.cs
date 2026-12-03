@@ -3,6 +3,7 @@ using System.IO;
 using System.Text.Json;
 using Server;
 using Server.Accounting;
+using Server.Engines.Craft;
 using Server.Gumps;
 using Server.Items;
 using Server.Logging;
@@ -17,6 +18,7 @@ public static class ProfessionUiChecks
     private static SewingKit _tool;
     private static ProfessionInstructor _trainer;
     private static Gold _payment;
+    private static TownCraftStation _station;
     private static int _gold;
     private static int _stoppedUses, _stoppedSkill;
     private static string Manifest => Path.Join(Core.BaseDirectory, "profession-ui.json");
@@ -30,8 +32,14 @@ public static class ProfessionUiChecks
             ClassCombat.Stop(_player);
             _player.MoveToWorld(CombatPractice.FindFloor(Map.Trammel, 5450, 1160), Map.Trammel);
             Require(!ClassProfessions.Profiles.Find(_player).Confirmed, "New client was already craft-locked");
+            _station = CraftFacilities.Register(new(SkillName.Tailoring, _player.Map.Name, _player.X + 1, _player.Y, _player.Z, 0xB4A));
             _tool = new SewingKit(50);
-            _player.Backpack.DropItem(_tool);
+            _player.Backpack.DropItem(new TailoringRepairKit());
+            _station.OnDoubleClick(_player);
+            Require(!_player.HasGump<CraftGump>() && _player.Target == null, "A repair kit opened the sewing station");
+            var bag = new Bag();
+            _player.Backpack.DropItem(bag);
+            bag.DropItem(_tool);
             _player.Backpack.DropItem(new Cloth(40));
             _payment = ItemOrigins.Create(ItemOrigin.Crafted, () => new Gold(300));
             _player.Backpack.DropItem(_payment);
@@ -41,7 +49,19 @@ public static class ProfessionUiChecks
             _trainer.AIObject.AITimer.Stop();
             ProfessionGump.DisplayTo(_player);
         });
-        Register("tool", () => _tool.OnDoubleClick(_player));
+        Register("tool", () =>
+        {
+            _player.Use(_tool);
+            Require(_player.HasGump<CraftGump>() && !_player.HasGump<ProfessionPracticeGump>()
+                && ClassProfessions.Pending(_player) == null, "Browsing did not open the recipe list directly");
+        });
+        Register("second-page", () => Require(_tool.CraftSystem.GetContext(_player).LastGroupIndex >= 8, "More sewing categories did not open"));
+        Register("first-page", () => Require(_tool.CraftSystem.GetContext(_player).LastGroupIndex == 0, "First sewing categories did not reopen"));
+        Register("station", () =>
+        {
+            _player.Use(_station);
+            Require(_player.HasGump<CraftGump>(), "The sewing station missed the kit inside a bag");
+        });
         Register("cancelled", () => Require(!ClassProfessions.Profiles.Find(_player).Confirmed
             && _player.Skills.Tailoring.Base == 0 && _tool.UsesRemaining == 50 && _player.Backpack.GetAmount(typeof(Gold)) == _gold,
             "Actual cancel selected craft or consumed inputs"));
@@ -57,17 +77,17 @@ public static class ProfessionUiChecks
             Require(ClassProfessions.Profiles.Find(_player) == new ProfessionState(SkillName.Tailoring, true)
                 && _player.Skills.Tailoring.BaseFixedPoint == 301 && _tool.UsesRemaining == 49
                 && _player.Backpack.GetAmount(typeof(Cloth)) == 38 && _player.Backpack.GetAmount(typeof(Gold)) == _gold - 300
-                && _player.HasGump<ProfessionToolGump>(),
+                && _player.HasGump<ProfessionPracticeGump>(),
                 "Actual practice response did not consume exact inputs for0.1 skill");
         });
         Register("batch", () => Require(_tool.UsesRemaining == 46 && _player.Backpack.GetAmount(typeof(Cloth)) == 32
-            && _player.Skills.Tailoring.BaseFixedPoint is >= 301 and <= 304 && _player.HasGump<ProfessionToolGump>(),
+            && _player.Skills.Tailoring.BaseFixedPoint is >= 301 and <= 304 && _player.HasGump<ProfessionPracticeGump>(),
             "The requested three practices did not consume exactly six cloth, or the menu disappeared"));
         Register("stopped", () =>
         {
             _stoppedUses = _tool.UsesRemaining;
             _stoppedSkill = _player.Skills.Tailoring.BaseFixedPoint;
-            Require(_stoppedUses is >= 40 and <= 45 && _player.HasGump<ProfessionToolGump>(),
+            Require(_stoppedUses is >= 40 and <= 45 && _player.HasGump<ProfessionPracticeGump>(),
                 "Stopping an active batch did not leave the menu open");
         });
         Register("short-on-cloth", () =>
@@ -81,7 +101,7 @@ public static class ProfessionUiChecks
         {
             int baseSkill = _player.Skills.Tailoring.BaseFixedPoint;
             Require(_tool.UsesRemaining == _stoppedUses - 1 && _player.Backpack.GetAmount(typeof(Cloth)) == 0
-                && baseSkill >= _stoppedSkill && baseSkill <= _stoppedSkill + 1 && _player.HasGump<ProfessionToolGump>(),
+                && baseSkill >= _stoppedSkill && baseSkill <= _stoppedSkill + 1 && _player.HasGump<ProfessionPracticeGump>(),
                 "Running out of cloth did not stop the batch after the one affordable attempt");
             File.WriteAllText(Manifest, JsonSerializer.Serialize(new Saved(_player.Serial.Value, _tool.Serial.Value,
                 _trainer.Serial.Value, baseSkill, _gold - 300, 0, _tool.UsesRemaining)));

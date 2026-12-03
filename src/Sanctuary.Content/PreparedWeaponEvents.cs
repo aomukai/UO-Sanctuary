@@ -9,12 +9,12 @@ namespace Sanctuary;
 // this entry. Miss/block attack-attempt callbacks remain in the outer scope.
 internal static class PreparedWeaponEvents
 {
-    internal static void BeforeReturn(Mobile attacker,Mobile defender,int physical256,bool ranged,
+    internal static Action BeforeReturn(Mobile attacker,Mobile defender,int physical256,bool ranged,
         int absorbedLife256=0,Action<int> leech=null,PsychicWardReactionProposal.Ticket ward=null)
     {
         NpcLightningReturn.RequireNativeIncoming(attacker,defender,ranged);
         WeaponLandedEvents.Notify(attacker,defender,ranged);
-        NpcUoCombat.WeaponContact(attacker, defender, physical256, ranged);
+        var afterDamage = NpcUoCombat.WeaponContact(attacker, defender, physical256, ranged);
         if(!ranged){NpcItemSlow.NativeClay(attacker,defender,TimedEffects.Now);}
         if(ranged){HexSiphonEvents.MissileDamage(attacker,defender);HexBaneEvents.MissileDamage(attacker,defender);}
         IronMaiden.MeleeDamage(attacker,defender,physical256,ranged);
@@ -39,5 +39,9 @@ internal static class PreparedWeaponEvents
         // Preserve that clip when subsequent return reads the healed defender.
         if(absorbedLife256>0){SkillHealth.Heal(defender,absorbedLife256);}
         PaladinThorns.Prepared(attacker,defender,physical256,ranged,eligible);
+        if (defender is PlayerMobile player && attacker is BaseCreature && ClassCombat.IsHostile(player, attacker)
+            && ClassGear.Bonus(player, "return-hit") is > 0 and var returned)
+            PaladinThorns.Retaliate(defender, attacker, returned * 256L);
+        return afterDamage;
     }
 }

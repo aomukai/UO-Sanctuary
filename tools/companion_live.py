@@ -15,8 +15,8 @@ from .launcher_config import file_lock, read_json, write_private_json
 
 
 CHARACTERS = {
-    1: ("Wolfgang", "A young sword-and-shield recruit under Captain Geoffrey. Earnest, protective, slightly unsure "
-                     "of himself. Talks plainly and likes a definite duty. Speaks formally with someone he barely knows."),
+    1: ("Wolfgang", "A young sword-and-shield recruit under Captain Geoffrey. Earnest, protective, plain-spoken. "
+                     "Let his confidence reflect the shared events. Likes a definite duty and speaks formally with someone he barely knows."),
     2: ("Merydwen", "A freebooter and paid archer. Wry, sharp and practical, with a sailor's frame of reference. "
                      "Calls the Avatar captain when familiarity permits. Keeps her past private."),
     3: ("Celeste", "A disciplined shield fighter who holds herself to a high standard. Earnest and courteous. "
@@ -28,6 +28,14 @@ CHARACTERS = {
                 "to a song, a string or a tale. Speaks plainly to an old friend and uses thee naturally."),
     6: ("Lord British", "Britannia's sovereign. Considerate, formal and measured. Addresses the Avatar with "
                          "respect, listens before judging, and keeps a ruler's responsibilities in view."),
+    7: ("Nightwind", "An elven ranger from Heartwood. Notices small physical details. Speaks gently and precisely, "
+                     "and uses thou naturally. Lets silences stand when something costs her to say."),
+    8: ("Fujimoto", "A ronin of Tokuno. Measured, courteous, with a dry sense of humour. Speaks from experience "
+                    "with a sword and takes a spoken promise seriously."),
+    9: ("Red Moon", "A sharp-eyed traveller from Tokuno. Laconic, impatient with clumsy questions. "
+                    "Gives respect grudgingly. Lets a concrete observation do the work of a speech."),
+    10: ("Zevior", "A gargoyle mystic and explorer. Curious about how things were made or written. "
+                   "Often notices the interesting detail before his own discomfort. Has a wry sense of his own habits."),
 }
 FAREWELL = {"ENU": "We should leave it there for now, Avatar.", "DEU": "Belassen wir es fürs Erste dabei, Avatar.",
             "JPN": "アバタールよ、今はここまでにしよう。"}
@@ -115,8 +123,16 @@ def transcript_rows(value):
     return rows
 
 
-def available_notes(state, tier):
-    return [{"id": note["id"], "text": note["text"]} for note in state["notes"] if note["tier"] <= tier][-8:]
+def story_checkpoints(facts):
+    if not isinstance(facts, str):
+        raise PracticeError("The conversation setting could not be read.")
+    prefix = "Story checkpoints: "
+    return next((line[len(prefix):].split() for line in facts.splitlines() if line.startswith(prefix)), [])
+
+
+def available_notes(state, tier, checkpoints=()):
+    return [{"id": note["id"], "text": note["text"]} for note in state["notes"] if note["tier"] <= tier
+            and set(note.get("checkpoints", ())).issubset(checkpoints)][-8:]
 
 
 def reply(client, model, request, ai, rows, notes, character, language):
@@ -158,7 +174,7 @@ def reply(client, model, request, ai, rows, notes, character, language):
     return {"text": completion.text, "finished": ending}
 
 
-def finish(client, model, path, ai, session, rows, tier, language):
+def finish(client, model, path, ai, session, rows, tier, language, checkpoints=()):
     if not rows:
         return {}
     lock = path.with_suffix(".lock")
@@ -168,7 +184,7 @@ def finish(client, model, path, ai, session, rows, tier, language):
         if any(saved["id"] == session for saved in state["sessions"]):
             return {}
         revision = state["revision"]
-        notes = available_notes(state, tier)
+        notes = available_notes(state, tier, checkpoints)
         state["sessions"] = [*state["sessions"][-7:], {"id": session, "status": "processing", "transcript": rows}]
         write_private_json(path, state)
     error = None
@@ -199,7 +215,7 @@ def finish(client, model, path, ai, session, rows, tier, language):
                 note_id = target if operation == "update" else uuid4().hex
                 by_id.pop(note_id, None)
                 by_id[note_id] = {"id": note_id, "text": change["text"].strip(), "tier": tier,
-                                  "session": session, "updated_at": timestamp,
+                                  "session": session, "updated_at": timestamp, "checkpoints": list(checkpoints),
                                   "evidence": change["evidence_message_ids"]}
             state["notes"] = list(by_id.values())[-32:]
             state["revision"] += 1
@@ -222,10 +238,11 @@ def handle(config, request):
     path = scope_file(config, request, character)
     rows = transcript_rows(request.get("transcript"))
     client, model = chosen
+    checkpoints = story_checkpoints(request.get("facts", ""))
     if request.get("operation") == "reply":
-        return reply(client, model, request, ai, rows, available_notes(read_memory(path), tier), character, language)
+        return reply(client, model, request, ai, rows, available_notes(read_memory(path), tier, checkpoints), character, language)
     if request.get("operation") == "finish":
-        return finish(client, model, path, ai, session, rows, tier, language)
+        return finish(client, model, path, ai, session, rows, tier, language, checkpoints)
     raise PracticeError("The conversation request was not recognized.")
 
 

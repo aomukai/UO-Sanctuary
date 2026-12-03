@@ -1,0 +1,3013 @@
+diff --git a/Projects/UOContent.Tests/Tests/Engines/Veteran Rewards/Character Statue Maker/CharacterStatuePacketTests.cs b/Projects/UOContent.Tests/Tests/Engines/Veteran Rewards/Character Statue Maker/CharacterStatuePacketTests.cs
+index 1dad768..eb1808f 100644
+--- a/Projects/UOContent.Tests/Tests/Engines/Veteran Rewards/Character Statue Maker/CharacterStatuePacketTests.cs	
++++ b/Projects/UOContent.Tests/Tests/Engines/Veteran Rewards/Character Statue Maker/CharacterStatuePacketTests.cs	
+@@ -1,5 +1,4 @@
+ using Server;
+-using Server.Engines.VeteranRewards;
+ using Server.Network;
+ using Server.Tests;
+ using Server.Tests.Network;
+diff --git a/Projects/UOContent.Tests/Tests/Mobiles/MountRegionTests.cs b/Projects/UOContent.Tests/Tests/Mobiles/MountRegionTests.cs
+index 6369ddd..92d1002 100644
+--- a/Projects/UOContent.Tests/Tests/Mobiles/MountRegionTests.cs
++++ b/Projects/UOContent.Tests/Tests/Mobiles/MountRegionTests.cs
+@@ -45,7 +45,7 @@ public class MountRegionTests
+ 
+             if (ethereal)
+             {
+-                statue = new EtherealHorse { IsRewardItem = false };
++                statue = new EtherealHorse;
+                 player.Backpack.DropItem(statue);
+                 Assert.Same(player.Backpack, statue.Parent);
+                 Assert.Equal(allowed, statue.Validate(player));
+diff --git a/Projects/UOContent/Accounting/Account.cs b/Projects/UOContent/Accounting/Account.cs
+index cb1729a..ddcd584 100644
+--- a/Projects/UOContent/Accounting/Account.cs
++++ b/Projects/UOContent/Accounting/Account.cs
+@@ -179,6 +179,7 @@ public partial class Account : IAccount, IComparable<Account>
+         _mobiles = LoadMobiles(node);
+         _comments = LoadComments(node);
+         _tags = LoadTags(node);
++        RemoveTag("numRewardsChosen");
+         _loginIPs = LoadAddressList(node);
+ 
+         for (var i = 0; i < _mobiles.Length; ++i)
+@@ -295,6 +296,7 @@ public partial class Account : IAccount, IComparable<Account>
+             _comments = null;
+         }
+ 
++        RemoveTag("numRewardsChosen");
+         if (_tags?.Count == 0)
+         {
+             _tags = null;
+diff --git a/Projects/UOContent/Engines/Veteran Rewards/Character Statue Maker/CharacterStatue.cs b/Projects/UOContent/Engines/Veteran Rewards/Character Statue Maker/CharacterStatue.cs
+index edf0c75..82a0491 100644
+--- a/Projects/UOContent/Engines/Veteran Rewards/Character Statue Maker/CharacterStatue.cs	
++++ b/Projects/UOContent/Engines/Veteran Rewards/Character Statue Maker/CharacterStatue.cs	
+@@ -3,7 +3,6 @@ using System.Runtime.CompilerServices;
+ using ModernUO.Serialization;
+ using Server.Collections;
+ using Server.ContextMenus;
+-using Server.Engines.VeteranRewards;
+ using Server.Gumps;
+ using Server.Items;
+ using Server.Multis;
+@@ -38,8 +37,8 @@ public enum StatueMaterial
+     Light
+ }
+ 
+-[SerializationGenerator(1)]
+-public partial class CharacterStatue : Mobile, IRewardItem
++[SerializationGenerator(2)]
++public partial class CharacterStatue : Mobile
+ {
+     private int m_Animation;
+     private int m_Frames;
+@@ -57,10 +56,6 @@ public partial class CharacterStatue : Mobile, IRewardItem
+     [SerializedCommandProperty(AccessLevel.GameMaster)]
+     private CharacterStatuePlinth _plinth;
+ 
+-    [SerializableField(6)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+     public CharacterStatue(Mobile from, StatueType statueType)
+     {
+         _statueType = statueType;
+@@ -191,7 +186,7 @@ public partial class CharacterStatue : Mobile, IRewardItem
+         SculptedOn = reader.ReadDateTime();
+ 
+         Plinth = reader.ReadEntity<CharacterStatuePlinth>();
+-        IsRewardItem = reader.ReadBool();
++        reader.ReadBool(); // Retired item flag.
+     }
+ 
+     [AfterDeserialization(false)]
+@@ -234,7 +229,6 @@ public partial class CharacterStatue : Mobile, IRewardItem
+ 
+             deed.Statue = this;
+             deed.StatueType = _statueType;
+-            deed.IsRewardItem = IsRewardItem;
+ 
+             Plinth?.Delete();
+ 
+@@ -381,20 +375,25 @@ public partial class CharacterStatue : Mobile, IRewardItem
+             }
+         }
+     }
++
++    private void MigrateFrom(V1Content content)
++    {
++        _statueType = content.StatueType;
++        _pose = content.Pose;
++        _material = content.Material;
++        _sculptedBy = content.SculptedBy;
++        _sculptedOn = content.SculptedOn;
++        _plinth = content.Plinth;
++    }
+ }
+ 
+-[SerializationGenerator(1)]
+-public partial class CharacterStatueDeed : Item, IRewardItem
++[SerializationGenerator(2)]
++public partial class CharacterStatueDeed : Item
+ {
+     [SerializableField(1)]
+     [SerializedCommandProperty(AccessLevel.GameMaster)]
+     private CharacterStatue _statue;
+ 
+-    [InvalidateProperties]
+-    [SerializableField(2)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+     public CharacterStatueDeed(CharacterStatue statue) : base(0x14F0)
+     {
+         Statue = statue;
+@@ -402,7 +401,6 @@ public partial class CharacterStatueDeed : Item, IRewardItem
+         if (statue != null)
+         {
+             _statueType = statue.StatueType;
+-            _isRewardItem = statue.IsRewardItem;
+         }
+ 
+         LootType = LootType.Blessed;
+@@ -485,7 +483,13 @@ public partial class CharacterStatueDeed : Item, IRewardItem
+ 
+         _statueType = (StatueType)reader.ReadInt();
+         _statue = reader.ReadEntity<CharacterStatue>();
+-        _isRewardItem = reader.ReadBool();
++        reader.ReadBool(); // Retired item flag.
++    }
++
++    private void MigrateFrom(V1Content content)
++    {
++        _statueType = content.StatueType;
++        _statue = content.Statue;
+     }
+ }
+ 
+@@ -541,11 +545,6 @@ public class CharacterStatueTarget : Target
+ 
+             house.Addons.Add(plinth);
+ 
+-            if (_maker is IRewardItem rewardItem)
+-            {
+-                statue.IsRewardItem = rewardItem.IsRewardItem;
+-            }
+-
+             statue.Plinth = plinth;
+             plinth.MoveToWorld(loc, map);
+             statue.InvalidatePose();
+diff --git a/Projects/UOContent/Engines/Veteran Rewards/Character Statue Maker/CharacterStatueMaker.cs b/Projects/UOContent/Engines/Veteran Rewards/Character Statue Maker/CharacterStatueMaker.cs
+index 223cadf..bfc5946 100644
+--- a/Projects/UOContent/Engines/Veteran Rewards/Character Statue Maker/CharacterStatueMaker.cs	
++++ b/Projects/UOContent/Engines/Veteran Rewards/Character Statue Maker/CharacterStatueMaker.cs	
+@@ -1,17 +1,11 @@
+ using ModernUO.Serialization;
+-using Server.Engines.VeteranRewards;
+ using Server.Mobiles;
+ 
+ namespace Server.Items;
+ 
+-[SerializationGenerator(1)]
+-public partial class CharacterStatueMaker : Item, IRewardItem
++[SerializationGenerator(2)]
++public partial class CharacterStatueMaker : Item
+ {
+-    [InvalidateProperties]
+-    [SerializableField(0)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+     public CharacterStatueMaker(StatueType type) : base(0x32F0)
+     {
+         _statueType = type;
+@@ -25,7 +19,7 @@ public partial class CharacterStatueMaker : Item, IRewardItem
+ 
+     public override int LabelNumber => 1076173; // Character Statue Maker
+ 
+-    [SerializableField(1, fieldChanged: nameof(OnStatueTypeChanged))]
++    [SerializableField(0, fieldChanged: nameof(OnStatueTypeChanged))]
+     [SerializedCommandProperty(AccessLevel.GameMaster)]
+     private StatueType _statueType;
+ 
+@@ -56,7 +50,7 @@ public partial class CharacterStatueMaker : Item, IRewardItem
+ 
+     private void Deserialize(IGenericReader reader, int version)
+     {
+-        _isRewardItem = reader.ReadBool();
++        reader.ReadBool(); // Retired item flag.
+         _statueType = (StatueType)reader.ReadInt();
+     }
+ 
+@@ -64,6 +58,11 @@ public partial class CharacterStatueMaker : Item, IRewardItem
+     {
+         Hue = 0xB8F + (int)_statueType * 4;
+     }
++
++    private void MigrateFrom(V1Content content)
++    {
++        _statueType = content.StatueType;
++    }
+ }
+ 
+ [SerializationGenerator(0)]
+diff --git a/Projects/UOContent/Engines/Veteran Rewards/Character Statue Maker/CharacterStatuePackets.cs b/Projects/UOContent/Engines/Veteran Rewards/Character Statue Maker/CharacterStatuePackets.cs
+index cc31025..488d01a 100644
+--- a/Projects/UOContent/Engines/Veteran Rewards/Character Statue Maker/CharacterStatuePackets.cs	
++++ b/Projects/UOContent/Engines/Veteran Rewards/Character Statue Maker/CharacterStatuePackets.cs	
+@@ -15,9 +15,8 @@
+ 
+ using System;
+ using System.Buffers;
+-using Server.Network;
+ 
+-namespace Server.Engines.VeteranRewards
++namespace Server.Network
+ {
+     public static class CharacterStatuePackets
+     {
+diff --git a/Projects/UOContent/Engines/Veteran Rewards/IRewardItem.cs b/Projects/UOContent/Engines/Veteran Rewards/IRewardItem.cs
+deleted file mode 100644
+index 39bd5bf..0000000
+--- a/Projects/UOContent/Engines/Veteran Rewards/IRewardItem.cs	
++++ /dev/null
+@@ -1,7 +0,0 @@
+-namespace Server.Engines.VeteranRewards;
+-
+-// Older item saves retain their original reward provenance.
+-public interface IRewardItem
+-{
+-    bool IsRewardItem { get; set; }
+-}
+diff --git a/Projects/UOContent/Items/Clothing/Cloaks.cs b/Projects/UOContent/Items/Clothing/Cloaks.cs
+index a081489..5b12757 100644
+--- a/Projects/UOContent/Items/Clothing/Cloaks.cs
++++ b/Projects/UOContent/Items/Clothing/Cloaks.cs
+@@ -1,5 +1,4 @@
+ using ModernUO.Serialization;
+-using Server.Engines.VeteranRewards;
+ 
+ namespace Server.Items
+ {
+@@ -105,18 +104,14 @@ namespace Server.Items
+     }
+ 
+     [Flippable]
+-    [SerializationGenerator(0, false)]
+-    public partial class RewardCloak : BaseCloak, IRewardItem
++    [SerializationGenerator(1, false)]
++    public partial class RewardCloak : BaseCloak
+     {
+         [InvalidateProperties]
+         [SerializableField(0)]
+         [SerializedCommandProperty(AccessLevel.GameMaster)]
+         private int _number;
+ 
+-        [SerializableField(1)]
+-        [SerializedCommandProperty(AccessLevel.GameMaster)]
+-        private bool _isRewardItem;
+-
+         [Constructible]
+         public RewardCloak(int hue = 0, int labelNumber = 0) : base(0x1515, hue)
+         {
+@@ -164,6 +159,11 @@ namespace Server.Items
+                 mobile.VirtualArmorMod += 2;
+             }
+         }
++
++        private void MigrateFrom(V0Content content)
++        {
++            _number = content.Number;
++        }
+     }
+ 
+     [Flippable(0x230A, 0x2309)]
+diff --git a/Projects/UOContent/Items/Clothing/OuterTorso.cs b/Projects/UOContent/Items/Clothing/OuterTorso.cs
+index aad193e..74d3adc 100644
+--- a/Projects/UOContent/Items/Clothing/OuterTorso.cs
++++ b/Projects/UOContent/Items/Clothing/OuterTorso.cs
+@@ -1,7 +1,6 @@
+ using System;
+ using System.Runtime.CompilerServices;
+ using ModernUO.Serialization;
+-using Server.Engines.VeteranRewards;
+ 
+ namespace Server.Items
+ {
+@@ -151,18 +150,14 @@ namespace Server.Items
+     }
+ 
+     [Flippable]
+-    [SerializationGenerator(0, false)]
+-    public partial class RewardRobe : BaseOuterTorso, IRewardItem
++    [SerializationGenerator(1, false)]
++    public partial class RewardRobe : BaseOuterTorso
+     {
+         [InvalidateProperties]
+         [SerializableField(0)]
+         [SerializedCommandProperty(AccessLevel.GameMaster)]
+         private int _number;
+ 
+-        [SerializableField(1)]
+-        [SerializedCommandProperty(AccessLevel.GameMaster)]
+-        private bool _isRewardItem;
+-
+         [Constructible]
+         public RewardRobe(int hue = 0, int labelNumber = 0) : base(0x1F03, hue)
+         {
+@@ -210,21 +205,22 @@ namespace Server.Items
+                 mobile.VirtualArmorMod += 2;
+             }
+         }
++
++        private void MigrateFrom(V0Content content)
++        {
++            _number = content.Number;
++        }
+     }
+ 
+     [Flippable]
+-    [SerializationGenerator(0, false)]
+-    public partial class RewardDress : BaseOuterTorso, IRewardItem
++    [SerializationGenerator(1, false)]
++    public partial class RewardDress : BaseOuterTorso
+     {
+         [InvalidateProperties]
+         [SerializableField(0)]
+         [SerializedCommandProperty(AccessLevel.GameMaster)]
+         private int _number;
+ 
+-        [SerializableField(1)]
+-        [SerializedCommandProperty(AccessLevel.GameMaster)]
+-        private bool _isRewardItem;
+-
+         [Constructible]
+         public RewardDress(int hue = 0, int labelNumber = 0) : base(0x1F01, hue)
+         {
+@@ -272,6 +268,11 @@ namespace Server.Items
+                 mobile.VirtualArmorMod += 2;
+             }
+         }
++
++        private void MigrateFrom(V0Content content)
++        {
++            _number = content.Number;
++        }
+     }
+ 
+     [Flippable]
+diff --git a/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/FurnitureDyeTub.cs b/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/FurnitureDyeTub.cs
+index df35eb9..aa81021 100644
+--- a/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/FurnitureDyeTub.cs	
++++ b/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/FurnitureDyeTub.cs	
+@@ -1,15 +1,10 @@
+ using ModernUO.Serialization;
+-using Server.Engines.VeteranRewards;
+ 
+ namespace Server.Items
+ {
+-    [SerializationGenerator(1, false)]
+-    public partial class FurnitureDyeTub : DyeTub, IRewardItem
++    [SerializationGenerator(2, false)]
++    public partial class FurnitureDyeTub : DyeTub
+     {
+-        [SerializableField(0)]
+-        [SerializedCommandProperty(AccessLevel.GameMaster)]
+-        private bool _isRewardItem;
+-
+         [Constructible]
+         public FurnitureDyeTub() => LootType = LootType.Blessed;
+ 
+@@ -26,5 +21,10 @@ namespace Server.Items
+                 LootType = LootType.Blessed;
+             }
+         }
++
++        private void MigrateFrom(V1Content content)
++        {
++            // The previous version stored only the retired item flag.
++        }
+     }
+ }
+diff --git a/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/LeatherDyeTub.cs b/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/LeatherDyeTub.cs
+index ef5d56d..ccd36b3 100644
+--- a/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/LeatherDyeTub.cs	
++++ b/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/LeatherDyeTub.cs	
+@@ -1,15 +1,10 @@
+ using ModernUO.Serialization;
+-using Server.Engines.VeteranRewards;
+ 
+ namespace Server.Items
+ {
+-    [SerializationGenerator(1, false)]
+-    public partial class LeatherDyeTub : DyeTub, IRewardItem
++    [SerializationGenerator(2, false)]
++    public partial class LeatherDyeTub : DyeTub
+     {
+-        [SerializableField(0)]
+-        [SerializedCommandProperty(AccessLevel.GameMaster)]
+-        private bool _isRewardItem;
+-
+         [Constructible]
+         public LeatherDyeTub() => LootType = LootType.Blessed;
+ 
+@@ -27,5 +22,10 @@ namespace Server.Items
+                 LootType = LootType.Blessed;
+             }
+         }
++
++        private void MigrateFrom(V1Content content)
++        {
++            // The previous version stored only the retired item flag.
++        }
+     }
+ }
+diff --git a/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/RewardBlackDyeTub.cs b/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/RewardBlackDyeTub.cs
+index 74699c9..3edd8e7 100644
+--- a/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/RewardBlackDyeTub.cs	
++++ b/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/RewardBlackDyeTub.cs	
+@@ -1,15 +1,10 @@
+ using ModernUO.Serialization;
+-using Server.Engines.VeteranRewards;
+ 
+ namespace Server.Items
+ {
+-    [SerializationGenerator(1, false)]
+-    public partial class RewardBlackDyeTub : DyeTub, IRewardItem
++    [SerializationGenerator(2, false)]
++    public partial class RewardBlackDyeTub : DyeTub
+     {
+-        [SerializableField(0)]
+-        [SerializedCommandProperty(AccessLevel.GameMaster)]
+-        private bool _isRewardItem;
+-
+         [Constructible]
+         public RewardBlackDyeTub()
+         {
+@@ -27,5 +22,10 @@ namespace Server.Items
+                 LootType = LootType.Blessed;
+             }
+         }
++
++        private void MigrateFrom(V1Content content)
++        {
++            // The previous version stored only the retired item flag.
++        }
+     }
+ }
+diff --git a/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/RunebookDyeTub.cs b/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/RunebookDyeTub.cs
+index 2a6e705..0f7530d 100644
+--- a/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/RunebookDyeTub.cs	
++++ b/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/RunebookDyeTub.cs	
+@@ -1,15 +1,10 @@
+ using ModernUO.Serialization;
+-using Server.Engines.VeteranRewards;
+ 
+ namespace Server.Items
+ {
+-    [SerializationGenerator(1, false)]
+-    public partial class RunebookDyeTub : DyeTub, IRewardItem
++    [SerializationGenerator(2, false)]
++    public partial class RunebookDyeTub : DyeTub
+     {
+-        [SerializableField(0)]
+-        [SerializedCommandProperty(AccessLevel.GameMaster)]
+-        private bool _isRewardItem;
+-
+         [Constructible]
+         public RunebookDyeTub() => LootType = LootType.Blessed;
+ 
+@@ -27,5 +22,10 @@ namespace Server.Items
+                 LootType = LootType.Blessed;
+             }
+         }
++
++        private void MigrateFrom(V1Content content)
++        {
++            // The previous version stored only the retired item flag.
++        }
+     }
+ }
+diff --git a/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/SpecialDyeTub.cs b/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/SpecialDyeTub.cs
+index 1e848f5..521ab43 100644
+--- a/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/SpecialDyeTub.cs	
++++ b/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/SpecialDyeTub.cs	
+@@ -1,15 +1,10 @@
+ using ModernUO.Serialization;
+-using Server.Engines.VeteranRewards;
+ 
+ namespace Server.Items
+ {
+-    [SerializationGenerator(1, false)]
+-    public partial class SpecialDyeTub : DyeTub, IRewardItem
++    [SerializationGenerator(2, false)]
++    public partial class SpecialDyeTub : DyeTub
+     {
+-        [SerializableField(0)]
+-        [SerializedCommandProperty(AccessLevel.GameMaster)]
+-        private bool _isRewardItem;
+-
+         [Constructible]
+         public SpecialDyeTub() => LootType = LootType.Blessed;
+ 
+@@ -23,5 +18,10 @@ namespace Server.Items
+                 LootType = LootType.Blessed;
+             }
+         }
++
++        private void MigrateFrom(V1Content content)
++        {
++            // The previous version stored only the retired item flag.
++        }
+     }
+ }
+diff --git a/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/StatuetteDyeTub.cs b/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/StatuetteDyeTub.cs
+index 83a10ab..47b06ff 100644
+--- a/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/StatuetteDyeTub.cs	
++++ b/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/StatuetteDyeTub.cs	
+@@ -1,15 +1,10 @@
+ using ModernUO.Serialization;
+-using Server.Engines.VeteranRewards;
+ 
+ namespace Server.Items
+ {
+-    [SerializationGenerator(1, false)]
+-    public partial class StatuetteDyeTub : DyeTub, IRewardItem
++    [SerializationGenerator(2, false)]
++    public partial class StatuetteDyeTub : DyeTub
+     {
+-        [SerializableField(0)]
+-        [SerializedCommandProperty(AccessLevel.GameMaster)]
+-        private bool _isRewardItem;
+-
+         [Constructible]
+         public StatuetteDyeTub() => LootType = LootType.Blessed;
+ 
+@@ -27,5 +22,10 @@ namespace Server.Items
+                 LootType = LootType.Blessed;
+             }
+         }
++
++        private void MigrateFrom(V1Content content)
++        {
++            // The previous version stored only the retired item flag.
++        }
+     }
+ }
+diff --git a/Projects/UOContent/Items/Special/MonsterStatuette.cs b/Projects/UOContent/Items/Special/MonsterStatuette.cs
+index 04414d3..ef897f3 100644
+--- a/Projects/UOContent/Items/Special/MonsterStatuette.cs
++++ b/Projects/UOContent/Items/Special/MonsterStatuette.cs
+@@ -1,5 +1,4 @@
+ using ModernUO.Serialization;
+-using Server.Engines.VeteranRewards;
+ using Server.Gumps;
+ using Server.Multis;
+ 
+@@ -128,19 +127,14 @@ public class MonsterStatuetteInfo
+     }
+ }
+ 
+-[SerializationGenerator(0, false)]
+-public partial class MonsterStatuette : Item, IRewardItem, IGumpToggleItem
++[SerializationGenerator(1, false)]
++public partial class MonsterStatuette : Item, IGumpToggleItem
+ {
+     [InvalidateProperties]
+     [SerializableField(1)]
+     [SerializedCommandProperty(AccessLevel.GameMaster)]
+     private bool _turnedOn;
+ 
+-    [InvalidateProperties]
+-    [SerializableField(2)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+     [Constructible]
+     public MonsterStatuette(MonsterStatuetteType type = MonsterStatuetteType.Crocodile) : base(
+         MonsterStatuetteInfo.GetInfo(type).ItemID
+@@ -227,4 +221,10 @@ public partial class MonsterStatuette : Item, IRewardItem, IGumpToggleItem
+             from.SendGump(new TurnOnGump(this));
+         }
+     }
++
++    private void MigrateFrom(V0Content content)
++    {
++        _type = content.Type;
++        _turnedOn = content.TurnedOn;
++    }
+ }
+diff --git a/Projects/UOContent/Items/Special/SoulStone.cs b/Projects/UOContent/Items/Special/SoulStone.cs
+index bfb9949..4d91f83 100644
+--- a/Projects/UOContent/Items/Special/SoulStone.cs
++++ b/Projects/UOContent/Items/Special/SoulStone.cs
+@@ -1,6 +1,5 @@
+ using System;
+ using ModernUO.Serialization;
+-using Server.Engines.VeteranRewards;
+ using Server.Factions;
+ using Server.Gumps;
+ using Server.Mobiles;
+@@ -998,17 +997,16 @@ public partial class BlueSoulstone : SoulStone
+     }
+ }
+ 
+-[SerializationGenerator(0, false)]
+-public partial class RedSoulstone : SoulStone, IRewardItem
++[SerializationGenerator(1, false)]
++public partial class RedSoulstone : SoulStone
+ {
+-    [InvalidateProperties]
+-    [SerializableField(0)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+     [Constructible]
+     public RedSoulstone(string account = null): base(account, 0x32F3, 0x32F4)
+     {
+     }
+ 
++    private void MigrateFrom(V0Content content)
++    {
++        // The previous version stored only the retired item flag.
++    }
+ }
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/AnkhOfSacrifice.cs b/Projects/UOContent/Items/Special/Veteran Rewards/AnkhOfSacrifice.cs
+index 0b32658..7c28f32 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/AnkhOfSacrifice.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/AnkhOfSacrifice.cs	
+@@ -2,7 +2,6 @@ using System;
+ using ModernUO.Serialization;
+ using Server.Collections;
+ using Server.ContextMenus;
+-using Server.Engines.VeteranRewards;
+ using Server.Gumps;
+ using Server.Mobiles;
+ using Server.Network;
+@@ -106,14 +105,9 @@ public partial class AnkhOfSacrificeComponent : AddonComponent
+     }
+ }
+ 
+-[SerializationGenerator(0)]
+-public partial class AnkhOfSacrificeAddon : BaseAddon, IRewardItem
++[SerializationGenerator(1)]
++public partial class AnkhOfSacrificeAddon : BaseAddon
+ {
+-    [InvalidateProperties]
+-    [SerializableField(0)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+     [Constructible]
+     public AnkhOfSacrificeAddon(bool east)
+     {
+@@ -140,10 +134,7 @@ public partial class AnkhOfSacrificeAddon : BaseAddon, IRewardItem
+     public override bool HandlesOnMovement => true;
+ 
+     public override BaseAddonDeed Deed =>
+-        new AnkhOfSacrificeDeed
+-        {
+-            IsRewardItem = _isRewardItem
+-        };
++        new AnkhOfSacrificeDeed();
+ 
+     public override void OnMovement(Mobile m, Point3D oldLocation)
+     {
+@@ -152,32 +143,28 @@ public partial class AnkhOfSacrificeAddon : BaseAddon, IRewardItem
+             AnkhOfSacrificeComponent.Resurrect(m as PlayerMobile, this);
+         }
+     }
++
++    private void MigrateFrom(V0Content content)
++    {
++        // The previous version stored only the retired item flag.
++    }
+ }
+ 
+-[SerializationGenerator(0)]
+-public partial class AnkhOfSacrificeDeed : BaseAddonDeed, IRewardItem, IRewardOption
++[SerializationGenerator(1)]
++public partial class AnkhOfSacrificeDeed : BaseAddonDeed, IRewardOption
+ {
+     private bool _east;
+ 
+-    [InvalidateProperties]
+-    [SerializableField(0)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+     [Constructible]
+-    public AnkhOfSacrificeDeed(bool isRewardItem = false)
++    public AnkhOfSacrificeDeed()
+     {
+         LootType = LootType.Blessed;
+-        _isRewardItem = isRewardItem;
+     }
+ 
+     public override int LabelNumber => 1080397; // Deed For An Ankh Of Sacrifice
+ 
+     public override BaseAddon Addon =>
+-        new AnkhOfSacrificeAddon(_east)
+-        {
+-            IsRewardItem = _isRewardItem
+-        };
++        new AnkhOfSacrificeAddon(_east);
+ 
+     public void GetOptions(RewardOptionList list)
+     {
+@@ -212,4 +199,8 @@ public partial class AnkhOfSacrificeDeed : BaseAddonDeed, IRewardItem, IRewardOp
+         }
+     }
+ 
++    private void MigrateFrom(V0Content content)
++    {
++        // The previous version stored only the retired item flag.
++    }
+ }
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/Banner.cs b/Projects/UOContent/Items/Special/Veteran Rewards/Banner.cs
+index 198d456..af926b3 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/Banner.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/Banner.cs	
+@@ -1,5 +1,4 @@
+ using ModernUO.Serialization;
+-using Server.Engines.VeteranRewards;
+ using Server.Gumps;
+ using Server.Multis;
+ using Server.Network;
+@@ -7,14 +6,9 @@ using Server.Targeting;
+ 
+ namespace Server.Items;
+ 
+-[SerializationGenerator(0)]
+-public partial class Banner : Item, IAddon, IDyable, IRewardItem
++[SerializationGenerator(1)]
++public partial class Banner : Item, IAddon, IDyable
+ {
+-    [InvalidateProperties]
+-    [SerializableField(0)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+     [Constructible]
+     public Banner(int itemID) : base(itemID)
+     {
+@@ -27,10 +21,7 @@ public partial class Banner : Item, IAddon, IDyable, IRewardItem
+     public bool FacingSouth => (ItemID & 0x1) == 0;
+ 
+     public Item Deed =>
+-        new BannerDeed
+-        {
+-            IsRewardItem = _isRewardItem
+-        };
++        new BannerDeed();
+ 
+     public bool CouldFit(IPoint3D p, Map map)
+     {
+@@ -79,16 +70,16 @@ public partial class Banner : Item, IAddon, IDyable, IRewardItem
+             from.SendLocalizedMessage(1018330);
+         }
+     }
++
++    private void MigrateFrom(V0Content content)
++    {
++        // The previous version stored only the retired item flag.
++    }
+ }
+ 
+-[SerializationGenerator(0)]
+-public partial class BannerDeed : Item, IRewardItem
++[SerializationGenerator(1)]
++public partial class BannerDeed : Item
+ {
+-    [InvalidateProperties]
+-    [SerializableField(0)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+     [Constructible]
+     public BannerDeed() : base(0x14F0) => LootType = LootType.Blessed;
+ 
+@@ -258,7 +249,6 @@ public partial class BannerDeed : Item, IRewardItem
+ 
+                 house.Addons.Add(banner);
+ 
+-                banner.IsRewardItem = _banner.IsRewardItem;
+                 banner.MoveToWorld(p3d, map);
+ 
+                 _banner.Delete();
+@@ -303,7 +293,10 @@ public partial class BannerDeed : Item, IRewardItem
+ 
+             public override void OnResponse(NetState sender, in RelayInfo info)
+             {
+-                if (_banner?.Deleted != false || _house == null)
++                var from = sender.Mobile;
++                if (_banner?.Deleted != false || !_banner.IsChildOf(from.Backpack) ||
++                    _house?.IsOwner(from) != true || _house.Deleted || _house.Map != from.Map ||
++                    BaseHouse.FindHouseAt(from) != _house || info.ButtonID != (int)Buttons.East && info.ButtonID != (int)Buttons.South)
+                 {
+                     return;
+                 }
+@@ -311,7 +304,6 @@ public partial class BannerDeed : Item, IRewardItem
+                 var banner = new Banner(_itemId + (info.ButtonID == (int)Buttons.East ? 1 : 0));
+                 _house.Addons.Add(banner);
+ 
+-                banner.IsRewardItem = _banner.IsRewardItem;
+                 banner.MoveToWorld(_location, sender.Mobile.Map);
+ 
+                 _banner.Delete();
+@@ -325,4 +317,9 @@ public partial class BannerDeed : Item, IRewardItem
+             }
+         }
+     }
++
++    private void MigrateFrom(V0Content content)
++    {
++        // The previous version stored only the retired item flag.
++    }
+ }
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/BloodyPentagram.cs b/Projects/UOContent/Items/Special/Veteran Rewards/BloodyPentagram.cs
+index 2d86b57..0640468 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/BloodyPentagram.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/BloodyPentagram.cs	
+@@ -1,5 +1,4 @@
+ using ModernUO.Serialization;
+-using Server.Engines.VeteranRewards;
+ 
+ namespace Server.Items;
+ 
+@@ -14,14 +13,9 @@ public partial class BloodyPentagramComponent : AddonComponent
+     public override int LabelNumber => 1080279; // Bloody Pentagram
+ }
+ 
+-[SerializationGenerator(0)]
+-public partial class BloodyPentagramAddon : BaseAddon, IRewardItem
++[SerializationGenerator(1)]
++public partial class BloodyPentagramAddon : BaseAddon
+ {
+-    [InvalidateProperties]
+-    [SerializableField(0)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+     [Constructible]
+     public BloodyPentagramAddon()
+     {
+@@ -67,29 +61,27 @@ public partial class BloodyPentagramAddon : BaseAddon, IRewardItem
+     }
+ 
+     public override BaseAddonDeed Deed =>
+-        new BloodyPentagramDeed
+-        {
+-            IsRewardItem = _isRewardItem
+-        };
++        new BloodyPentagramDeed();
++
++    private void MigrateFrom(V0Content content)
++    {
++        // The previous version stored only the retired item flag.
++    }
+ }
+ 
+-[SerializationGenerator(0)]
+-public partial class BloodyPentagramDeed : BaseAddonDeed, IRewardItem
++[SerializationGenerator(1)]
++public partial class BloodyPentagramDeed : BaseAddonDeed
+ {
+-    [InvalidateProperties]
+-    [SerializableField(0)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+     [Constructible]
+     public BloodyPentagramDeed() => LootType = LootType.Blessed;
+ 
+     public override int LabelNumber => 1080384; // Bloody Pentagram
+ 
+     public override BaseAddon Addon =>
+-        new BloodyPentagramAddon
+-        {
+-            IsRewardItem = _isRewardItem
+-        };
++        new BloodyPentagramAddon();
+ 
++    private void MigrateFrom(V0Content content)
++    {
++        // The previous version stored only the retired item flag.
++    }
+ }
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/Brazier.cs b/Projects/UOContent/Items/Special/Veteran Rewards/Brazier.cs
+index 3fa7585..74c91d8 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/Brazier.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/Brazier.cs	
+@@ -1,22 +1,16 @@
+ using ModernUO.Serialization;
+-using Server.Engines.VeteranRewards;
+ using Server.Gumps;
+ using Server.Multis;
+ using Server.Network;
+ 
+ namespace Server.Items;
+ 
+-[SerializationGenerator(0)]
+-public partial class RewardBrazier : Item, IRewardItem
++[SerializationGenerator(1)]
++public partial class RewardBrazier : Item
+ {
+     private static readonly int[] _art = { 0x19AA, 0x19BB };
+ 
+-    [InvalidateProperties]
+-    [SerializableField(0)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+-    [SerializableField(1, getter: "private", setter: "private")]
++    [SerializableField(0, getter: "private", setter: "private")]
+     private Item _fire;
+ 
+     [Constructible]
+@@ -93,16 +87,15 @@ public partial class RewardBrazier : Item, IRewardItem
+         _fire?.MoveToWorld(new Point3D(X, Y, Z + ItemData.Height), Map);
+     }
+ 
++    private void MigrateFrom(V0Content content)
++    {
++        _fire = content.Fire;
++    }
+ }
+ 
+-[SerializationGenerator(0)]
+-public partial class RewardBrazierDeed : Item, IRewardItem
++[SerializationGenerator(1)]
++public partial class RewardBrazierDeed : Item
+ {
+-    [InvalidateProperties]
+-    [SerializableField(0)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+     [Constructible]
+     public RewardBrazierDeed() : base(0x14F0) => LootType = LootType.Blessed;
+ 
+@@ -156,7 +149,7 @@ public partial class RewardBrazierDeed : Item, IRewardItem
+ 
+         public override void OnResponse(NetState sender, in RelayInfo info)
+         {
+-            if (_brazier?.Deleted != false)
++            if (_brazier?.Deleted != false || !_brazier.IsChildOf(sender.Mobile.Backpack))
+             {
+                 return;
+             }
+@@ -168,7 +161,7 @@ public partial class RewardBrazierDeed : Item, IRewardItem
+                 return;
+             }
+ 
+-            var brazier = new RewardBrazier(info.ButtonID) { IsRewardItem = _brazier.IsRewardItem };
++            var brazier = new RewardBrazier(info.ButtonID);
+ 
+             if (!m.PlaceInBackpack(brazier))
+             {
+@@ -181,4 +174,9 @@ public partial class RewardBrazierDeed : Item, IRewardItem
+             }
+         }
+     }
++
++    private void MigrateFrom(V0Content content)
++    {
++        // The previous version stored only the retired item flag.
++    }
+ }
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/Cannon.cs b/Projects/UOContent/Items/Special/Veteran Rewards/Cannon.cs
+index 9daf012..e1d2c5b 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/Cannon.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/Cannon.cs	
+@@ -1,6 +1,5 @@
+ using ModernUO.Serialization;
+ using Server.Engines.Quests.Haven;
+-using Server.Engines.VeteranRewards;
+ using Server.Gumps;
+ using Server.Network;
+ using Server.Targeting;
+@@ -26,7 +25,7 @@ public partial class CannonAddonComponent : AddonComponent
+     }
+ }
+ 
+-[SerializationGenerator(1)]
++[SerializationGenerator(2)]
+ public partial class CannonAddon : BaseAddon
+ {
+     private static readonly int[] m_Effects = { 0x36B0, 0x3728, 0x3709, 0x36FE };
+@@ -80,8 +79,7 @@ public partial class CannonAddon : BaseAddon
+     public override BaseAddonDeed Deed =>
+         new CannonDeed
+         {
+-            Charges = _charges,
+-            IsRewardItem = _isRewardItem
++            Charges = _charges
+         };
+ 
+     [SerializableProperty(1)]
+@@ -102,24 +100,6 @@ public partial class CannonAddon : BaseAddon
+         }
+     }
+ 
+-    [SerializableProperty(2)]
+-    [CommandProperty(AccessLevel.GameMaster)]
+-    public bool IsRewardItem
+-    {
+-        get => _isRewardItem;
+-        set
+-        {
+-            _isRewardItem = value;
+-
+-            foreach (var c in Components)
+-            {
+-                c.InvalidateProperties();
+-            }
+-
+-            this.MarkDirty();
+-        }
+-    }
+-
+     public override void OnComponentUsed(AddonComponent c, Mobile from)
+     {
+         if (!from.InRange(Location, 2))
+@@ -209,7 +189,7 @@ public partial class CannonAddon : BaseAddon
+     {
+         _cannonDirection = (CannonDirection)reader.ReadInt();
+         _charges = reader.ReadInt();
+-        _isRewardItem = reader.ReadBool();
++        reader.ReadBool(); // Retired item flag.
+     }
+ 
+     private class InternalTarget : Target
+@@ -359,21 +339,22 @@ public partial class CannonAddon : BaseAddon
+             Recharge
+         }
+     }
++
++    private void MigrateFrom(V1Content content)
++    {
++        _cannonDirection = content.CannonDirection;
++        _charges = content.Charges;
++    }
+ }
+ 
+-[SerializationGenerator(0)]
+-public partial class CannonDeed : BaseAddonDeed, IRewardItem, IRewardOption
++[SerializationGenerator(1)]
++public partial class CannonDeed : BaseAddonDeed, IRewardOption
+ {
+     [InvalidateProperties]
+     [SerializableField(0)]
+     [SerializedCommandProperty(AccessLevel.GameMaster)]
+     private int _charges;
+ 
+-    [InvalidateProperties]
+-    [SerializableField(1)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+     private CannonDirection _direction;
+ 
+     [Constructible]
+@@ -383,8 +364,7 @@ public partial class CannonDeed : BaseAddonDeed, IRewardItem, IRewardOption
+ 
+     public override BaseAddon Addon => new CannonAddon(_direction)
+     {
+-        Charges = _charges,
+-        IsRewardItem = _isRewardItem
++        Charges = _charges
+     };
+ 
+     public void GetOptions(RewardOptionList list)
+@@ -423,4 +403,9 @@ public partial class CannonDeed : BaseAddonDeed, IRewardItem, IRewardOption
+             from.SendLocalizedMessage(1042038); // You must have the object in your backpack to use it.
+         }
+     }
++
++    private void MigrateFrom(V0Content content)
++    {
++        _charges = content.Charges;
++    }
+ }
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/CommodityDeedBox.cs b/Projects/UOContent/Items/Special/Veteran Rewards/CommodityDeedBox.cs
+index eb706b5..74cf212 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/CommodityDeedBox.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/CommodityDeedBox.cs	
+@@ -1,17 +1,11 @@
+ using ModernUO.Serialization;
+-using Server.Engines.VeteranRewards;
+ 
+ namespace Server.Items;
+ 
+ [Furniture]
+-[SerializationGenerator(0)]
+-public partial class CommodityDeedBox : BaseContainer, IRewardItem
++[SerializationGenerator(1)]
++public partial class CommodityDeedBox : BaseContainer
+ {
+-    [InvalidateProperties]
+-    [SerializableField(0)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+     [Constructible]
+     public CommodityDeedBox() : base(0x9AA) => Hue = 0x47;
+ 
+@@ -30,4 +24,9 @@ public partial class CommodityDeedBox : BaseContainer, IRewardItem
+ 
+         return parent as CommodityDeedBox;
+     }
++
++    private void MigrateFrom(V0Content content)
++    {
++        // The previous version stored only the retired item flag.
++    }
+ }
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/ContestMiniHouse.cs b/Projects/UOContent/Items/Special/Veteran Rewards/ContestMiniHouse.cs
+index 7659ead..b1740be 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/ContestMiniHouse.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/ContestMiniHouse.cs	
+@@ -1,16 +1,10 @@
+ using ModernUO.Serialization;
+-using Server.Engines.VeteranRewards;
+ 
+ namespace Server.Items;
+ 
+-[SerializationGenerator(0)]
++[SerializationGenerator(1)]
+ public partial class ContestMiniHouse : MiniHouseAddon
+ {
+-    [InvalidateProperties]
+-    [SerializableField(0)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+     [Constructible]
+     public ContestMiniHouse() : base(MiniHouseType.MalasMountainPass)
+     {
+@@ -22,20 +16,17 @@ public partial class ContestMiniHouse : MiniHouseAddon
+     }
+ 
+     public override BaseAddonDeed Deed =>
+-        new ContestMiniHouseDeed(Type)
+-        {
+-            IsRewardItem = _isRewardItem
+-        };
++        new ContestMiniHouseDeed(Type);
++
++    private void MigrateFrom(V0Content content)
++    {
++        // The previous version stored only the retired item flag.
++    }
+ }
+ 
+-[SerializationGenerator(0)]
+-public partial class ContestMiniHouseDeed : MiniHouseDeed, IRewardItem
++[SerializationGenerator(1)]
++public partial class ContestMiniHouseDeed : MiniHouseDeed
+ {
+-    [InvalidateProperties]
+-    [SerializableField(0)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+     [Constructible]
+     public ContestMiniHouseDeed() : base(MiniHouseType.MalasMountainPass)
+     {
+@@ -47,9 +38,10 @@ public partial class ContestMiniHouseDeed : MiniHouseDeed, IRewardItem
+     }
+ 
+     public override BaseAddon Addon =>
+-        new ContestMiniHouse(Type)
+-        {
+-            IsRewardItem = _isRewardItem
+-        };
++        new ContestMiniHouse(Type);
+ 
++    private void MigrateFrom(V0Content content)
++    {
++        // The previous version stored only the retired item flag.
++    }
+ }
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/DecorativeShield.cs b/Projects/UOContent/Items/Special/Veteran Rewards/DecorativeShield.cs
+index 1eefd3f..18e26ac 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/DecorativeShield.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/DecorativeShield.cs	
+@@ -1,5 +1,4 @@
+ using ModernUO.Serialization;
+-using Server.Engines.VeteranRewards;
+ using Server.Gumps;
+ using Server.Multis;
+ using Server.Network;
+@@ -7,14 +6,9 @@ using Server.Targeting;
+ 
+ namespace Server.Items;
+ 
+-[SerializationGenerator(0)]
+-public partial class DecorativeShield : Item, IAddon, IRewardItem
++[SerializationGenerator(1)]
++public partial class DecorativeShield : Item, IAddon
+ {
+-    [InvalidateProperties]
+-    [SerializableField(0)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+     [Constructible]
+     public DecorativeShield(int itemID = 0x156C) : base(itemID) => Movable = false;
+ 
+@@ -34,10 +28,7 @@ public partial class DecorativeShield : Item, IAddon, IRewardItem
+     }
+ 
+     public Item Deed =>
+-        new DecorativeShieldDeed
+-        {
+-            IsRewardItem = _isRewardItem
+-        };
++        new DecorativeShieldDeed();
+ 
+     public bool CouldFit(IPoint3D p, Map map) =>
+         map?.CanFit(p.X, p.Y, p.Z, ItemData.Height) == true &&
+@@ -63,16 +54,16 @@ public partial class DecorativeShield : Item, IAddon, IRewardItem
+             from.SendLocalizedMessage(1049784);
+         }
+     }
++
++    private void MigrateFrom(V0Content content)
++    {
++        // The previous version stored only the retired item flag.
++    }
+ }
+ 
+-[SerializationGenerator(0)]
+-public partial class DecorativeShieldDeed : Item, IRewardItem
++[SerializationGenerator(1)]
++public partial class DecorativeShieldDeed : Item
+ {
+-    [InvalidateProperties]
+-    [SerializableField(0)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+     [Constructible]
+     public DecorativeShieldDeed() : base(0x14F0) => LootType = LootType.Blessed;
+ 
+@@ -251,7 +242,6 @@ public partial class DecorativeShieldDeed : Item, IRewardItem
+ 
+                 house.Addons.Add(shield);
+ 
+-                shield.IsRewardItem = _shield.IsRewardItem;
+                 shield.MoveToWorld(p3d, map);
+ 
+                 _shield.Delete();
+@@ -303,7 +293,10 @@ public partial class DecorativeShieldDeed : Item, IRewardItem
+ 
+             public override void OnResponse(NetState sender, in RelayInfo info)
+             {
+-                if (_shield?.Deleted != false || _house == null)
++                var from = sender.Mobile;
++                if (_shield?.Deleted != false || !_shield.IsChildOf(from.Backpack) ||
++                    _house?.IsOwner(from) != true || _house.Deleted || _house.Map != from.Map ||
++                    BaseHouse.FindHouseAt(from) != _house || info.ButtonID != (int)Buttons.East && info.ButtonID != (int)Buttons.South)
+                 {
+                     return;
+                 }
+@@ -324,7 +317,6 @@ public partial class DecorativeShieldDeed : Item, IRewardItem
+                 {
+                     _house.Addons.Add(shield);
+ 
+-                    shield.IsRewardItem = _shield.IsRewardItem;
+                     shield.MoveToWorld(_location, sender.Mobile.Map);
+ 
+                     _shield.Delete();
+@@ -339,4 +331,9 @@ public partial class DecorativeShieldDeed : Item, IRewardItem
+             }
+         }
+     }
++
++    private void MigrateFrom(V0Content content)
++    {
++        // The previous version stored only the retired item flag.
++    }
+ }
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/FlamingHead.cs b/Projects/UOContent/Items/Special/Veteran Rewards/FlamingHead.cs
+index e25cd61..a0ce817 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/FlamingHead.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/FlamingHead.cs	
+@@ -1,19 +1,13 @@
+ using ModernUO.Serialization;
+-using Server.Engines.VeteranRewards;
+ using Server.Gumps;
+ using Server.Multis;
+ using Server.Targeting;
+ 
+ namespace Server.Items;
+ 
+-[SerializationGenerator(0)]
+-public partial class FlamingHead : StoneFaceTrapNoDamage, IAddon, IRewardItem
++[SerializationGenerator(1)]
++public partial class FlamingHead : StoneFaceTrapNoDamage, IAddon
+ {
+-    [InvalidateProperties]
+-    [SerializableField(0)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+     [Constructible]
+     public FlamingHead(StoneFaceTrapType type = StoneFaceTrapType.NorthWall)
+     {
+@@ -26,10 +20,7 @@ public partial class FlamingHead : StoneFaceTrapNoDamage, IAddon, IRewardItem
+     public override bool ForceShowProperties => ObjectPropertyList.Enabled;
+ 
+     public Item Deed =>
+-        new FlamingHeadDeed
+-        {
+-            IsRewardItem = _isRewardItem
+-        };
++        new FlamingHeadDeed();
+ 
+     public bool CouldFit(IPoint3D p, Map map)
+     {
+@@ -77,16 +68,16 @@ public partial class FlamingHead : StoneFaceTrapNoDamage, IAddon, IRewardItem
+             from.SendLocalizedMessage(1018328);
+         }
+     }
++
++    private void MigrateFrom(V0Content content)
++    {
++        // The previous version stored only the retired item flag.
++    }
+ }
+ 
+-[SerializationGenerator(0)]
+-public partial class FlamingHeadDeed : Item, IRewardItem
++[SerializationGenerator(1)]
++public partial class FlamingHeadDeed : Item
+ {
+-    [InvalidateProperties]
+-    [SerializableField(0)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+     [Constructible]
+     public FlamingHeadDeed() : base(0x14F0) => LootType = LootType.Blessed;
+ 
+@@ -183,10 +174,7 @@ public partial class FlamingHeadDeed : Item, IRewardItem
+                 _              => StoneFaceTrapType.WestWall
+             };
+ 
+-            var head = new FlamingHead(facing)
+-            {
+-                IsRewardItem = _deed.IsRewardItem
+-            };
++            var head = new FlamingHead(facing);
+ 
+             _deed.Delete();
+ 
+@@ -194,4 +182,9 @@ public partial class FlamingHeadDeed : Item, IRewardItem
+             head.MoveToWorld(p3d, map);
+         }
+     }
++
++    private void MigrateFrom(V0Content content)
++    {
++        // The previous version stored only the retired item flag.
++    }
+ }
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/HangingSkeleton.cs b/Projects/UOContent/Items/Special/Veteran Rewards/HangingSkeleton.cs
+index 9745783..769188b 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/HangingSkeleton.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/HangingSkeleton.cs	
+@@ -1,5 +1,4 @@
+ using ModernUO.Serialization;
+-using Server.Engines.VeteranRewards;
+ using Server.Gumps;
+ using Server.Multis;
+ using Server.Network;
+@@ -7,14 +6,9 @@ using Server.Targeting;
+ 
+ namespace Server.Items;
+ 
+-[SerializationGenerator(0)]
+-public partial class HangingSkeleton : Item, IAddon, IRewardItem
++[SerializationGenerator(1)]
++public partial class HangingSkeleton : Item, IAddon
+ {
+-    [InvalidateProperties]
+-    [SerializableField(0)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+     [Constructible]
+     public HangingSkeleton(int itemID = 0x1596) : base(itemID)
+     {
+@@ -27,10 +21,7 @@ public partial class HangingSkeleton : Item, IAddon, IRewardItem
+     public bool FacingSouth => ItemID is 0x1A03 or 0x1A05 or 0x1A09 or 0x1B1E or 0x1B7F;
+ 
+     public Item Deed =>
+-        new HangingSkeletonDeed
+-        {
+-            IsRewardItem = _isRewardItem
+-        };
++        new HangingSkeletonDeed();
+ 
+     public bool CouldFit(IPoint3D p, Map map)
+     {
+@@ -67,16 +58,16 @@ public partial class HangingSkeleton : Item, IAddon, IRewardItem
+             from.SendLocalizedMessage(1049784);
+         }
+     }
++
++    private void MigrateFrom(V0Content content)
++    {
++        // The previous version stored only the retired item flag.
++    }
+ }
+ 
+-[SerializationGenerator(0)]
+-public partial class HangingSkeletonDeed : Item, IRewardItem
++[SerializationGenerator(1)]
++public partial class HangingSkeletonDeed : Item
+ {
+-    [InvalidateProperties]
+-    [SerializableField(0)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+     [Constructible]
+     public HangingSkeletonDeed() : base(0x14F0) => LootType = LootType.Blessed;
+ 
+@@ -237,7 +228,6 @@ public partial class HangingSkeletonDeed : Item, IRewardItem
+ 
+                 house.Addons.Add(banner);
+ 
+-                banner.IsRewardItem = _deed.IsRewardItem;
+                 banner.MoveToWorld(p3d, map);
+ 
+                 _deed.Delete();
+@@ -282,7 +272,10 @@ public partial class HangingSkeletonDeed : Item, IRewardItem
+ 
+             public override void OnResponse(NetState sender, in RelayInfo info)
+             {
+-                if (_skeleton?.Deleted != false || _house == null || info.ButtonID == (int)Buttons.Cancel)
++                var from = sender.Mobile;
++                if (_skeleton?.Deleted != false || !_skeleton.IsChildOf(from.Backpack) ||
++                    _house?.IsOwner(from) != true || _house.Deleted || _house.Map != from.Map ||
++                    BaseHouse.FindHouseAt(from) != _house || info.ButtonID != (int)Buttons.East && info.ButtonID != (int)Buttons.South)
+                 {
+                     return;
+                 }
+@@ -302,7 +295,6 @@ public partial class HangingSkeletonDeed : Item, IRewardItem
+                 {
+                     _house.Addons.Add(banner);
+ 
+-                    banner.IsRewardItem = _skeleton.IsRewardItem;
+                     banner.MoveToWorld(_location, sender.Mobile.Map);
+ 
+                     _skeleton.Delete();
+@@ -317,4 +309,9 @@ public partial class HangingSkeletonDeed : Item, IRewardItem
+             }
+         }
+     }
++
++    private void MigrateFrom(V0Content content)
++    {
++        // The previous version stored only the retired item flag.
++    }
+ }
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/MiningCart.cs b/Projects/UOContent/Items/Special/Veteran Rewards/MiningCart.cs
+index b2354e8..e0eb08f 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/MiningCart.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/MiningCart.cs	
+@@ -1,6 +1,5 @@
+ using System;
+ using ModernUO.Serialization;
+-using Server.Engines.VeteranRewards;
+ using Server.Gumps;
+ using Server.Multis;
+ 
+@@ -14,19 +13,14 @@ public enum MiningCartType
+     GemEast = 103
+ }
+ 
+-[SerializationGenerator(3)]
+-public partial class MiningCart : BaseAddon, IRewardItem
++[SerializationGenerator(4)]
++public partial class MiningCart : BaseAddon
+ {
+     [SerializableField(0, setter: "private")]
+     [SerializedCommandProperty(AccessLevel.GameMaster)]
+     private MiningCartType _cartType;
+ 
+-    [InvalidateProperties]
+-    [SerializableField(1)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+-    [SerializableField(4, getter: "private", setter: "private")]
++    [SerializableField(3, getter: "private", setter: "private")]
+     private DateTime _lastResourceTime;
+ 
+     [Constructible]
+@@ -94,11 +88,11 @@ public partial class MiningCart : BaseAddon, IRewardItem
+         get
+         {
+             GiveResources();
+-            return new MiningCartDeed { IsRewardItem = IsRewardItem, Gems = _gems, Ore = _ore };
++            return new MiningCartDeed { Gems = _gems, Ore = _ore };
+         }
+     }
+ 
+-    [SerializableProperty(2)]
++    [SerializableProperty(1)]
+     [CommandProperty(AccessLevel.GameMaster)]
+     public int Gems
+     {
+@@ -114,7 +108,7 @@ public partial class MiningCart : BaseAddon, IRewardItem
+         }
+     }
+ 
+-    [SerializableProperty(3)]
++    [SerializableProperty(2)]
+     [CommandProperty(AccessLevel.GameMaster)]
+     public int Ore
+     {
+@@ -161,24 +155,6 @@ public partial class MiningCart : BaseAddon, IRewardItem
+     {
+         var house = BaseHouse.FindHouseAt(this);
+ 
+-        /*
+-         * Unique problems have unique solutions.  OSI does not have a problem with 1000s of mining carts
+-         * due to the fact that they have only a miniscule fraction of the number of 10 year vets that a
+-         * typical RunUO shard will have (RunUO's scaled down account aging system makes this a unique problem),
+-         * and the "freeness" of free accounts. We also dont have mitigating factors like inactive (unpaid)
+-         * accounts not gaining veteran time.
+-         *
+-         * The lack of high end vets and vet rewards on OSI has made testing the *exact* ranging/stacking
+-         * behavior of these things all but impossible, so either way its just an estimation.
+-         *
+-         * If youd like your shard's carts/stumps to work the way they did before, simply replace the check
+-         * below with this line of code:
+-         *
+-         * if (!from.InRange(GetWorldLocation(), 2)
+-         *
+-         * However, I am sure these checks are more accurate to OSI than the former version was.
+-         *
+-         */
+ 
+         if (!from.InRange(GetWorldLocation(), 2) || !from.InLOS(this) || !(from.Z - Z > -3 && from.Z - Z < 3))
+         {
+@@ -211,7 +187,7 @@ public partial class MiningCart : BaseAddon, IRewardItem
+                             5 => new GoldIngot(),
+                             6 => new AgapiteIngot(),
+                             7 => new VeriteIngot(),
+-                            _ => new ValoriteIngot(),
++                            _ => new ValoriteIngot()
+                         };
+ 
+                         var amount = Math.Min(10, _ore);
+@@ -291,7 +267,7 @@ public partial class MiningCart : BaseAddon, IRewardItem
+     {
+         _cartType = (MiningCartType)reader.ReadInt();
+ 
+-        _isRewardItem = reader.ReadBool();
++        reader.ReadBool(); // Retired item flag.
+         _gems = reader.ReadInt();
+         _ore = reader.ReadInt();
+ 
+@@ -303,21 +279,24 @@ public partial class MiningCart : BaseAddon, IRewardItem
+     {
+         GiveResources();
+     }
++
++    private void MigrateFrom(V3Content content)
++    {
++        _cartType = content.CartType;
++        _gems = content.Gems;
++        _ore = content.Ore;
++        _lastResourceTime = content.LastResourceTime;
++    }
+ }
+ 
+-[SerializationGenerator(0)]
+-public partial class MiningCartDeed : BaseAddonDeed, IRewardItem, IRewardOption
++[SerializationGenerator(1)]
++public partial class MiningCartDeed : BaseAddonDeed, IRewardOption
+ {
+-    [InvalidateProperties]
+     [SerializableField(0)]
+     [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+-    [SerializableField(1)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+     private int _gems;
+ 
+-    [SerializableField(2)]
++    [SerializableField(1)]
+     [SerializedCommandProperty(AccessLevel.GameMaster)]
+     private int _ore;
+ 
+@@ -329,7 +308,7 @@ public partial class MiningCartDeed : BaseAddonDeed, IRewardItem, IRewardOption
+     public override int LabelNumber => 1080385; // deed for a mining cart decoration
+ 
+     public override BaseAddon Addon =>
+-        new MiningCart(_cartType) { IsRewardItem = _isRewardItem, Gems = Gems, Ore = Ore };
++        new MiningCart(_cartType) { Gems = Gems, Ore = Ore };
+ 
+     public void GetOptions(RewardOptionList list)
+     {
+@@ -360,4 +339,10 @@ public partial class MiningCartDeed : BaseAddonDeed, IRewardItem, IRewardOption
+             from.SendLocalizedMessage(1062334); // This item must be in your backpack to be used.
+         }
+     }
++
++    private void MigrateFrom(V0Content content)
++    {
++        _gems = content.Gems;
++        _ore = content.Ore;
++    }
+ }
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/MinotaurStatue.cs b/Projects/UOContent/Items/Special/Veteran Rewards/MinotaurStatue.cs
+index 5c58d86..400aea7 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/MinotaurStatue.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/MinotaurStatue.cs	
+@@ -1,5 +1,4 @@
+ using ModernUO.Serialization;
+-using Server.Engines.VeteranRewards;
+ using Server.Gumps;
+ 
+ namespace Server.Items;
+@@ -12,14 +11,9 @@ public enum MinotaurStatueType
+     DefendEast = 103
+ }
+ 
+-[SerializationGenerator(0)]
+-public partial class MinotaurStatue : BaseAddon, IRewardItem
++[SerializationGenerator(1)]
++public partial class MinotaurStatue : BaseAddon
+ {
+-    [InvalidateProperties]
+-    [SerializableField(0)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+     [Constructible]
+     public MinotaurStatue(MinotaurStatueType type)
+     {
+@@ -56,20 +50,17 @@ public partial class MinotaurStatue : BaseAddon, IRewardItem
+     }
+ 
+     public override BaseAddonDeed Deed =>
+-        new MinotaurStatueDeed
+-        {
+-            IsRewardItem = _isRewardItem
+-        };
++        new MinotaurStatueDeed();
++
++    private void MigrateFrom(V0Content content)
++    {
++        // The previous version stored only the retired item flag.
++    }
+ }
+ 
+-[SerializationGenerator(0)]
+-public partial class MinotaurStatueDeed : BaseAddonDeed, IRewardItem, IRewardOption
++[SerializationGenerator(1)]
++public partial class MinotaurStatueDeed : BaseAddonDeed, IRewardOption
+ {
+-    [InvalidateProperties]
+-    [SerializableField(0)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+     private MinotaurStatueType _statueType;
+ 
+     [Constructible]
+@@ -78,10 +69,7 @@ public partial class MinotaurStatueDeed : BaseAddonDeed, IRewardItem, IRewardOpt
+     public override int LabelNumber => 1080409; // Minotaur Statue Deed
+ 
+     public override BaseAddon Addon =>
+-        new MinotaurStatue(_statueType)
+-        {
+-            IsRewardItem = _isRewardItem
+-        };
++        new MinotaurStatue(_statueType);
+ 
+     public void GetOptions(RewardOptionList list)
+     {
+@@ -113,4 +101,8 @@ public partial class MinotaurStatueDeed : BaseAddonDeed, IRewardItem, IRewardOpt
+         }
+     }
+ 
++    private void MigrateFrom(V0Content content)
++    {
++        // The previous version stored only the retired item flag.
++    }
+ }
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/PottedCactus.cs b/Projects/UOContent/Items/Special/Veteran Rewards/PottedCactus.cs
+index a19f6a3..29ce252 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/PottedCactus.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/PottedCactus.cs	
+@@ -1,18 +1,12 @@
+ using ModernUO.Serialization;
+-using Server.Engines.VeteranRewards;
+ using Server.Gumps;
+ using Server.Network;
+ 
+ namespace Server.Items;
+ 
+-[SerializationGenerator(0)]
+-public partial class RewardPottedCactus : Item, IRewardItem
++[SerializationGenerator(1)]
++public partial class RewardPottedCactus : Item
+ {
+-    [InvalidateProperties]
+-    [SerializableField(0)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+     [Constructible]
+     public RewardPottedCactus() : this(Utility.RandomMinMax(0x1E0F, 0x1E14))
+     {
+@@ -26,16 +20,16 @@ public partial class RewardPottedCactus : Item, IRewardItem
+     public override double DefaultWeight => 5.0;
+ 
+     public override bool ForceShowProperties => ObjectPropertyList.Enabled;
++
++    private void MigrateFrom(V0Content content)
++    {
++        // The previous version stored only the retired item flag.
++    }
+ }
+ 
+-[SerializationGenerator(0)]
+-public partial class PottedCactusDeed : Item, IRewardItem
++[SerializationGenerator(1)]
++public partial class PottedCactusDeed : Item
+ {
+-    [InvalidateProperties]
+-    [SerializableField(0)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+     [Constructible]
+     public PottedCactusDeed() : base(0x14F0) => LootType = LootType.Blessed;
+ 
+@@ -106,10 +100,7 @@ public partial class PottedCactusDeed : Item, IRewardItem
+                 return;
+             }
+ 
+-            var cactus = new RewardPottedCactus(info.ButtonID)
+-            {
+-                IsRewardItem = _deed.IsRewardItem
+-            };
++            var cactus = new RewardPottedCactus(info.ButtonID);
+ 
+             if (!sender.Mobile.PlaceInBackpack(cactus))
+             {
+@@ -122,4 +113,9 @@ public partial class PottedCactusDeed : Item, IRewardItem
+             }
+         }
+     }
++
++    private void MigrateFrom(V0Content content)
++    {
++        // The previous version stored only the retired item flag.
++    }
+ }
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/StoneAnkh.cs b/Projects/UOContent/Items/Special/Veteran Rewards/StoneAnkh.cs
+index 97c5922..fe65441 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/StoneAnkh.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/StoneAnkh.cs	
+@@ -1,5 +1,4 @@
+ using ModernUO.Serialization;
+-using Server.Engines.VeteranRewards;
+ using Server.Gumps;
+ using Server.Multis;
+ using Server.Network;
+@@ -19,14 +18,9 @@ public partial class StoneAnkhComponent : AddonComponent
+ 
+ }
+ 
+-[SerializationGenerator(0)]
+-public partial class StoneAnkh : BaseAddon, IRewardItem
++[SerializationGenerator(1)]
++public partial class StoneAnkh : BaseAddon
+ {
+-    [InvalidateProperties]
+-    [SerializableField(0)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+     [Constructible]
+     public StoneAnkh(bool east = true)
+     {
+@@ -43,10 +37,7 @@ public partial class StoneAnkh : BaseAddon, IRewardItem
+     }
+ 
+     public override BaseAddonDeed Deed =>
+-        new StoneAnkhDeed
+-        {
+-            IsRewardItem = _isRewardItem
+-        };
++        new StoneAnkhDeed();
+ 
+     public override void OnChop(Mobile from)
+     {
+@@ -73,16 +64,16 @@ public partial class StoneAnkh : BaseAddon, IRewardItem
+             from.SendLocalizedMessage(1049784);
+         }
+     }
++
++    private void MigrateFrom(V0Content content)
++    {
++        // The previous version stored only the retired item flag.
++    }
+ }
+ 
+-[SerializationGenerator(0)]
+-public partial class StoneAnkhDeed : BaseAddonDeed, IRewardItem
++[SerializationGenerator(1)]
++public partial class StoneAnkhDeed : BaseAddonDeed
+ {
+-    [InvalidateProperties]
+-    [SerializableField(0)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+     private bool _east;
+ 
+     [Constructible]
+@@ -91,10 +82,7 @@ public partial class StoneAnkhDeed : BaseAddonDeed, IRewardItem
+     public override int LabelNumber => 1049773; // deed for a stone ankh
+ 
+     public override BaseAddon Addon =>
+-        new StoneAnkh(_east)
+-        {
+-            IsRewardItem = _isRewardItem
+-        };
++        new StoneAnkh(_east);
+ 
+     public override void OnDoubleClick(Mobile from)
+     {
+@@ -164,4 +152,9 @@ public partial class StoneAnkhDeed : BaseAddonDeed, IRewardItem
+             East
+         }
+     }
++
++    private void MigrateFrom(V0Content content)
++    {
++        // The previous version stored only the retired item flag.
++    }
+ }
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/TreeStump.cs b/Projects/UOContent/Items/Special/Veteran Rewards/TreeStump.cs
+index a169572..b7fe80f 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/TreeStump.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/TreeStump.cs	
+@@ -1,26 +1,20 @@
+ using System;
+ using System.Runtime.CompilerServices;
+ using ModernUO.Serialization;
+-using Server.Engines.VeteranRewards;
+ using Server.Gumps;
+ using Server.Multis;
+ 
+ namespace Server.Items;
+ 
+-[SerializationGenerator(1)]
+-public partial class TreeStump : BaseAddon, IRewardItem
++[SerializationGenerator(2)]
++public partial class TreeStump : BaseAddon
+ {
+     [InvalidateProperties]
+     [SerializableField(0)]
+     [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+-    [InvalidateProperties]
+-    [SerializableField(1)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+     private int _logs;
+ 
+-    [SerializableField(2)]
++    [SerializableField(1)]
+     [SerializedCommandProperty(AccessLevel.GameMaster, AccessLevel.Administrator)]
+     private DateTime _lastChecked;
+ 
+@@ -34,7 +28,6 @@ public partial class TreeStump : BaseAddon, IRewardItem
+     public override BaseAddonDeed Deed =>
+         new TreeStumpDeed
+         {
+-            IsRewardItem = _isRewardItem,
+             Logs = _logs
+         };
+ 
+@@ -51,24 +44,6 @@ public partial class TreeStump : BaseAddon, IRewardItem
+     {
+         var house = BaseHouse.FindHouseAt(this);
+ 
+-        /*
+-         * Unique problems have unique solutions.  OSI does not have a problem with 1000s of mining carts
+-         * due to the fact that they have only a miniscule fraction of the number of 10 year vets that a
+-         * typical RunUO shard will have (RunUO's scaled down account aging system makes this a unique problem),
+-         * and the "freeness" of free accounts. We also dont have mitigating factors like inactive (unpaid)
+-         * accounts not gaining veteran time.
+-         *
+-         * The lack of high end vets and vet rewards on OSI has made testing the *exact* ranging/stacking
+-         * behavior of these things all but impossible, so either way its just an estimation.
+-         *
+-         * If youd like your shard's carts/stumps to work the way they did before, simply replace the check
+-         * below with this line of code:
+-         *
+-         * if (!from.InRange(GetWorldLocation(), 2)
+-         *
+-         * However, I am sure these checks are more accurate to OSI than the former version was.
+-         *
+-         */
+ 
+         if (!from.InRange(GetWorldLocation(), 2) || !from.InLOS(this) || !(from.Z - Z > -3 && from.Z - Z < 3))
+         {
+@@ -118,7 +93,7 @@ public partial class TreeStump : BaseAddon, IRewardItem
+ 
+     private void Deserialize(IGenericReader reader, int version)
+     {
+-        _isRewardItem = reader.ReadBool();
++        reader.ReadBool(); // Retired item flag.
+         _logs = reader.ReadInt();
+ 
+         var next = reader.ReadDateTime();
+@@ -130,19 +105,20 @@ public partial class TreeStump : BaseAddon, IRewardItem
+ 
+         _lastChecked = next - TimeSpan.FromDays(1);
+     }
++
++    private void MigrateFrom(V1Content content)
++    {
++        _logs = content.Logs;
++        _lastChecked = content.LastChecked;
++    }
+ }
+ 
+-[SerializationGenerator(0)]
+-public partial class TreeStumpDeed : BaseAddonDeed, IRewardItem, IRewardOption
++[SerializationGenerator(1)]
++public partial class TreeStumpDeed : BaseAddonDeed, IRewardOption
+ {
+     [InvalidateProperties]
+     [SerializableField(0)]
+     [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+-    [InvalidateProperties]
+-    [SerializableField(1)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+     private int _logs;
+ 
+     private int _itemID;
+@@ -155,7 +131,6 @@ public partial class TreeStumpDeed : BaseAddonDeed, IRewardItem, IRewardOption
+     public override BaseAddon Addon =>
+         new TreeStump(_itemID)
+         {
+-            IsRewardItem = _isRewardItem,
+             Logs = _logs
+         };
+ 
+@@ -195,4 +170,9 @@ public partial class TreeStumpDeed : BaseAddonDeed, IRewardItem, IRewardOption
+             from.SendLocalizedMessage(1062334); // This item must be in your backpack to be used.
+         }
+     }
++
++    private void MigrateFrom(V0Content content)
++    {
++        _logs = content.Logs;
++    }
+ }
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/WallBanner.cs b/Projects/UOContent/Items/Special/Veteran Rewards/WallBanner.cs
+index 2c60516..02c8ebe 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/WallBanner.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/WallBanner.cs	
+@@ -1,5 +1,4 @@
+ using ModernUO.Serialization;
+-using Server.Engines.VeteranRewards;
+ using Server.Gumps;
+ using Server.Network;
+ 
+@@ -33,19 +32,14 @@ public partial class WallBannerComponent : AddonComponent, IDyable
+     }
+ }
+ 
+-[SerializationGenerator(0)]
+-public partial class WallBanner : BaseAddon, IRewardItem
++[SerializationGenerator(1)]
++public partial class WallBanner : BaseAddon
+ {
+     [InvalidateProperties]
+     [SerializableField(0)]
+     [SerializedCommandProperty(AccessLevel.GameMaster)]
+     private bool _east;
+ 
+-    [InvalidateProperties]
+-    [SerializableField(1)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+     [Constructible]
+     public WallBanner(int bannerID)
+     {
+@@ -258,20 +252,17 @@ public partial class WallBanner : BaseAddon, IRewardItem
+     }
+ 
+     public override BaseAddonDeed Deed =>
+-        new WallBannerDeed
+-        {
+-            IsRewardItem = _isRewardItem
+-        };
++        new WallBannerDeed();
++
++    private void MigrateFrom(V0Content content)
++    {
++        _east = content.East;
++    }
+ }
+ 
+-[SerializationGenerator(0)]
+-public partial class WallBannerDeed : BaseAddonDeed, IRewardItem
++[SerializationGenerator(1)]
++public partial class WallBannerDeed : BaseAddonDeed
+ {
+-    [InvalidateProperties]
+-    [SerializableField(0)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+     private int _bannerId;
+ 
+     [Constructible]
+@@ -280,10 +271,7 @@ public partial class WallBannerDeed : BaseAddonDeed, IRewardItem
+     public override int LabelNumber => 1080549; // Wall Banner Deed
+ 
+     public override BaseAddon Addon =>
+-        new WallBanner(_bannerId)
+-        {
+-            IsRewardItem = _isRewardItem
+-        };
++        new WallBanner(_bannerId);
+ 
+     public override void OnDoubleClick(Mobile from)
+     {
+@@ -467,4 +455,9 @@ public partial class WallBannerDeed : BaseAddonDeed, IRewardItem
+             _wallBanner.Use(sender.Mobile, info.ButtonID);
+         }
+     }
++
++    private void MigrateFrom(V0Content content)
++    {
++        // The previous version stored only the retired item flag.
++    }
+ }
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/WeaponEngravingTool.cs b/Projects/UOContent/Items/Special/Veteran Rewards/WeaponEngravingTool.cs
+index 7c00a64..4a73888 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/WeaponEngravingTool.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/WeaponEngravingTool.cs	
+@@ -1,5 +1,4 @@
+ using ModernUO.Serialization;
+-using Server.Engines.VeteranRewards;
+ using Server.Gumps;
+ using Server.Mobiles;
+ using Server.Network;
+@@ -7,19 +6,14 @@ using Server.Targeting;
+ 
+ namespace Server.Items;
+ 
+-[SerializationGenerator(0, false)]
+-public partial class WeaponEngravingTool : Item, IUsesRemaining, IRewardItem
++[SerializationGenerator(1, false)]
++public partial class WeaponEngravingTool : Item, IUsesRemaining
+ {
+     [InvalidateProperties]
+     [SerializableField(0)]
+     [SerializedCommandProperty(AccessLevel.GameMaster)]
+     private int _usesRemaining;
+ 
+-    [InvalidateProperties]
+-    [SerializableField(1)]
+-    [SerializedCommandProperty(AccessLevel.GameMaster)]
+-    private bool _isRewardItem;
+-
+     [Constructible]
+     public WeaponEngravingTool(int uses = 10) : base(0x32F8)
+     {
+@@ -326,4 +320,9 @@ public partial class WeaponEngravingTool : Item, IUsesRemaining, IRewardItem
+             Confirm
+         }
+     }
++
++    private void MigrateFrom(V0Content content)
++    {
++        _usesRemaining = content.UsesRemaining;
++    }
+ }
+diff --git a/Projects/UOContent/Migrations/Server.Items.AnkhOfSacrificeAddon.v1.json b/Projects/UOContent/Migrations/Server.Items.AnkhOfSacrificeAddon.v1.json
+new file mode 100644
+index 0000000..19cdc0c
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.AnkhOfSacrificeAddon.v1.json
+@@ -0,0 +1,4 @@
++{
++  "version": 1,
++  "type": "Server.Items.AnkhOfSacrificeAddon"
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.AnkhOfSacrificeDeed.v1.json b/Projects/UOContent/Migrations/Server.Items.AnkhOfSacrificeDeed.v1.json
+new file mode 100644
+index 0000000..a51e063
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.AnkhOfSacrificeDeed.v1.json
+@@ -0,0 +1,4 @@
++{
++  "version": 1,
++  "type": "Server.Items.AnkhOfSacrificeDeed"
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.Banner.v1.json b/Projects/UOContent/Migrations/Server.Items.Banner.v1.json
+new file mode 100644
+index 0000000..9b951f8
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.Banner.v1.json
+@@ -0,0 +1,4 @@
++{
++  "version": 1,
++  "type": "Server.Items.Banner"
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.BannerDeed.v1.json b/Projects/UOContent/Migrations/Server.Items.BannerDeed.v1.json
+new file mode 100644
+index 0000000..9c1e8cb
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.BannerDeed.v1.json
+@@ -0,0 +1,4 @@
++{
++  "version": 1,
++  "type": "Server.Items.BannerDeed"
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.BloodyPentagramAddon.v1.json b/Projects/UOContent/Migrations/Server.Items.BloodyPentagramAddon.v1.json
+new file mode 100644
+index 0000000..feca0c8
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.BloodyPentagramAddon.v1.json
+@@ -0,0 +1,4 @@
++{
++  "version": 1,
++  "type": "Server.Items.BloodyPentagramAddon"
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.BloodyPentagramDeed.v1.json b/Projects/UOContent/Migrations/Server.Items.BloodyPentagramDeed.v1.json
+new file mode 100644
+index 0000000..f404615
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.BloodyPentagramDeed.v1.json
+@@ -0,0 +1,4 @@
++{
++  "version": 1,
++  "type": "Server.Items.BloodyPentagramDeed"
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.CannonAddon.v2.json b/Projects/UOContent/Migrations/Server.Items.CannonAddon.v2.json
+new file mode 100644
+index 0000000..2a29056
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.CannonAddon.v2.json
+@@ -0,0 +1,19 @@
++{
++  "version": 2,
++  "type": "Server.Items.CannonAddon",
++  "properties": [
++    {
++      "name": "CannonDirection",
++      "type": "Server.Engines.Quests.Haven.CannonDirection",
++      "rule": "EnumMigrationRule"
++    },
++    {
++      "name": "Charges",
++      "type": "int",
++      "rule": "PrimitiveTypeMigrationRule",
++      "ruleArguments": [
++        ""
++      ]
++    }
++  ]
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.CannonDeed.v1.json b/Projects/UOContent/Migrations/Server.Items.CannonDeed.v1.json
+new file mode 100644
+index 0000000..2274836
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.CannonDeed.v1.json
+@@ -0,0 +1,14 @@
++{
++  "version": 1,
++  "type": "Server.Items.CannonDeed",
++  "properties": [
++    {
++      "name": "Charges",
++      "type": "int",
++      "rule": "PrimitiveTypeMigrationRule",
++      "ruleArguments": [
++        ""
++      ]
++    }
++  ]
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.CharacterStatueMaker.v2.json b/Projects/UOContent/Migrations/Server.Items.CharacterStatueMaker.v2.json
+new file mode 100644
+index 0000000..c9608ef
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.CharacterStatueMaker.v2.json
+@@ -0,0 +1,11 @@
++{
++  "version": 2,
++  "type": "Server.Items.CharacterStatueMaker",
++  "properties": [
++    {
++      "name": "StatueType",
++      "type": "Server.Mobiles.StatueType",
++      "rule": "EnumMigrationRule"
++    }
++  ]
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.CommodityDeedBox.v1.json b/Projects/UOContent/Migrations/Server.Items.CommodityDeedBox.v1.json
+new file mode 100644
+index 0000000..a9f7c58
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.CommodityDeedBox.v1.json
+@@ -0,0 +1,4 @@
++{
++  "version": 1,
++  "type": "Server.Items.CommodityDeedBox"
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.ContestMiniHouse.v1.json b/Projects/UOContent/Migrations/Server.Items.ContestMiniHouse.v1.json
+new file mode 100644
+index 0000000..a71674b
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.ContestMiniHouse.v1.json
+@@ -0,0 +1,4 @@
++{
++  "version": 1,
++  "type": "Server.Items.ContestMiniHouse"
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.ContestMiniHouseDeed.v1.json b/Projects/UOContent/Migrations/Server.Items.ContestMiniHouseDeed.v1.json
+new file mode 100644
+index 0000000..ccad5ed
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.ContestMiniHouseDeed.v1.json
+@@ -0,0 +1,4 @@
++{
++  "version": 1,
++  "type": "Server.Items.ContestMiniHouseDeed"
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.DecorativeShield.v1.json b/Projects/UOContent/Migrations/Server.Items.DecorativeShield.v1.json
+new file mode 100644
+index 0000000..870e6af
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.DecorativeShield.v1.json
+@@ -0,0 +1,4 @@
++{
++  "version": 1,
++  "type": "Server.Items.DecorativeShield"
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.DecorativeShieldDeed.v1.json b/Projects/UOContent/Migrations/Server.Items.DecorativeShieldDeed.v1.json
+new file mode 100644
+index 0000000..3a043eb
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.DecorativeShieldDeed.v1.json
+@@ -0,0 +1,4 @@
++{
++  "version": 1,
++  "type": "Server.Items.DecorativeShieldDeed"
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.FlamingHead.v1.json b/Projects/UOContent/Migrations/Server.Items.FlamingHead.v1.json
+new file mode 100644
+index 0000000..782275e
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.FlamingHead.v1.json
+@@ -0,0 +1,4 @@
++{
++  "version": 1,
++  "type": "Server.Items.FlamingHead"
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.FlamingHeadDeed.v1.json b/Projects/UOContent/Migrations/Server.Items.FlamingHeadDeed.v1.json
+new file mode 100644
+index 0000000..0bbff97
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.FlamingHeadDeed.v1.json
+@@ -0,0 +1,4 @@
++{
++  "version": 1,
++  "type": "Server.Items.FlamingHeadDeed"
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.FurnitureDyeTub.v2.json b/Projects/UOContent/Migrations/Server.Items.FurnitureDyeTub.v2.json
+new file mode 100644
+index 0000000..2a6243c
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.FurnitureDyeTub.v2.json
+@@ -0,0 +1,4 @@
++{
++  "version": 2,
++  "type": "Server.Items.FurnitureDyeTub"
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.HangingSkeleton.v1.json b/Projects/UOContent/Migrations/Server.Items.HangingSkeleton.v1.json
+new file mode 100644
+index 0000000..da8417e
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.HangingSkeleton.v1.json
+@@ -0,0 +1,4 @@
++{
++  "version": 1,
++  "type": "Server.Items.HangingSkeleton"
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.HangingSkeletonDeed.v1.json b/Projects/UOContent/Migrations/Server.Items.HangingSkeletonDeed.v1.json
+new file mode 100644
+index 0000000..bfa0ecd
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.HangingSkeletonDeed.v1.json
+@@ -0,0 +1,4 @@
++{
++  "version": 1,
++  "type": "Server.Items.HangingSkeletonDeed"
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.LeatherDyeTub.v2.json b/Projects/UOContent/Migrations/Server.Items.LeatherDyeTub.v2.json
+new file mode 100644
+index 0000000..b70c01e
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.LeatherDyeTub.v2.json
+@@ -0,0 +1,4 @@
++{
++  "version": 2,
++  "type": "Server.Items.LeatherDyeTub"
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.MiningCart.v4.json b/Projects/UOContent/Migrations/Server.Items.MiningCart.v4.json
+new file mode 100644
+index 0000000..a3969ea
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.MiningCart.v4.json
+@@ -0,0 +1,35 @@
++{
++  "version": 4,
++  "type": "Server.Items.MiningCart",
++  "properties": [
++    {
++      "name": "CartType",
++      "type": "Server.Items.MiningCartType",
++      "rule": "EnumMigrationRule"
++    },
++    {
++      "name": "Gems",
++      "type": "int",
++      "rule": "PrimitiveTypeMigrationRule",
++      "ruleArguments": [
++        ""
++      ]
++    },
++    {
++      "name": "Ore",
++      "type": "int",
++      "rule": "PrimitiveTypeMigrationRule",
++      "ruleArguments": [
++        ""
++      ]
++    },
++    {
++      "name": "LastResourceTime",
++      "type": "System.DateTime",
++      "rule": "PrimitiveTypeMigrationRule",
++      "ruleArguments": [
++        ""
++      ]
++    }
++  ]
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.MiningCartDeed.v1.json b/Projects/UOContent/Migrations/Server.Items.MiningCartDeed.v1.json
+new file mode 100644
+index 0000000..0744a6b
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.MiningCartDeed.v1.json
+@@ -0,0 +1,22 @@
++{
++  "version": 1,
++  "type": "Server.Items.MiningCartDeed",
++  "properties": [
++    {
++      "name": "Gems",
++      "type": "int",
++      "rule": "PrimitiveTypeMigrationRule",
++      "ruleArguments": [
++        ""
++      ]
++    },
++    {
++      "name": "Ore",
++      "type": "int",
++      "rule": "PrimitiveTypeMigrationRule",
++      "ruleArguments": [
++        ""
++      ]
++    }
++  ]
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.MinotaurStatue.v1.json b/Projects/UOContent/Migrations/Server.Items.MinotaurStatue.v1.json
+new file mode 100644
+index 0000000..3e297eb
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.MinotaurStatue.v1.json
+@@ -0,0 +1,4 @@
++{
++  "version": 1,
++  "type": "Server.Items.MinotaurStatue"
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.MinotaurStatueDeed.v1.json b/Projects/UOContent/Migrations/Server.Items.MinotaurStatueDeed.v1.json
+new file mode 100644
+index 0000000..37319b7
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.MinotaurStatueDeed.v1.json
+@@ -0,0 +1,4 @@
++{
++  "version": 1,
++  "type": "Server.Items.MinotaurStatueDeed"
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.MonsterStatuette.v1.json b/Projects/UOContent/Migrations/Server.Items.MonsterStatuette.v1.json
+new file mode 100644
+index 0000000..c8ec245
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.MonsterStatuette.v1.json
+@@ -0,0 +1,19 @@
++{
++  "version": 1,
++  "type": "Server.Items.MonsterStatuette",
++  "properties": [
++    {
++      "name": "Type",
++      "type": "Server.Items.MonsterStatuetteType",
++      "rule": "EnumMigrationRule"
++    },
++    {
++      "name": "TurnedOn",
++      "type": "bool",
++      "rule": "PrimitiveTypeMigrationRule",
++      "ruleArguments": [
++        ""
++      ]
++    }
++  ]
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.PottedCactusDeed.v1.json b/Projects/UOContent/Migrations/Server.Items.PottedCactusDeed.v1.json
+new file mode 100644
+index 0000000..0ecfd3f
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.PottedCactusDeed.v1.json
+@@ -0,0 +1,4 @@
++{
++  "version": 1,
++  "type": "Server.Items.PottedCactusDeed"
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.RedSoulstone.v1.json b/Projects/UOContent/Migrations/Server.Items.RedSoulstone.v1.json
+new file mode 100644
+index 0000000..cbb94be
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.RedSoulstone.v1.json
+@@ -0,0 +1,4 @@
++{
++  "version": 1,
++  "type": "Server.Items.RedSoulstone"
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.RewardBlackDyeTub.v2.json b/Projects/UOContent/Migrations/Server.Items.RewardBlackDyeTub.v2.json
+new file mode 100644
+index 0000000..c828a14
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.RewardBlackDyeTub.v2.json
+@@ -0,0 +1,4 @@
++{
++  "version": 2,
++  "type": "Server.Items.RewardBlackDyeTub"
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.RewardBrazier.v1.json b/Projects/UOContent/Migrations/Server.Items.RewardBrazier.v1.json
+new file mode 100644
+index 0000000..f09a9b1
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.RewardBrazier.v1.json
+@@ -0,0 +1,11 @@
++{
++  "version": 1,
++  "type": "Server.Items.RewardBrazier",
++  "properties": [
++    {
++      "name": "Fire",
++      "type": "Server.Item",
++      "rule": "SerializableInterfaceMigrationRule"
++    }
++  ]
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.RewardBrazierDeed.v1.json b/Projects/UOContent/Migrations/Server.Items.RewardBrazierDeed.v1.json
+new file mode 100644
+index 0000000..edc61cb
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.RewardBrazierDeed.v1.json
+@@ -0,0 +1,4 @@
++{
++  "version": 1,
++  "type": "Server.Items.RewardBrazierDeed"
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.RewardCloak.v1.json b/Projects/UOContent/Migrations/Server.Items.RewardCloak.v1.json
+new file mode 100644
+index 0000000..f71f52a
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.RewardCloak.v1.json
+@@ -0,0 +1,14 @@
++{
++  "version": 1,
++  "type": "Server.Items.RewardCloak",
++  "properties": [
++    {
++      "name": "Number",
++      "type": "int",
++      "rule": "PrimitiveTypeMigrationRule",
++      "ruleArguments": [
++        ""
++      ]
++    }
++  ]
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.RewardDress.v1.json b/Projects/UOContent/Migrations/Server.Items.RewardDress.v1.json
+new file mode 100644
+index 0000000..544fadb
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.RewardDress.v1.json
+@@ -0,0 +1,14 @@
++{
++  "version": 1,
++  "type": "Server.Items.RewardDress",
++  "properties": [
++    {
++      "name": "Number",
++      "type": "int",
++      "rule": "PrimitiveTypeMigrationRule",
++      "ruleArguments": [
++        ""
++      ]
++    }
++  ]
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.RewardPottedCactus.v1.json b/Projects/UOContent/Migrations/Server.Items.RewardPottedCactus.v1.json
+new file mode 100644
+index 0000000..478b653
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.RewardPottedCactus.v1.json
+@@ -0,0 +1,4 @@
++{
++  "version": 1,
++  "type": "Server.Items.RewardPottedCactus"
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.RewardRobe.v1.json b/Projects/UOContent/Migrations/Server.Items.RewardRobe.v1.json
+new file mode 100644
+index 0000000..2974202
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.RewardRobe.v1.json
+@@ -0,0 +1,14 @@
++{
++  "version": 1,
++  "type": "Server.Items.RewardRobe",
++  "properties": [
++    {
++      "name": "Number",
++      "type": "int",
++      "rule": "PrimitiveTypeMigrationRule",
++      "ruleArguments": [
++        ""
++      ]
++    }
++  ]
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.RunebookDyeTub.v2.json b/Projects/UOContent/Migrations/Server.Items.RunebookDyeTub.v2.json
+new file mode 100644
+index 0000000..2c91792
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.RunebookDyeTub.v2.json
+@@ -0,0 +1,4 @@
++{
++  "version": 2,
++  "type": "Server.Items.RunebookDyeTub"
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.SpecialDyeTub.v2.json b/Projects/UOContent/Migrations/Server.Items.SpecialDyeTub.v2.json
+new file mode 100644
+index 0000000..43e1c83
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.SpecialDyeTub.v2.json
+@@ -0,0 +1,4 @@
++{
++  "version": 2,
++  "type": "Server.Items.SpecialDyeTub"
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.StatuetteDyeTub.v2.json b/Projects/UOContent/Migrations/Server.Items.StatuetteDyeTub.v2.json
+new file mode 100644
+index 0000000..67a9ab6
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.StatuetteDyeTub.v2.json
+@@ -0,0 +1,4 @@
++{
++  "version": 2,
++  "type": "Server.Items.StatuetteDyeTub"
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.StoneAnkh.v1.json b/Projects/UOContent/Migrations/Server.Items.StoneAnkh.v1.json
+new file mode 100644
+index 0000000..cec1179
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.StoneAnkh.v1.json
+@@ -0,0 +1,4 @@
++{
++  "version": 1,
++  "type": "Server.Items.StoneAnkh"
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.StoneAnkhDeed.v1.json b/Projects/UOContent/Migrations/Server.Items.StoneAnkhDeed.v1.json
+new file mode 100644
+index 0000000..0c133db
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.StoneAnkhDeed.v1.json
+@@ -0,0 +1,4 @@
++{
++  "version": 1,
++  "type": "Server.Items.StoneAnkhDeed"
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.TreeStump.v2.json b/Projects/UOContent/Migrations/Server.Items.TreeStump.v2.json
+new file mode 100644
+index 0000000..9ca6475
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.TreeStump.v2.json
+@@ -0,0 +1,22 @@
++{
++  "version": 2,
++  "type": "Server.Items.TreeStump",
++  "properties": [
++    {
++      "name": "Logs",
++      "type": "int",
++      "rule": "PrimitiveTypeMigrationRule",
++      "ruleArguments": [
++        ""
++      ]
++    },
++    {
++      "name": "LastChecked",
++      "type": "System.DateTime",
++      "rule": "PrimitiveTypeMigrationRule",
++      "ruleArguments": [
++        ""
++      ]
++    }
++  ]
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.TreeStumpDeed.v1.json b/Projects/UOContent/Migrations/Server.Items.TreeStumpDeed.v1.json
+new file mode 100644
+index 0000000..78484ca
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.TreeStumpDeed.v1.json
+@@ -0,0 +1,14 @@
++{
++  "version": 1,
++  "type": "Server.Items.TreeStumpDeed",
++  "properties": [
++    {
++      "name": "Logs",
++      "type": "int",
++      "rule": "PrimitiveTypeMigrationRule",
++      "ruleArguments": [
++        ""
++      ]
++    }
++  ]
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.WallBanner.v1.json b/Projects/UOContent/Migrations/Server.Items.WallBanner.v1.json
+new file mode 100644
+index 0000000..d6d159a
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.WallBanner.v1.json
+@@ -0,0 +1,14 @@
++{
++  "version": 1,
++  "type": "Server.Items.WallBanner",
++  "properties": [
++    {
++      "name": "East",
++      "type": "bool",
++      "rule": "PrimitiveTypeMigrationRule",
++      "ruleArguments": [
++        ""
++      ]
++    }
++  ]
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.WallBannerDeed.v1.json b/Projects/UOContent/Migrations/Server.Items.WallBannerDeed.v1.json
+new file mode 100644
+index 0000000..47375da
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.WallBannerDeed.v1.json
+@@ -0,0 +1,4 @@
++{
++  "version": 1,
++  "type": "Server.Items.WallBannerDeed"
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Items.WeaponEngravingTool.v1.json b/Projects/UOContent/Migrations/Server.Items.WeaponEngravingTool.v1.json
+new file mode 100644
+index 0000000..9d844ca
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Items.WeaponEngravingTool.v1.json
+@@ -0,0 +1,14 @@
++{
++  "version": 1,
++  "type": "Server.Items.WeaponEngravingTool",
++  "properties": [
++    {
++      "name": "UsesRemaining",
++      "type": "int",
++      "rule": "PrimitiveTypeMigrationRule",
++      "ruleArguments": [
++        ""
++      ]
++    }
++  ]
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Mobiles.CharacterStatue.v2.json b/Projects/UOContent/Migrations/Server.Mobiles.CharacterStatue.v2.json
+new file mode 100644
+index 0000000..e6ef046
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Mobiles.CharacterStatue.v2.json
+@@ -0,0 +1,42 @@
++{
++  "version": 2,
++  "type": "Server.Mobiles.CharacterStatue",
++  "properties": [
++    {
++      "name": "StatueType",
++      "type": "Server.Mobiles.StatueType",
++      "rule": "EnumMigrationRule"
++    },
++    {
++      "name": "Pose",
++      "type": "Server.Mobiles.StatuePose",
++      "rule": "EnumMigrationRule"
++    },
++    {
++      "name": "Material",
++      "type": "Server.Mobiles.StatueMaterial",
++      "rule": "EnumMigrationRule"
++    },
++    {
++      "name": "SculptedBy",
++      "type": "string",
++      "rule": "PrimitiveTypeMigrationRule",
++      "ruleArguments": [
++        ""
++      ]
++    },
++    {
++      "name": "SculptedOn",
++      "type": "System.DateTime",
++      "rule": "PrimitiveTypeMigrationRule",
++      "ruleArguments": [
++        ""
++      ]
++    },
++    {
++      "name": "Plinth",
++      "type": "Server.Items.CharacterStatuePlinth",
++      "rule": "SerializableInterfaceMigrationRule"
++    }
++  ]
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Mobiles.CharacterStatueDeed.v2.json b/Projects/UOContent/Migrations/Server.Mobiles.CharacterStatueDeed.v2.json
+new file mode 100644
+index 0000000..61110c1
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Mobiles.CharacterStatueDeed.v2.json
+@@ -0,0 +1,16 @@
++{
++  "version": 2,
++  "type": "Server.Mobiles.CharacterStatueDeed",
++  "properties": [
++    {
++      "name": "StatueType",
++      "type": "Server.Mobiles.StatueType",
++      "rule": "EnumMigrationRule"
++    },
++    {
++      "name": "Statue",
++      "type": "Server.Mobiles.CharacterStatue",
++      "rule": "SerializableInterfaceMigrationRule"
++    }
++  ]
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Migrations/Server.Mobiles.EtherealMount.v5.json b/Projects/UOContent/Migrations/Server.Mobiles.EtherealMount.v5.json
+new file mode 100644
+index 0000000..51afed5
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Mobiles.EtherealMount.v5.json
+@@ -0,0 +1,46 @@
++{
++  "version": 5,
++  "type": "Server.Mobiles.EtherealMount",
++  "properties": [
++    {
++      "name": "IsDonationItem",
++      "type": "bool",
++      "usesSaveFlag": true,
++      "rule": "PrimitiveTypeMigrationRule",
++      "ruleArguments": [
++        ""
++      ]
++    },
++    {
++      "name": "MountedID",
++      "type": "int",
++      "rule": "PrimitiveTypeMigrationRule",
++      "ruleArguments": [
++        ""
++      ]
++    },
++    {
++      "name": "RegularID",
++      "type": "int",
++      "rule": "PrimitiveTypeMigrationRule",
++      "ruleArguments": [
++        ""
++      ]
++    },
++    {
++      "name": "Rider",
++      "type": "Server.Mobile",
++      "usesSaveFlag": true,
++      "rule": "SerializableInterfaceMigrationRule"
++    },
++    {
++      "name": "Steps",
++      "type": "int",
++      "usesSaveFlag": true,
++      "rule": "PrimitiveTypeMigrationRule",
++      "ruleArguments": [
++        ""
++      ]
++    }
++  ]
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Mobiles/Animals/Mounts/Ethereals.cs b/Projects/UOContent/Mobiles/Animals/Mounts/Ethereals.cs
+index 0291672..33c8990 100644
+--- a/Projects/UOContent/Mobiles/Animals/Mounts/Ethereals.cs
++++ b/Projects/UOContent/Mobiles/Animals/Mounts/Ethereals.cs
+@@ -1,14 +1,13 @@
+ using ModernUO.Serialization;
+ using System;
+ using System.Runtime.CompilerServices;
+-using Server.Engines.VeteranRewards;
+ using Server.Multis;
+ using Server.Spells;
+ 
+ namespace Server.Mobiles
+ {
+-    [SerializationGenerator(4, false)]
+-    public partial class EtherealMount : Item, IMount, IMountItem, IRewardItem
++    [SerializationGenerator(5, false)]
++    public partial class EtherealMount : Item, IMount, IMountItem
+     {
+         [SerializableField(0)]
+         [SaveFlag(nameof(ShouldSerializeIsDonationItem))]
+@@ -18,14 +17,6 @@ namespace Server.Mobiles
+         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+         public bool ShouldSerializeIsDonationItem() => _isDonationItem;
+ 
+-        [SerializableField(1)]
+-        [SaveFlag(nameof(ShouldSerializeIsRewardItem))]
+-        [SerializedCommandProperty(AccessLevel.GameMaster)]
+-        public bool _isRewardItem;
+-
+-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+-        public bool ShouldSerializeIsRewardItem() => _isRewardItem;
+-
+         [Constructible]
+         public EtherealMount(int itemID, int mountID) : base(itemID)
+         {
+@@ -40,7 +31,7 @@ namespace Server.Mobiles
+ 
+         public override double DefaultWeight => 1.0;
+ 
+-        [SerializableField(2, fieldChanged: nameof(OnMountedIDChanged))]
++        [SerializableField(1, fieldChanged: nameof(OnMountedIDChanged))]
+         [SerializedCommandProperty(AccessLevel.GameMaster)]
+         private int _mountedID;
+ 
+@@ -52,7 +43,7 @@ namespace Server.Mobiles
+             }
+         }
+ 
+-        [SerializableField(3, fieldChanged: nameof(OnRegularIDChanged))]
++        [SerializableField(2, fieldChanged: nameof(OnRegularIDChanged))]
+         [SerializedCommandProperty(AccessLevel.GameMaster)]
+         private int _regularID;
+ 
+@@ -70,7 +61,7 @@ namespace Server.Mobiles
+ 
+         public virtual int EtherealHue => 0x4001;
+ 
+-        [SerializableProperty(4)]
++        [SerializableProperty(3)]
+         [SaveFlag(nameof(ShouldSerializeRider))]
+         [CommandProperty(AccessLevel.GameMaster)]
+         public Mobile Rider
+@@ -111,9 +102,9 @@ namespace Server.Mobiles
+ 
+         private bool ShouldSerializeRider() => _rider != null;
+ 
+-        [SerializableField(5, allowFieldChange: nameof(AllowStepsChange))]
++        [SerializableField(4, allowFieldChange: nameof(AllowStepsChange))]
+         [SerializedCommandProperty(AccessLevel.GameMaster)]
+-        [SaveFlag(nameof(ShouldSerializeSteps))]
++        [SaveFlag(nameof(ShouldSerializeSteps), nameof(DefaultSteps))]
+         private int _steps;
+ 
+         private bool AllowStepsChange(ref int value)
+@@ -122,6 +113,8 @@ namespace Server.Mobiles
+             return true;
+         }
+ 
++        private int DefaultSteps() => StepsMax;
++
+         private bool ShouldSerializeSteps() => _steps != StepsMax;
+ 
+         public virtual int StepsMax => 3840; // Should be same as horse
+@@ -223,7 +216,7 @@ namespace Server.Mobiles
+         private void Deserialize(IGenericReader reader, int version)
+         {
+             _isDonationItem = reader.ReadBool();
+-            _isRewardItem = reader.ReadBool();
++            reader.ReadBool(); // Retired item flag.
+             _mountedID = reader.ReadInt();
+             _regularID = reader.ReadInt();
+             _rider = reader.ReadEntity<Mobile>();
+@@ -387,6 +380,15 @@ namespace Server.Mobiles
+                 FinishSequence();
+             }
+         }
++
++        private void MigrateFrom(V4Content content)
++        {
++            _isDonationItem = content.IsDonationItem;
++            _mountedID = content.MountedID;
++            _regularID = content.RegularID;
++            _rider = content.Rider;
++            _steps = content.Steps ?? StepsMax;
++        }
+     }
+ 
+     [SerializationGenerator(0, false)]

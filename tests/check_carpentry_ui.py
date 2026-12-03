@@ -26,7 +26,6 @@ def exercise(window, click, capture):
 
     click(538, 101)
     command('setup')
-    click(130, 182)
     capture('t31-carpentry-parts.png')
     click(65, 228)  # Stations.
     capture('t31-carpentry-stations.png')
@@ -38,7 +37,6 @@ def exercise(window, click, capture):
     capture('t31-carpentry-confirm.png')
     click(65, 435)
     command('cancelled')
-    click(130, 182)
     click(269, 168)
     time.sleep(4)
     click(65, 448)

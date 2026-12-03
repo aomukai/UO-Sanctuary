@@ -55,6 +55,7 @@ public static class BalanceCatalog
         RunebarkHarvesting.Load();
         RuneCrafting.Load();
         SocketGems.Load();
+        TownBuildings.Load();
         TownMarkets.Load();
         EquipmentRepairs.Load();
         TownRecognition.Load();

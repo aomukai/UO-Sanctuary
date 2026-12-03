@@ -21,7 +21,7 @@ public static class StatProtocol
     public const int Values = (int)StatField.Count;
 }
 
-public enum CompanionEquipmentStyle : byte { Crossbow, Sword, Bow, MaceAndShield, DualAxes }
+public enum CompanionEquipmentStyle : byte { Crossbow, Sword, Bow, MaceAndShield, DualAxes, Staff, NinjaWeapons, TwoHandedSwords }
 public enum CompanionStatRequest : byte { Snapshot, OpenSheet, Vitals }
 
 public enum CompanionStatField
@@ -31,6 +31,28 @@ public enum CompanionStatField
 }
 
 public readonly record struct CompanionSkillStat(CombatAbility Ability, int Rank, int First = 0, int Second = 0, int Third = 0);
+
+// Reserved wire values for companion-only rows. These are never player skill bindings.
+public enum CompanionMysticismSpell { NetherBolt, Bombard, CleansingWinds, HailStorm }
+
+public static class MysticSkillRows
+{
+    // First identifies the spell, Second gives its base damage or healing at this level.
+    public const CombatAbility Mysticism = (CombatAbility)247;
+}
+
+public static class NinjaSkillRows
+{
+    public const CombatAbility Smoke = (CombatAbility)243, Jump = (CombatAbility)244,
+        Backstab = (CombatAbility)245, Mirror = (CombatAbility)246;
+}
+
+public static class RoninSkillRows
+{
+    public const CombatAbility Parry = (CombatAbility)250, Lightning = (CombatAbility)251,
+        Counter = (CombatAbility)252, Confidence = (CombatAbility)253,
+        Momentum = (CombatAbility)254, Execution = (CombatAbility)255;
+}
 
 public static class CompanionStatProtocol
 {

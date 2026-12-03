@@ -14,7 +14,7 @@ public static class SkillBindingNetwork
     {
         internal uint Sequence;
         internal byte Version;
-        internal bool WantsSummonCounts, WantsExtendedSummonCounts;
+        internal bool WantsSummonCounts, WantsExtendedSummonCounts, WantsGrizzlyCount, UtilityBindings, Skinning;
         internal long NextPoll = Core.TickCount, NextEdit = Core.TickCount;
     }
     private static readonly Dictionary<Serial, Session> _sessions = new();
@@ -32,7 +32,7 @@ public static class SkillBindingNetwork
         if (version is not (SkillBindingProtocol.LegacyVersion or SkillBindingProtocol.Version)) { return; }
         var action = (SkillBindingRequest)reader.ReadByte(); uint sequence = reader.ReadUInt32();
         var characterClass = (DiabloClass)reader.ReadByte(); int slot = reader.ReadByte(); var ability = (CombatAbility)reader.ReadByte();
-        if (action > SkillBindingRequest.Use || reader.Remaining != (action == SkillBindingRequest.Use ? 9 : 0) || slot >= SkillBindingProtocol.Slots || !ClassAbilities.Valid(ability)) { return; }
+        if (action > SkillBindingRequest.Use || reader.Remaining != (action == SkillBindingRequest.Use ? 9 : 0) || slot >= SkillBindingProtocol.Slots || !SkillBindingProtocol.ValidQuick(ability)) { return; }
         if (!_sessions.TryGetValue(player.Serial, out var session)) { _sessions.Add(player.Serial, session = new()); }
         if (unchecked((int)(sequence - session.Sequence)) <= 0) { return; }
         session.Sequence = sequence; session.Version = version; long now = Core.TickCount;
@@ -40,8 +40,11 @@ public static class SkillBindingNetwork
         {
             if (now - session.NextPoll < 0) { return; }
             session.NextPoll = now + SkillBindingProtocol.PollMs / 2;
-            session.WantsSummonCounts = version == SkillBindingProtocol.Version && slot == SkillBindingProtocol.SummonCountsPollFlag;
+            session.UtilityBindings = version == SkillBindingProtocol.Version && (slot & SkillBindingProtocol.UtilityBindingsPollFlag) != 0;
+            session.Skinning = session.UtilityBindings && (slot & SkillBindingProtocol.SkinningPollFlag) != 0;
+            session.WantsSummonCounts = version == SkillBindingProtocol.Version && (slot & SkillBindingProtocol.SummonCountsPollFlag) != 0;
             session.WantsExtendedSummonCounts = session.WantsSummonCounts && ability == SkillBindingProtocol.ExtendedSummonCountsCapability;
+            session.WantsGrizzlyCount = session.WantsSummonCounts && ability == SkillBindingProtocol.DruidGrizzlyCountsCapability;
         }
         else
         {
@@ -73,7 +76,11 @@ public static class SkillBindingNetwork
             || !ClassCreation.Profiles.TryGet(player.Serial, out var profile) || profile.Class != expectedClass
             || slot is < 0 or >= SkillBindingProtocol.Slots) { return false; }
         var ability = SkillBindings.Instance.GetQuick(player.Serial, profile.Class, slot);
-        if (ability == CombatAbility.None || ability != quoted || !ClassCombat.Available(player, ability)) { return false; }
+        if (ability == CombatAbility.None || ability != quoted || !SkillBindings.QuickAvailable(player, ability)) { return false; }
+        if (ability == SkillBindingProtocol.Skinning)
+            return CorpseSkinning.UseBlade(player);
+        if (ability == SkillBindingProtocol.AnimalTaming)
+            return player.Alive && AlliedOverlap.Allowed(player) && player.UseSkill(SkillName.AnimalTaming);
         if (!AlliedOverlap.Allowed(player))
             ClassCombat.WarnOverlap(player, ClassCombat.For(player), Core.TickCount);
         if (ability == CombatAbility.RaiseSkeleton)
@@ -100,9 +107,20 @@ public static class SkillBindingNetwork
         { if (ClassCombat.Available(player, (CombatAbility)id)) { mask[id / 8] |= (byte)(1 << (id % 8)); } }
         var pair = SkillBindings.Instance.Get(player);
         var session = _sessions.GetValueOrDefault(player.Serial);
+        bool utilityBindings = session?.UtilityBindings == true;
+        int taming = (int)SkillBindingProtocol.AnimalTaming;
+        if (utilityBindings && SkillBindings.QuickAvailable(player, SkillBindingProtocol.AnimalTaming))
+            mask[taming / 8] |= (byte)(1 << (taming % 8));
+        bool skinning = session?.Skinning == true;
+        if (skinning)
+        {
+            int id = (int)SkillBindingProtocol.Skinning;
+            mask[id / 8] |= (byte)(1 << (id % 8));
+        }
         bool includeMana = session?.Version == SkillBindingProtocol.Version;
-        bool includeExtendedSummons = includeMana && session.WantsExtendedSummonCounts
-            && profile.Class is DiabloClass.Necromancer or DiabloClass.Warlock;
+        bool includeExtendedSummons = includeMana && (profile.Class == DiabloClass.Druid
+            ? session.WantsGrizzlyCount
+            : session.WantsExtendedSummonCounts && profile.Class is DiabloClass.Necromancer or DiabloClass.Warlock);
         bool includeSummons = includeMana && session.WantsSummonCounts
             && profile.Class is DiabloClass.Necromancer or DiabloClass.Druid;
         int length = includeExtendedSummons ? SkillBindingProtocol.ExtendedSummonStateLength
@@ -122,8 +140,10 @@ public static class SkillBindingNetwork
         for (int slot = 0; slot < SkillBindingProtocol.Slots; slot++)
         {
             var ability = SkillBindings.Instance.GetQuick(player.Serial, profile.Class, slot);
+            if ((!utilityBindings && ability == SkillBindingProtocol.AnimalTaming) || (!skinning && ability == SkillBindingProtocol.Skinning))
+                ability = CombatAbility.None;
             writer.Write((byte)ability);
-            if (includeMana)
+            if (includeMana && !SkillBindingProtocol.IsUtility(ability))
                 lowMana |= ManaBit(player, mask, mana, ability, slot + 2);
         }
         if (includeMana)
@@ -143,6 +163,8 @@ public static class SkillBindingNetwork
             writer.Write(counts.Ravens);
             writer.Write(counts.SpiritWolves);
             writer.Write(counts.DireWolves);
+            if (includeExtendedSummons)
+                writer.Write(counts.Grizzlies.GetValueOrDefault());
         }
         else if (includeExtendedSummons)
         {
@@ -162,7 +184,7 @@ public static class SkillBindingNetwork
         foreach (var follower in player.AllFollowers ?? [])
         {
             if (follower is not BaseCreature { Alive: true, Deleted: false, IsDeadBondedPet: false } pet
-                || pet.ControlMaster != player)
+                || pet.ControlMaster != player || !PersistentMinions.Active(player, pet))
                 continue;
             if (ReviveNativeActivation.State(pet)?.Owner == player.Serial.Value)
                 revives++;
@@ -195,7 +217,7 @@ public static class SkillBindingNetwork
             return default;
         }
 
-        int ravens = 0, spiritWolves = 0, direWolves = 0;
+        int ravens = 0, spiritWolves = 0, direWolves = 0, grizzlies = 0;
         foreach (var follower in player.AllFollowers ?? [])
         {
             if (follower is not BaseCreature { Alive: true, Deleted: false, IsDeadBondedPet: false } pet
@@ -207,11 +229,12 @@ public static class SkillBindingNetwork
                 case DruidRavenBody raven: ravens += raven.FlockSize; break;
                 case DruidSpiritWolfBody: spiritWolves++; break;
                 case DruidDireWolfBody: direWolves++; break;
+                case DruidGrizzlyBody: grizzlies++; break;
             }
         }
 
         return new((byte)Math.Min(ravens, byte.MaxValue), (byte)Math.Min(spiritWolves, byte.MaxValue),
-            (byte)Math.Min(direWolves, byte.MaxValue));
+            (byte)Math.Min(direWolves, byte.MaxValue), (byte)Math.Min(grizzlies, byte.MaxValue));
     }
 
     internal static WarlockSummonCounts CountWarlockSummons(PlayerMobile player)

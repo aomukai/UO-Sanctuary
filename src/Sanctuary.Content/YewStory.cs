@@ -20,7 +20,8 @@ internal enum YewProgress : byte
     ReturnedRing = 8,
     Taming = 16,
     Hellsteed = 32,
-    BeastFeeding = 64
+    BeastFeeding = 64,
+    DefeatedVael = 128
 }
 
 public static class YewStory
@@ -30,12 +31,13 @@ public static class YewStory
     internal static readonly Point3D MayorPost = new(558, 987, 0);
     internal static readonly Point3D ClericPost = new(635, 821, 0);
     internal static readonly Point3D NightwindPost = new(6983, 336, 0);
-    internal static readonly Point3D VampirePost = new(965, 703, 0);
+    internal static readonly Point3D VampirePost = new(1004, 771, -60);
     private static YewProfiles _profiles;
 
     public static void Configure()
     {
         _profiles = new();
+        EventSink.WorldSave += _profiles.PruneDeleted;
         EventSink.ServerStarted += Install;
     }
 
@@ -50,11 +52,35 @@ public static class YewStory
         if (Has(owner, flag))
             return false;
         _profiles.States[owner.Serial] = _profiles.States.GetValueOrDefault(owner.Serial) | flag;
+        ScriptedDialogue.RecordDiscovery(owner, JournalFlags(flag));
         return true;
+    }
+
+    private static StoryDiscoveries JournalFlags(YewProgress progress)
+    {
+        var flags = StoryDiscoveries.None;
+        if (progress.HasFlag(YewProgress.HeardOfAbbey))
+            flags |= StoryDiscoveries.RainsongLetter | StoryDiscoveries.RainsongAbbey;
+        if (progress.HasFlag(YewProgress.ClericReadLetter))
+            flags |= StoryDiscoveries.RainsongFamily;
+        if (progress.HasFlag(YewProgress.Heartwood))
+            flags |= StoryDiscoveries.RainsongPassage;
+        if (progress.HasFlag(YewProgress.ReturnedRing))
+            flags |= StoryDiscoveries.RainsongRing;
+        return flags;
+    }
+
+    internal static void RestoreJournal(PlayerMobile owner)
+    {
+        var flags = JournalFlags(_profiles.States.GetValueOrDefault(owner.Serial));
+        if ((flags & StoryDiscoveries.RainsongLetter) == 0 && Find(owner, YewKeepsakeKind.Letter) != null)
+            flags |= StoryDiscoveries.RainsongLetter;
+        ClassCreation.Profiles.Discover(owner.Serial, flags);
     }
 
     private static void Install()
     {
+        _profiles.PruneDeleted();
         var map = Map.Trammel;
         using var obsolete = PooledRefList<Teleporter>.Create();
         bool found = false;
@@ -82,8 +108,19 @@ public static class YewStory
         if (!World.Mobiles.Values.OfType<Nightwind>().Any(npc => !npc.Recruited))
             new Nightwind().MoveToWorld(NightwindPost, map);
         HeartwoodTown.Install(map);
+        // Old worlds already establish the kill through the individually bound loot or the letter quest.
+        foreach (var item in World.Items.Values.OfType<YewKeepsake>())
+            if (World.FindMobile(item.Avatar) is PlayerMobile bearer) MarkVaelDefeated(bearer);
+        foreach (var player in World.Mobiles.Values.OfType<PlayerMobile>())
+            if ((_profiles.States.GetValueOrDefault(player.Serial) & (YewProgress.HeardOfAbbey | YewProgress.ClericReadLetter | YewProgress.ReturnedRing)) != 0
+                || (ClassCreation.Profiles.Discoveries(player.Serial) & StoryDiscoveries.RainsongLetter) != 0)
+                MarkVaelDefeated(player);
         YewVampire.EnsurePresent();
+        NightwindStory.Install();
     }
+
+    internal static void MarkVaelDefeated(PlayerMobile owner) =>
+        _profiles.States[owner.Serial] = _profiles.States.GetValueOrDefault(owner.Serial) | YewProgress.DefeatedVael;
 
     internal static YewKeepsake Find(PlayerMobile owner, YewKeepsakeKind kind)
     {
@@ -98,6 +135,13 @@ public static class YewStory
     {
         internal readonly Dictionary<Serial, YewProgress> States = new();
         private KeyValuePair<Serial, YewProgress>[] _snapshot = [];
+
+        internal void PruneDeleted()
+        {
+            foreach (var serial in States.Keys.Where(id => World.FindMobile(id) is not PlayerMobile { Deleted: false }).ToArray())
+                States.Remove(serial);
+        }
+
         public override void Serialize()
         {
             _snapshot = [.. States];

@@ -21,6 +21,7 @@ internal static partial class NpcUoCombat
         internal int Remaining = power;
         internal long LastTick = Core.TickCount;
         internal int PreviousBody, PreviousHue, AppliedBody;
+        internal uint? ParalysisSequence;
         internal Map Map;
     }
 
@@ -35,10 +36,13 @@ internal static partial class NpcUoCombat
         {
             long now = Core.TickCount;
             foreach (var lease in effects.Values)
-                if (now - lease.Until < 0)
+                if (now - lease.Until < 0 && (lease.ParalysisSequence == null || OwnsParalysis(target, lease)))
                     yield return lease;
         }
     }
+
+    private static bool OwnsParalysis(Mobile target, Lease lease) =>
+        target.Paralyzed && lease.ParalysisSequence == target.ParalysisSequence;
 
     private static bool HasEffect(Mobile target, NpcUoAbility ability) =>
         _effects.TryGetValue(target, out var effects) && effects.TryGetValue(ability, out var lease) && Core.TickCount < lease.Until;
@@ -47,7 +51,7 @@ internal static partial class NpcUoCombat
         EffectsOn(target).FirstOrDefault(lease => lease.Ability.Effect == effect);
 
     private static bool HarmfulEffect(NpcUoAbility ability) => ability.Target is NpcUoTarget.Enemy or NpcUoTarget.EnemyArea
-        or NpcUoTarget.EnemiesAroundSelf || ability.Delivery is NpcUoDelivery.Strike or NpcUoDelivery.Ambush;
+        or NpcUoTarget.EnemiesAroundSelf;
 
     private static bool HasHarmful(Mobile target) => EffectsOn(target).Any(lease => HarmfulEffect(lease.Ability));
     internal static bool Mortal(Mobile target) => FindEffect(target, NpcUoEffect.Mortal) != null;
@@ -73,6 +77,8 @@ internal static partial class NpcUoCombat
             return;
 
         effects.Remove(lease.Ability);
+        if (OwnsParalysis(target, lease))
+            target.Paralyzed = false;
         if (lease.Ability.Effect == NpcUoEffect.Stat)
         {
             foreach (var stat in StatsFor(lease.Ability.Variant))
@@ -158,6 +164,13 @@ internal static partial class NpcUoCombat
     private static int Duration(NpcUoAbility ability, int level) =>
         Math.Max(1000, ability.DurationMs * (65 + Math.Clamp(level, 1, 99) * 35 / 99) / 100);
 
+    // Round the cumulative budget up so even a one-point effect starts on its first tick.
+    internal static int PulseAmount(int total, int ticks, int tick)
+    {
+        long Through(int count) => ((long)total * count + ticks - 1) / ticks;
+        return (int)(Through(tick) - Through(tick - 1));
+    }
+
     private static void PresentEffect(Mobile target, NpcUoAbility ability)
     {
         if (ability.Graphic != 0)
@@ -199,7 +212,7 @@ internal static partial class NpcUoCombat
         }
         if (ability.Target == NpcUoTarget.HiddenEnemy)
         {
-            foreach (var hidden in Nearby(source.Map, target.Location, ability.Radius))
+            foreach (var hidden in SkillCombat.NearbySnapshot<Mobile>(source.Map, target.Location, ability.Radius))
                 if (hidden.Hidden && Enemy(source, hidden, ability.Range, visible: false))
                     hidden.RevealingAction();
             PresentEffect(target, ability);
@@ -207,6 +220,11 @@ internal static partial class NpcUoCombat
         }
 
         bool beneficial = ability.Target is NpcUoTarget.Self or NpcUoTarget.Ally or NpcUoTarget.AlliesAroundAlly;
+        if (ability.Effect == NpcUoEffect.Fireball)
+        {
+            EliteBolts.CastBankFireball(source, target.Location, ability, NpcUoAbilityBank.Damage(level, ability.Power));
+            return;
+        }
         if (ability.Effect == NpcUoEffect.Field)
         {
             CreateField(source, target.Location, ability, level);
@@ -215,7 +233,7 @@ internal static partial class NpcUoCombat
 
         var center = ability.Target == NpcUoTarget.EnemiesAroundSelf ? source : target;
         var recipients = ability.Radius > 0
-            ? Nearby(source.Map, center.Location, ability.Radius) : [target];
+            ? SkillCombat.NearbySnapshot<Mobile>(source.Map, center.Location, ability.Radius) : [target];
         foreach (var victim in recipients)
         {
             int range = ability.Range + ability.Radius;
@@ -261,9 +279,10 @@ internal static partial class NpcUoCombat
                 target.ApplyPoison(source, Poison.GetPoisonByIndex(Math.Clamp((level - 1) / 25, 0, 3)));
                 break;
             case NpcUoEffect.Heal:
+                bool mortallyWounded = Mortal(target);
                 if (ability.Variant == "cleanse")
                     Cleanse(source, target, level);
-                if (!target.Poisoned && !Mortal(target))
+                if (!target.Poisoned && !mortallyWounded)
                     SkillHealth.Heal(target, Empowered(source, amount) * 256);
                 break;
             case NpcUoEffect.Cure:
@@ -297,8 +316,8 @@ internal static partial class NpcUoCombat
                 {
                     int ms = Math.Min(3500, duration);
                     StartControlWindow(target, ms);
-                    Apply(source, target, ability, power, ms);
                     target.Paralyze(TimeSpan.FromMilliseconds(ms));
+                    Apply(source, target, ability, power, ms).ParalysisSequence = target.ParalysisSequence;
                 }
                 break;
             case NpcUoEffect.Sleep:
@@ -314,9 +333,7 @@ internal static partial class NpcUoCombat
             case NpcUoEffect.ManaVampire:
                 int drained = Math.Min(target.Mana, amount);
                 target.Mana -= drained;
-                if (ability.Effect == NpcUoEffect.ManaVampire)
-                    source.Mana = Math.Min(source.ManaMax, source.Mana + drained);
-                else if (ability.DurationMs > 0)
+                if (ability.Effect == NpcUoEffect.ManaDrain && ability.DurationMs > 0)
                     Timer.DelayCall(TimeSpan.FromMilliseconds(duration), () =>
                     {
                         if (target is { Alive: true, Deleted: false })
@@ -395,7 +412,8 @@ internal static partial class NpcUoCombat
                     amount = Math.Min(amount, target.Hits * Math.Max(8, 12 + level / 5) / 100);
                     break;
                 case "cyclone":
-                    target.Mana = Math.Max(0, target.Mana - amount / 5);
+                    if (target is PlayerMobile)
+                        target.Mana = Math.Max(0, target.Mana - amount / 5);
                     target.Stam = Math.Max(0, target.Stam - amount / 5);
                     break;
                 case "word" when target.Hits * 4 <= target.HitsMax:
@@ -403,6 +421,12 @@ internal static partial class NpcUoCombat
                     break;
             }
         }
+    }
+
+    internal static void FireballImpact(BaseCreature source, Mobile victim, NpcUoAbility ability, int damage)
+    {
+        source.DoHarmful(victim);
+        Damage(source, victim, ability, damage);
     }
 
     private static void DelayDamage(BaseCreature source, Mobile target, NpcUoAbility ability, int damage, int ms)
@@ -446,21 +470,24 @@ internal static partial class NpcUoCombat
     }
 
     private static void Periodic(BaseCreature source, Mobile target, NpcUoAbility ability, int amount, int duration,
-        bool targetBeneficial = false, int interval = TickMs)
+        bool targetBeneficial = false, int interval = TickMs, bool startImmediately = false)
     {
         var lease = Apply(source, target, ability, amount, duration + interval);
         int ticks = Math.Max(1, duration / interval);
-        Timer.StartTimer(TimeSpan.FromMilliseconds(interval), TimeSpan.FromMilliseconds(interval), ticks, () =>
+        int tick = 0;
+        var period = TimeSpan.FromMilliseconds(interval);
+        Timer.StartTimer(startImmediately ? TimeSpan.Zero : period, period, ticks, () =>
         {
-            if (!HasCurrent(target, lease) || !Present(source) || target.Map != lease.Map)
+            int share = PulseAmount(amount, ticks, ++tick);
+            if (share == 0 || !HasCurrent(target, lease) || !Present(source) || target.Map != lease.Map)
                 return;
             if (targetBeneficial)
             {
                 if (Ally(source, target, 14) && !target.Poisoned && !Mortal(target))
-                    SkillHealth.Heal(target, Math.Max(1, amount / ticks) * 256);
+                    SkillHealth.Heal(target, share * 256);
             }
             else if (Enemy(source, target, 14))
-                Damage(source, target, ability, Math.Max(1, amount / ticks), SkillDamageKind.Periodic);
+                Damage(source, target, ability, share, SkillDamageKind.Periodic);
         });
     }
 
@@ -478,6 +505,8 @@ internal static partial class NpcUoCombat
         if (reflect && FindEffect(target, NpcUoEffect.Reflect) is { Remaining: > 0 } barrier && kind == SkillDamageKind.Direct)
         {
             barrier.Remaining = Math.Max(0, barrier.Remaining - amount * 256);
+            if (barrier.Remaining == 0)
+                Remove(target, barrier);
             if (target is BaseCreature creature && Enemy(creature, source, 14))
                 return Damage(creature, source, ability, amount, kind, reflect: false);
             return 0;
@@ -568,9 +597,7 @@ internal static partial class NpcUoCombat
         foreach (var lease in EffectsOn(target))
         {
             var ability = lease.Ability;
-            bool harmful = HarmfulEffect(ability) && lease.Source != target;
-            if (ability.Effect is NpcUoEffect.Paralyze or NpcUoEffect.Nerve && !target.Paralyzed)
-                continue;
+            bool harmful = HarmfulEffect(ability);
             string description = ability.Effect switch
             {
                 NpcUoEffect.Stat => $"Changes {ability.Variant switch { "str" => "Strength", "dex" => "Dexterity", "int" => "Intelligence", _ => "Strength, Dexterity and Intelligence" }} by {lease.Power:+0;-0}%.",
@@ -579,7 +606,7 @@ internal static partial class NpcUoCombat
                     : $"Movement, attacks and casting slow by {lease.Power}%.",
                 NpcUoEffect.Mortal => "Prevents life restoration.",
                 NpcUoEffect.Rot => $"Skills cost {lease.Power}% more mana.",
-                NpcUoEffect.Bleed or NpcUoEffect.Blood => "Deals periodic damage.",
+                NpcUoEffect.Bleed or NpcUoEffect.Blood or NpcUoEffect.FrenziedWhirlwind => "Deals periodic damage.",
                 NpcUoEffect.ArmorPierce or NpcUoEffect.Omen => $"Increases incoming damage by {lease.Power}%.",
                 NpcUoEffect.DeathStrike => "Deals delayed damage. Moving can trigger it sooner.",
                 NpcUoEffect.Paralyze or NpcUoEffect.Nerve => "Prevents movement and actions until broken or expired.",
@@ -597,6 +624,7 @@ internal static partial class NpcUoCombat
                 NpcUoEffect.CurseWeapon => $"Steals {lease.Power}% of physical damage as life.",
                 NpcUoEffect.Ward when ability.Variant is "protection" or "arch-protection" => "Prevents damage from interrupting casts.",
                 NpcUoEffect.Ward when ability.Variant == "corpse-skin" => "Lowers fire and poison resistance and raises cold and physical resistance.",
+                NpcUoEffect.Ward when ability.Variant == "failed-execution" => "Reduces resistances by 20%.",
                 NpcUoEffect.Ward when ability.Variant == "defense-mastery" => "Raises physical resistance and reduces weapon damage.",
                 NpcUoEffect.Ward when ability.Variant == "empowerment" => "Strengthens spells.",
                 NpcUoEffect.Ward when lease.Remaining > 0 => "Absorbs physical damage.",

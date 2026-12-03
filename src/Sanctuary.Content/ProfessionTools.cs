@@ -22,6 +22,7 @@ public sealed class ImbuingPracticeSystem : CraftSystem
     public static CraftSystem Instance { get; } = new ImbuingPracticeSystem();
     private ImbuingPracticeSystem() : base(1, 1, 1.0) { }
     public override SkillName MainSkill => SkillName.Imbuing;
+    public override TextDefinition GumpTitle => "Imbuing";
     public override double GetChanceAtMin(CraftItem item) => 0;
     public override void InitCraftList() { }
     public override void PlayCraftEffect(Mobile from) { }
@@ -47,16 +48,29 @@ public partial class ProfessionInstructor : BaseVendor, IScriptedSpeaker
     internal bool UsesDialogueTraining =>
         TownMarkets.Profiles?.Find(Serial)?.Site != null && TownMarkets.Role(this) is { } role && TownMarkets.Skill(role) != null;
 
+    private bool HasTinkerClerk => TownMarkets.Profiles?.Find(Serial) is { Role: MarketRole.Tinker, Site: { } site }
+        && site.Split('/') is ["Trammel", var town, "Tinker"]
+        && TownBuildings.At($"Resident/{town}/SocketArtisan") != null;
+    public override bool IsActiveSeller => !HasTinkerClerk && base.IsActiveSeller;
+    public override bool IsActiveBuyer => !HasTinkerClerk && base.IsActiveBuyer;
+
     ushort IScriptedSpeaker.Portrait => TownMarkets.PortraitOf(this);
     bool IScriptedSpeaker.CanTalkTo(PlayerMobile player) => UsesDialogueTraining && ClassProfessions.Affected(player);
 
     void IScriptedSpeaker.BeginConversation(PlayerMobile player)
     {
         var skill = TownMarkets.Skill(TownMarkets.Role(this).Value).Value;
+        var train = new ScriptedDialogue.Reply("Train", 0, (student, speaker) => ClassProfessions.OpenTraining(student, (BaseCreature)speaker, skill));
+        if (HasTinkerClerk)
+        {
+            ScriptedDialogue.Show(player, this,
+                [new("I teach Tinkering. The shop clerk sells tools, and the socket maker can cut the first socket in a piece of gear.", [train])]);
+            return;
+        }
         ScriptedDialogue.Show(player, this,
         [
             new($"I teach {ClassProfessions.Name(skill)}. If thou wouldst learn, I can give thee a few lessons.",
-                [new("Train", 0, (student, speaker) => ClassProfessions.OpenTraining(student, (BaseCreature)speaker, skill)),
+                [train,
                     new("Buy", 0, (customer, speaker) => ((BaseVendor)speaker).VendorBuy(customer)),
                     new("Sell", 0, (customer, speaker) => ((BaseVendor)speaker).VendorSell(customer))])
         ]);

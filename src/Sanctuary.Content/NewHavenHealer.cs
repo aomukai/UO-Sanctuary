@@ -18,6 +18,17 @@ public partial class NewHavenHealer : BaseHealer
         Name = "Merryn";
         Title = "the healer";
         CantWalk = true;
+        SetAppearance();
+    }
+
+    [AfterDeserialization]
+    private void SetAppearance()
+    {
+        Female = true;
+        Body = 0x191;
+        FacialHairItemID = 0;
+        HairItemID = 0x2046;
+        HairHue = 0x455;
     }
 
     public override bool IsInvulnerable => true;
@@ -36,7 +47,9 @@ public partial class NewHavenHealer : BaseHealer
             return;
         }
 
-        if (MercenaryCare.ActiveStoryCompanion(player) is { IsDeadPet: true } companion)
+        var active = MercenaryCare.ActiveStoryCompanion(player);
+        if (active is Zevior mystic && mystic.StartTreatment(player, this)) return;
+        if (active is { IsDeadPet: true } companion)
         {
             if (MercenaryCare.Quote(player, companion, this) is { } request)
                 player.SendGump(new MerrynResurrectionGump(player, request));

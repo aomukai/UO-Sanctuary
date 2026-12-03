@@ -20,6 +20,8 @@ public sealed record DungeonProfile(string Id, string Family, string Name, Monst
     int MinimumLevel, int MaximumLevel, int Body, int Sound, CreatureResistances Resistances)
 {
     public SkeletalMonsterRole SkeletalRole { get; init; }
+    public int LifeBonusPercent { get; init; }
+    public int DamageBonusPercent { get; init; }
     public NpcUoAbilityUse[] UoAbilities { get; init; }
 }
 public sealed record NamedEncounter(string Id, string Name, string Profile, int BaseLevel, EliteModifier[] Modifiers, EliteAura Aura);
@@ -64,7 +66,7 @@ public static class EncounterProfiles
             ?? DeceitEncounter.FindSpecies(id) ?? ShameEncounter.FindSpecies(id) ?? WrongEncounter.FindSpecies(id)
             ?? HedgeEncounter.FindSpecies(id) ?? (id == YewVampire.Species.Id ? YewVampire.Species : null)
             ?? MausoleumDemon.FindSpecies(id) ?? SolenEncounter.FindSpecies(id) ?? SwampLizardEncounter.FindSpecies(id)
-            ?? TreasureHunts.Profile(id) ?? CampaignArenas.Profile(id)
+            ?? CitadelDaimyo.FindSpecies(id) ?? FoxPactEncounter.FindSpecies(id) ?? TreasureHunts.Profile(id) ?? CampaignArenas.Profile(id)
             ?? throw new ArgumentException("Unknown dungeon encounter profile.", nameof(id));
     public static void Load()
     {

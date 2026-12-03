@@ -32,11 +32,11 @@ def exercise(window, click, capture):
     click(538, 101)
     command('setup')
     time.sleep(.3)
-    click(130, 182)  # Production asks for a profession; processing remains open.
+    click(65, 288)  # Practice asks for the first profession.
     capture('crafting-choice.png')
     click(130, 322)
     command('confirmed')
-    click(552, 105)
+    click(65, 448)  # Close the recipe book.
     command('material')  # Native resource selection; actual menu replies below use the client.
     time.sleep(.5)
     capture('crafting-main.png')

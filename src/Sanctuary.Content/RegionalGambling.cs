@@ -77,7 +77,7 @@ internal static class RegionalGambling
             case DestardEncounter { DropsHorn: true }:
                 life.Corpse.DropItem(new DaemonHorn());
                 break;
-            case Ronin or EliteNinja or FanDancer when InTokunoBountyArea(life.Corpse) && random.Next(2) == 0:
+            case Ronin or EliteNinja or FanDancer or FoxPactEncounter { Dungeon.Id: FoxPactEncounter.Lantern } when InTokunoBountyArea(life.Corpse) && random.Next(2) == 0:
                 life.Corpse.DropItem(new TokunoFinger());
                 break;
         }
@@ -190,6 +190,12 @@ public static partial class Gambling
         Type currency = payment == BountyPayment.Gold ? typeof(Gold) : shop.TrophyType;
         int price = payment == BountyPayment.Gold ? shop.GoldPrice(offer.Price) : offer.Price;
         var result = Purchase(player, offer, currency, price, random, out var item, shop.MaximumLevel);
+        if (result == GambleResult.Purchased && shop == RegionalGambling.Tokuno && payment == BountyPayment.Trophies)
+        {
+            long total = shop.RecordTurnIn(player, price);
+            if (total >= Shigemori.TrustCount && total - price < Shigemori.TrustCount)
+                player.SendMessage("Shigemori says, “You've earned my trust. Speak to me about my friend on Isamu-Jima.”");
+        }
         if (result == GambleResult.Purchased && ClassGear.State(item) is { } state)
             comment = shop.CommentOnGamble(npc, state.Roll.Rarity, random);
         return result;

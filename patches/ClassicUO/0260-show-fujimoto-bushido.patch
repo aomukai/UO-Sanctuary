@@ -1,0 +1,60 @@
+diff --git a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryCharacterStats.cs b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryCharacterStats.cs
+--- a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryCharacterStats.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryCharacterStats.cs
+@@ -209,15 +209,22 @@
+ 
+             var skill = skills[i];
+             name.Text = SkillName(skill.Ability);
+-            rank.Text = skill.Rank > 0 ? $"Rank {skill.Rank}" : $"Level {skill.First}";
++            bool fixedMove = skill.Ability is RoninSkillRows.Counter or RoninSkillRows.Confidence or RoninSkillRows.Momentum or RoninSkillRows.Execution;
++            rank.Text = fixedMove ? "" : skill.Rank > 0 ? $"Rank {skill.Rank}" : $"Level {skill.First}";
+             rank.X = CompanionAttributesX + 158 - rank.Width;
+             string details = skill.Rank > 0 ? SkillDetails(skill) : $"Unlocks when Iolo reaches level {skill.First}.";
+-            hint.SetTooltip($"{name.Text} · {rank.Text}\n{details}", 320);
++            hint.SetTooltip(fixedMove ? $"{name.Text}\n{details}" : $"{name.Text} · {rank.Text}\n{details}", 320);
+         }
+     }
+ 
+     private static string SkillName(CombatAbility ability) => ability switch
+     {
++        RoninSkillRows.Parry => "Sword Parry",
++        RoninSkillRows.Lightning => "Lightning Strike",
++        RoninSkillRows.Counter => "Counter Attack",
++        RoninSkillRows.Confidence => "Confidence",
++        RoninSkillRows.Momentum => "Momentum Strike",
++        RoninSkillRows.Execution => "Honorable Execution",
+         CombatAbility.MagicArrow => "Magic Arrow",
+         CombatAbility.ColdArrow => "Cold Arrow",
+         CombatAbility.GuidedArrow => "Guided Arrow",
+@@ -228,6 +235,7 @@
+         CombatAbility.Conviction => "Conviction Aura",
+         CombatAbility.InnerSight => "Inner Sight",
+         CombatAbility.MultipleShot => "Multiple Shot",
++        CombatAbility.CriticalStrike => "Critical Strike",
+         CombatAbility.LeapAttack => "Leap Attack",
+         CombatAbility.NaturalResistance => "Natural Resistance",
+         CombatAbility.IncreasedSpeed => "Increased Speed",
+@@ -237,6 +245,12 @@
+ 
+     private static string SkillDetails(CompanionSkillStat skill) => skill.Ability switch
+     {
++        RoninSkillRows.Parry => $"With both hands on a sword, parries {skill.First}% of incoming melee hits.",
++        RoninSkillRows.Lightning => $"A precise sword strike with +{skill.First}% attack rating.",
++        RoninSkillRows.Counter => "Can answer a melee parry with an immediate sword strike.",
++        RoninSkillRows.Confidence => "When wounded, regenerates life. Parries during Confidence also restore life and stamina.",
++        RoninSkillRows.Momentum => $"A landed hit can carry into another enemy fighting him for {skill.First}% weapon damage.",
++        RoninSkillRows.Execution => $"Finishes an enemy below 10% life. On a kill, regenerates {skill.First}% maximum life per second and gains +{skill.Second}% attack speed for {skill.Third} seconds.",
+         CombatAbility.IronSkin => $"Passive. Increases defense by {skill.First}%.",
+         CombatAbility.Shout => $"Gives Wolfgang and nearby allies +{skill.First}% defense for {Seconds(skill.Second)}. Can draw nearby enemies to him.",
+         CombatAbility.SwordMastery => $"Passive with a sword. +{skill.First}% attack rating, +{skill.Second}% damage, and a {skill.Third}% chance to deal double physical damage.",
+@@ -257,7 +271,9 @@
+         CombatAbility.ColdArrow => $"Chills the target, converts {skill.First}% of physical damage to cold, and adds {Range(skill.Second, skill.Third)} cold damage.",
+         CombatAbility.Frenzy => "Strikes with both axes. Successful hits build charges that increase movement and attack speed.",
+         CombatAbility.LeapAttack => "Leaps at an enemy, damages nearby foes on landing, then strikes with his axe.",
+-        CombatAbility.Stun => "An axe strike that can stun an enemy.",
++        CombatAbility.Stun => $"A weapon strike that can stun an enemy for up to {Seconds(skill.First)}.",
++        CombatAbility.Concentrate => $"An uninterruptible sword strike with +{skill.Second}% attack rating and +{skill.Third}% damage. Grants +{skill.First}% defense during the swing.",
++        CombatAbility.CriticalStrike => $"Each landed arrow has a {skill.First}% chance to deal double physical damage.",
+         CombatAbility.NaturalResistance => $"Passive. Adds {skill.First} points to fire, cold, lightning, and poison resistance.",
+         CombatAbility.IncreasedSpeed => $"Passive. Increases movement speed by {skill.First}%.",
+         CombatAbility.BattleOrders => $"Always active. Grants Grind and nearby allies +{skill.First}% maximum life, mana, and stamina.",

@@ -42,10 +42,17 @@ public partial class YewVampire : EncounterCreature, IScriptedSpeaker
     public override bool IsInvulnerable => !_hostile;
     public override bool AlwaysMurderer => _hostile;
     public override bool AlwaysAttackable => _hostile && !PaladinConversion.Active(this);
-    internal override bool IsEnemyIgnoringLeash(Mobile target) => _hostile && base.IsEnemyIgnoringLeash(target);
+    private static bool CanFight(Mobile target) => NightwindStory.Avatar(target) is not { } p || !YewStory.Has(p, YewProgress.DefeatedVael);
+    internal override bool IsEnemyIgnoringLeash(Mobile target) => _hostile && CanFight(target) && base.IsEnemyIgnoringLeash(target);
+    public override bool CanBeHarmful(Mobile target, bool message, bool ignoreOurBlessedness) =>
+        CanFight(target) && base.CanBeHarmful(target, message, ignoreOurBlessedness);
+    public override void Damage(int amount, Mobile from = null, bool informMount = true, bool ignoreEvilOmen = false)
+    {
+        if (CanFight(from)) base.Damage(amount, from, informMount, ignoreEvilOmen);
+    }
 
     ushort IScriptedSpeaker.Portrait => (ushort)NpcPortrait.YewVampire;
-    bool IScriptedSpeaker.CanTalkTo(PlayerMobile owner) => !_hostile && Math.Abs(Z - owner.Z) <= 5;
+    bool IScriptedSpeaker.CanTalkTo(PlayerMobile owner) => !_hostile && CanFight(owner) && Math.Abs(Z - owner.Z) <= 5;
     void IScriptedSpeaker.BeginConversation(PlayerMobile owner)
     {
         var profile = ClassCreation.Profiles;
@@ -103,16 +110,34 @@ public partial class YewVampire : EncounterCreature, IScriptedSpeaker
 
     internal static void LeaveKeepsakes(PlayerMobile owner, Corpse corpse)
     {
+        YewStory.MarkVaelDefeated(owner);
         if (!YewStory.Has(owner, YewProgress.ClericReadLetter) && YewStory.Find(owner, YewKeepsakeKind.Letter) == null)
             corpse.DropItem(new YewKeepsake(owner, YewKeepsakeKind.Letter));
         if (!YewStory.Has(owner, YewProgress.ReturnedRing) && YewStory.Find(owner, YewKeepsakeKind.Ring) == null)
             corpse.DropItem(new YewKeepsake(owner, YewKeepsakeKind.Ring));
     }
 
+    internal static void RecoverKeepsakes(PlayerMobile owner)
+    {
+        // Once Vael is hidden a lost quest item must still be recoverable without a second kill.
+        foreach (var kind in new[] { YewKeepsakeKind.Ring, YewKeepsakeKind.Letter })
+        {
+            if (YewStory.Has(owner, kind == YewKeepsakeKind.Ring ? YewProgress.ReturnedRing : YewProgress.ClericReadLetter)
+                || World.Items.Values.OfType<YewKeepsake>().Any(i => !i.Deleted && i.Avatar == owner.Serial && i.Kind == kind))
+                continue;
+            var item = new YewKeepsake(owner,kind);
+            if (owner.Backpack?.TryDropItem(owner,item,false) != true) item.Delete();
+            else owner.SendMessage($"You recover {item.Name} from the chamber.");
+        }
+    }
+
     internal static void EnsurePresent()
     {
-        if (!World.Mobiles.Values.OfType<YewVampire>().Any(npc => npc.Alive && !npc.Deleted))
-            new YewVampire().MoveToWorld(YewStory.VampirePost, Map.Trammel);
+        var vael = World.Mobiles.Values.OfType<YewVampire>().FirstOrDefault(npc => npc.Alive && !npc.Deleted) ?? new YewVampire();
+        if (vael.Map != Map.Trammel || !vael.Hostile && vael.Location != YewStory.VampirePost
+            || vael.InRange(new Point3D(965, 703, 0), 24))
+            vael.MoveToWorld(YewStory.VampirePost, Map.Trammel);
+        vael.Home = YewStory.VampirePost;
     }
 }
 
@@ -141,6 +166,14 @@ public partial class YewKeepsake : Item
     public override bool IsAccessibleTo(Mobile from) => from.Serial == Avatar && base.IsAccessibleTo(from);
     public override bool OnDragLift(Mobile from) => from.Serial == Avatar && base.OnDragLift(from);
 
+    public override void OnAdded(IEntity parent)
+    {
+        base.OnAdded(parent);
+        if (!World.Loading && Kind == YewKeepsakeKind.Letter && RootParent is PlayerMobile { Backpack: { } pack } owner
+            && owner.Serial == Avatar && IsChildOf(pack))
+            ScriptedDialogue.RecordDiscovery(owner, StoryDiscoveries.RainsongLetter);
+    }
+
     public override void OnDoubleClick(Mobile from)
     {
         if (from.Serial != Avatar || !IsChildOf(from.Backpack) || Kind == YewKeepsakeKind.Ring)
@@ -149,6 +182,10 @@ public partial class YewKeepsake : Item
             ? "My dearest Vael,\n\nTake care on thy journey to Yew. I know what this expedition means to thee. Still, when thy work is done, remember that a light burns in the window for thee, and there are two of us waiting to hear thy step.\n\nWith all my love,\nRainsong"
             : "To the Mayor of Yew,\n\nThe bearer brings word of Vael, long since lost, and seeks his daughter Nightwind. I ask that thou grant the bearer passage to Heartwood so that Nightwind may have word of her father.\n\nSister Meriel, Empath Abbey";
         if (from is PlayerMobile owner)
+        {
+            if (Kind == YewKeepsakeKind.Letter)
+                ScriptedDialogue.RecordDiscovery(owner, StoryDiscoveries.RainsongLetter);
             owner.SendGump(new CoveMessenger.LetterGump(owner, title: Name, text: message));
+        }
     }
 }

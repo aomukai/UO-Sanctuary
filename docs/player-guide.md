@@ -6,6 +6,8 @@ Follow the harbour guard to Iolo at the Bountiful Harvest Inn. At level 6, speak
 
 Find Elara the Scholar in the north mage tower for identification (50 gold), Identify scrolls, and Town Portal scrolls. Trade trainers charge 1 gold per 0.1 skill up to 30.0. [Items and crafting](items-and-crafting.md)
 
+Linnet’s Hair Studio is in eastern Britain on Trammel, east of the Bay Side Road sign. Enter the thatched house through the south double doors at `(1683, 1575)`. Human and elf characters share the same cuts. You can try cuts and colours in her mirror for free. Applying a cut or a dye costs 10,000 gold each, or 20,000 for both. Bring Wolfgang, Merydwen, Nightwind, Celeste, or Grind to the chair as your active companion to change their look too.
+
 ### Graveyard crypts
 
 Jens Won sells shovels at `(3555, 2456, 15)`. After each sale he takes 10 minutes to restock. A shovel costs 300 gold for the first two minutes after restocking, then returns to 100 gold. A purchase at either price starts a fresh restock.
@@ -22,7 +24,7 @@ Level 99 is the class cap. Cumulative XP requirements are half the previous curv
 | Alt + left-click | Force Move straight toward the clicked tile, stopping at obstacles. Change the key in Options → Hotkeys. |
 | Shift + left-click or hold | Use the left action in place |
 | Right-click or hold | Use the right action |
-| S / F1–F12 | Assign / use a quick skill |
+| S / F1–F12 | Hover a skill and press a function key to bind it. Animal Taming appears after Nightwind teaches it. Its key opens the targeting cursor. |
 | B / C / T / K | Backpack / character / talents / trade skills |
 | J / M | Journal / map |
 | 1–4 | Drink from one of the four belt columns |
@@ -36,9 +38,11 @@ The starter belt holds one row. A dose removed by its hotkey frees that position
 
 ## Travel and recovery
 
+At **100.0 Animal Taming**, you can tame a wild polar bear on Dagger Isle, near **(3963, 508)** on Trammel. Double-click your bear to ride it. When you dismount, the same bear stands beside you. It uses the usual active mount slot, stabling, and bonding rules.
+
 You can open and ride through outdoor gates such as Cove’s town gates. Dismount at doors that lead indoors.
 
-Double-click a teleporter or moongate to use it. After the shared audience with Lord British, visit Iolo at Britain’s bard college for a runebook with the college rune. Use **Travel** on an unlocked rune to go there with eligible allies, without charges, mana, or reagents. Some destinations require dismounting. Elves can use the Yew route to Heartwood without requesting the mayor’s permission. Arena gates and island voyages follow [campaign progression](campaign.md#progression-and-arena-access).
+Double-click a teleporter or moongate to use it. The public moongate chart opens on your current facet. You can browse every destination, and defeating Diablo unlocks travel beyond Britannia for that character. Tokuno has gates on Isamu-Jima, Makoto-Jima, and Homare-Jima. Ter Mur has the Royal City and the Valley of Eodon. The Lost Lands tab leads to Papua and Delucia on Trammel. Each destination has a return gate. After the shared audience with Lord British, visit Iolo at Britain’s bard college for a runebook with the college rune. Use **Travel** on an unlocked rune to go there with eligible allies, without charges, mana, or reagents. Some destinations require dismounting. Elves can use the Yew route to Heartwood without requesting the mayor’s permission. Arena gates and island voyages follow [campaign progression](campaign.md#progression-and-arena-access).
 
 Normal defeats use corpse recovery, equipment insurance, and carried-gold death rules. Bank-held gold is protected. Unclaimed corpses can reach banker escrow under the recovery rules. The graveyard crypts and solo story boss encounters have their own defeat destinations. [Equipment, insurance, and recovery](items-and-crafting.md#rewards-insurance-and-recovery)
 
@@ -49,10 +53,16 @@ One active story companion fights alongside the Avatar and matches the active cl
 | Companion | Role and where to look |
 | --- | --- |
 | Iolo | New Haven’s inn, ranged crossbow support. Retires to Britain’s bard college after his introductory story. |
-| Wolfgang | Geoffrey’s young recruit in Britain, sword-and-shield tank. Starts with medium armour and can wear heavy armour. |
-| Celeste | Paladin found in Covetous. Uses a mace and shield and can wear heavy armour once she recovers her kit. |
+| Wolfgang | Geoffrey’s young recruit in Britain, sword-and-shield tank. Uses Stun to pin down enemies and Concentrate to raise his defense while he strikes. Starts with medium armour and can wear heavy armour. |
+| Celeste | Paladin found in Covetous. Once she recovers her kit, she fights with a mace and shield. Fanaticism speeds up attacks and Natural Resistance protects her from fire, cold, lightning, and poison. |
 | Merydwen | A bow-using freebooter who hires out for 5,000 gold. [Recruitment](../src/Sanctuary.Content/Merydwen.cs) |
-| Nightwind | A scout connected to Yew and Heartwood. |
+| Nightwind | A ranger from Heartwood. After three levels together, or a week at the level cap, she asks to visit the place where you met her father. Critical Strike can double the physical damage of each arrow, including arrows from Multiple Shot. |
+| Grind | A dual-axe barbarian whose Frenzy speeds up his attacks. |
+| Fujimoto | A ronin on Isamu-Jima. Earn Shigemori’s introduction by turning in 100 fingers in Zento. He starts with a no-dachi and can also equip a daisho. Fujimoto can parry melee hits with a two-handed sword, riposte with Counter Attack, and recover life with Confidence. Lightning Strike improves his accuracy. Momentum Strike can catch a second enemy fighting him. Honorable Execution finishes an enemy below 10% life, granting +25% attack speed and restoring 2% of maximum life per second for six seconds. His personal story starts on the road with you. |
+| Red Moon | On Homare-Jima at (371, 336, 29), beside a fallen Iron Reed ronin. She fights with paired kama, sai, tessen, or Assassin claws such as tekagi. Each landed hit has a 1% chance to reveal her bake kitsune form for the rest of the fight. Her opening Backstab exposes an enemy for three seconds. Below half life she vanishes, drinks a carried healing potion if she has one, and reappears beside the Avatar. She throws shuriken from there until she recovers. After three levels together, speak to her about the clans of Isamu-Jima. At level 99 she can also confide after a week. |
+| Zevior | A gargoyle mystic exploring Ice Dungeon on Trammel. Accept his request and he joins with a broken wing that halves his maximum life. Refusal is permanent for that Avatar. He remembers a healer called Merryn from Ter Mur and believes she now practises in Britannia. His journal records the lead. Zevior grows like a Druid. He uses Nether Bolt, Bombard, Cleansing Winds and Hail Storm, with permanent Frozen Armour and an unsynergised Thunder Storm that stuns on impact for one second. |
+
+With **In-game conversations** enabled in the launcher, open any companion’s dialogue in a quiet moment and choose **Let’s talk**. They can discuss what your Avatar has learned with them so far. Use the written dialogue choices to move their story forward.
 
 Ayila at the East Britain inn manages the recruited roster. Lodging the active companion is free. Calling a companion back costs 500 gold, paid from carried gold and then the bank. Gear, supplies, and story state travel with the companion. Town care can heal active companions and raise fallen ones. Check the healer’s service for the fee or eligible free recovery. [Companion care](../src/Sanctuary.Content/MercenaryCare.cs) New Haven becomes a meeting point during the [ghost-town chapter](campaign.md#ghost-towns).
 

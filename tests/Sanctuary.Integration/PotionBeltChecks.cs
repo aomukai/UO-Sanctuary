@@ -60,14 +60,15 @@ public static class PotionBeltChecks
         Require(PotionBelts.Cell(_player, 0).Origin == ItemOrigin.Crafted && PotionBelts.Cell(_player, 2).Origin == ItemOrigin.Vendor,
             "Loading lost item origins");
         foreach (var (tabard, rows) in new (PotionTabard, int)[] { (new PotionSash(), 2), (new PotionLightBelt(), 2),
-            (new PotionBelt(), 3), (new PotionHeavyBelt(), 3), (new PotionPlatedBelt(), 4) })
+            (new PotionBelt(), 3), (new PotionHeavyBelt(), 3), (new PotionPlatedBelt(), 4),
+            (new LightPotionBodySash(), 2), (new ReinforcedPotionBodySash(), 3), (new HeavyPotionBodySash(), 4) })
         {
-            Require(_player.EquipItem(tabard) && PotionBelts.Rows(_player) == rows && tabard.ItemID == 0x1FFD
+            Require(_player.EquipItem(tabard) && PotionBelts.Rows(_player) == rows && tabard.ItemID == (tabard is PotionBodySash ? 0x1541 : 0x1FFD)
                 && tabard.Layer == Layer.MiddleTorso, "Tabard equipment/appearance/capacity failed");
             _player.Backpack.DropItem(tabard);
             tabard.Delete();
         }
-        var large = new PotionPlatedBelt();
+        var large = new HeavyPotionBodySash();
         Require(_player.EquipItem(large), "Could not equip four-row test tabard");
         PotionBelts.Fill(_player);
         Require(PotionBelts.Storage(_player).Items.Count == 16 && Count(_player) == 60, "Four rows did not contain 16 real units");

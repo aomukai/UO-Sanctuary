@@ -6,7 +6,6 @@ using System.Linq;
 using System.Text.Json;
 using Server;
 using Server.Mobiles;
-using Server.Spells;
 namespace Sanctuary;
 
 internal sealed record OakLease(uint Recipient,uint Creator,uint Supplier,int Rank,int Percent,DateTime UntilUtc,bool Control);
@@ -60,7 +59,7 @@ internal static class DruidOakAuras
     {
         if(target==source || !Alive(target) || target.Map!=source.Map || Math.Abs(target.Z-source.Z)>=16
             || !AmazonInnerSight.InRadius(target.X-source.X,target.Y-source.Y,radius)
-            || !ClassCombat.Friendly(owner,target) || SpellHelper.IsTown(target.Location,target))
+            || !ClassCombat.Friendly(owner,target))
         {return false;}
         return target is PlayerMobile || target is BaseCreature creature && SourceAuraTargets.Eligible(creature);
     }

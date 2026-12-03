@@ -1,0 +1,41 @@
+diff --git a/src/ClassicUO.Client/Game/ClassSkillBindingsClient.cs b/src/ClassicUO.Client/Game/ClassSkillBindingsClient.cs
+--- a/src/ClassicUO.Client/Game/ClassSkillBindingsClient.cs
++++ b/src/ClassicUO.Client/Game/ClassSkillBindingsClient.cs
+@@ -41,7 +41,7 @@
+         {
+             _nextPoll = Time.Ticks + SkillBindingProtocol.PollMs;
+             Send(SkillBindingRequest.Poll, SkillBindingProtocol.SummonCountsPollFlag | SkillBindingProtocol.UtilityBindingsPollFlag | SkillBindingProtocol.SkinningPollFlag,
+-                SkillBindingProtocol.ExtendedSummonCountsCapability);
++                Class == DiabloClass.Druid ? SkillBindingProtocol.DruidGrizzlyCountsCapability : SkillBindingProtocol.ExtendedSummonCountsCapability);
+         }
+     }
+     public static void TogglePanel(World world)
+@@ -119,6 +119,8 @@
+             byte first = reader.ReadUInt8(), second = reader.ReadUInt8(), third = reader.ReadUInt8(), fourth = reader.ReadUInt8();
+             if (id == DiabloClass.Warlock)
+                 warlockSummons = new(first, second, third, fourth);
++            else if (id == DiabloClass.Druid)
++                druidSummons = new(first, second, third, fourth);
+             else if (id == DiabloClass.Necromancer)
+             {
+                 var golem = (CombatAbility)fourth;
+diff --git a/src/ClassicUO.Client/Game/UI/Gumps/ClassSkillBarGump.cs b/src/ClassicUO.Client/Game/UI/Gumps/ClassSkillBarGump.cs
+--- a/src/ClassicUO.Client/Game/UI/Gumps/ClassSkillBarGump.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/ClassSkillBarGump.cs
+@@ -164,9 +164,13 @@
+         }
+         else if (ClassSkillBindingsClient.DruidSummons is { } druid && ClassSkillBindingsClient.Class == DiabloClass.Druid)
+         {
+-            SummonCell(8, y + 49, CombatAbility.Raven, druid.Ravens, "Ravens");
+-            SummonCell(41, y + 49, CombatAbility.SummonSpiritWolf, druid.SpiritWolves, "Spirit Wolves");
+-            SummonCell(74, y + 49, CombatAbility.SummonDireWolf, druid.DireWolves, "Dire Wolves");
++            int width = druid.Grizzlies.HasValue ? summonWidth : 32;
++            int spacing = width + 1;
++            SummonCell(8, y + 49, CombatAbility.Raven, druid.Ravens, "Ravens", width);
++            SummonCell(8 + spacing, y + 49, CombatAbility.SummonSpiritWolf, druid.SpiritWolves, "Spirit Wolves", width);
++            SummonCell(8 + 2 * spacing, y + 49, CombatAbility.SummonDireWolf, druid.DireWolves, "Dire Wolves", width);
++            if (druid.Grizzlies is { } bears)
++                SummonCell(8 + 3 * spacing, y + 49, CombatAbility.SummonGrizzly, bears, "Grizzly", width);
+         }
+         else if (ClassSkillBindingsClient.WarlockSummons is { } warlock && ClassSkillBindingsClient.Class == DiabloClass.Warlock)
+         {

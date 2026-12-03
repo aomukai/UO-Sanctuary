@@ -26,7 +26,6 @@ def exercise(window, click, capture):
     command('setup')
     time.sleep(1.5)
     capture('t12-repair-tool.png')
-    click(125, 427)
     time.sleep(.3)
     command('target')
     time.sleep(.5)

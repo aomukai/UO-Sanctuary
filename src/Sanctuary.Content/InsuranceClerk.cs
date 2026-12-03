@@ -64,7 +64,10 @@ internal static class InsuranceClerks
         foreach (var clerk in map.GetMobilesInRange<InsuranceClerk>(anchor, BankRadius))
         {
             if (clerk.Alive && Math.Abs(clerk.Z - anchor.Z) < 8 && clerk.Region == bankRegion)
+            {
+                if (map == Map.Tokuno && bankRegion.IsPartOf("Zento")) clerk.Name = "Tadashi";
                 return;
+            }
         }
 
         if (FindPost(map, anchor, bankRegion) is not { } post)
@@ -73,7 +76,9 @@ internal static class InsuranceClerks
             return;
         }
 
-        new InsuranceClerk { Home = post, HomeMap = map, Direction = Direction.South }.MoveToWorld(post, map);
+        var resident = new InsuranceClerk { Home = post, HomeMap = map, Direction = Direction.South };
+        if (map == Map.Tokuno && bankRegion.IsPartOf("Zento")) resident.Name = "Tadashi";
+        resident.MoveToWorld(post, map);
     }
 
     private static Point3D? FindPost(Map map, Point3D anchor, Region bankRegion)

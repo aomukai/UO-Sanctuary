@@ -1,0 +1,57 @@
+diff --git a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryCharacterStats.cs b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryCharacterStats.cs
+--- a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryCharacterStats.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryCharacterStats.cs
+@@ -99,6 +99,8 @@
+             CompanionEquipmentStyle.Sword => "Swords",
+             CompanionEquipmentStyle.MaceAndShield => "Maces and shields",
+             CompanionEquipmentStyle.DualAxes => "Axes, up to two",
++            CompanionEquipmentStyle.NinjaWeapons => "Ninja weapons",
++            CompanionEquipmentStyle.TwoHandedSwords => "Two-handed swords",
+             CompanionEquipmentStyle.Staff => "Staves",
+             _ => "—"
+         });
+@@ -106,7 +108,7 @@
+         {
+             CompanionEquipmentStyle.Bow or CompanionEquipmentStyle.Crossbow
+                 or CompanionEquipmentStyle.MaceAndShield or CompanionEquipmentStyle.DualAxes => "Up to medium",
+-            CompanionEquipmentStyle.Sword => "Any weight",
++            CompanionEquipmentStyle.Sword or CompanionEquipmentStyle.NinjaWeapons or CompanionEquipmentStyle.TwoHandedSwords => "Any weight",
+             _ => "—"
+         });
+ 
+@@ -209,7 +211,8 @@
+ 
+             var skill = skills[i];
+             name.Text = SkillName(skill.Ability);
+-            bool fixedMove = skill.Ability is RoninSkillRows.Counter or RoninSkillRows.Confidence or RoninSkillRows.Momentum or RoninSkillRows.Execution;
++            bool fixedMove = skill.Ability is NinjaSkillRows.Smoke or NinjaSkillRows.Jump or NinjaSkillRows.Backstab or NinjaSkillRows.Mirror
++                or RoninSkillRows.Counter or RoninSkillRows.Confidence or RoninSkillRows.Momentum or RoninSkillRows.Execution;
+             rank.Text = fixedMove ? "" : skill.Rank > 0 ? $"Rank {skill.Rank}" : $"Level {skill.First}";
+             rank.X = CompanionAttributesX + 158 - rank.Width;
+             string details = skill.Rank > 0 ? SkillDetails(skill) : $"Unlocks when Iolo reaches level {skill.First}.";
+@@ -219,6 +222,12 @@
+ 
+     private static string SkillName(CombatAbility ability) => ability switch
+     {
++        NinjaSkillRows.Smoke => "Smoke Bomb",
++        NinjaSkillRows.Jump => "Shadow Jump",
++        NinjaSkillRows.Backstab => "Backstab",
++        NinjaSkillRows.Mirror => "Mirror Image",
++        CombatAbility.ClawMastery => "Claw Mastery",
++        CombatAbility.WeaponBlock => "Weapon Block",
+         RoninSkillRows.Parry => "Sword Parry",
+         RoninSkillRows.Lightning => "Lightning Strike",
+         RoninSkillRows.Counter => "Counter Attack",
+@@ -245,6 +254,12 @@
+ 
+     private static string SkillDetails(CompanionSkillStat skill) => skill.Ability switch
+     {
++        NinjaSkillRows.Smoke => "Vanishes within seven tiles to ambush. Below half life, drinks a potion if available and reappears beside the Avatar to throw shuriken until recovered.",
++        NinjaSkillRows.Jump => "From concealment, jumps to a clear spot beside her opponent.",
++        NinjaSkillRows.Backstab => "A landed ambush strips the enemy of defense for three seconds. Allies can use the opening.",
++        NinjaSkillRows.Mirror => "Maintains a double of her current form nearby in combat. It can intercept an incoming attack and disappear.",
++        CombatAbility.ClawMastery => $"With kama, sai, tessen or Assassin claws, gains +{skill.First}% attack rating, +{skill.Second}% damage and {skill.Third}% chance of double physical damage.",
++        CombatAbility.WeaponBlock => $"With two ninja weapons equipped, has a {skill.First}% chance to block while standing still.",
+         RoninSkillRows.Parry => $"With both hands on a sword, parries {skill.First}% of incoming melee hits.",
+         RoninSkillRows.Lightning => $"A precise sword strike with +{skill.First}% attack rating.",
+         RoninSkillRows.Counter => "Can answer a melee parry with an immediate sword strike.",

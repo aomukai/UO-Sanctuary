@@ -1,0 +1,19 @@
+diff --git a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryCharacterStats.cs b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryCharacterStats.cs
+--- a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryCharacterStats.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryCharacterStats.cs
+@@ -224,6 +224,7 @@
+         CombatAbility.IronSkin => "Iron Skin",
+         CombatAbility.SwordMastery => "Sword Mastery",
+         CombatAbility.HolyShield => "Holy Shield",
++        CombatAbility.Fanaticism => "Fanaticism Aura",
+         CombatAbility.Conviction => "Conviction Aura",
+         CombatAbility.InnerSight => "Inner Sight",
+         CombatAbility.MultipleShot => "Multiple Shot",
+@@ -242,6 +243,7 @@
+         CombatAbility.HolyShield => $"Always active with a usable shield. +{skill.First}% defense and +{skill.Second} percentage points of block chance, up to the 75% block cap.",
+         CombatAbility.Charge => $"Rushes an enemy with {skill.First:+0;-0;0}% attack rating and {skill.Second:+0;-0;0}% physical damage.",
+         CombatAbility.Smite => $"Strikes with her shield at {skill.First:+0;-0;0}% shield damage and stuns for up to {Seconds(skill.Second)}.",
++        CombatAbility.Fanaticism => $"Grants {skill.First}% attack speed and {skill.Second}% attack rating. Celeste gains {skill.Third}% weapon damage. Nearby allies receive a smaller damage bonus.",
+         CombatAbility.Conviction => $"Reduces nearby enemies' defense by {Math.Abs(skill.First)}% and their fire, cold and lightning resistance by up to {Math.Abs(skill.Second)} points.",
+         CombatAbility.Zeal => $"Makes up to {skill.First} rapid strikes with {skill.Second:+0;-0;0}% attack rating and {skill.Third:+0;-0;0}% physical damage.",
+         CombatAbility.Dodge => $"{skill.First}% chance to avoid a melee hit while standing still.",

@@ -119,7 +119,7 @@ public static class BoundDemonAffixChecks
                     try{AOS.Damage(target,body,100,false,100,0,0,0,0,weaponDamage:true);}
                     finally{BoundDemonUpgrades.Roll=outerRoll;target.SetResistance(ResistanceType.Physical,100);}
                 }
-                before?.Invoke(from,to,physical,ranged);
+                return before?.Invoke(from,to,physical,ranged);
             };
             Clean(target);Require(Packet(body,target,4)==2550*256&&nested&&posts==1&&events==1&&TimedEffects.TryActor(target,out poison)&&poison.PoisonMs==1600&&poison.PoisonSource==owner.Serial.Value,
                 "Nested native packet consumed outer zero context or duplicated damage/status delivery");

@@ -24,7 +24,8 @@ public static class CreatureHitRecovery
             _divisors.Add(row.Code, row.Divisor);
             _classes.Add(row.Code,row.HitClass);
         }
-        ClassCombatHooks.CreatureRecoveryRemaining = Remaining;
+        ClassCombatHooks.CreatureRecoveryRemaining = creature => creature is RedMoon fox
+            ? Math.Max(Remaining(fox), fox.SmokeRemaining) : Remaining(creature);
         ClassCombatHooks.CreatureDamaged = Apply;
     }
     public static int Remaining(BaseCreature creature)
@@ -68,7 +69,7 @@ public static class CreatureHitRecovery
     {
         EliteCombat.OnStruck(creature, attacker, damage);
         if (creature.Deleted || !creature.Alive || creature.Hits <= 0 || creature.Blessed || creature.IsDeadBondedPet
-            || Remaining(creature) > 0)
+            || creature is Wolfgang { Concentrating: true } || Remaining(creature) > 0)
         {
             return;
         }

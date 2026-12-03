@@ -92,11 +92,13 @@ public static class SocketChecks
                 }
             }
         }
+        WorkshopService(saved);
         SlotsAndTraining(player, tool, saved);
         ToolQualities(player);
         Intuition(player, tool);
         Rejections(player, tool);
         NativeProvenance(player, tool, saved);
+        HelmetCap(player, tool, saved);
         var legacy = Put(player, new Longsword()); Ready(player, 30);
         var cancel = Quote(player, tool, legacy); TinkeringSockets.Cancel(player, cancel);
         Require(ClassGear.State(legacy) == null, "Cancelled legacy quote materialized or rerolled metadata");
@@ -105,6 +107,53 @@ public static class SocketChecks
         CraftTransactions.FinishTool(persistedTool, player, CraftQuality.Superior);
         File.WriteAllText(Manifest, JsonSerializer.Serialize(new SaveData(saved.ToArray(), persistedTool.Serial.Value,
             persistedTool.UsesRemaining, CraftTransactions.Profiles.Find(persistedTool))));
+    }
+    private static void WorkshopService(List<Saved> saved)
+    {
+        var customer = ImbuingChecks.Player(SkillName.Tailoring);
+        customer.Skills.Tinkering.Base = 0;
+        var artisan = World.Mobiles.Values.OfType<SocketArtisan>().Single(m => m.Name == "Mina Sen");
+        var counter = TownBuildings.At("Trammel/New Haven/Tinker").Customer;
+        var at = TownBuildingPost.Point(counter);
+        customer.MoveToWorld(at, artisan.Map);
+        int GoldInPack() => customer.Backpack.GetAmount(typeof(Gold));
+
+        foreach (var tier in Enum.GetValues<GearTier>())
+        {
+            var item = Gear(customer, tier, rarity: GearRarity.Rare);
+            var before = ClassGear.State(item);
+            var quote = artisan.Quote(customer, item);
+            Require(quote != null && !quote.Purchase(customer) && GoldInPack() == 0
+                && ClassGear.State(item) == before, "Unfunded socket order changed item or balance");
+            Put(customer, new Gold(SocketArtisan.Price));
+            var stale = artisan.Quote(customer, item);
+            quote = artisan.Quote(customer, item);
+            Require(quote.Purchase(customer) && GoldInPack() == 0 && ClassGear.State(item) == (before with { TinkerSockets = 1 }),
+                $"Workshop first socket failed for {tier}");
+            Put(customer, new Gold(SocketArtisan.Price));
+            Require(!quote.Purchase(customer) && !stale.Purchase(customer) && artisan.Quote(customer, item) == null
+                && GoldInPack() == SocketArtisan.Price, "Workshop offered or charged for a second socket");
+            customer.Backpack.ConsumeTotal(typeof(Gold), SocketArtisan.Price);
+            saved.Add(Snapshot(item));
+        }
+
+        var crafted = Put(customer, ItemOrigins.Create(ItemOrigin.Crafted, () => new LeatherChest()));
+        var unpaid = artisan.Quote(customer, crafted);
+        var fee = Put(customer, new Gold(SocketArtisan.Price));
+        customer.MoveToWorld(new Point3D(at.X + 20, at.Y, at.Z), artisan.Map);
+        Require(!unpaid.Purchase(customer) && fee.Amount == SocketArtisan.Price, "Workshop charged a distant customer");
+        customer.MoveToWorld(at, artisan.Map);
+        Require(artisan.Quote(customer, crafted).Purchase(customer) && GoldInPack() == 0
+            && ClassGear.State(crafted) is { TinkerSockets: 1, Roll.Rarity: GearRarity.Normal }, "White crafted armour socket failed");
+        saved.Add(Snapshot(crafted));
+        Require(artisan.Quote(customer, Put(customer, new GoldRing())) == null, "Workshop offered a socket on jewellery");
+        customer.Skills.Blacksmith.Base = 100;
+        var native = Put(customer, ItemOrigins.Create(ItemOrigin.Crafted, () => new Longsword()));
+        EquipmentCrafting.Finish(native, customer, EquipmentCraftingChecks.Row("Longsword"), CraftResource.Iron, 0,
+            CraftQuality.HighQuality, new Random(42));
+        Require(ClassGear.State(native).NativeSockets == 1, "Native socket fixture");
+        Require(artisan.Quote(customer, native) == null, "Workshop ignored a built-in socket");
+        native.Delete();
     }
     private static void SlotsAndTraining(PlayerMobile player, TinkerTools tool, List<Saved> saved)
     {
@@ -233,6 +282,21 @@ public static class SocketChecks
         Require(ClassGear.State(item) == (state with { TinkerSockets = 1 }), "Native sockets were replaced instead of preserved");
         imbuer.Backpack.DropItem(item); Require(ImbuingChecks.Quote(imbuer, item) == null, "Tinker-added socket did not permanently block Imbuing");
         player.Backpack.DropItem(item); saved.Add(Snapshot(item));
+    }
+    private static void HelmetCap(PlayerMobile player, TinkerTools tool, List<Saved> saved)
+    {
+        Ready(player);
+        player.Skills.Blacksmith.Cap = 120;
+        player.Skills.Blacksmith.Base = 100;
+        var helm = Put(player, ItemOrigins.Create(ItemOrigin.Crafted, () => new Helmet()));
+        EquipmentCrafting.Finish(helm, player, EquipmentCraftingChecks.Row(nameof(Helmet)), CraftResource.Iron, 0,
+            CraftQuality.Superior, new Random(42));
+        Require(ClassGear.State(helm).NativeSockets == 2, "Superior helmet did not start with two sockets");
+        Require(Act(player, Quote(player, tool, helm), 0).Outcome == SocketOutcome.Added, "Third helmet socket failed");
+        int uses = tool.UsesRemaining;
+        Require(Quote(player, tool, helm) == null && ClassGear.State(helm).SocketCount == 3 && tool.UsesRemaining == uses,
+            "Capped helmet offered or charged for a fourth socket");
+        saved.Add(Snapshot(helm));
     }
     private static void Reload()
     {

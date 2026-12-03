@@ -1,0 +1,12 @@
+diff --git a/src/ClassicUO.Client/Game/AvatarDialogueClient.cs b/src/ClassicUO.Client/Game/AvatarDialogueClient.cs
+--- a/src/ClassicUO.Client/Game/AvatarDialogueClient.cs
++++ b/src/ClassicUO.Client/Game/AvatarDialogueClient.cs
+@@ -212,7 +212,7 @@
+                 uint speaker = reader.ReadUInt32BE();
+                 var character = (CompanionChatCharacter)reader.ReadUInt8();
+                 byte tier = reader.ReadUInt8();
+-                if (character is >= CompanionChatCharacter.Wolfgang and <= CompanionChatCharacter.LordBritish
++                if (character is >= CompanionChatCharacter.Wolfgang and <= CompanionChatCharacter.Zevior
+                     && tier <= 15 && world.Mobiles.Get(speaker) != null
+                     && ReadText(ref reader, out string worldId, 32) && Guid.TryParseExact(worldId, "N", out _)
+                     && ReadText(ref reader, out string location, CompanionChatProtocol.MaxLocationBytes)

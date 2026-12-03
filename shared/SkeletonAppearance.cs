@@ -27,7 +27,8 @@ public enum SkeletonAppearance : byte
     SmallCorpse,
     IceMageHat, IceMageStaff, IceMageRobe,
     FireMageHat, FireMageStaff, FireMageRobe,
-    LightningMageHat, LightningMageStaff, LightningMageRobe
+    LightningMageHat, LightningMageStaff, LightningMageRobe,
+    BloodIncubus
 }
 
 public static class SummonBodyAppearance

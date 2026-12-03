@@ -219,6 +219,12 @@ public static class PaladinAuras
             if(old!=null&&old.Rank>values.Rank&&(old.ProviderOwner!=source.Serial.Value||old.ProviderOrder!=order)){return;}
             PaladinElements.Pulse(source,allegiance,ability,values,now,PaladinElements.Roll,providerOrder:order);return;
         }
+        PulseAlliedNpc(source,allegiance,values,now,order);
+    }
+
+    internal static void PulseAlliedNpc(BaseCreature source,PlayerMobile allegiance,SkillValues values,DateTime now,long order=0)
+    {
+        var ability=values.Ability;
         int frames=Math.Max(5,(int)values.Eval("perdelay"));
         var stats=StandardValues(ability,values,frames,true,true,now,null);
         ApplyStats(source,source,ability,values.Rank,stats,true,now,order);

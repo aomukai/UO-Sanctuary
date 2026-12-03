@@ -7,7 +7,7 @@ from threading import Event
 import unittest
 from unittest.mock import Mock, call, patch
 
-from tools.local_launcher import LocalGame, SERVER_RESTART_EXIT_CODE, save_language, selected_language
+from tools.local_launcher import CLIENT_QUIT_EXIT_CODE, LocalGame, SERVER_RESTART_EXIT_CODE, save_language, selected_language
 
 
 STATUS = "Britain baseline status: doors=8"
@@ -91,7 +91,7 @@ class LocalLauncherTests(unittest.TestCase):
         client = ["dotnet", "cuo.dll"], Path(".local/client"), {}
         prepare = Mock(return_value=client)
         game = LocalGame(Path(".local"), prepare, Mock())
-        game.running_server = Mock(return_value={"pid": 100})
+        game.running_server = Mock(return_value={"pid": 100, "instance": "original"})
         game.spawn = Mock()
 
         with patch("tools.local_launcher.local_addresses", return_value=[("127.0.0.1", 2593)]), \
@@ -100,6 +100,37 @@ class LocalLauncherTests(unittest.TestCase):
 
         prepare.assert_called_once_with("client")
         game.spawn.assert_called_once_with((client[0], client[1], {"SDL_VIDEODRIVER": "x11"}), "client", subprocess.DEVNULL)
+
+        self.assertTrue(game.session_server_running())
+        game.stop_running_server = Mock(return_value="World saved.")
+        game.client.poll.return_value = game.client.returncode = 0
+        self.assertEqual(game.stop(Mock(), session_only=True), "World saved.")
+        self.assertEqual(game.stop_running_server.call_args.args[1]["instance"], "original")
+
+    def test_auto_shutdown_does_not_stop_a_replacement_server(self):
+        game = LocalGame(Path(".local"), Mock(), Mock())
+        game.attached_instance = "former"
+        game.running_server = Mock(return_value={"pid": 101, "instance": "replacement"})
+        game.stop_running_server = Mock()
+        self.assertFalse(game.session_server_running())
+        self.assertIn("already stopped", game.stop(Mock(), session_only=True))
+        game.stop_running_server.assert_not_called()
+
+    def test_character_quit_follows_play_mode_and_window_close_follows_preference(self):
+        game = LocalGame(Path(".local"), Mock(), Mock())
+        game.spawn = Mock()
+        spec = ["cuo"], Path(".local/client"), {}
+        for destination, hosting in (("local", False), ("local", True), ("remote", False)):
+            game.start_client(spec, destination, Mock(), hosting=hosting)
+            for save_on_close in (False, True):
+                with self.subTest(destination=destination, hosting=hosting, save_on_close=save_on_close):
+                    game.client.returncode = CLIENT_QUIT_EXIT_CODE
+                    self.assertEqual(game.should_stop_on_client_exit(save_on_close),
+                                     destination == "local" and not hosting)
+                    game.client.returncode = 0
+                    self.assertEqual(game.should_stop_on_client_exit(save_on_close),
+                                     destination == "local" and save_on_close)
+            game.collect_client_exit()
 
     def game_at_console(self, messages):
         game = LocalGame(Path(".local"), Mock(), Mock())
@@ -125,6 +156,16 @@ class LocalLauncherTests(unittest.TestCase):
         self.assertEqual(game.send.call_args_list, [
             call("sanctuary-status"), call("sanctuary-status"), call("save"), call("shutdown"),
         ])
+
+    def test_client_preferences_error_still_saves_world(self):
+        game, _ = self.game_at_console([STATUS, SAVE, ON_DISK])
+        game.client, game.client_destination, game.config = Mock(), "local", Mock()
+        game.client.poll.return_value = game.client.returncode = 0
+        game.config.collect_client.side_effect = ValueError("invalid settings")
+        result = game.stop(Mock())
+        self.assertIn("World saved.", result)
+        self.assertIn("invalid settings", result)
+        self.assertIsNone(game.client)
 
     def test_first_boot_creates_a_login_in_the_launcher(self):
         game, _ = self.game_at_console([

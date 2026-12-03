@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Server;
 using Server.Collections;
 using Server.ContextMenus;
@@ -13,6 +14,7 @@ namespace Sanctuary;
 public sealed record MercenaryCareState(Serial Owner, int Level, bool Retired, long[] Healing, DateTime NextDrinkUtc)
 {
     internal bool Parked { get; init; }
+    internal bool Styled { get; init; }
     internal bool Active => !Retired && !Parked;
 }
 public sealed class MercenaryServiceRequest
@@ -29,7 +31,7 @@ public sealed class MercenaryServiceRequest
 // Recruitment registers real companions here after their class/skill implementation exists.
 public static class MercenaryCare
 {
-    private const int CompanionCombatRange = 12;
+    internal const int CompanionCombatRange = 12;
     internal static readonly Dictionary<Serial, MercenaryCareState> States = new();
     private static readonly HashSet<Serial> _paidResurrection = new();
     private static readonly List<Serial> _keys = new();
@@ -37,6 +39,8 @@ public static class MercenaryCare
     public static void Configure()
     {
         Profiles = new();
+        EventSink.ServerStarted += PruneDeletedContracts;
+        EventSink.WorldSave += PruneDeletedContracts;
         ClassCombatHooks.CompanionRangedSwing = (actor, target, weapon) => actor switch
         {
             Iolo { Recruited: true } iolo => iolo.BeginShot(target, weapon),
@@ -77,6 +81,14 @@ public static class MercenaryCare
             { HealFollowers(owner, npc); }
         };
     }
+    private static void PruneDeletedContracts()
+    {
+        foreach (var (serial, state) in States.ToArray())
+            if (World.FindMobile(serial) is not BaseCreature { Deleted: false }
+                || World.FindMobile(state.Owner) is not PlayerMobile { Deleted: false })
+                States.Remove(serial);
+    }
+
     public static void Initialize()
     {
         // Native pet loading starts a deletion timer for uncontrolled former followers.
@@ -205,6 +217,11 @@ public static class MercenaryCare
     internal static int? CompanionLevel(BaseCreature actor) =>
         actor is IClassCompanion && States.TryGetValue(actor.Serial, out var state) && state.Active ? state.Level : null;
 
+    internal static bool CanReadVitals(PlayerMobile owner, BaseCreature companion) =>
+        Owned(owner, companion, out _) || companion is IClassCompanion && companion.IsStabled
+        && companion.StabledBy == owner && States.TryGetValue(companion.Serial, out var state)
+        && state.Active && state.Owner == owner.Serial;
+
     internal static BaseCreature ActiveStoryCompanion(PlayerMobile owner)
     {
         foreach (var (serial, state) in States)
@@ -250,8 +267,16 @@ public static class MercenaryCare
             return;
         if (actor is Wolfgang wolfgang)
             wolfgang.PrepareForDuty();
+        if (state.Active && actor is Nightwind ranger && profile.Level == 99 && ranger.LevelCapSinceUtc == default)
+            ranger.LevelCapSinceUtc = DateTime.UtcNow;
+        if (state.Active && actor is Wolfgang wolf && profile.Level == 99 && wolf.LevelCapSinceUtc == default)
+            wolf.LevelCapSinceUtc = DateTime.UtcNow;
         if (state.Active && actor is Celeste celeste)
             celeste.RecordLevelCap(profile.Level);
+        else if (state.Active && actor is Fujimoto ronin && profile.Level == 99 && ronin.LevelCapSinceUtc == default)
+            ronin.LevelCapSinceUtc = DateTime.UtcNow;
+        else if (state.Active && actor is RedMoon fox && profile.Level == 99 && fox.LevelCapSinceUtc == default)
+            fox.LevelCapSinceUtc = DateTime.UtcNow;
         else if (state.Active && actor is GrindHrodisson grind)
             grind.RecordLevelCap(profile.Level);
         else if (state.Active && actor is Merydwen and not Nightwind)
@@ -266,7 +291,7 @@ public static class MercenaryCare
         long total = 0;
         foreach (long amount in state.Healing)
             total += amount;
-        if (mercenary is (Wolfgang or Merydwen or Celeste or GrindHrodisson) && mercenary.Backpack is { } pack)
+        if (mercenary is (Wolfgang or Merydwen or Celeste or GrindHrodisson or StoryCombatCompanion) && mercenary.Backpack is { } pack)
             foreach (var item in pack.FindItems())
                 if (PackHealingTier(item) > 0)
                     total = Math.Min(total, long.MaxValue - item.Amount) + item.Amount;
@@ -311,7 +336,7 @@ public static class MercenaryCare
             if (!aggression.Expired && OnOwnersSide(owner, aggression.Attacker))
                 return true;
 
-        if (companion is Wolfgang or Celeste or GrindHrodisson && owner.InRange(target, 8) && owner.InLOS(target))
+        if (companion is Wolfgang or Celeste or GrindHrodisson or StoryCombatCompanion && owner.InRange(target, 8) && owner.InLOS(target))
             return true;
 
         return null;
@@ -341,7 +366,7 @@ public static class MercenaryCare
         if (mercenary.IsDeadPet || !mercenary.Alive || (long)mercenary.Hits * 2 > mercenary.HitsMax) { return false; }
         int tier = Array.FindIndex(state.Healing, count => count > 0) + 1;
         Item packedDose = null;
-        if (mercenary is (Wolfgang or Merydwen or Celeste or GrindHrodisson) && mercenary.Backpack is { } pack)
+        if (mercenary is (Wolfgang or Merydwen or Celeste or GrindHrodisson or StoryCombatCompanion) && mercenary.Backpack is { } pack)
             foreach (var item in pack.FindItems())
             {
                 int candidate = PackHealingTier(item);
@@ -366,6 +391,7 @@ public static class MercenaryCare
         long remaining = Stock(mercenary);
         if (remaining is 9 or 5 or 1 && World.FindMobile(state.Owner) is PlayerMobile owner)
         { owner.SendMessage($"Your mercenary has {remaining} healing potions left."); }
+        if (mercenary is RedMoon fox) fox.EscapeForPotion();
         mercenary.PlaySound(0x2D6); return true;
     }
     private static void Tick(DateTime now)

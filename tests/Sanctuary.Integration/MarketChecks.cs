@@ -46,6 +46,14 @@ public static class MarketChecks
             var station = World.FindItem(TownMarkets.Profiles.Find(vendor.Serial).Station) as TownCraftStation;
             Require(station is { Movable: false } && station.Skill == skill && station.Map == vendor.Map
                 && station.ItemID == CraftFacilities.DefaultGraphic(skill), "Incorrect workstation at " + site.Id);
+            if (TownBuildings.At(site.Id) is { } post)
+            {
+                var side = TownBuildingPost.Point(post.Customer);
+                Require(vendor.Location == post.Home && station.Location == post.Fixture(0)
+                    && vendor.Map.CanFit(side, 16, false, false, true)
+                    && Utility.InRange(station.Location, side, 1) && EncounterProfiles.ClearSight(vendor.Map, side, station.Location),
+                    "Unusable working side at " + site.Id);
+            }
         }
     }
     private static PlayerMobile Player()
@@ -87,7 +95,7 @@ public static class MarketChecks
     }
     private static void Check()
     {
-        Require(TownMarkets.Sites.Length == 466 && TownMarkets.Sites.Select(s => (s.Town, s.Map)).Distinct().Count() == 35,
+        Require(TownMarkets.Sites.Where(s => s.Map == "Trammel").All(s => !s.SharedWorkshop) && TownMarkets.Sites.Select(s => (s.Town, s.Map)).Distinct().Count() == 35,
             "Town/facet service coverage is incomplete");
         foreach (var site in TownMarkets.Sites)
         {

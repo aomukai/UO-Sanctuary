@@ -4,7 +4,7 @@ using Server;
 using Server.Mobiles;
 namespace Sanctuary;
 
-// Shared learned SC/FCR windup and approved always-vulnerable vine bodies.
+// Shared casting windup for Druid vines.
 internal static class DruidVineCasting
 {
     internal sealed record Pending(CombatAbility Ability,RecyclerRecoveryModel? Recovery,DruidPlayerForm Form);

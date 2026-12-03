@@ -9874,5 +9874,185 @@
         "amount": 60
       }
     ]
+  },
+  {
+    "id": "LightPotionBodySash-Normal",
+    "type": "LightPotionBodySash",
+    "name": "Light Potion Body Sash",
+    "skill": "Tailoring",
+    "tier": "Normal",
+    "baseCode": "lbl",
+    "requiredSkill": 0,
+    "maxSkill": 25,
+    "ingredients": [
+      {
+        "type": "Leather",
+        "amount": 2
+      },
+      {
+        "type": "Cloth",
+        "amount": 3
+      }
+    ]
+  },
+  {
+    "id": "LightPotionBodySash-Exceptional",
+    "type": "LightPotionBodySash",
+    "name": "Light Potion Body Sash",
+    "skill": "Tailoring",
+    "tier": "Exceptional",
+    "baseCode": "zlb",
+    "requiredSkill": 80,
+    "maxSkill": 105,
+    "ingredients": [
+      {
+        "type": "Leather",
+        "amount": 4
+      },
+      {
+        "type": "Cloth",
+        "amount": 6
+      }
+    ]
+  },
+  {
+    "id": "LightPotionBodySash-Elite",
+    "type": "LightPotionBodySash",
+    "name": "Light Potion Body Sash",
+    "skill": "Tailoring",
+    "tier": "Elite",
+    "baseCode": "ulc",
+    "requiredSkill": 110,
+    "maxSkill": 135,
+    "ingredients": [
+      {
+        "type": "Leather",
+        "amount": 6
+      },
+      {
+        "type": "Cloth",
+        "amount": 9
+      }
+    ]
+  },
+  {
+    "id": "ReinforcedPotionBodySash-Normal",
+    "type": "ReinforcedPotionBodySash",
+    "name": "Reinforced Potion Body Sash",
+    "skill": "Tailoring",
+    "tier": "Normal",
+    "baseCode": "mbl",
+    "requiredSkill": 30,
+    "maxSkill": 55,
+    "ingredients": [
+      {
+        "type": "Leather",
+        "amount": 5
+      },
+      {
+        "type": "Cloth",
+        "amount": 6
+      }
+    ]
+  },
+  {
+    "id": "ReinforcedPotionBodySash-Exceptional",
+    "type": "ReinforcedPotionBodySash",
+    "name": "Reinforced Potion Body Sash",
+    "skill": "Tailoring",
+    "tier": "Exceptional",
+    "baseCode": "zmb",
+    "requiredSkill": 92,
+    "maxSkill": 117,
+    "ingredients": [
+      {
+        "type": "Leather",
+        "amount": 10
+      },
+      {
+        "type": "Cloth",
+        "amount": 12
+      }
+    ]
+  },
+  {
+    "id": "ReinforcedPotionBodySash-Elite",
+    "type": "ReinforcedPotionBodySash",
+    "name": "Reinforced Potion Body Sash",
+    "skill": "Tailoring",
+    "tier": "Elite",
+    "baseCode": "umc",
+    "requiredSkill": 114,
+    "maxSkill": 139,
+    "ingredients": [
+      {
+        "type": "Leather",
+        "amount": 15
+      },
+      {
+        "type": "Cloth",
+        "amount": 18
+      }
+    ]
+  },
+  {
+    "id": "HeavyPotionBodySash-Normal",
+    "type": "HeavyPotionBodySash",
+    "name": "Heavy Potion Body Sash",
+    "skill": "Tailoring",
+    "tier": "Normal",
+    "baseCode": "hbl",
+    "requiredSkill": 70,
+    "maxSkill": 95,
+    "ingredients": [
+      {
+        "type": "Leather",
+        "amount": 8
+      },
+      {
+        "type": "Cloth",
+        "amount": 10
+      }
+    ]
+  },
+  {
+    "id": "HeavyPotionBodySash-Exceptional",
+    "type": "HeavyPotionBodySash",
+    "name": "Heavy Potion Body Sash",
+    "skill": "Tailoring",
+    "tier": "Exceptional",
+    "baseCode": "zhb",
+    "requiredSkill": 107,
+    "maxSkill": 132,
+    "ingredients": [
+      {
+        "type": "Leather",
+        "amount": 16
+      },
+      {
+        "type": "Cloth",
+        "amount": 20
+      }
+    ]
+  },
+  {
+    "id": "HeavyPotionBodySash-Elite",
+    "type": "HeavyPotionBodySash",
+    "name": "Heavy Potion Body Sash",
+    "skill": "Tailoring",
+    "tier": "Elite",
+    "baseCode": "uhc",
+    "requiredSkill": 119,
+    "maxSkill": 144,
+    "ingredients": [
+      {
+        "type": "Leather",
+        "amount": 24
+      },
+      {
+        "type": "Cloth",
+        "amount": 30
+      }
+    ]
   }
 ]

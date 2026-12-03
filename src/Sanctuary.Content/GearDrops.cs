@@ -220,6 +220,7 @@ public static class GearDrops
             return NamedGear.Create(named.Id,level,random,false,variant.Type);
         }
         var rarity = quality switch { DropQuality.Rare => GearRarity.Rare, DropQuality.Magic => GearRarity.Magic, _ => GearRarity.Normal };
+        variant = WearableSlots.Drop(basis.Code, variant, random);
         var item = ItemOrigins.Create(ItemOrigin.Drop, () => EquipmentCrafting.Resolve(variant.Type).CreateInstance<Item>());
         try
         {

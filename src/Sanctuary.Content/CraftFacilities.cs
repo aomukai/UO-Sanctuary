@@ -2,6 +2,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using Server.Mobiles;
 using ModernUO.Serialization;
 using Server;
 using Server.Items;
@@ -33,6 +35,62 @@ public static class CraftFacilities
 
     private static CraftFacility Resolve(CraftFacility site) => site.ItemID == LegacyDesk
         ? site with { ItemID = DefaultGraphic(site.Skill) } : site;
+
+    public static void Configure()
+    {
+        ItemStateHooks.WorldProperties += (item, list) =>
+        {
+            if (item.Visible && (item is BaseDoor or Teleporter or PublicMoongate or Moongate or SHTeleComponent or TownCraftStation or TownPortalEnd
+                or ExpeditionPortal or ShameIslandPassage or ShameGangplank or ShameCrossingPlank
+                || item is AddonComponent component && TryGetStation(component, out _)))
+            {
+                if (item is Teleporter { Active: true } or SHTeleComponent { Active: true } or PublicMoongate
+                    or Moongate or TownPortalEnd or ExpeditionPortal or ShameIslandPassage or ShameGangplank or ShameCrossingPlank)
+                    list.Add(CombatProtocol.PassageHint);
+                else if (item is TownCraftStation && TownBuildings.WorkSide(item) is { } side)
+                    list.Add($"{CombatProtocol.ApproachHint} ({side})");
+                else
+                    list.Add(CombatProtocol.ApproachHint);
+            }
+        };
+        AddonComponent.UsePublicStation = (from, component) =>
+        {
+            if (!TryGetStation(component, out var skill)) return false;
+            Use(from, component, skill);
+            return true;
+        };
+    }
+
+    private static bool TryGetStation(AddonComponent component, out SkillName skill)
+    {
+        skill = default;
+        if (component.Addon is not { Map: { } map } addon ||
+            !_publicAddons.TryGetValue((map, addon.Location), out var site) || site.Station != addon)
+            return false;
+        skill = site.Skill;
+        return true;
+    }
+
+    internal static void Use(Mobile from, Item station, SkillName skill)
+    {
+        if (from is not PlayerMobile player || !player.Alive || station.Deleted || station.Parent != null
+            || player.Map != station.Map || !player.InRange(station, 2) || Math.Abs(player.Z - station.Z) >= 16
+            || !player.InLOS(station))
+        {
+            from.SendLocalizedMessage(500446);
+            return;
+        }
+        bool Matches(BaseTool candidate) => ProfessionPractice.HasTool(player, candidate)
+            && !EquipmentRepairs.DedicatedTool(candidate) && candidate.CraftSystem?.MainSkill == skill && candidate.IsAccessibleTo(player);
+        var tool = player.Items.OfType<BaseTool>().FirstOrDefault(Matches);
+        if (tool == null && player.Backpack is { } pack)
+            foreach (var candidate in pack.FindItemsByType<BaseTool>(true))
+                if (Matches(candidate)) { tool = candidate; break; }
+        if (tool == null)
+            player.SendMessage($"You need a {ClassProfessions.Name(skill)} tool to use this station.");
+        else
+            player.Use(tool);
+    }
 
     public static void Load()
     {
@@ -74,15 +132,20 @@ public static class CraftFacilities
 
     internal static void RegisterAddon<T>(Map map, Point3D location, SkillName skill) where T : BaseAddon, new()
     {
+        void RegisterComponents(T addon)
+        {
+            _publicAddons[(map, location)] = (addon, skill);
+            foreach (var component in addon.Components) component.InvalidateProperties();
+        }
         foreach (var existing in map.GetItemsAt<T>(location))
         {
             if (existing.Location != location) continue;
-            _publicAddons[(map, location)] = (existing, skill);
+            RegisterComponents(existing);
             return;
         }
         var station = new T();
         station.MoveToWorld(location, map);
-        _publicAddons[(map, location)] = (station, skill);
+        RegisterComponents(station);
     }
     public static bool Allows(Mobile from, SkillName skill, bool message = true)
     {
@@ -140,6 +203,8 @@ public partial class TownCraftStation : Item
         _skill = skill; Movable = false;
         Name = skill == SkillName.Imbuing ? "public Imbuing cauldron" : $"public {ClassProfessions.Name(skill)} station";
     }
+
+    public override void OnDoubleClick(Mobile from) => CraftFacilities.Use(from, this, Skill);
 
     [AfterDeserialization]
     private void UpgradeDesk()

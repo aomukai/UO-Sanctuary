@@ -68,9 +68,13 @@ public sealed class GearProfiles : GenericPersistence
             new(GearRarity.Normal, 1, basis == null ? 1 : AffixBalance.Level(1, basis.QualityLevel, basis.MagicLevel),
                 basis?.RequiredLevel ?? 0, []));
     }
-    public void Store(Item item, GearState state)
+    public void Store(Item item, GearState state) => Store(item, state, Find(item.Serial)?.SocketCount ?? 0);
+
+    private void Store(Item item, GearState state, int previousSockets)
     {
         Validate(item, state);
+        if (state.SocketCount > previousSockets && state.SocketCount > GearDetails.SocketLimit(item))
+            throw new InvalidDataException("Equipment exceeds its socket limit.");
         var resources=NpcEquipmentResources.BeforeChange(item);
         BattleOrders.PrepareRegeneration(item);
         _items[item.Serial] = state;
@@ -95,7 +99,7 @@ public sealed class GearProfiles : GenericPersistence
             var affix = state.Roll.Affixes[i];
             affixes[i] = new(affix.Definition, (RolledModifier[])affix.Modifiers.Clone());
         }
-        Store(destination, state with { Roll = state.Roll with { Affixes = affixes }, MaterialRolls = (MaterialRoll[])state.MaterialRolls.Clone(), Runes = (InstalledRune[])state.Runes.Clone(), Gems = GemSockets.Copy(state.Gems), NamedProperties = (NamedPropertyRoll[])state.NamedProperties.Clone() });
+        Store(destination, state with { Roll = state.Roll with { Affixes = affixes }, MaterialRolls = (MaterialRoll[])state.MaterialRolls.Clone(), Runes = (InstalledRune[])state.Runes.Clone(), Gems = GemSockets.Copy(state.Gems), NamedProperties = (NamedPropertyRoll[])state.NamedProperties.Clone() }, state.SocketCount);
         NamedAmmunition.Copy(source, destination); NamedMaintenance.Copy(source, destination);
     }
     public GearState Convert(Item item, int itemLevel = 1, GearRarity rarity = GearRarity.Normal, Random random = null)
@@ -147,14 +151,14 @@ public sealed class GearProfiles : GenericPersistence
             || !Enum.IsDefined(tier) || monsterLevel is < 1 or > 99
             || !EquipmentCrafting.Identity(item.GetType(), tier, baseCode, ClassGear.Definition(item).BaseCode))
         { throw new ArgumentException("A fresh mapped Drop item and valid base tier/level are required."); }
-        var basis = EquipmentBalance.Base(baseCode); random ??= Random.Shared;
+        var basis = WearableSlots.Basis(item, EquipmentBalance.Base(baseCode)); random ??= Random.Shared;
         var roll = AffixBalance.Roll(basis, monsterLevel, rarity, random, ClassGear.Implemented);
         roll = roll with { RequiredLevel = Math.Max(EquipmentCrafting.EquipFloor(tier), roll.RequiredLevel) };
         var state = new GearState(baseCode, random.Next(basis.MinDefense, basis.MaxDefense + 1), false, roll)
         { Tier = tier, Identified = rarity == GearRarity.Normal };
         Store(item, state); return state;
     }
-    internal GearState PrepareImbue(Item item, GearRarity rarity, Random random)
+    internal GearState PrepareImbue(Item item, GearRarity rarity, Random random, AffixDefinition guaranteed = null)
     {
         var basis = ClassGear.Base(item);
         var before = Find(item.Serial);
@@ -164,7 +168,7 @@ public sealed class GearProfiles : GenericPersistence
         {
             return null;
         }
-        var roll = AffixBalance.Roll(basis, before?.Roll.ItemLevel ?? 1, rarity, random, ClassGear.Implemented);
+        var roll = AffixBalance.Roll(basis, before?.Roll.ItemLevel ?? 1, rarity, random, ClassGear.Implemented, guaranteed);
         if (roll.Affixes.Length == 0)
         {
             return null;
@@ -214,7 +218,9 @@ public sealed class GearProfiles : GenericPersistence
             ?? throw new InvalidDataException("Unknown saved gear type.");
         if (state == null || state.Roll == null || !Enum.IsDefined(state.Tier) || !Enum.IsDefined(state.Quality)
             || state.NativeSockets < 0 || state.TinkerSockets < 0 || state.NativeSockets > 2
-            || state.NamedSockets < 0 || state.NamedSockets > 5 || state.TinkerSockets > 5 || state.SocketCount > GearDetails.SocketLimit(item)
+            // Older helmets can have four or five sockets, including installed gems and runes.
+            || state.NamedSockets < 0 || state.NamedSockets > 5 || state.TinkerSockets > 5
+            || state.SocketCount > (item is SanctuaryQuiver ? QuiverEquipment.SocketLimit : 5)
             || state.NativeSockets != 0 && state.NativeSockets != (int)state.Quality
             || state.SocketCount > 0 && (state.Starter || item.LootType == LootType.Newbied
                 || !GearDetails.Socketable(item) && !(ClassGear.CosmeticClothing(item) && definition.Slot == GearSlot.Head))
@@ -247,7 +253,7 @@ public sealed class GearProfiles : GenericPersistence
             }
             return;
         }
-        var basis = EquipmentBalance.Base(state.BaseCode);
+        var basis = WearableSlots.Basis(item, EquipmentBalance.Base(state.BaseCode));
         int affixLevel = AffixBalance.Level(state.Roll.ItemLevel, basis.QualityLevel, basis.MagicLevel);
         if (state.NamedItemId != null)
         {
@@ -461,7 +467,19 @@ public sealed class GearProfiles : GenericPersistence
         Prune();
         foreach (var (serial, state) in _items)
         {
-            Validate(World.FindItem(serial), state);
+            var item = World.FindItem(serial);
+            if (state.BaseCode == null && EquipmentBalance.TryGet(item, out var gear) && WearableSlots.Extended(gear.Slot))
+            {
+                // Pre-conversion cosmetic items kept their serial, provenance and sale quote.
+                var basis = WearableSlots.Basis(item, EquipmentBalance.Base(gear.BaseCode));
+                var updated = state with { BaseCode = basis.Code,
+                    Defense = basis.MinDefense + (int)(serial.Value % (uint)(basis.MaxDefense - basis.MinDefense + 1)),
+                    Roll = state.Roll with { AffixLevel = AffixBalance.Level(state.Roll.ItemLevel, basis.QualityLevel, basis.MagicLevel),
+                        RequiredLevel = basis.RequiredLevel } };
+                Validate(item, updated);
+                _items[serial] = updated;
+            }
+            else Validate(item, state);
             NamedMaintenance.Track(World.FindItem(serial));
         }
     }

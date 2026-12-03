@@ -18,10 +18,10 @@ def exercise(window, click, capture):
             time.sleep(.05)
         raise AssertionError('No response for '+name)
     click(335,367); command('setup'); time.sleep(.4)
-    click(130,182); click(65,168); click(529,108); command('quoted'); capture('t36-powder-recipe.png')
+    click(65,168); click(529,108); command('quoted'); capture('t36-powder-recipe.png')
     click(65,435); command('cancelled')
     for attempt in range(20):
-        click(130,182); click(269,108); time.sleep(4)
+        click(269,108); time.sleep(4)
         state=command('attempt')
         if state['powder'] is not None: break
     else: raise AssertionError('Twenty legitimate powder attempts produced no success')

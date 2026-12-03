@@ -54,6 +54,8 @@ public static class ThrowingMasteryChecks
     {NamedAmmunition.Track(weapon);NamedAmmunition.Quantities[weapon.Serial]=new(value,new(DateTime.MaxValue.Ticks,DateTimeKind.Utc));}
     private static void Goldens()
     {
+        Require(ClassGear.State(null) == null && ClassGear.Base(null) == null && !BarbarianThrowing.Throwable(null),
+            "An empty weapon slot cannot supply gear stats or a throwing attack");
         var row=SkillMechanics.For(CombatAbility.ThrowingMastery);
         foreach(var (rank,attack,damage,crit,pierce,conserve) in new[]{(1,44,28,5,8,9),(20,196,123,29,46,55),(21,204,128,29,46,56),(60,516,323,35,55,66)})
         {

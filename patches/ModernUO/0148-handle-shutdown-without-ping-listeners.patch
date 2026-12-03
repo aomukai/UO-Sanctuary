@@ -1,0 +1,11 @@
+--- a/Projects/Server/Network/PingServer.cs
++++ b/Projects/Server/Network/PingServer.cs
+@@ -26,7 +26,7 @@
+ 
+     public static int MaxQueued { get; set; }
+ 
+-    public static UdpClient[] Listeners { get; private set; }
++    public static UdpClient[] Listeners { get; private set; } = [];
+ 
+     public static bool Enabled { get; private set; }
+ 

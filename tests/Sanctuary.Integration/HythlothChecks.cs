@@ -20,8 +20,9 @@ public static class HythlothChecks
             "reload" => CheckReload,
             "cleric" => CheckCleric,
             "fireball" => CheckLethalFireballSplash,
+            "whirlwind" => CheckWhirlwind,
             _ => CheckNewCourt
-        }, pending: args.Trim() == "cleric")));
+        }, pending: args.Trim() is "cleric" or "whirlwind")));
 
     private static void Check(Action test, bool pending = false)
     {
@@ -55,6 +56,11 @@ public static class HythlothChecks
             var spawner = PlaceSpawner(new HythBoss(name));
             var boss = spawner.Spawned.Keys.OfType<HythlothEncounter>().Single();
             Require(boss.Basis.Level == level && boss.Role == role && boss.Grade == EncounterGrade.SuperUnique);
+            if (role == HythlothRole.Herald)
+            {
+                Require(boss.Hits == boss.HitsMax && boss.HitsMax is >= 9504 and <= 9900);
+                Require(boss.EncounterProfile.Defense is >= 144 and <= 145 && boss.Dungeon.Archetype == MonsterArchetype.Ranged);
+            }
             spawner.Delete();
         }
 
@@ -143,6 +149,52 @@ public static class HythlothChecks
                 cleric.Delete();
             }));
         }, pending: true));
+    }
+
+    private static void CheckWhirlwind()
+    {
+        var targets = Enumerable.Range(0, 3).Select(_ => new DestardChecks.PulseTarget
+            { Body = 0x190, Player = true, Str = 1000 }).ToArray();
+        FixtureSpace.Corridor(targets[0], 6907, 8, 3300);
+        var center = targets[0].Location;
+        var map = targets[0].Map;
+        var knight = new HythlothEncounter(HythlothRole.RoyalKnight);
+        knight.MoveToWorld(center, map);
+        knight.AIObject.AITimer.Stop();
+        // Keep all four steps on the test tile.
+        knight.Home = new Point3D(center.X + 100, center.Y, center.Z);
+        var hits = new List<Mobile>();
+        var beside = new Point3D(center.X + 1, center.Y, center.Z);
+        foreach (var target in targets)
+        {
+            target.Hits = target.HitsMax;
+            target.MoveToWorld(target == targets[2] ? knight.Home : beside, map);
+            target.AfterHit = victim =>
+            {
+                hits.Add(victim);
+                if (hits.Count == 1)
+                {
+                    victim.Internalize();
+                    targets[2].MoveToWorld(beside, map);
+                }
+            };
+        }
+
+        knight.BeginWhirlwind(targets[0], () => 0);
+        Timer.DelayCall(TimeSpan.FromMilliseconds(900), () => Check(() =>
+        {
+            try
+            {
+                Require(hits.Count == 3 && hits.Distinct().Count() == 3 && hits[2] == targets[2],
+                    $"Expected both original targets and one later arrival, once each; got {string.Join(", ", hits.Select(m => m.Serial))}");
+            }
+            finally
+            {
+                knight.Delete();
+                foreach (var target in targets)
+                    target.Delete();
+            }
+        }));
     }
 
     private static void CheckLethalFireballSplash()

@@ -73,6 +73,11 @@ public static class DruidSafeAreaChecks
             && SkillHealth.Balance256(pet) == saved.Life && SkillHealth.Maximum256(pet) == saved.Maximum
             && pet.Mana == saved.Mana && BattleCommand.PetOrder(pet) == saved.Order,
             "Original identity, wounds, resources, rank or order changed for " + saved.Ability);
+        bool protectedSummon = saved.Ability is CombatAbility.Raven or CombatAbility.OakSage
+            or CombatAbility.HeartOfWolverine or CombatAbility.SpiritOfBarbs or CombatAbility.PoisonCreeper
+            or CombatAbility.CarrionVine or CombatAbility.SolarCreeper;
+        Require(pet.Blessed == protectedSummon && pet.CanTarget != protectedSummon
+            && pet.CanBeDamaged() != protectedSummon, "Wrong protection for " + saved.Ability);
         Require((pet as DruidRavenBody)?.Prepared.Remaining == saved.RavenBudget,
             "Parking reset Raven's remaining attack budget");
         Require(MinionSafeAreas.Parked(pet) == parked && pet.ControlSlots == (parked ? 0 : saved.Slots)
@@ -126,6 +131,25 @@ public static class DruidSafeAreaChecks
             var owner = SpiritWolfWorldChecks.Fresh(sceneOffset: i * 96, column: 6000);
             ClassSkillChecks.Train(owner, SkillMechanics.For(Skills[i]).TalentId, 1);
             var pet = Create(owner, Skills[i]);
+            if (pet is DruidOakBody or DruidCreeperBody or DruidRecyclerBody)
+            {
+                var enemy = new GraveyardZombie();
+                try
+                {
+                    enemy.MoveToWorld(pet.Location, pet.Map);
+                    enemy.AIObject.AITimer.Stop();
+                    enemy.Combatant = pet;
+                    Require(enemy.Combatant != pet && !enemy.CanBeHarmful(pet, false)
+                        && pet.CanBeHarmful(enemy, false), "Wrong incoming or outgoing targeting for " + Skills[i]);
+                    int life = SkillHealth.Balance256(pet);
+                    enemy.AIObject.AcquireFocusMob(12, FightMode.Closest, false, false, true);
+                    Require(enemy.FocusMob != pet, "Monster acquired " + Skills[i]);
+                    pet.Damage(1000, enemy);
+                    Require(SkillHealth.Damage(enemy, pet, 128, SkillDamageKind.Periodic) == 0
+                        && SkillHealth.Balance256(pet) == life, "Incoming damage reached " + Skills[i]);
+                }
+                finally { enemy.Delete(); }
+            }
             if(pet is not DruidRavenBody){SkillHealth.SetBalance256(pet, SkillHealth.Maximum256(pet) / 2 + 1);}
             var saved = new Actor(owner.Serial.Value, pet.Serial.Value, Skills[i], owner.Location,
                 new Point3D(owner.X + 16, owner.Y, owner.Z), owner.Map.MapID,

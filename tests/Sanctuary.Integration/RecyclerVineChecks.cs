@@ -114,8 +114,8 @@ public static class RecyclerVineChecks
         Require(carrion.MaximumLife256==24320&&solar.MaximumLife256==42240&&ClassStats.Level(carrion)==75&&ClassStats.Level(solar)==75
             &&ClassStats.Defense(carrion)==92&&ClassStats.Defense(solar)==165&&CreatureProfiles.NativeAttack(carrion)==0
             &&BattleOrders.Regeneration256(carrion)==17&&BattleOrders.Regeneration256(solar)==30,"Actual recycler body stats copied another summon");
-        Require(carrion.ControlMaster==p&&solar.ControlMaster==p&&carrion.Permitted(p)&&solar.Permitted(p)&&carrion.CanBeDamaged()
-            &&!carrion.Blessed&&carrion.PoisonImmune==null&&!carrion.BleedImmune&&!carrion.CanRegenHits&&carrion.ControlSlots==0,"Recycler ownership/immunity route");
+        Require(carrion.ControlMaster==p&&solar.ControlMaster==p&&carrion.Permitted(p)&&solar.Permitted(p)&&!carrion.CanBeDamaged()
+            &&carrion.Blessed&&!carrion.CanTarget&&carrion.PoisonImmune==null&&!carrion.BleedImmune&&!carrion.CanRegenHits&&carrion.ControlSlots==0,"Recycler ownership/immunity route");
         SkillHealth.SetBalance256(carrion,12007);SkillHealth.SetBalance256(solar,21007);
         carrion.AdvanceRecovery(at.AddMilliseconds(40),true);solar.AdvanceRecovery(at.AddMilliseconds(40),true);
         Require(SkillHealth.Balance256(carrion)==12024&&SkillHealth.Balance256(solar)==21037,"Actual17/30FP regeneration");
@@ -138,7 +138,7 @@ public static class RecyclerVineChecks
         PersistentMinions.Suspend(p);
         File.WriteAllText(Manifest,JsonSerializer.Serialize(new Saved(p.Serial.Value,carrion.Serial.Value,solar.Serial.Value,carrion.Prepared,solar.Prepared,
             SkillHealth.Balance256(carrion),SkillHealth.Balance256(solar),p.Map.MapID,p.Location)));
-        Log.Information("Recycler bodies: current95/165HP,92/165defense,17/30FP regeneration,actual Tarnhelm rank capture,facet injury and atomic restore pass; vulnerable placeholders saved,controller/exposure pending");
+        Log.Information("Recycler bodies: current95/165HP,92/165defense,17/30FP regeneration,actual Tarnhelm rank capture,facet injury and atomic restore pass; protected vines saved,controller/exposure pending");
     }
     private static void Reload()
     {

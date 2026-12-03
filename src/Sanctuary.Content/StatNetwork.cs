@@ -66,15 +66,18 @@ public static class StatNetwork
         }
         var serial = (Serial)reader.ReadUInt32();
         if (World.FindMobile(serial) is not BaseCreature companion || companion is not IClassCompanion build
-            || !MercenaryCare.IsCompanion(owner, companion) || MercenaryCare.CompanionLevel(companion) is not { } level)
+            || MercenaryCare.CompanionLevel(companion) is not { } level)
         {
             return;
         }
         if (request == CompanionStatRequest.Vitals)
         {
-            CompanionCharacterStats.SendVitals(net, companion);
+            if (MercenaryCare.CanReadVitals(owner, companion))
+                CompanionCharacterStats.SendVitals(net, companion);
             return;
         }
+        if (!MercenaryCare.IsCompanion(owner, companion))
+            return;
         if (!companion.CanPaperdollBeOpenedBy(owner))
         {
             if (request == CompanionStatRequest.OpenSheet)

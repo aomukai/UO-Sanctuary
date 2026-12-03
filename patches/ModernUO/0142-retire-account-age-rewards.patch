@@ -1,0 +1,2324 @@
+diff --git a/Projects/UOContent/Engines/Veteran Rewards/Character Statue Maker/CharacterStatue.cs b/Projects/UOContent/Engines/Veteran Rewards/Character Statue Maker/CharacterStatue.cs
+index 7a62cc7..edf0c75 100644
+--- a/Projects/UOContent/Engines/Veteran Rewards/Character Statue Maker/CharacterStatue.cs	
++++ b/Projects/UOContent/Engines/Veteran Rewards/Character Statue Maker/CharacterStatue.cs	
+@@ -1,7 +1,6 @@
+ using System;
+ using System.Runtime.CompilerServices;
+ using ModernUO.Serialization;
+-using Server.Accounting;
+ using Server.Collections;
+ using Server.ContextMenus;
+ using Server.Engines.VeteranRewards;
+@@ -448,11 +447,6 @@ public partial class CharacterStatueDeed : Item, IRewardItem
+     {
+         base.GetProperties(list);
+ 
+-        if (_isRewardItem)
+-        {
+-            list.Add(1076222); // 6th Year Veteran Reward
+-        }
+-
+         if (Statue != null)
+         {
+             list.Add(1076231, Statue.Name); // Statue of ~1_Name~
+@@ -461,22 +455,6 @@ public partial class CharacterStatueDeed : Item, IRewardItem
+ 
+     public override void OnDoubleClick(Mobile from)
+     {
+-        if (from.Account is Account acct && from.AccessLevel == AccessLevel.Player)
+-        {
+-            var time = TimeSpan.FromDays(RewardSystem.RewardInterval.TotalDays * 6) - acct.AccountAge;
+-
+-            if (time > TimeSpan.Zero)
+-            {
+-                from.SendLocalizedMessage(
+-                    1008126,
+-                    true,
+-                    Math.Ceiling(time.TotalDays / RewardSystem.RewardInterval.TotalDays)
+-                        .ToString()
+-                ); // Your account is not old enough to use this item. Months until you can use this item :
+-                return;
+-            }
+-        }
+-
+         if (IsChildOf(from.Backpack))
+         {
+             if (!from.IsBodyMod)
+diff --git a/Projects/UOContent/Engines/Veteran Rewards/Character Statue Maker/CharacterStatueMaker.cs b/Projects/UOContent/Engines/Veteran Rewards/Character Statue Maker/CharacterStatueMaker.cs
+index 48ae30a..223cadf 100644
+--- a/Projects/UOContent/Engines/Veteran Rewards/Character Statue Maker/CharacterStatueMaker.cs	
++++ b/Projects/UOContent/Engines/Veteran Rewards/Character Statue Maker/CharacterStatueMaker.cs	
+@@ -36,11 +36,6 @@ public partial class CharacterStatueMaker : Item, IRewardItem
+ 
+     public override void OnDoubleClick(Mobile from)
+     {
+-        if (_isRewardItem && !RewardSystem.CheckIsUsableBy(from, this, new object[] { _statueType }))
+-        {
+-            return;
+-        }
+-
+         if (IsChildOf(from.Backpack))
+         {
+             if (!from.IsBodyMod)
+@@ -59,16 +54,6 @@ public partial class CharacterStatueMaker : Item, IRewardItem
+         }
+     }
+ 
+-    public override void GetProperties(IPropertyList list)
+-    {
+-        base.GetProperties(list);
+-
+-        if (_isRewardItem)
+-        {
+-            list.Add(1076222); // 6th Year Veteran Reward
+-        }
+-    }
+-
+     private void Deserialize(IGenericReader reader, int version)
+     {
+         _isRewardItem = reader.ReadBool();
+diff --git a/Projects/UOContent/Engines/Veteran Rewards/IRewardItem.cs b/Projects/UOContent/Engines/Veteran Rewards/IRewardItem.cs
+new file mode 100644
+index 0000000..39bd5bf
+--- /dev/null
++++ b/Projects/UOContent/Engines/Veteran Rewards/IRewardItem.cs	
+@@ -0,0 +1,7 @@
++namespace Server.Engines.VeteranRewards;
++
++// Older item saves retain their original reward provenance.
++public interface IRewardItem
++{
++    bool IsRewardItem { get; set; }
++}
+diff --git a/Projects/UOContent/Engines/Veteran Rewards/RewardCategory.cs b/Projects/UOContent/Engines/Veteran Rewards/RewardCategory.cs
+deleted file mode 100644
+index ad990bf..0000000
+--- a/Projects/UOContent/Engines/Veteran Rewards/RewardCategory.cs	
++++ /dev/null
+@@ -1,25 +0,0 @@
+-using System.Collections.Generic;
+-
+-namespace Server.Engines.VeteranRewards
+-{
+-    public class RewardCategory
+-    {
+-        public RewardCategory(int name)
+-        {
+-            Name = name;
+-            Entries = new List<RewardEntry>();
+-        }
+-
+-        public RewardCategory(string name)
+-        {
+-            NameString = name;
+-            Entries = new List<RewardEntry>();
+-        }
+-
+-        public int Name { get; }
+-
+-        public string NameString { get; }
+-
+-        public List<RewardEntry> Entries { get; }
+-    }
+-}
+diff --git a/Projects/UOContent/Engines/Veteran Rewards/RewardChoiceGump.cs b/Projects/UOContent/Engines/Veteran Rewards/RewardChoiceGump.cs
+deleted file mode 100644
+index 2f41bad..0000000
+--- a/Projects/UOContent/Engines/Veteran Rewards/RewardChoiceGump.cs	
++++ /dev/null
+@@ -1,230 +0,0 @@
+-using System;
+-using Server.Gumps;
+-using Server.Network;
+-
+-namespace Server.Engines.VeteranRewards;
+-
+-public class RewardChoiceGump : DynamicGump
+-{
+-    private readonly Mobile _from;
+-
+-    public override bool Singleton => true;
+-
+-    private RewardChoiceGump(Mobile from) : base(0, 0) => _from = from;
+-
+-    public static void DisplayTo(Mobile from)
+-    {
+-        if (from?.NetState == null)
+-        {
+-            return;
+-        }
+-
+-        from.SendGump(new RewardChoiceGump(from));
+-    }
+-
+-    protected override void BuildLayout(ref DynamicGumpBuilder builder)
+-    {
+-        RenderBackground(ref builder);
+-        RenderCategories(ref builder);
+-    }
+-
+-    private static void RenderBackground(ref DynamicGumpBuilder builder)
+-    {
+-        builder.AddPage();
+-
+-        builder.AddBackground(10, 10, 600, 450, 2600);
+-
+-        builder.AddButton(530, 415, 4017, 4019, 0);
+-
+-        builder.AddButton(60, 415, 4014, 4016, 0, GumpButtonType.Page, 1);
+-        builder.AddHtmlLocalized(95, 415, 200, 20, 1049755); // Main Menu
+-    }
+-
+-    private void RenderCategories(ref DynamicGumpBuilder builder)
+-    {
+-        var rewardInterval = RewardSystem.RewardInterval;
+-
+-        string intervalAsString;
+-
+-        if (rewardInterval == TimeSpan.FromDays(30.0))
+-        {
+-            intervalAsString = "month";
+-        }
+-        else if (rewardInterval == TimeSpan.FromDays(60.0))
+-        {
+-            intervalAsString = "two months";
+-        }
+-        else if (rewardInterval == TimeSpan.FromDays(90.0))
+-        {
+-            intervalAsString = "three months";
+-        }
+-        else if (rewardInterval == TimeSpan.FromDays(365.0))
+-        {
+-            intervalAsString = "year";
+-        }
+-        else
+-        {
+-            intervalAsString = $"{rewardInterval.TotalDays} day{(rewardInterval.TotalDays == 1 ? "" : "s")}";
+-        }
+-
+-        builder.AddPage(1);
+-
+-        builder.AddHtml(
+-            60,
+-            35,
+-            500,
+-            70,
+-            $"<B>Ultima Online Rewards Program</B><BR>Thank you for being a part of the Ultima Online community for a full {intervalAsString}. As a token of our appreciation, you may select from the following in-game reward items listed below. The gift items will be attributed to the character you have logged-in with on the shard you are on when you chose the item(s). The number of rewards you are entitled to are listed below and are for your entire account. To read more about these rewards before making a selection, feel free to visit the uo.com site at <A HREF=\"https://uo.com/wiki/ultima-online-wiki/items/veteran-rewards\">https://uo.com/wiki/ultima-online-wiki/items/veteran-rewards</A>.",
+-            background: true,
+-            scrollbar: true
+-        );
+-
+-        RewardSystem.ComputeRewardInfo(_from, out var cur, out var max);
+-
+-        builder.AddHtmlLocalized(60, 105, 300, 35, 1006006); // Your current total of rewards to choose:
+-        builder.AddLabel(370, 107, 50, $"{max - cur}");
+-
+-        builder.AddHtmlLocalized(60, 140, 300, 35, 1006007); // You have already chosen:
+-        builder.AddLabel(370, 142, 50, $"{cur}");
+-
+-        var categories = RewardSystem.Categories;
+-
+-        var page = 2;
+-
+-        for (var i = 0; i < categories.Length; ++i)
+-        {
+-            var cat = categories[i];
+-            if (!RewardSystem.HasAccess(_from, cat))
+-            {
+-                page += 1;
+-                continue;
+-            }
+-
+-            builder.AddButton(100, 180 + i * 40, 4005, 4005, 0, GumpButtonType.Page, page);
+-
+-            page += PagesPerCategory(cat);
+-
+-            if (cat.NameString != null)
+-            {
+-                builder.AddHtml(135, 180 + i * 40, 300, 20, cat.NameString);
+-            }
+-            else
+-            {
+-                builder.AddHtmlLocalized(135, 180 + i * 40, 300, 20, cat.Name);
+-            }
+-        }
+-
+-        page = 2;
+-
+-        for (var i = 0; i < categories.Length; ++i)
+-        {
+-            RenderCategory(ref builder, categories[i], i, ref page);
+-        }
+-    }
+-
+-    private int PagesPerCategory(RewardCategory category)
+-    {
+-        var entries = category.Entries;
+-        var i = 0;
+-
+-        for (var j = 0; j < entries.Count; j++)
+-        {
+-            if (RewardSystem.HasAccess(_from, entries[j]))
+-            {
+-                i++;
+-            }
+-        }
+-
+-        return (int)Math.Ceiling(i / 24.0);
+-    }
+-
+-    private static int GetButtonID(int type, int index) => 2 + index * 20 + type;
+-
+-    private void RenderCategory(ref DynamicGumpBuilder builder, RewardCategory category, int index, ref int page)
+-    {
+-        builder.AddPage(page);
+-
+-        var entries = category.Entries;
+-
+-        var i = 0;
+-
+-        for (var j = 0; j < entries.Count; ++j)
+-        {
+-            var entry = entries[j];
+-
+-            if (!RewardSystem.HasAccess(_from, entry))
+-            {
+-                continue;
+-            }
+-
+-            if (i == 24)
+-            {
+-                builder.AddButton(305, 415, 0xFA5, 0xFA7, 0, GumpButtonType.Page, ++page);
+-                builder.AddHtmlLocalized(340, 415, 200, 20, 1011066); // Next page
+-
+-                builder.AddPage(page);
+-
+-                builder.AddButton(270, 415, 0xFAE, 0xFB0, 0, GumpButtonType.Page, page - 1);
+-                builder.AddHtmlLocalized(185, 415, 200, 20, 1011067); // Previous page
+-
+-                i = 0;
+-            }
+-
+-            builder.AddButton(55 + i / 12 * 250, 80 + i % 12 * 25, 5540, 5541, GetButtonID(index, j));
+-
+-            if (entry.NameString != null)
+-            {
+-                builder.AddHtml(80 + i / 12 * 250, 80 + i % 12 * 25, 250, 20, entry.NameString);
+-            }
+-            else
+-            {
+-                builder.AddHtmlLocalized(80 + i / 12 * 250, 80 + i % 12 * 25, 250, 20, entry.Name);
+-            }
+-
+-            ++i;
+-        }
+-
+-        page += 1;
+-    }
+-
+-    public override void OnResponse(NetState sender, in RelayInfo info)
+-    {
+-        var buttonID = info.ButtonID - 1;
+-
+-        if (buttonID == 0)
+-        {
+-            RewardSystem.ComputeRewardInfo(_from, out var cur, out var max);
+-
+-            if (cur < max)
+-            {
+-                RewardNoticeGump.DisplayTo(_from);
+-            }
+-        }
+-        else
+-        {
+-            --buttonID;
+-
+-            var type = buttonID % 20;
+-            var index = buttonID / 20;
+-
+-            var categories = RewardSystem.Categories;
+-
+-            if (type >= 0 && type < categories.Length)
+-            {
+-                var category = categories[type];
+-
+-                if (index >= 0 && index < category.Entries.Count)
+-                {
+-                    var entry = category.Entries[index];
+-
+-                    if (!RewardSystem.HasAccess(_from, entry))
+-                    {
+-                        return;
+-                    }
+-
+-                    RewardConfirmGump.DisplayTo(_from, entry);
+-                }
+-            }
+-        }
+-    }
+-}
+diff --git a/Projects/UOContent/Engines/Veteran Rewards/RewardConfirmGump.cs b/Projects/UOContent/Engines/Veteran Rewards/RewardConfirmGump.cs
+deleted file mode 100644
+index 1db1aa3..0000000
+--- a/Projects/UOContent/Engines/Veteran Rewards/RewardConfirmGump.cs	
++++ /dev/null
+@@ -1,98 +0,0 @@
+-using Server.Gumps;
+-using Server.Items;
+-using Server.Network;
+-
+-namespace Server.Engines.VeteranRewards;
+-
+-public class RewardConfirmGump : DynamicGump
+-{
+-    private readonly RewardEntry _entry;
+-    private readonly Mobile _from;
+-
+-    public override bool Singleton => true;
+-
+-    private RewardConfirmGump(Mobile from, RewardEntry entry) : base(0, 0)
+-    {
+-        _from = from;
+-        _entry = entry;
+-    }
+-
+-    public static void DisplayTo(Mobile from, RewardEntry entry)
+-    {
+-        if (from?.NetState == null || entry == null)
+-        {
+-            return;
+-        }
+-
+-        from.SendGump(new RewardConfirmGump(from, entry));
+-    }
+-
+-    protected override void BuildLayout(ref DynamicGumpBuilder builder)
+-    {
+-        builder.AddPage();
+-
+-        builder.AddBackground(10, 10, 500, 300, 2600);
+-
+-        builder.AddHtmlLocalized(30, 55, 300, 35, 1006000); // You have selected:
+-
+-        if (_entry.NameString != null)
+-        {
+-            builder.AddHtml(335, 55, 150, 35, _entry.NameString);
+-        }
+-        else
+-        {
+-            builder.AddHtmlLocalized(335, 55, 150, 35, _entry.Name);
+-        }
+-
+-        builder.AddHtmlLocalized(30, 95, 300, 35, 1006001); // This will be assigned to this character:
+-        builder.AddLabel(335, 95, 0, _from.RawName);
+-
+-        // Are you sure you wish to select this reward for this character?
+-        // You will not be able to transfer this reward to another character on another shard.
+-        // Click 'ok' below to confirm your selection or 'cancel' to go back to the selection screen.
+-        builder.AddHtmlLocalized(35, 160, 450, 90, 1006002, true, true);
+-
+-        builder.AddButton(60, 265, 4005, 4007, 1);
+-        builder.AddHtmlLocalized(95, 266, 150, 35, 1006044); // Ok
+-
+-        builder.AddButton(295, 265, 4017, 4019, 0);
+-        builder.AddHtmlLocalized(330, 266, 150, 35, 1006045); // Cancel
+-    }
+-
+-    public override void OnResponse(NetState sender, in RelayInfo info)
+-    {
+-        if (info.ButtonID == 1)
+-        {
+-            if (!RewardSystem.HasAccess(_from, _entry))
+-            {
+-                return;
+-            }
+-
+-            var item = _entry.Construct();
+-
+-            if (item != null)
+-            {
+-                if (item is RedSoulstone soulstone)
+-                {
+-                    soulstone.Account = _from.Account.Username;
+-                }
+-
+-                if (RewardSystem.ConsumeRewardPoint(_from))
+-                {
+-                    _from.AddToBackpack(item);
+-                }
+-                else
+-                {
+-                    item.Delete();
+-                }
+-            }
+-        }
+-
+-        RewardSystem.ComputeRewardInfo(_from, out var cur, out var max);
+-
+-        if (cur < max)
+-        {
+-            RewardNoticeGump.DisplayTo(_from);
+-        }
+-    }
+-}
+diff --git a/Projects/UOContent/Engines/Veteran Rewards/RewardEntry.cs b/Projects/UOContent/Engines/Veteran Rewards/RewardEntry.cs
+deleted file mode 100644
+index 6821ec0..0000000
+--- a/Projects/UOContent/Engines/Veteran Rewards/RewardEntry.cs	
++++ /dev/null
+@@ -1,88 +0,0 @@
+-using System;
+-
+-namespace Server.Engines.VeteranRewards
+-{
+-    public class RewardEntry
+-    {
+-        public RewardEntry(RewardCategory category, int name, Type itemType, params object[] args)
+-        {
+-            Category = category;
+-            ItemType = itemType;
+-            RequiredExpansion = Expansion.None;
+-            Name = name;
+-            Args = args;
+-            category.Entries.Add(this);
+-        }
+-
+-        public RewardEntry(RewardCategory category, string name, Type itemType, params object[] args)
+-        {
+-            Category = category;
+-            ItemType = itemType;
+-            RequiredExpansion = Expansion.None;
+-            NameString = name;
+-            Args = args;
+-            category.Entries.Add(this);
+-        }
+-
+-        public RewardEntry(
+-            RewardCategory category, int name, Type itemType, Expansion requiredExpansion,
+-            params object[] args
+-        )
+-        {
+-            Category = category;
+-            ItemType = itemType;
+-            RequiredExpansion = requiredExpansion;
+-            Name = name;
+-            Args = args;
+-            category.Entries.Add(this);
+-        }
+-
+-        public RewardEntry(
+-            RewardCategory category, string name, Type itemType, Expansion requiredExpansion,
+-            params object[] args
+-        )
+-        {
+-            Category = category;
+-            ItemType = itemType;
+-            RequiredExpansion = requiredExpansion;
+-            NameString = name;
+-            Args = args;
+-            category.Entries.Add(this);
+-        }
+-
+-        public RewardList List { get; set; }
+-
+-        public RewardCategory Category { get; }
+-
+-        public Type ItemType { get; }
+-
+-        public Expansion RequiredExpansion { get; }
+-
+-        public int Name { get; }
+-
+-        public string NameString { get; }
+-
+-        public object[] Args { get; }
+-
+-        public Item Construct()
+-        {
+-            try
+-            {
+-                var item = ItemType.CreateInstance<Item>(Args);
+-
+-                if (item is IRewardItem rewardItem)
+-                {
+-                    rewardItem.IsRewardItem = true;
+-                }
+-
+-                return item;
+-            }
+-            catch
+-            {
+-                // ignored
+-            }
+-
+-            return null;
+-        }
+-    }
+-}
+diff --git a/Projects/UOContent/Engines/Veteran Rewards/RewardList.cs b/Projects/UOContent/Engines/Veteran Rewards/RewardList.cs
+deleted file mode 100644
+index 027c52d..0000000
+--- a/Projects/UOContent/Engines/Veteran Rewards/RewardList.cs	
++++ /dev/null
+@@ -1,22 +0,0 @@
+-using System;
+-
+-namespace Server.Engines.VeteranRewards
+-{
+-    public class RewardList
+-    {
+-        public RewardList(TimeSpan interval, int index, RewardEntry[] entries)
+-        {
+-            Age = TimeSpan.FromDays(interval.TotalDays * index);
+-            Entries = entries;
+-
+-            for (var i = 0; i < entries.Length; ++i)
+-            {
+-                entries[i].List = this;
+-            }
+-        }
+-
+-        public TimeSpan Age { get; }
+-
+-        public RewardEntry[] Entries { get; }
+-    }
+-}
+diff --git a/Projects/UOContent/Engines/Veteran Rewards/RewardNoticeGump.cs b/Projects/UOContent/Engines/Veteran Rewards/RewardNoticeGump.cs
+deleted file mode 100644
+index 358affb..0000000
+--- a/Projects/UOContent/Engines/Veteran Rewards/RewardNoticeGump.cs	
++++ /dev/null
+@@ -1,49 +0,0 @@
+-using Server.Gumps;
+-using Server.Network;
+-
+-namespace Server.Engines.VeteranRewards;
+-
+-public class RewardNoticeGump : StaticGump<RewardNoticeGump>
+-{
+-    public override bool Singleton => true;
+-
+-    private RewardNoticeGump() : base(0, 0)
+-    {
+-    }
+-
+-    public static void DisplayTo(Mobile from)
+-    {
+-        if (from?.NetState == null)
+-        {
+-            return;
+-        }
+-
+-        from.SendGump(new RewardNoticeGump());
+-    }
+-
+-    protected override void BuildLayout(ref StaticGumpBuilder builder)
+-    {
+-        builder.AddPage();
+-
+-        builder.AddBackground(10, 10, 500, 135, 2600);
+-
+-        /* You have reward items available.
+-         * Click 'ok' below to get the selection menu or 'cancel' to be prompted upon your next login.
+-         */
+-        builder.AddHtmlLocalized(52, 35, 420, 55, 1006046, true, true);
+-
+-        builder.AddButton(60, 95, 4005, 4007, 1);
+-        builder.AddHtmlLocalized(95, 96, 150, 35, 1006044); // Ok
+-
+-        builder.AddButton(285, 95, 4017, 4019, 0);
+-        builder.AddHtmlLocalized(320, 96, 150, 35, 1006045); // Cancel
+-    }
+-
+-    public override void OnResponse(NetState sender, in RelayInfo info)
+-    {
+-        if (info.ButtonID == 1)
+-        {
+-            RewardChoiceGump.DisplayTo(sender.Mobile);
+-        }
+-    }
+-}
+diff --git a/Projects/UOContent/Engines/Veteran Rewards/RewardSystem.cs b/Projects/UOContent/Engines/Veteran Rewards/RewardSystem.cs
+deleted file mode 100644
+index 4121a55..0000000
+--- a/Projects/UOContent/Engines/Veteran Rewards/RewardSystem.cs	
++++ /dev/null
+@@ -1,606 +0,0 @@
+-using System;
+-using ModernUO.CodeGeneratedEvents;
+-using Server.Accounting;
+-using Server.Items;
+-using Server.Mobiles;
+-
+-namespace Server.Engines.VeteranRewards
+-{
+-    public static class RewardSystem
+-    {
+-        private static RewardCategory[] m_Categories;
+-        private static RewardList[] m_Lists;
+-
+-        public static bool Enabled { get; private set; }
+-
+-        // assuming vet rewards are enabled, should total skill cap bonuses be awarded? (720 skills total at 4th level)
+-        public static bool SkillCapRewards { get; private set; }
+-
+-        public static TimeSpan RewardInterval { get; private set; }
+-
+-        public static RewardCategory[] Categories
+-        {
+-            get
+-            {
+-                if (m_Categories == null)
+-                {
+-                    SetupRewardTables();
+-                }
+-
+-                return m_Categories;
+-            }
+-        }
+-
+-        public static RewardList[] Lists
+-        {
+-            get
+-            {
+-                if (m_Lists == null)
+-                {
+-                    SetupRewardTables();
+-                }
+-
+-                return m_Lists;
+-            }
+-        }
+-
+-        public static bool HasAccess(Mobile mob, RewardCategory category)
+-        {
+-            var entries = category.Entries;
+-
+-            for (var j = 0; j < entries.Count; ++j)
+-                // RewardEntry entry = entries[j];
+-            {
+-                if (HasAccess(mob, entries[j]))
+-                {
+-                    return true;
+-                }
+-            }
+-
+-            return false;
+-        }
+-
+-        public static bool HasAccess(Mobile mob, RewardEntry entry) =>
+-            Core.Expansion >= entry.RequiredExpansion && HasAccess(mob, entry.List, out var _);
+-
+-        public static bool HasAccess(Mobile mob, RewardList list, out TimeSpan ts)
+-        {
+-            if (list == null)
+-            {
+-                ts = TimeSpan.Zero;
+-                return false;
+-            }
+-
+-            if (mob.Account is not Account acct)
+-            {
+-                ts = TimeSpan.Zero;
+-                return false;
+-            }
+-
+-            ts = list.Age - acct.AccountAge;
+-
+-            return ts <= TimeSpan.Zero;
+-        }
+-
+-        public static int GetRewardLevel(Mobile mob)
+-        {
+-            if (mob.Account is not Account acct)
+-            {
+-                return 0;
+-            }
+-
+-            return GetRewardLevel(acct);
+-        }
+-
+-        public static int GetRewardLevel(Account acct) =>
+-            Math.Max((int)(acct.AccountAge.TotalDays / RewardInterval.TotalDays), 0);
+-
+-        public static bool HasHalfLevel(Mobile mob)
+-        {
+-            if (mob.Account is not Account acct)
+-            {
+-                return false;
+-            }
+-
+-            return HasHalfLevel(acct);
+-        }
+-
+-        public static bool HasHalfLevel(Account acct) => acct.AccountAge.TotalDays / RewardInterval.TotalDays >= 0.5;
+-
+-        public static bool ConsumeRewardPoint(Mobile mob)
+-        {
+-            ComputeRewardInfo(mob, out var cur, out var max);
+-
+-            if (cur >= max)
+-            {
+-                return false;
+-            }
+-
+-            if (mob.Account is not Account acct)
+-            {
+-                return false;
+-            }
+-
+-            // if (mob.AccessLevel < AccessLevel.GameMaster)
+-            acct.SetTag("numRewardsChosen", (cur + 1).ToString());
+-
+-            return true;
+-        }
+-
+-        public static void ComputeRewardInfo(Mobile mob, out int cur, out int max)
+-        {
+-            ComputeRewardInfo(mob, out cur, out max, out _);
+-        }
+-
+-        public static void ComputeRewardInfo(Mobile mob, out int cur, out int max, out int level)
+-        {
+-            if (mob.Account is not Account acct)
+-            {
+-                cur = max = level = 0;
+-                return;
+-            }
+-
+-            level = GetRewardLevel(acct);
+-
+-            if (level == 0)
+-            {
+-                cur = max = 0;
+-                return;
+-            }
+-
+-            var tag = acct.GetTag("numRewardsChosen");
+-
+-            if (string.IsNullOrEmpty(tag))
+-            {
+-                cur = 0;
+-            }
+-            else
+-            {
+-                cur = Utility.ToInt32(tag);
+-            }
+-
+-            if (level >= 6)
+-            {
+-                max = 9 + (level - 6) * 2;
+-            }
+-            else
+-            {
+-                max = 2 + level;
+-            }
+-        }
+-
+-        public static bool CheckIsUsableBy(Mobile from, Item item, object[] args = null)
+-        {
+-            var isRelaxedRules = item is DyeTub or MonsterStatuette;
+-
+-            var type = item.GetType();
+-
+-            for (var i = 0; i < Lists.Length; ++i)
+-            {
+-                var list = Lists[i];
+-                var entries = list.Entries;
+-
+-                for (var j = 0; j < entries.Length; ++j)
+-                {
+-                    if (entries[j].ItemType != type)
+-                    {
+-                        continue;
+-                    }
+-
+-                    if (args == null && entries[j].Args.Length == 0)
+-                    {
+-                        if (isRelaxedRules && i <= 0 || HasAccess(from, list, out var ts))
+-                        {
+-                            return true;
+-                        }
+-
+-                        // Your account is not old enough to use this item. Months until you can use this item :
+-                        from.SendLocalizedMessage(
+-                            1008126,
+-                            true,
+-                            Math.Ceiling(ts.TotalDays / 30.0).ToString()
+-                        );
+-                        return false;
+-                    }
+-
+-                    if (args?.Length != entries[j].Args.Length)
+-                    {
+-                        continue;
+-                    }
+-
+-                    var match = true;
+-
+-                    for (var k = 0; match && k < args.Length; ++k)
+-                    {
+-                        match = args[k].Equals(entries[j].Args[k]);
+-                    }
+-
+-                    if (match)
+-                    {
+-                        if (isRelaxedRules && i <= 0 || HasAccess(from, list, out var ts))
+-                        {
+-                            return true;
+-                        }
+-
+-                        // Your account is not old enough to use this item. Months until you can use this item :
+-                        from.SendLocalizedMessage(
+-                            1008126,
+-                            true,
+-                            Math.Ceiling(ts.TotalDays / 30.0).ToString()
+-                        );
+-                        return false;
+-                    }
+-                }
+-            }
+-
+-            // no entry?
+-            return true;
+-        }
+-
+-        public static int GetRewardYearLabel(Item item, object[] args)
+-        {
+-            var level = GetRewardYear(item, args);
+-
+-            return 1076216 + (level < 10 ? level :
+-                level < 12 ? level - 9 + 4240 : level - 11 + 37585);
+-        }
+-
+-        public static int GetRewardYear(Item item, object[] args)
+-        {
+-            var type = item.GetType();
+-
+-            for (var i = 0; i < Lists.Length; ++i)
+-            {
+-                var list = Lists[i];
+-                var entries = list.Entries;
+-
+-                for (var j = 0; j < entries.Length; ++j)
+-                {
+-                    if (entries[j].ItemType == type)
+-                    {
+-                        if (args == null && entries[j].Args.Length == 0)
+-                        {
+-                            return i + 1;
+-                        }
+-
+-                        if (args?.Length == entries[j].Args.Length)
+-                        {
+-                            var match = true;
+-
+-                            for (var k = 0; match && k < args.Length; ++k)
+-                            {
+-                                match = args[k].Equals(entries[j].Args[k]);
+-                            }
+-
+-                            if (match)
+-                            {
+-                                return i + 1;
+-                            }
+-                        }
+-                    }
+-                }
+-            }
+-
+-            // no entry?
+-            return 0;
+-        }
+-
+-        public static void SetupRewardTables()
+-        {
+-            var monsterStatues = new RewardCategory(1049750);
+-            var cloaksAndRobes = new RewardCategory(1049752);
+-            var etherealSteeds = new RewardCategory(1049751);
+-            var specialDyeTubs = new RewardCategory(1049753);
+-            var houseAddOns = new RewardCategory(1049754);
+-            var miscellaneous = new RewardCategory(1078596);
+-
+-            m_Categories = new[]
+-            {
+-                monsterStatues,
+-                cloaksAndRobes,
+-                etherealSteeds,
+-                specialDyeTubs,
+-                houseAddOns,
+-                miscellaneous
+-            };
+-
+-            const int Bronze = 0x972;
+-            const int Copper = 0x96D;
+-            const int Golden = 0x8A5;
+-            const int Agapite = 0x979;
+-            const int Verite = 0x89F;
+-            const int Valorite = 0x8AB;
+-            const int IceGreen = 0x47F;
+-            const int IceBlue = 0x482;
+-            const int DarkGray = 0x497;
+-            const int Fire = 0x489;
+-            const int IceWhite = 0x47E;
+-            const int JetBlack = 0x001;
+-            const int Pink = 0x490;
+-            const int Crimson = 0x485;
+-
+-            m_Lists = new[]
+-            {
+-                new RewardList(
+-                    RewardInterval,
+-                    1,
+-                    new[]
+-                    {
+-                        new RewardEntry(specialDyeTubs, 1006008, typeof(RewardBlackDyeTub)),
+-                        new RewardEntry(specialDyeTubs, 1006013, typeof(FurnitureDyeTub)),
+-                        new RewardEntry(specialDyeTubs, 1006047, typeof(SpecialDyeTub)),
+-                        new RewardEntry(cloaksAndRobes, 1006009, typeof(RewardCloak), Bronze, 1041286),
+-                        new RewardEntry(cloaksAndRobes, 1006010, typeof(RewardRobe), Bronze, 1041287),
+-                        new RewardEntry(cloaksAndRobes, 1080366, typeof(RewardDress), Expansion.ML, Bronze, 1080366),
+-                        new RewardEntry(cloaksAndRobes, 1006011, typeof(RewardCloak), Copper, 1041288),
+-                        new RewardEntry(cloaksAndRobes, 1006012, typeof(RewardRobe), Copper, 1041289),
+-                        new RewardEntry(cloaksAndRobes, 1080367, typeof(RewardDress), Expansion.ML, Copper, 1080367),
+-                        new RewardEntry(monsterStatues, 1006024, typeof(MonsterStatuette), MonsterStatuetteType.Crocodile),
+-                        new RewardEntry(monsterStatues, 1006025, typeof(MonsterStatuette), MonsterStatuetteType.Daemon),
+-                        new RewardEntry(monsterStatues, 1006026, typeof(MonsterStatuette), MonsterStatuetteType.Dragon),
+-                        new RewardEntry(
+-                            monsterStatues,
+-                            1006027,
+-                            typeof(MonsterStatuette),
+-                            MonsterStatuetteType.EarthElemental
+-                        ),
+-                        new RewardEntry(monsterStatues, 1006028, typeof(MonsterStatuette), MonsterStatuetteType.Ettin),
+-                        new RewardEntry(monsterStatues, 1006029, typeof(MonsterStatuette), MonsterStatuetteType.Gargoyle),
+-                        new RewardEntry(monsterStatues, 1006030, typeof(MonsterStatuette), MonsterStatuetteType.Gorilla),
+-                        new RewardEntry(monsterStatues, 1006031, typeof(MonsterStatuette), MonsterStatuetteType.Lich),
+-                        new RewardEntry(monsterStatues, 1006032, typeof(MonsterStatuette), MonsterStatuetteType.Lizardman),
+-                        new RewardEntry(monsterStatues, 1006033, typeof(MonsterStatuette), MonsterStatuetteType.Ogre),
+-                        new RewardEntry(monsterStatues, 1006034, typeof(MonsterStatuette), MonsterStatuetteType.Orc),
+-                        new RewardEntry(monsterStatues, 1006035, typeof(MonsterStatuette), MonsterStatuetteType.Ratman),
+-                        new RewardEntry(monsterStatues, 1006036, typeof(MonsterStatuette), MonsterStatuetteType.Skeleton),
+-                        new RewardEntry(monsterStatues, 1006037, typeof(MonsterStatuette), MonsterStatuetteType.Troll),
+-                        new RewardEntry(
+-                            houseAddOns,
+-                            1062692,
+-                            typeof(ContestMiniHouseDeed),
+-                            Expansion.AOS,
+-                            MiniHouseType.MalasMountainPass
+-                        ),
+-                        new RewardEntry(
+-                            houseAddOns,
+-                            1072216,
+-                            typeof(ContestMiniHouseDeed),
+-                            Expansion.SE,
+-                            MiniHouseType.ChurchAtNight
+-                        ),
+-                        new RewardEntry(miscellaneous, 1076155, typeof(RedSoulstone), Expansion.ML),
+-                        new RewardEntry(miscellaneous, 1080523, typeof(CommodityDeedBox), Expansion.ML)
+-                    }
+-                ),
+-                new RewardList(
+-                    RewardInterval,
+-                    2,
+-                    new[]
+-                    {
+-                        new RewardEntry(specialDyeTubs, 1006052, typeof(LeatherDyeTub)),
+-                        new RewardEntry(cloaksAndRobes, 1006014, typeof(RewardCloak), Agapite, 1041290),
+-                        new RewardEntry(cloaksAndRobes, 1006015, typeof(RewardRobe), Agapite, 1041291),
+-                        new RewardEntry(cloaksAndRobes, 1080369, typeof(RewardDress), Expansion.ML, Agapite, 1080369),
+-                        new RewardEntry(cloaksAndRobes, 1006016, typeof(RewardCloak), Golden, 1041292),
+-                        new RewardEntry(cloaksAndRobes, 1006017, typeof(RewardRobe), Golden, 1041293),
+-                        new RewardEntry(cloaksAndRobes, 1080368, typeof(RewardDress), Expansion.ML, Golden, 1080368),
+-                        new RewardEntry(houseAddOns, 1006048, typeof(BannerDeed)),
+-                        new RewardEntry(houseAddOns, 1006049, typeof(FlamingHeadDeed)),
+-                        new RewardEntry(houseAddOns, 1080409, typeof(MinotaurStatueDeed), Expansion.ML)
+-                    }
+-                ),
+-                new RewardList(
+-                    RewardInterval,
+-                    3,
+-                    new[]
+-                    {
+-                        new RewardEntry(cloaksAndRobes, 1006020, typeof(RewardCloak), Verite, 1041294),
+-                        new RewardEntry(cloaksAndRobes, 1006021, typeof(RewardRobe), Verite, 1041295),
+-                        new RewardEntry(cloaksAndRobes, 1080370, typeof(RewardDress), Expansion.ML, Verite, 1080370),
+-                        new RewardEntry(cloaksAndRobes, 1006022, typeof(RewardCloak), Valorite, 1041296),
+-                        new RewardEntry(cloaksAndRobes, 1006023, typeof(RewardRobe), Valorite, 1041297),
+-                        new RewardEntry(cloaksAndRobes, 1080371, typeof(RewardDress), Expansion.ML, Valorite, 1080371),
+-                        new RewardEntry(monsterStatues, 1006038, typeof(MonsterStatuette), MonsterStatuetteType.Cow),
+-                        new RewardEntry(monsterStatues, 1006039, typeof(MonsterStatuette), MonsterStatuetteType.Zombie),
+-                        new RewardEntry(monsterStatues, 1006040, typeof(MonsterStatuette), MonsterStatuetteType.Llama),
+-                        new RewardEntry(etherealSteeds, 1006019, typeof(EtherealHorse)),
+-                        new RewardEntry(etherealSteeds, 1006050, typeof(EtherealOstard)),
+-                        new RewardEntry(etherealSteeds, 1006051, typeof(EtherealLlama)),
+-                        new RewardEntry(houseAddOns, 1080407, typeof(PottedCactusDeed), Expansion.ML)
+-                    }
+-                ),
+-                new RewardList(
+-                    RewardInterval,
+-                    4,
+-                    new[]
+-                    {
+-                        new RewardEntry(specialDyeTubs, 1049740, typeof(RunebookDyeTub)),
+-                        new RewardEntry(cloaksAndRobes, 1049725, typeof(RewardCloak), DarkGray, 1049757),
+-                        new RewardEntry(cloaksAndRobes, 1049726, typeof(RewardRobe), DarkGray, 1049756),
+-                        new RewardEntry(cloaksAndRobes, 1080374, typeof(RewardDress), Expansion.ML, DarkGray, 1080374),
+-                        new RewardEntry(cloaksAndRobes, 1049727, typeof(RewardCloak), IceGreen, 1049759),
+-                        new RewardEntry(cloaksAndRobes, 1049728, typeof(RewardRobe), IceGreen, 1049758),
+-                        new RewardEntry(cloaksAndRobes, 1080372, typeof(RewardDress), Expansion.ML, IceGreen, 1080372),
+-
+-                        new RewardEntry(cloaksAndRobes, 1049729, typeof(RewardCloak), IceBlue, 1049761),
+-                        new RewardEntry(cloaksAndRobes, 1049730, typeof(RewardRobe), IceBlue, 1049760),
+-                        new RewardEntry(cloaksAndRobes, 1080373, typeof(RewardDress), Expansion.ML, IceBlue, 1080373),
+-                        new RewardEntry(monsterStatues, 1049742, typeof(MonsterStatuette), MonsterStatuetteType.Ophidian),
+-                        new RewardEntry(monsterStatues, 1049743, typeof(MonsterStatuette), MonsterStatuetteType.Reaper),
+-                        new RewardEntry(monsterStatues, 1049744, typeof(MonsterStatuette), MonsterStatuetteType.Mongbat),
+-                        new RewardEntry(etherealSteeds, 1049746, typeof(EtherealKirin)),
+-                        new RewardEntry(etherealSteeds, 1049745, typeof(EtherealUnicorn)),
+-                        new RewardEntry(etherealSteeds, 1049747, typeof(EtherealRidgeback)),
+-                        new RewardEntry(houseAddOns, 1049737, typeof(DecorativeShieldDeed)),
+-                        new RewardEntry(houseAddOns, 1049738, typeof(HangingSkeletonDeed))
+-                    }
+-                ),
+-                new RewardList(
+-                    RewardInterval,
+-                    5,
+-                    new[]
+-                    {
+-                        new RewardEntry(specialDyeTubs, 1049741, typeof(StatuetteDyeTub)),
+-                        new RewardEntry(cloaksAndRobes, 1049731, typeof(RewardCloak), JetBlack, 1049763),
+-                        new RewardEntry(cloaksAndRobes, 1049732, typeof(RewardRobe), JetBlack, 1049762),
+-                        new RewardEntry(cloaksAndRobes, 1080377, typeof(RewardDress), Expansion.ML, JetBlack, 1080377),
+-                        new RewardEntry(cloaksAndRobes, 1049733, typeof(RewardCloak), IceWhite, 1049765),
+-                        new RewardEntry(cloaksAndRobes, 1049734, typeof(RewardRobe), IceWhite, 1049764),
+-                        new RewardEntry(cloaksAndRobes, 1080376, typeof(RewardDress), Expansion.ML, IceWhite, 1080376),
+-                        new RewardEntry(cloaksAndRobes, 1049735, typeof(RewardCloak), Fire, 1049767),
+-                        new RewardEntry(cloaksAndRobes, 1049736, typeof(RewardRobe), Fire, 1049766),
+-                        new RewardEntry(cloaksAndRobes, 1080375, typeof(RewardDress), Expansion.ML, Fire, 1080375),
+-                        new RewardEntry(monsterStatues, 1049768, typeof(MonsterStatuette), MonsterStatuetteType.Gazer),
+-                        new RewardEntry(
+-                            monsterStatues,
+-                            1049769,
+-                            typeof(MonsterStatuette),
+-                            MonsterStatuetteType.FireElemental
+-                        ),
+-                        new RewardEntry(monsterStatues, 1049770, typeof(MonsterStatuette), MonsterStatuetteType.Wolf),
+-                        new RewardEntry(etherealSteeds, 1049749, typeof(EtherealSwampDragon)),
+-                        new RewardEntry(etherealSteeds, 1049748, typeof(EtherealBeetle)),
+-                        new RewardEntry(houseAddOns, 1049739, typeof(StoneAnkhDeed)),
+-                        new RewardEntry(houseAddOns, 1080384, typeof(BloodyPentagramDeed), Expansion.ML)
+-                    }
+-                ),
+-                new RewardList(
+-                    RewardInterval,
+-                    6,
+-                    new[]
+-                    {
+-                        new RewardEntry(houseAddOns, 1076188, typeof(CharacterStatueMaker), Expansion.ML, StatueType.Jade),
+-                        new RewardEntry(houseAddOns, 1076189, typeof(CharacterStatueMaker), Expansion.ML, StatueType.Marble),
+-                        new RewardEntry(houseAddOns, 1076190, typeof(CharacterStatueMaker), Expansion.ML, StatueType.Bronze),
+-                        new RewardEntry(houseAddOns, 1080527, typeof(RewardBrazierDeed), Expansion.ML)
+-                    }
+-                ),
+-                new RewardList(
+-                    RewardInterval,
+-                    7,
+-                    new[]
+-                    {
+-                        new RewardEntry(houseAddOns, 1076157, typeof(CannonDeed), Expansion.ML),
+-                        new RewardEntry(houseAddOns, 1080550, typeof(TreeStumpDeed), Expansion.ML)
+-                    }
+-                ),
+-                new RewardList(
+-                    RewardInterval,
+-                    8,
+-                    new[]
+-                    {
+-                        new RewardEntry(miscellaneous, 1076158, typeof(WeaponEngravingTool), Expansion.ML)
+-                    }
+-                ),
+-                new RewardList(
+-                    RewardInterval,
+-                    9,
+-                    new[]
+-                    {
+-                        new RewardEntry(etherealSteeds, 1076159, typeof(RideablePolarBear), Expansion.ML),
+-                        new RewardEntry(houseAddOns, 1080549, typeof(WallBannerDeed), Expansion.ML)
+-                    }
+-                ),
+-                new RewardList(
+-                    RewardInterval,
+-                    10,
+-                    new[]
+-                    {
+-                        new RewardEntry(
+-                            monsterStatues,
+-                            1080520,
+-                            typeof(MonsterStatuette),
+-                            Expansion.ML,
+-                            MonsterStatuetteType.Harrower
+-                        ),
+-                        new RewardEntry(
+-                            monsterStatues,
+-                            1080521,
+-                            typeof(MonsterStatuette),
+-                            Expansion.ML,
+-                            MonsterStatuetteType.Efreet
+-                        ),
+-
+-                        new RewardEntry(cloaksAndRobes, 1080382, typeof(RewardCloak), Expansion.ML, Pink, 1080382),
+-                        new RewardEntry(cloaksAndRobes, 1080380, typeof(RewardRobe), Expansion.ML, Pink, 1080380),
+-                        new RewardEntry(cloaksAndRobes, 1080378, typeof(RewardDress), Expansion.ML, Pink, 1080378),
+-                        new RewardEntry(cloaksAndRobes, 1080383, typeof(RewardCloak), Expansion.ML, Crimson, 1080383),
+-                        new RewardEntry(cloaksAndRobes, 1080381, typeof(RewardRobe), Expansion.ML, Crimson, 1080381),
+-                        new RewardEntry(cloaksAndRobes, 1080379, typeof(RewardDress), Expansion.ML, Crimson, 1080379),
+-
+-                        new RewardEntry(etherealSteeds, 1080386, typeof(EtherealCuSidhe), Expansion.ML),
+-
+-                        new RewardEntry(houseAddOns, 1080548, typeof(MiningCartDeed), Expansion.ML),
+-                        new RewardEntry(houseAddOns, 1080397, typeof(AnkhOfSacrificeDeed), Expansion.ML)
+-                    }
+-                ),
+-
+-                new RewardList(
+-                    RewardInterval,
+-                    11,
+-                    new[]
+-                    {
+-                        new RewardEntry(etherealSteeds, 1113908, typeof(EtherealReptalon), Expansion.ML)
+-                    }
+-                ),
+-
+-                new RewardList(
+-                    RewardInterval,
+-                    12,
+-                    new[]
+-                    {
+-                        new RewardEntry(etherealSteeds, 1113813, typeof(EtherealHiryu), Expansion.ML)
+-                    }
+-                )
+-            };
+-        }
+-
+-        public static void Configure()
+-        {
+-            Enabled = ServerConfiguration.GetOrUpdateSetting("vetRewards.enable", true);
+-            SkillCapRewards = ServerConfiguration.GetOrUpdateSetting("vetRewards.skillCapRewards", true);
+-            RewardInterval = ServerConfiguration.GetOrUpdateSetting("vetRewards.rewardInterval", TimeSpan.FromDays(30.0));
+-        }
+-
+-        [OnEvent(nameof(PlayerMobile.PlayerLoginEvent))]
+-        public static void OnLogin(PlayerMobile pm)
+-        {
+-            if (!Enabled || !pm.Alive)
+-            {
+-                return;
+-            }
+-
+-            ComputeRewardInfo(pm, out var cur, out var max, out var level);
+-
+-            if (pm.SkillsCap is 7000 or 7050 or 7100 or 7150 or 7200)
+-            {
+-                level = Math.Clamp(level, 0, 4);
+-
+-                if (SkillCapRewards)
+-                {
+-                    pm.SkillsCap = 7000 + level * 50;
+-                }
+-                else
+-                {
+-                    pm.SkillsCap = 7000;
+-                }
+-            }
+-
+-            if (Core.ML && !pm.HasStatReward && HasHalfLevel(pm))
+-            {
+-                pm.HasStatReward = true;
+-                pm.StatCap += 5;
+-            }
+-
+-            if (cur < max)
+-            {
+-                RewardNoticeGump.DisplayTo(pm);
+-            }
+-        }
+-    }
+-
+-    public interface IRewardItem
+-    {
+-        bool IsRewardItem { get; set; }
+-    }
+-}
+diff --git a/Projects/UOContent/Items/Clothing/Cloaks.cs b/Projects/UOContent/Items/Clothing/Cloaks.cs
+index a92e8fc..a081489 100644
+--- a/Projects/UOContent/Items/Clothing/Cloaks.cs
++++ b/Projects/UOContent/Items/Clothing/Cloaks.cs
+@@ -156,21 +156,6 @@ namespace Server.Items
+             return false;
+         }
+ 
+-        public override void GetProperties(IPropertyList list)
+-        {
+-            base.GetProperties(list);
+-
+-            if (Core.ML && IsRewardItem)
+-            {
+-                // X Year Veteran Reward
+-                list.Add(RewardSystem.GetRewardYearLabel(this, new object[] { Hue, _number }));
+-            }
+-        }
+-
+-        public override bool CanEquip(Mobile m) =>
+-            base.CanEquip(m) &&
+-            (!IsRewardItem || RewardSystem.CheckIsUsableBy(m, this, new object[] { Hue, _number }));
+-
+         [AfterDeserialization]
+         private void AfterDeserialization()
+         {
+diff --git a/Projects/UOContent/Items/Clothing/OuterTorso.cs b/Projects/UOContent/Items/Clothing/OuterTorso.cs
+index f3b0b07..aad193e 100644
+--- a/Projects/UOContent/Items/Clothing/OuterTorso.cs
++++ b/Projects/UOContent/Items/Clothing/OuterTorso.cs
+@@ -202,26 +202,6 @@ namespace Server.Items
+             return false;
+         }
+ 
+-        public override void GetProperties(IPropertyList list)
+-        {
+-            base.GetProperties(list);
+-
+-            if (Core.ML && IsRewardItem)
+-            {
+-                // X Year Veteran Reward
+-                list.Add(
+-                    RewardSystem.GetRewardYearLabel(
+-                        this,
+-                        new object[] { Hue, _number }
+-                    )
+-                );
+-            }
+-        }
+-
+-        public override bool CanEquip(Mobile m) =>
+-            base.CanEquip(m) &&
+-            (!IsRewardItem || RewardSystem.CheckIsUsableBy(m, this, new object[] { Hue, _number }));
+-
+         [AfterDeserialization]
+         private void AfterDeserialization()
+         {
+@@ -284,26 +264,6 @@ namespace Server.Items
+             return false;
+         }
+ 
+-        public override void GetProperties(IPropertyList list)
+-        {
+-            base.GetProperties(list);
+-
+-            if (_isRewardItem)
+-            {
+-                // X Year Veteran Reward
+-                list.Add(
+-                    RewardSystem.GetRewardYearLabel(
+-                        this,
+-                        new object[] { Hue, _number }
+-                    )
+-                );
+-            }
+-        }
+-
+-        public override bool CanEquip(Mobile m) =>
+-            base.CanEquip(m) &&
+-            (!_isRewardItem || RewardSystem.CheckIsUsableBy(m, this, new object[] { Hue, _number }));
+-
+         [AfterDeserialization]
+         private void AfterDeserialization()
+         {
+diff --git a/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/FurnitureDyeTub.cs b/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/FurnitureDyeTub.cs
+index 599a43d..df35eb9 100644
+--- a/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/FurnitureDyeTub.cs	
++++ b/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/FurnitureDyeTub.cs	
+@@ -19,26 +19,6 @@ namespace Server.Items
+         public override int FailMessage => 501021;   // That is not a piece of furniture.
+         public override int LabelNumber => 1041246;  // Furniture Dye Tub
+ 
+-        public override void OnDoubleClick(Mobile from)
+-        {
+-            if (_isRewardItem && !RewardSystem.CheckIsUsableBy(from, this))
+-            {
+-                return;
+-            }
+-
+-            base.OnDoubleClick(from);
+-        }
+-
+-        public override void GetProperties(IPropertyList list)
+-        {
+-            base.GetProperties(list);
+-
+-            if (Core.ML && _isRewardItem)
+-            {
+-                list.Add(1076217); // 1st Year Veteran Reward
+-            }
+-        }
+-
+         private void Deserialize(IGenericReader reader, int version)
+         {
+             if (LootType == LootType.Regular)
+diff --git a/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/LeatherDyeTub.cs b/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/LeatherDyeTub.cs
+index c429a7b..ef5d56d 100644
+--- a/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/LeatherDyeTub.cs	
++++ b/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/LeatherDyeTub.cs	
+@@ -20,26 +20,6 @@ namespace Server.Items
+         public override int LabelNumber => 1041284;   // Leather Dye Tub
+         public override CustomHuePicker CustomHuePicker => CustomHuePicker.LeatherDyeTub;
+ 
+-        public override void OnDoubleClick(Mobile from)
+-        {
+-            if (_isRewardItem && !RewardSystem.CheckIsUsableBy(from, this))
+-            {
+-                return;
+-            }
+-
+-            base.OnDoubleClick(from);
+-        }
+-
+-        public override void GetProperties(IPropertyList list)
+-        {
+-            base.GetProperties(list);
+-
+-            if (Core.ML && _isRewardItem)
+-            {
+-                list.Add(1076218); // 2nd Year Veteran Reward
+-            }
+-        }
+-
+         private void Deserialize(IGenericReader reader, int version)
+         {
+             if (LootType == LootType.Regular)
+diff --git a/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/MetallicLeatherDyeTub.cs b/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/MetallicLeatherDyeTub.cs
+index 18056ff..692f2ae 100644
+--- a/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/MetallicLeatherDyeTub.cs	
++++ b/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/MetallicLeatherDyeTub.cs	
+@@ -14,14 +14,5 @@ namespace Server.Items
+ 
+         public override bool MetallicHues => true;
+ 
+-        public override void GetProperties(IPropertyList list)
+-        {
+-            base.GetProperties(list);
+-
+-            if (Core.ML && IsRewardItem)
+-            {
+-                list.Add(1076221); // 5th Year Veteran Reward
+-            }
+-        }
+     }
+ }
+diff --git a/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/RewardBlackDyeTub.cs b/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/RewardBlackDyeTub.cs
+index 23fc7ad..74699c9 100644
+--- a/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/RewardBlackDyeTub.cs	
++++ b/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/RewardBlackDyeTub.cs	
+@@ -20,26 +20,6 @@ namespace Server.Items
+ 
+         public override int LabelNumber => 1006008; // Black Dye Tub
+ 
+-        public override void OnDoubleClick(Mobile from)
+-        {
+-            if (_isRewardItem && !RewardSystem.CheckIsUsableBy(from, this))
+-            {
+-                return;
+-            }
+-
+-            base.OnDoubleClick(from);
+-        }
+-
+-        public override void GetProperties(IPropertyList list)
+-        {
+-            base.GetProperties(list);
+-
+-            if (Core.ML && _isRewardItem)
+-            {
+-                list.Add(1076217); // 1st Year Veteran Reward
+-            }
+-        }
+-
+         private void Deserialize(IGenericReader reader, int version)
+         {
+             if (LootType == LootType.Regular)
+diff --git a/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/RunebookDyeTub.cs b/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/RunebookDyeTub.cs
+index 439491a..2a6e705 100644
+--- a/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/RunebookDyeTub.cs	
++++ b/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/RunebookDyeTub.cs	
+@@ -20,26 +20,6 @@ namespace Server.Items
+         public override int LabelNumber => 1049740;   // Runebook Dye Tub
+         public override CustomHuePicker CustomHuePicker => CustomHuePicker.LeatherDyeTub;
+ 
+-        public override void OnDoubleClick(Mobile from)
+-        {
+-            if (_isRewardItem && !RewardSystem.CheckIsUsableBy(from, this))
+-            {
+-                return;
+-            }
+-
+-            base.OnDoubleClick(from);
+-        }
+-
+-        public override void GetProperties(IPropertyList list)
+-        {
+-            base.GetProperties(list);
+-
+-            if (Core.ML && _isRewardItem)
+-            {
+-                list.Add(1076220); // 4th Year Veteran Reward
+-            }
+-        }
+-
+         private void Deserialize(IGenericReader reader, int version)
+         {
+             if (LootType == LootType.Regular)
+diff --git a/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/SpecialDyeTub.cs b/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/SpecialDyeTub.cs
+index c0ebbd0..1e848f5 100644
+--- a/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/SpecialDyeTub.cs	
++++ b/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/SpecialDyeTub.cs	
+@@ -16,26 +16,6 @@ namespace Server.Items
+         public override CustomHuePicker CustomHuePicker => CustomHuePicker.SpecialDyeTub;
+         public override int LabelNumber => 1041285; // Special Dye Tub
+ 
+-        public override void OnDoubleClick(Mobile from)
+-        {
+-            if (_isRewardItem && !RewardSystem.CheckIsUsableBy(from, this))
+-            {
+-                return;
+-            }
+-
+-            base.OnDoubleClick(from);
+-        }
+-
+-        public override void GetProperties(IPropertyList list)
+-        {
+-            base.GetProperties(list);
+-
+-            if (Core.ML && _isRewardItem)
+-            {
+-                list.Add(1076217); // 1st Year Veteran Reward
+-            }
+-        }
+-
+         private void Deserialize(IGenericReader reader, int version)
+         {
+             if (LootType == LootType.Regular)
+diff --git a/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/StatuetteDyeTub.cs b/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/StatuetteDyeTub.cs
+index 5118941..83a10ab 100644
+--- a/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/StatuetteDyeTub.cs	
++++ b/Projects/UOContent/Items/Skill Items/Tailor Items/Dyetubs/StatuetteDyeTub.cs	
+@@ -20,26 +20,6 @@ namespace Server.Items
+         public override int LabelNumber => 1049741;   // Reward Statuette Dye Tub
+         public override CustomHuePicker CustomHuePicker => CustomHuePicker.LeatherDyeTub;
+ 
+-        public override void OnDoubleClick(Mobile from)
+-        {
+-            if (_isRewardItem && !RewardSystem.CheckIsUsableBy(from, this))
+-            {
+-                return;
+-            }
+-
+-            base.OnDoubleClick(from);
+-        }
+-
+-        public override void GetProperties(IPropertyList list)
+-        {
+-            base.GetProperties(list);
+-
+-            if (Core.ML && _isRewardItem)
+-            {
+-                list.Add(1076221); // 5th Year Veteran Reward
+-            }
+-        }
+-
+         private void Deserialize(IGenericReader reader, int version)
+         {
+             if (LootType == LootType.Regular)
+diff --git a/Projects/UOContent/Items/Special/MonsterStatuette.cs b/Projects/UOContent/Items/Special/MonsterStatuette.cs
+index fd26a00..04414d3 100644
+--- a/Projects/UOContent/Items/Special/MonsterStatuette.cs
++++ b/Projects/UOContent/Items/Special/MonsterStatuette.cs
+@@ -195,18 +195,10 @@ public partial class MonsterStatuette : Item, IRewardItem, IGumpToggleItem
+         base.OnMovement(m, oldLocation);
+     }
+ 
+-    private static readonly object[] _typeArgs = new object[1];
+-
+     public override void GetProperties(IPropertyList list)
+     {
+         base.GetProperties(list);
+ 
+-        if (Core.ML && IsRewardItem)
+-        {
+-            _typeArgs[0] = _type;
+-            list.Add(RewardSystem.GetRewardYearLabel(this, _typeArgs)); // X Year Veteran Reward
+-        }
+-
+         if (_turnedOn)
+         {
+             list.Add(502695); // turned on
+diff --git a/Projects/UOContent/Items/Special/SoulStone.cs b/Projects/UOContent/Items/Special/SoulStone.cs
+index d26f679..bfb9949 100644
+--- a/Projects/UOContent/Items/Special/SoulStone.cs
++++ b/Projects/UOContent/Items/Special/SoulStone.cs
+@@ -1011,13 +1011,4 @@ public partial class RedSoulstone : SoulStone, IRewardItem
+     {
+     }
+ 
+-    public override void GetProperties(IPropertyList list)
+-    {
+-        base.GetProperties(list);
+-
+-        if (_isRewardItem)
+-        {
+-            list.Add(1076217); // 1st Year Veteran Reward
+-        }
+-    }
+ }
+diff --git a/Projects/UOContent/Items/Special/Special Scrolls/StatCapScroll.cs b/Projects/UOContent/Items/Special/Special Scrolls/StatCapScroll.cs
+index 92dcd54..2c26bd6 100644
+--- a/Projects/UOContent/Items/Special/Special Scrolls/StatCapScroll.cs	
++++ b/Projects/UOContent/Items/Special/Special Scrolls/StatCapScroll.cs	
+@@ -91,11 +91,6 @@ public partial class StatCapScroll : SpecialScroll
+ 
+         var newValue = (int)Value;
+ 
+-        if (from is PlayerMobile { HasStatReward: true })
+-        {
+-            newValue += 5;
+-        }
+-
+         if (from.StatCap >= newValue)
+         {
+             from.SendLocalizedMessage(1049510); // Your stats are too high for this power scroll.
+@@ -114,14 +109,7 @@ public partial class StatCapScroll : SpecialScroll
+ 
+         from.SendLocalizedMessage(1049512); // You feel a surge of magic as the scroll enhances your powers!
+ 
+-        if (from is PlayerMobile { HasStatReward: true } mobile)
+-        {
+-            mobile.StatCap = (int)Value + 5;
+-        }
+-        else
+-        {
+-            from.StatCap = (int)Value;
+-        }
++        from.StatCap = (int)Value;
+ 
+         Effects.SendLocationParticles(
+             EffectItem.Create(from.Location, from.Map, EffectItem.DefaultDuration),
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/AnkhOfSacrifice.cs b/Projects/UOContent/Items/Special/Veteran Rewards/AnkhOfSacrifice.cs
+index 1cca113..0b32658 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/AnkhOfSacrifice.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/AnkhOfSacrifice.cs	
+@@ -202,11 +202,6 @@ public partial class AnkhOfSacrificeDeed : BaseAddonDeed, IRewardItem, IRewardOp
+ 
+     public override void OnDoubleClick(Mobile from)
+     {
+-        if (_isRewardItem && !RewardSystem.CheckIsUsableBy(from, this))
+-        {
+-            return;
+-        }
+-
+         if (IsChildOf(from.Backpack))
+         {
+             RewardOptionGump.DisplayTo(from, this);
+@@ -217,13 +212,4 @@ public partial class AnkhOfSacrificeDeed : BaseAddonDeed, IRewardItem, IRewardOp
+         }
+     }
+ 
+-    public override void GetProperties(IPropertyList list)
+-    {
+-        base.GetProperties(list);
+-
+-        if (_isRewardItem)
+-        {
+-            list.Add(1080457); // 10th Year Veteran Reward
+-        }
+-    }
+ }
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/Banner.cs b/Projects/UOContent/Items/Special/Veteran Rewards/Banner.cs
+index 370ab98..198d456 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/Banner.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/Banner.cs	
+@@ -59,16 +59,6 @@ public partial class Banner : Item, IAddon, IDyable, IRewardItem
+         return true;
+     }
+ 
+-    public override void GetProperties(IPropertyList list)
+-    {
+-        base.GetProperties(list);
+-
+-        if (Core.ML && _isRewardItem)
+-        {
+-            list.Add(1076218); // 2nd Year Veteran Reward
+-        }
+-    }
+-
+     public override void OnDoubleClick(Mobile from)
+     {
+         if (!from.InRange(Location, 2))
+@@ -105,23 +95,8 @@ public partial class BannerDeed : Item, IRewardItem
+     public override double DefaultWeight => 1.0;
+     public override int LabelNumber => 1041007; // a banner deed
+ 
+-    public override void GetProperties(IPropertyList list)
+-    {
+-        base.GetProperties(list);
+-
+-        if (_isRewardItem)
+-        {
+-            list.Add(1076218); // 2nd Year Veteran Reward
+-        }
+-    }
+-
+     public override void OnDoubleClick(Mobile from)
+     {
+-        if (_isRewardItem && !RewardSystem.CheckIsUsableBy(from, this))
+-        {
+-            return;
+-        }
+-
+         if (IsChildOf(from.Backpack))
+         {
+             var house = BaseHouse.FindHouseAt(from);
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/BloodyPentagram.cs b/Projects/UOContent/Items/Special/Veteran Rewards/BloodyPentagram.cs
+index 68b4e84..2d86b57 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/BloodyPentagram.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/BloodyPentagram.cs	
+@@ -92,23 +92,4 @@ public partial class BloodyPentagramDeed : BaseAddonDeed, IRewardItem
+             IsRewardItem = _isRewardItem
+         };
+ 
+-    public override void OnDoubleClick(Mobile from)
+-    {
+-        if (_isRewardItem && !RewardSystem.CheckIsUsableBy(from, this))
+-        {
+-            return;
+-        }
+-
+-        base.OnDoubleClick(from);
+-    }
+-
+-    public override void GetProperties(IPropertyList list)
+-    {
+-        base.GetProperties(list);
+-
+-        if (_isRewardItem)
+-        {
+-            list.Add(1076221); // 5th Year Veteran Reward
+-        }
+-    }
+ }
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/Brazier.cs b/Projects/UOContent/Items/Special/Veteran Rewards/Brazier.cs
+index fb9a32c..3fa7585 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/Brazier.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/Brazier.cs	
+@@ -93,15 +93,6 @@ public partial class RewardBrazier : Item, IRewardItem
+         _fire?.MoveToWorld(new Point3D(X, Y, Z + ItemData.Height), Map);
+     }
+ 
+-    public override void GetProperties(IPropertyList list)
+-    {
+-        base.GetProperties(list);
+-
+-        if (_isRewardItem)
+-        {
+-            list.Add(1076222); // 6th Year Veteran Reward
+-        }
+-    }
+ }
+ 
+ [SerializationGenerator(0)]
+@@ -121,11 +112,6 @@ public partial class RewardBrazierDeed : Item, IRewardItem
+ 
+     public override void OnDoubleClick(Mobile from)
+     {
+-        if (_isRewardItem && !RewardSystem.CheckIsUsableBy(from, this))
+-        {
+-            return;
+-        }
+-
+         if (!IsChildOf(from.Backpack))
+         {
+             from.SendLocalizedMessage(1042038); // You must have the object in your backpack to use it.
+@@ -135,16 +121,6 @@ public partial class RewardBrazierDeed : Item, IRewardItem
+         BrazierGump.DisplayTo(from, this);
+     }
+ 
+-    public override void GetProperties(IPropertyList list)
+-    {
+-        base.GetProperties(list);
+-
+-        if (_isRewardItem)
+-        {
+-            list.Add(1076222); // 6th Year Veteran Reward
+-        }
+-    }
+-
+     private class BrazierGump : StaticGump<BrazierGump>
+     {
+         private readonly RewardBrazierDeed _brazier;
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/Cannon.cs b/Projects/UOContent/Items/Special/Veteran Rewards/Cannon.cs
+index 9615069..9daf012 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/Cannon.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/Cannon.cs	
+@@ -20,10 +20,6 @@ public partial class CannonAddonComponent : AddonComponent
+ 
+         if (Addon is CannonAddon addon)
+         {
+-            if (addon.IsRewardItem)
+-            {
+-                list.Add(1076223); // 7th Year Veteran Reward
+-            }
+ 
+             list.Add(1076207, addon.Charges); // Remaining Charges: ~1_val~
+         }
+@@ -413,21 +409,11 @@ public partial class CannonDeed : BaseAddonDeed, IRewardItem, IRewardOption
+     {
+         base.GetProperties(list);
+ 
+-        if (_isRewardItem)
+-        {
+-            list.Add(1076223); // 7th Year Veteran Reward
+-        }
+-
+         list.Add(1076207, _charges); // Remaining Charges: ~1_val~
+     }
+ 
+     public override void OnDoubleClick(Mobile from)
+     {
+-        if (_isRewardItem && !RewardSystem.CheckIsUsableBy(from, this))
+-        {
+-            return;
+-        }
+-
+         if (IsChildOf(from.Backpack))
+         {
+             RewardOptionGump.DisplayTo(from, this);
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/CommodityDeedBox.cs b/Projects/UOContent/Items/Special/Veteran Rewards/CommodityDeedBox.cs
+index ac29c2c..eb706b5 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/CommodityDeedBox.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/CommodityDeedBox.cs	
+@@ -19,16 +19,6 @@ public partial class CommodityDeedBox : BaseContainer, IRewardItem
+     public override int LabelNumber => 1080523; // Commodity Deed Box
+     public override int DefaultGumpID => 0x43;
+ 
+-    public override void GetProperties(IPropertyList list)
+-    {
+-        base.GetProperties(list);
+-
+-        if (_isRewardItem)
+-        {
+-            list.Add(1076217); // 1st Year Veteran Reward
+-        }
+-    }
+-
+     public static CommodityDeedBox Find(Item deed)
+     {
+         var parent = deed;
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/ContestMiniHouse.cs b/Projects/UOContent/Items/Special/Veteran Rewards/ContestMiniHouse.cs
+index 926a324..7659ead 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/ContestMiniHouse.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/ContestMiniHouse.cs	
+@@ -52,23 +52,4 @@ public partial class ContestMiniHouseDeed : MiniHouseDeed, IRewardItem
+             IsRewardItem = _isRewardItem
+         };
+ 
+-    public override void OnDoubleClick(Mobile from)
+-    {
+-        if (_isRewardItem && !RewardSystem.CheckIsUsableBy(from, this, new object[] { Type }))
+-        {
+-            return;
+-        }
+-
+-        base.OnDoubleClick(from);
+-    }
+-
+-    public override void GetProperties(IPropertyList list)
+-    {
+-        base.GetProperties(list);
+-
+-        if (Core.ML && _isRewardItem)
+-        {
+-            list.Add(1076217); // 1st Year Veteran Reward
+-        }
+-    }
+ }
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/DecorativeShield.cs b/Projects/UOContent/Items/Special/Veteran Rewards/DecorativeShield.cs
+index 2a732df..1eefd3f 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/DecorativeShield.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/DecorativeShield.cs	
+@@ -43,16 +43,6 @@ public partial class DecorativeShield : Item, IAddon, IRewardItem
+         map?.CanFit(p.X, p.Y, p.Z, ItemData.Height) == true &&
+         (FacingSouth && BaseAddon.IsWall(p.X, p.Y - 1, p.Z, map) || BaseAddon.IsWall(p.X - 1, p.Y, p.Z, map));
+ 
+-    public override void GetProperties(IPropertyList list)
+-    {
+-        base.GetProperties(list);
+-
+-        if (Core.ML && _isRewardItem)
+-        {
+-            list.Add(1076220); // 4th Year Veteran Reward
+-        }
+-    }
+-
+     public override void OnDoubleClick(Mobile from)
+     {
+         if (!from.InRange(Location, 2))
+@@ -89,23 +79,8 @@ public partial class DecorativeShieldDeed : Item, IRewardItem
+     public override double DefaultWeight => 1.0;
+     public override int LabelNumber => 1049771; // deed for a decorative shield wall hanging
+ 
+-    public override void GetProperties(IPropertyList list)
+-    {
+-        base.GetProperties(list);
+-
+-        if (_isRewardItem)
+-        {
+-            list.Add(1076220); // 4th Year Veteran Reward
+-        }
+-    }
+-
+     public override void OnDoubleClick(Mobile from)
+     {
+-        if (_isRewardItem && !RewardSystem.CheckIsUsableBy(from, this))
+-        {
+-            return;
+-        }
+-
+         if (IsChildOf(from.Backpack))
+         {
+             DecorativeShieldGump.DisplayTo(from, this);
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/FlamingHead.cs b/Projects/UOContent/Items/Special/Veteran Rewards/FlamingHead.cs
+index 63d2c19..e25cd61 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/FlamingHead.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/FlamingHead.cs	
+@@ -57,16 +57,6 @@ public partial class FlamingHead : StoneFaceTrapNoDamage, IAddon, IRewardItem
+         return false;
+     }
+ 
+-    public override void GetProperties(IPropertyList list)
+-    {
+-        base.GetProperties(list);
+-
+-        if (Core.ML && _isRewardItem)
+-        {
+-            list.Add(1076218); // 2nd Year Veteran Reward
+-        }
+-    }
+-
+     public override void OnDoubleClick(Mobile from)
+     {
+         if (!from.InRange(Location, 2))
+@@ -103,23 +93,8 @@ public partial class FlamingHeadDeed : Item, IRewardItem
+     public override double DefaultWeight => 1.0;
+     public override int LabelNumber => 1041050; // a flaming head deed
+ 
+-    public override void GetProperties(IPropertyList list)
+-    {
+-        base.GetProperties(list);
+-
+-        if (_isRewardItem)
+-        {
+-            list.Add(1076218); // 2nd Year Veteran Reward
+-        }
+-    }
+-
+     public override void OnDoubleClick(Mobile from)
+     {
+-        if (_isRewardItem && !RewardSystem.CheckIsUsableBy(from, this))
+-        {
+-            return;
+-        }
+-
+         if (IsChildOf(from.Backpack))
+         {
+             var house = BaseHouse.FindHouseAt(from);
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/HangingSkeleton.cs b/Projects/UOContent/Items/Special/Veteran Rewards/HangingSkeleton.cs
+index 83f9c35..9745783 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/HangingSkeleton.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/HangingSkeleton.cs	
+@@ -47,16 +47,6 @@ public partial class HangingSkeleton : Item, IAddon, IRewardItem
+         return BaseAddon.IsWall(p.X - 1, p.Y, p.Z, map); // west wall
+     }
+ 
+-    public override void GetProperties(IPropertyList list)
+-    {
+-        base.GetProperties(list);
+-
+-        if (Core.ML && _isRewardItem)
+-        {
+-            list.Add(1076220); // 4th Year Veteran Reward
+-        }
+-    }
+-
+     public override void OnDoubleClick(Mobile from)
+     {
+         if (!from.InRange(Location, 3))
+@@ -93,23 +83,8 @@ public partial class HangingSkeletonDeed : Item, IRewardItem
+     public override double DefaultWeight => 1.0;
+     public override int LabelNumber => 1049772; // deed for a hanging skeleton decoration
+ 
+-    public override void GetProperties(IPropertyList list)
+-    {
+-        base.GetProperties(list);
+-
+-        if (_isRewardItem)
+-        {
+-            list.Add(1076220); // 4th Year Veteran Reward
+-        }
+-    }
+-
+     public override void OnDoubleClick(Mobile from)
+     {
+-        if (_isRewardItem && !RewardSystem.CheckIsUsableBy(from, this))
+-        {
+-            return;
+-        }
+-
+         if (!IsChildOf(from.Backpack))
+         {
+             from.SendLocalizedMessage(1042038); // You must have the object in your backpack to use it.
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/MiningCart.cs b/Projects/UOContent/Items/Special/Veteran Rewards/MiningCart.cs
+index 5e5c513..b2354e8 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/MiningCart.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/MiningCart.cs	
+@@ -349,23 +349,8 @@ public partial class MiningCartDeed : BaseAddonDeed, IRewardItem, IRewardOption
+         }
+     }
+ 
+-    public override void GetProperties(IPropertyList list)
+-    {
+-        base.GetProperties(list);
+-
+-        if (_isRewardItem)
+-        {
+-            list.Add(1080457); // 10th Year Veteran Reward
+-        }
+-    }
+-
+     public override void OnDoubleClick(Mobile from)
+     {
+-        if (_isRewardItem && !RewardSystem.CheckIsUsableBy(from, this))
+-        {
+-            return;
+-        }
+-
+         if (IsChildOf(from.Backpack))
+         {
+             RewardOptionGump.DisplayTo(from, this);
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/MinotaurStatue.cs b/Projects/UOContent/Items/Special/Veteran Rewards/MinotaurStatue.cs
+index bca4eca..5c58d86 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/MinotaurStatue.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/MinotaurStatue.cs	
+@@ -103,11 +103,6 @@ public partial class MinotaurStatueDeed : BaseAddonDeed, IRewardItem, IRewardOpt
+ 
+     public override void OnDoubleClick(Mobile from)
+     {
+-        if (_isRewardItem && !RewardSystem.CheckIsUsableBy(from, this))
+-        {
+-            return;
+-        }
+-
+         if (IsChildOf(from.Backpack))
+         {
+             RewardOptionGump.DisplayTo(from, this);
+@@ -118,13 +113,4 @@ public partial class MinotaurStatueDeed : BaseAddonDeed, IRewardItem, IRewardOpt
+         }
+     }
+ 
+-    public override void GetProperties(IPropertyList list)
+-    {
+-        base.GetProperties(list);
+-
+-        if (_isRewardItem)
+-        {
+-            list.Add(1076218); // 2nd Year Veteran Reward
+-        }
+-    }
+ }
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/PottedCactus.cs b/Projects/UOContent/Items/Special/Veteran Rewards/PottedCactus.cs
+index 2f185fa..a19f6a3 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/PottedCactus.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/PottedCactus.cs	
+@@ -44,11 +44,6 @@ public partial class PottedCactusDeed : Item, IRewardItem
+ 
+     public override void OnDoubleClick(Mobile from)
+     {
+-        if (_isRewardItem && !RewardSystem.CheckIsUsableBy(from, this))
+-        {
+-            return;
+-        }
+-
+         if (IsChildOf(from.Backpack))
+         {
+             PottedCactusGump.DisplayTo(from, this);
+@@ -59,16 +54,6 @@ public partial class PottedCactusDeed : Item, IRewardItem
+         }
+     }
+ 
+-    public override void GetProperties(IPropertyList list)
+-    {
+-        base.GetProperties(list);
+-
+-        if (_isRewardItem)
+-        {
+-            list.Add(1076219); // 3rd Year Veteran Reward
+-        }
+-    }
+-
+     private class PottedCactusGump : StaticGump<PottedCactusGump>
+     {
+         private readonly PottedCactusDeed _deed;
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/StoneAnkh.cs b/Projects/UOContent/Items/Special/Veteran Rewards/StoneAnkh.cs
+index 002c77d..97c5922 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/StoneAnkh.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/StoneAnkh.cs	
+@@ -17,15 +17,6 @@ public partial class StoneAnkhComponent : AddonComponent
+ 
+     public override bool ForceShowProperties => ObjectPropertyList.Enabled;
+ 
+-    public override void GetProperties(IPropertyList list)
+-    {
+-        base.GetProperties(list);
+-
+-        if (Addon is StoneAnkh { IsRewardItem: true })
+-        {
+-            list.Add(1076221); // 5th Year Veteran Reward
+-        }
+-    }
+ }
+ 
+ [SerializationGenerator(0)]
+@@ -62,16 +53,6 @@ public partial class StoneAnkh : BaseAddon, IRewardItem
+         from.SendLocalizedMessage(500489); // You can't use an axe on that.
+     }
+ 
+-    public override void GetProperties(IPropertyList list)
+-    {
+-        base.GetProperties(list);
+-
+-        if (Core.ML && _isRewardItem)
+-        {
+-            list.Add(1076221); // 5th Year Veteran Reward
+-        }
+-    }
+-
+     public override void OnComponentUsed(AddonComponent c, Mobile from)
+     {
+         if (!from.InRange(Location, 2))
+@@ -117,11 +98,6 @@ public partial class StoneAnkhDeed : BaseAddonDeed, IRewardItem
+ 
+     public override void OnDoubleClick(Mobile from)
+     {
+-        if (_isRewardItem && !RewardSystem.CheckIsUsableBy(from, this))
+-        {
+-            return;
+-        }
+-
+         if (IsChildOf(from.Backpack))
+         {
+             StoneAnkhGump.DisplayTo(from, this);
+@@ -137,16 +113,6 @@ public partial class StoneAnkhDeed : BaseAddonDeed, IRewardItem
+         base.OnDoubleClick(m);
+     }
+ 
+-    public override void GetProperties(IPropertyList list)
+-    {
+-        base.GetProperties(list);
+-
+-        if (_isRewardItem)
+-        {
+-            list.Add(1076221); // 5th Year Veteran Reward
+-        }
+-    }
+-
+     private class StoneAnkhGump : StaticGump<StoneAnkhGump>
+     {
+         private readonly StoneAnkhDeed _deed;
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/TreeStump.cs b/Projects/UOContent/Items/Special/Veteran Rewards/TreeStump.cs
+index 5b338a3..a169572 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/TreeStump.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/TreeStump.cs	
+@@ -184,23 +184,8 @@ public partial class TreeStumpDeed : BaseAddonDeed, IRewardItem, IRewardOption
+         }
+     }
+ 
+-    public override void GetProperties(IPropertyList list)
+-    {
+-        base.GetProperties(list);
+-
+-        if (_isRewardItem)
+-        {
+-            list.Add(1076223); // 7th Year Veteran Reward
+-        }
+-    }
+-
+     public override void OnDoubleClick(Mobile from)
+     {
+-        if (_isRewardItem && !RewardSystem.CheckIsUsableBy(from, this))
+-        {
+-            return;
+-        }
+-
+         if (IsChildOf(from.Backpack))
+         {
+             RewardOptionGump.DisplayTo(from, this);
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/WallBanner.cs b/Projects/UOContent/Items/Special/Veteran Rewards/WallBanner.cs
+index 9c8e7ca..2c60516 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/WallBanner.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/WallBanner.cs	
+@@ -285,23 +285,8 @@ public partial class WallBannerDeed : BaseAddonDeed, IRewardItem
+             IsRewardItem = _isRewardItem
+         };
+ 
+-    public override void GetProperties(IPropertyList list)
+-    {
+-        base.GetProperties(list);
+-
+-        if (_isRewardItem)
+-        {
+-            list.Add(1076225); // 9th Year Veteran Reward
+-        }
+-    }
+-
+     public override void OnDoubleClick(Mobile from)
+     {
+-        if (_isRewardItem && !RewardSystem.CheckIsUsableBy(from, this))
+-        {
+-            return;
+-        }
+-
+         if (IsChildOf(from.Backpack))
+         {
+             WallBannerGump.DisplayTo(from, this);
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/WeaponEngravingTool.cs b/Projects/UOContent/Items/Special/Veteran Rewards/WeaponEngravingTool.cs
+index b0c6bcd..7c00a64 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/WeaponEngravingTool.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/WeaponEngravingTool.cs	
+@@ -39,11 +39,6 @@ public partial class WeaponEngravingTool : Item, IUsesRemaining, IRewardItem
+ 
+     public override void OnDoubleClick(Mobile from)
+     {
+-        if (_isRewardItem && !RewardSystem.CheckIsUsableBy(from, this))
+-        {
+-            return;
+-        }
+-
+         if (_usesRemaining > 0)
+         {
+             from.SendLocalizedMessage(1072357); // Select an object to engrave.
+@@ -80,11 +75,6 @@ public partial class WeaponEngravingTool : Item, IUsesRemaining, IRewardItem
+     {
+         base.GetProperties(list);
+ 
+-        if (_isRewardItem)
+-        {
+-            list.Add(1076224); // 8th Year Veteran Reward
+-        }
+-
+         if (ShowUsesRemaining)
+         {
+             list.Add(1060584, _usesRemaining); // uses remaining: ~1_val~
+diff --git a/Projects/UOContent/Mobiles/Animals/Mounts/Ethereals.cs b/Projects/UOContent/Mobiles/Animals/Mounts/Ethereals.cs
+index f6dc13b..0291672 100644
+--- a/Projects/UOContent/Mobiles/Animals/Mounts/Ethereals.cs
++++ b/Projects/UOContent/Mobiles/Animals/Mounts/Ethereals.cs
+@@ -142,13 +142,8 @@ namespace Server.Mobiles
+             if (_isDonationItem)
+             {
+                 list.Add("Donation Ethereal");
+-                list.Add("7.5 sec slower cast time if not a 9mo. Veteran");
+             }
+ 
+-            if (Core.ML && IsRewardItem)
+-            {
+-                list.Add(RewardSystem.GetRewardYearLabel(this, Array.Empty<object>())); // X Year Veteran Reward
+-            }
+         }
+ 
+         public void RemoveFollowers()
+@@ -175,7 +170,7 @@ namespace Server.Mobiles
+                 return false;
+             }
+ 
+-            if (IsRewardItem && !RewardSystem.CheckIsUsableBy(from, this) || !BaseMount.CheckMountAllowed(from))
++            if (!BaseMount.CheckMountAllowed(from))
+             {
+                 return false;
+             }
+@@ -219,7 +214,10 @@ namespace Server.Mobiles
+         {
+             base.OnSingleClick(from);
+ 
+-            LabelTo(from, _isDonationItem ? "Donation Ethereal" : "Veteran Reward");
++            if (_isDonationItem)
++            {
++                LabelTo(from, "Donation Ethereal");
++            }
+         }
+ 
+         private void Deserialize(IGenericReader reader, int version)
+@@ -332,10 +330,7 @@ namespace Server.Mobiles
+ 
+             public override double CastDelayFastScalar => 0;
+ 
+-            public override TimeSpan CastDelayBase => TimeSpan.FromSeconds(
+-                m_Mount.IsDonationItem && RewardSystem.GetRewardLevel(m_Rider) < 3 ? 7.5 + (Core.AOS ? 3.0 : 2.0) :
+-                Core.AOS ? 3.0 : 2.0
+-            );
++            public override TimeSpan CastDelayBase => TimeSpan.FromSeconds(Core.AOS ? 3.0 : 2.0);
+ 
+             public override TimeSpan GetCastRecovery() => TimeSpan.Zero;
+ 
+@@ -394,7 +389,6 @@ namespace Server.Mobiles
+         }
+     }
+ 
+-
+     [SerializationGenerator(0, false)]
+     public partial class EtherealHorse : EtherealMount
+     {
+diff --git a/Projects/UOContent/Mobiles/PlayerMobile.cs b/Projects/UOContent/Mobiles/PlayerMobile.cs
+index 175d534..03226b5 100644
+--- a/Projects/UOContent/Mobiles/PlayerMobile.cs
++++ b/Projects/UOContent/Mobiles/PlayerMobile.cs
+@@ -61,7 +61,7 @@ namespace Server.Mobiles
+         Young = 0x00000400,
+         AcceptGuildInvites = 0x00000800,
+         DisplayChampionTitle = 0x00001000,
+-        HasStatReward = 0x00002000,
++        // 0x00002000 was the veteran stat-cap reward.
+         RefuseTrades = 0x00004000
+     }
+ 
+@@ -510,13 +510,6 @@ namespace Server.Mobiles
+             set => SetFlag(PlayerFlag.AcceptGuildInvites, value);
+         }
+ 
+-        [CommandProperty(AccessLevel.GameMaster)]
+-        public bool HasStatReward
+-        {
+-            get => GetFlag(PlayerFlag.HasStatReward);
+-            set => SetFlag(PlayerFlag.HasStatReward, value);
+-        }
+-
+         [CommandProperty(AccessLevel.GameMaster)]
+         public bool RefuseTrades
+         {
+@@ -3169,7 +3162,7 @@ namespace Server.Mobiles
+                     }
+                 case 2:
+                     {
+-                        Flags = (PlayerFlag)(reader.ReadInt() & ~0x20);
++                        Flags = (PlayerFlag)(reader.ReadInt() & ~(0x20 | 0x2000));
+                         goto case 1;
+                     }
+                 case 1:

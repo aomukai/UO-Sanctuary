@@ -58,7 +58,7 @@ internal static class ShameCombat
         player.Location = at;
     }
 
-    internal static void Sidestep(ShameEncounter source)
+    internal static void Sidestep(EncounterCreature source)
     {
         var start = source.Location;
         var map = source.Map;

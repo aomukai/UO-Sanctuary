@@ -14,7 +14,7 @@ internal sealed record GrizzlyWorldState(int Map,ActorMotionState Motion,ulong S
     bool Teleport=false,Point2D TeleportPoint=default,int PathOverride=0,int VelocityBonus=0,int PathBudget=0,
     int StrikeRequests=0,uint PendingStrikeTarget=0,int PendingStrikeFrame=0,int PendingStrikeRank=0,string Fault=null,int MovingBonus=0,
     GrizzlyHitResult LastHit=null,int Hits=0,int AttackSpeed=0,int DeferredThinks=0,BeastAttackStats? AttackPacket=null,int RememberedOwner=0,
-    GrizzlySequenceState Sequence=null,int PreparedChance=0,bool BlockMode=false,int Sequences=0)
+    GrizzlySequenceState Sequence=null,int PreparedChance=0,bool BlockMode=false,int Sequences=0,int NextRushFrame=0)
 {
     public string Profile{get;init;}="grizzly-ai112-native-ground-fit-mode-sequence-v1";
     public string AttackThinkPolicy{get;init;}="grizzly-busy-continuation-provisional-v1";
@@ -29,7 +29,8 @@ internal static class DruidGrizzlyWorld
     internal static void Validate(GrizzlyWorldState s)
     {
         if(s?.Motion?.Points==null||s.Motion.SavedSteps==null||s.Map<0||s.Map>=Map.Maps.Length||Map.Maps[s.Map]==null||Map.Maps[s.Map]==Map.Internal
-            ||s.NextUtc.Kind!=DateTimeKind.Utc||s.Frame<0||s.Frame>int.MaxValue-100||s.Mode is not(1 or 2 or 4 or 8 or 14)
+            ||s.NextUtc.Kind!=DateTimeKind.Utc||s.Frame<0||s.Frame>int.MaxValue-100||s.Mode is not(1 or 2 or 4 or 8 or 14 or 15)
+            ||s.NextRushFrame<0||s.Mode==15&&(s.Target==0||s.NextRushFrame<=s.Frame)
             ||s.NextThink<0||s.NextThink!=0&&s.NextThink<=s.Frame||s.ActionAt<0||s.ActionAt!=0&&s.ActionAt<=s.Frame
             ||s.EndAt<0||s.EndAt!=0&&s.EndAt<=s.Frame||s.PathOverride is not(0 or 1 or 7 or 13 or 15)
             ||s.VelocityBonus is <-126 or >126||s.MovingBonus is <-126 or >126||s.PathBudget is <0 or >77||s.StrikeRequests<0
@@ -40,7 +41,7 @@ internal static class DruidGrizzlyWorld
             ||s.PreparedChance is <0 or >95
             ||s.LastHit is{} hit&&(!Enum.IsDefined(hit.Outcome)||hit.Chance is <0 or >95||hit.Physical256<0||hit.Total256<0||hit.Cold256<0||hit.Fire256<0||hit.Lightning256<0||hit.LifeLost<0)
             ||s.Mode==1&&(s.ActionAt!=0||s.EndAt!=0||s.Teleport)
-            ||s.Mode==2&&((s.Motion.Flags&0x20)==0||s.ActionAt!=0||s.EndAt!=0)
+            ||s.Mode is 2 or 15&&((s.Motion.Flags&0x20)==0||s.ActionAt!=0||s.EndAt!=0)
             ||s.Mode==4&&(s.EndAt==0||s.Target==0||s.AttackPacket==null)
             ||s.Mode==14&&(s.Sequence==null||s.Target==0||s.Sequence.Target!=s.Target||s.AttackPacket==null||s.ActionAt!=0||s.EndAt!=0||s.NextThink!=0)
             ||s.Mode!=14&&s.Sequence!=null||s.Teleport&&s.Mode!=8)
@@ -72,19 +73,19 @@ internal static class DruidGrizzlyWorld
         && target is{Alive:true,Deleted:false} && target.Map==body.Map && !target.Blessed && target.CanBeDamaged()
         && creature is not BaseVendor && CreatureProfiles.For(creature).Traits.Size is >=0 and <=3 && Math.Abs(target.Z-body.Z)<16
         && ClassCombat.IsHostile(owner,target) && !SpellHelper.IsTown(target.Location,owner) && body.CanBeHarmful(target,false);
-    private static bool Visible(DruidGrizzlyBody body,Mobile target)=>body.InLOS(target);
+    private static bool Visible(DruidGrizzlyBody body,Mobile target)=>body.CanSee(target) && body.InLOS(target);
     private static bool Melee(DruidGrizzlyBody body,GrizzlyWorldState s,Mobile target)=>target is BaseCreature creature
         && DruidWolfGeometry.MeleeDistance(Cell(s),PetOwnerRoutes.Cell(target),2,CreatureProfiles.For(creature).Traits.Size.Value)<=2 && Visible(body,target);
     private static Mobile Primary(DruidGrizzlyBody body,PlayerMobile owner,GrizzlyWorldState s)
     {
         var prior=World.FindMobile((Serial)s.Target);
-        if(Eligible(body,owner,prior) && DruidWolfGeometry.Full(Cell(s),PetOwnerRoutes.Cell(prior))<=24+PetCombatRanges.BonusSourceCells){return prior;}
+        if(Eligible(body,owner,prior) && DruidWolfGeometry.Full(Cell(s),PetOwnerRoutes.Cell(prior))<=24+PetCombatRanges.BonusSourceCells && Visible(body,prior)){return prior;}
         Mobile chosen=null;int best=25+PetCombatRanges.BonusSourceCells;
         foreach(var candidate in body.Map.GetMobilesInRange<BaseCreature>(body.Location,12+PetCombatRanges.BonusTiles))
         {
             if(!Eligible(body,owner,candidate)){continue;}
             int distance=DruidWolfGeometry.Full(Cell(s),PetOwnerRoutes.Cell(candidate));
-            if(distance<best || distance==best && chosen!=null && candidate.Serial.Value<chosen.Serial.Value)
+            if((distance<best || distance==best && chosen!=null && candidate.Serial.Value<chosen.Serial.Value) && Visible(body,candidate))
             {chosen=candidate;best=distance;}
         }
         return chosen;
@@ -98,15 +99,11 @@ internal static class DruidGrizzlyWorld
     {
         if(target.X<=0 || target.Y<=0 || target.X>=body.Map.Width*2 || target.Y>=body.Map.Height*2)
         {if(deleteOnFailure){s=s with{NextThink=0};}return false;}
-        if(run){throw new NotSupportedException("Grizzly run animation is not mapped; AI112 uses walking tactics");}
         int type=s.PathOverride==0?13:s.PathOverride,budget=s.PathBudget==0?5:s.PathBudget,bonus=s.VelocityBonus;
         s=s with{PathOverride=0,VelocityBonus=0,PathBudget=0};
-        var curse=NecromancerEffects.Curse(body);
-        if(run && curse?.Ability==CombatAbility.Decrepify){run=false;type=13;bonus=0;budget=5;}
-        int percent=100+bonus+PaladinVigor.VelocityPercent(body)-GearEffects.MovementSlow(body);
-        var speed=SourceActorMotion.Speed(NecromancerSummons.Source("druidbear","Velocity"),NecromancerSummons.Source("druidbear-animation","WLSpeed"),percent,0);
+        int speed=MovementSpeed(body,run,bonus);
         int flags=type==13?0x100:type==15?0x800:0;
-        var motion=s.Motion with{PathType=type,Flags=flags,Velocity=speed.Velocity,MaximumVelocity=speed.Velocity,Acceleration=0,AccelerationCounter=0,Points=[],Index=0,Distance=budget};
+        var motion=s.Motion with{PathType=type,Flags=flags,Velocity=speed,MaximumVelocity=speed,Acceleration=0,AccelerationCounter=0,Points=[],Index=0,Distance=budget};
         var path=SourceActorPath.Initialize(new(motion,target,motion.FinalTarget),budget,new(1,1,body.Map.Width*2-1,body.Map.Height*2-1),(x,y)=>Collision(body,x,y));
         if(path.Motion.Points.Length==0 || (path.Motion.Flags&0x20)==0)
         {
@@ -117,6 +114,25 @@ internal static class DruidGrizzlyWorld
         body.Direction=body.GetDirectionTo(new Point3D((target.X+1)/2,(target.Y+1)/2,body.Z));
         s=s with{Mode=run?15:2,NextThink=0,ActionAt=0,EndAt=0,Teleport=false,AttackPacket=null,Sequence=null,PreparedChance=0,BlockMode=false,Motion=path.Motion,MovingBonus=bonus};return true;
     }
+    private static int MovementSpeed(DruidGrizzlyBody body,bool rush,int bonus)
+    {
+        // The bear has one ground gait. Its run velocity supplies the burst.
+        int pace=NecromancerSummons.Source("druidbear",rush?"Run":"Velocity");
+        return SourceActorMotion.Speed(pace,NecromancerSummons.Source("druidbear-animation","WLSpeed"),
+            100+bonus+PaladinVigor.VelocityPercent(body)-GearEffects.MovementSlow(body),0).Velocity;
+    }
+
+    private static void Approach(DruidGrizzlyBody body,ref GrizzlyWorldState s,Mobile target)
+    {
+        s=s with{Target=target.Serial.Value};
+        bool rush=s.Frame>=s.NextRushFrame && body.InRange(target,Celeste.ChargeRange)
+            && NecromancerEffects.Curse(body)?.Ability!=CombatAbility.Decrepify;
+        if(rush){s=s with{VelocityBonus=0,PathBudget=40};}
+        if(!Path(body,ref s,PetOwnerRoutes.Cell(target),rush)){s=Neutral(s,5);return;}
+        if(rush){s=s with{NextRushFrame=s.Frame+Celeste.ChargeCooldownFrames};}
+        else{s=s with{NextThink=s.Frame+5};}
+    }
+
     private static void Velocity(ref GrizzlyWorldState s,int type,int speed,int budget)
     {
         // The source setter preserves existing fields when passed zero.
@@ -190,7 +206,7 @@ internal static class DruidGrizzlyWorld
                 case 8:Velocity(ref s,request.A,request.B,request.C);break;
                 case 14:
                     var target=World.FindMobile((Serial)(uint)request.A);
-                    if(target!=null){s=s with{Target=target.Serial.Value};Path(body,ref s,PetOwnerRoutes.Cell(target),false);}break;
+                    if(target!=null){Approach(body,ref s,target);}break;
                 case 15:
                     if(request.A!=326){throw new NotSupportedException("Unmapped Grizzly sequence skill");}
                     var selected=World.FindMobile((Serial)(uint)request.B) as BaseCreature;
@@ -207,9 +223,9 @@ internal static class DruidGrizzlyWorld
             }
         }
         var context=new SpiritWolfAiContext(true,s.RememberedOwner,true,(int)owner.Serial.Value,ownerCell.X,ownerCell.Y,SpellHelper.IsTown(body.Location,owner),
-            primary==null?0:(int)primary.Serial.Value,potential==null?0:(int)potential.Serial.Value,primary!=null&&Visible(body,primary),potential!=null&&Visible(body,potential),
+            primary==null?0:(int)primary.Serial.Value,potential==null?0:(int)potential.Serial.Value,primary!=null,potential!=null&&Visible(body,potential),
             potential==null?0:DruidWolfGeometry.NoSize(ownerCell,PetOwnerRoutes.Cell(potential)),DruidWolfGeometry.UnitDistance(ownerCell,Cell(s),2,2),mode,true,
-            primary!=null&&Melee(body,s,primary),body.SummonDifficulty,primary==null?0:DruidWolfGeometry.UnitDistance(ownerCell,PetOwnerRoutes.Cell(primary),2,CreatureProfiles.For((BaseCreature)primary).Traits.Size.Value),
+            Melee(body,s,primary??potential),body.SummonDifficulty,primary==null?0:DruidWolfGeometry.UnitDistance(ownerCell,PetOwnerRoutes.Cell(primary),2,CreatureProfiles.For((BaseCreature)primary).Traits.Size.Value),
             NecromancerSummons.Source("druidbear","Velocity"),NecromancerSummons.Source("druidbear","Run"),PetCombatRanges.BonusSourceCells);
         try
         {
@@ -217,7 +233,7 @@ internal static class DruidGrizzlyWorld
             s=s with{RememberedOwner=remembered};
         }
         catch(Exception e){Store(body,Park(s) with{Fault=e.Message});throw;}
-        if(s.NextThink==0 && s.Mode is not(2 or 4 or 8 or 14)){s=s with{NextThink=s.Frame+15};}
+        if(s.NextThink==0 && s.Mode is not(2 or 4 or 8 or 14 or 15)){s=s with{NextThink=s.Frame+15};}
         return s;
     }
     internal static void Advance(DruidGrizzlyBody body,DateTime at,bool actions)
@@ -251,11 +267,24 @@ internal static class DruidGrizzlyWorld
             {SkillHealth.Heal(body,BattleOrders.Regeneration256(body));}
             if(body.Frozen || body.Paralyzed || CreatureHitRecovery.Remaining(body)>0||SourceKnockbacks.Remaining(body)>0)
             {s=Park(s);Store(body,s);continue;}
+            if(s.Mode==15)
+            {
+                var target=World.FindMobile((Serial)s.Target);
+                if(s.Frame>=s.NextRushFrame-Celeste.ChargeCooldownFrames+Celeste.ChargeDurationFrames
+                    || !Eligible(body,owner,target) || !Visible(body,target) || Melee(body,s,target)
+                    || NecromancerEffects.Curse(body)?.Ability==CombatAbility.Decrepify
+                    || !body.InRange(owner,18+PetCombatRanges.BonusTiles))
+                    s=Neutral(s,1);
+                else if(s.Motion.FinalTarget!=PetOwnerRoutes.Cell(target))
+                {
+                    s=s with{PathBudget=40};
+                    if(!Path(body,ref s,PetOwnerRoutes.Cell(target),true)){s=Neutral(s,1);}
+                }
+            }
             if(s.Mode is 2 or 15)
             {
-                var speed=SourceActorMotion.Speed(NecromancerSummons.Source("druidbear","Velocity"),NecromancerSummons.Source("druidbear-animation","WLSpeed"),
-                    100+s.MovingBonus+PaladinVigor.VelocityPercent(body)-GearEffects.MovementSlow(body),0);
-                s=s with{Motion=s.Motion with{Velocity=speed.Velocity,MaximumVelocity=speed.Velocity}};
+                int speed=MovementSpeed(body,s.Mode==15,s.MovingBonus);
+                s=s with{Motion=s.Motion with{Velocity=speed,MaximumVelocity=speed}};
                 var moved=SourceActorMotion.Advance(s.Motion,(x,y)=>Collision(body,x,y));s=s with{Motion=moved.State};
                 if(!moved.Moving){s=Neutral(s,1);}
                 if(Point(body,Cell(s),out var position) && body.Location!=position){body.MoveToWorld(position,body.Map);}
@@ -301,7 +330,7 @@ internal static class DruidGrizzlyWorld
                     // Grizzly busy/neutral cadence remains unverified.
                     s=s with{NextThink=0,DeferredThinks=checked(s.DeferredThinks+1)};
                 }
-                else{s=Think(body,owner,s,frameAt);}
+                else{s=Think(body,owner,s.Mode==2?Neutral(s,1):s,frameAt);}
             }
             Store(body,s);body.AIObject?.AITimer.Stop();
         }

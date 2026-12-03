@@ -186,7 +186,7 @@ public static class EquipmentCraftingUiChecks
             var offered = TradeSkillHooks.CatalogueGroups(_owner, system).SelectMany(group => group.CraftItems)
                 .Where(item => TradeSkillHooks.OffersRecipe(_owner, item)).ToArray();
             CraftingChecks.Require(offered.Length > 0 && offered.All(item => item.Recipe == null
-                && item.RequiredExpansion == Expansion.None), "Recipe book showed unsupported expansion content");
+                && (item.RequiredExpansion == Expansion.None || WorkshopRecipes.TailoredLegwear.Contains(item.ItemType))), "Recipe book showed unsupported expansion content");
             var rows = offered.Select(WorkshopRecipes.EquipmentRow).Where(row => row != null);
             CraftingChecks.Require(rows.ToHashSet().SetEquals(EquipmentCrafting.Recipes.Concat(JewelleryCrafting.Recipes)
                 .Where(row => row.Skill == system.MainSkill)), "Equipment recipe book omitted an authored item or tier");

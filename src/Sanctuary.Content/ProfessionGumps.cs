@@ -121,12 +121,12 @@ public sealed class ProfessionGump : DynamicGump
             y += 25;
         }
         b.AddLabel(22, 350, 0x47E, "Mining, Lumberjacking and Fishing stay active.");
-        b.AddLabel(22, 375, 0x47E, "Use your tool for practice from 30.0 through 70.0.");
+        b.AddLabel(22, 375, 0x47E, "Open your craft’s recipe book to practise up to 70.0.");
         b.AddButton(445, 20, 4017, 4019, 0);
     }
 }
 
-public sealed class ProfessionToolGump : DynamicGump
+public sealed class ProfessionPracticeGump : DynamicGump
 {
     private const int PracticeButton = 2, CountField = 0;
     private readonly Serial _owner;
@@ -138,7 +138,7 @@ public sealed class ProfessionToolGump : DynamicGump
     private ProfessionPractice.Batch _batch;
     private bool _used;
     public override bool Singleton => true;
-    private ProfessionToolGump(PlayerMobile owner, BaseTool tool, int count = 1, string result = null) : base(100, 80)
+    private ProfessionPracticeGump(PlayerMobile owner, BaseTool tool, int count = 1, string result = null) : base(100, 80)
     {
         _owner = owner.Serial; _tool = tool; _skill = tool.CraftSystem.MainSkill;
         _baseSkill = owner.Skills[_skill].BaseFixedPoint;
@@ -150,87 +150,43 @@ public sealed class ProfessionToolGump : DynamicGump
     public static void DisplayTo(PlayerMobile owner, BaseTool tool)
     {
         if (owner?.NetState is { Running: true } && ClassProfessions.Ready(owner) && ProfessionPractice.HasTool(owner, tool))
-            owner.SendGump(new ProfessionToolGump(owner, tool));
+            owner.SendGump(new ProfessionPracticeGump(owner, tool));
     }
     protected override void BuildLayout(ref DynamicGumpBuilder b)
     {
-        bool dedicated = EquipmentRepairs.DedicatedTool(_tool);
-        b.AddPage(); b.AddBackground(0, 0, 500, 400, 5054);
-        b.AddLabel(22, 20, 0x481, dedicated ? "Equipment repair" : ClassProfessions.Name(_skill));
-        b.AddButton(445, 20, 4017, 4019, 0);
-        if (dedicated)
-            b.AddLabel(22, 55, 0x47E, "Repairs need your craft and a public town workshop.");
-        else
-        {
-            b.AddImageTiled(300, 58, 1, 296, 2624);
-            b.AddLabel(22, 55, 0x481, "Crafting");
-            BuildPractice(ref b);
-            if (_available)
-            {
-                b.AddButton(22, 95, 4005, 4007, 1);
-                b.AddLabel(57, 95, 0x481, _skill == SkillName.Imbuing ? "Work with essence" : "Recipes");
-            }
-            else
-                b.AddLabel(22, 95, 0x47E, "Tool unavailable");
-        }
-        if (!_available)
-            return;
-        if (_tool is ScribesPen)
-        { b.AddButton(22, 270, 4005, 4007, 10); b.AddLabel(57, 270, 0x481, "Craft rune from mould"); }
-        if (_tool is TinkerTools)
-        { b.AddButton(22, 260, 4005, 4007, 11); b.AddLabel(57, 260, 0x481, "Upgrade matching socket gems"); }
-        if (MaterialProcessing.Supports(_tool))
-        {
-            int processingY = _tool is TinkerTools ? 285 : 270;
-            b.AddButton(22, processingY, 4005, 4007, 3); b.AddLabel(57, processingY, 0x481, "Process materials into scraps");
-        }
-        if (EquipmentSalvage.Supports(_tool))
-        { b.AddButton(22, 310, 4005, 4007, 6); b.AddLabel(57, 310, 0x481, "Salvage gear — no skill, uses or fee"); }
-        if (EquipmentRepairs.RepairTool(_tool))
-        {
-            b.AddButton(22, 345, 4005, 4007, 5); b.AddLabel(57, 345, 0x481, "Repair / recharge equipment");
-        }
-        if (_tool is TinkerTools)
-        { b.AddButton(22, 210, 4005, 4007, 9); b.AddLabel(57, 210, 0x481, "Add one socket — failure destroys gear"); }
-    }
-
-    private void BuildPractice(ref DynamicGumpBuilder b)
-    {
-        b.AddLabel(320, 55, 0x481, "Practice");
-        b.AddLabel(320, 87, 0x47E, $"Skill: {_baseSkill / 10.0:F1}");
+        b.AddPage();
+        b.AddBackground(0, 0, 360, 300, 5054);
+        b.AddLabel(22, 17, 0x481, $"{ClassProfessions.Name(_skill)} practice");
+        b.AddButton(312, 17, 4017, 4019, 0);
+        b.AddLabel(22, 52, 0x47E, $"Skill {_baseSkill / 10.0:F1} / 70.0");
         if (_batch != null)
         {
-            b.AddLabel(320, 118, 0x481, $"Practising {_count:N0} times…");
-            b.AddButton(320, 205, 4005, 4007, PracticeButton);
-            b.AddLabel(355, 205, 0x481, "Stop");
+            b.AddLabel(22, 83, 0x481, $"Practising {_count:N0} times…");
+            b.AddButton(22, 145, 4005, 4007, PracticeButton);
+            b.AddLabel(57, 145, 0x481, "Stop");
         }
         else if (_available && _band >= 0 && ProfessionPractice.Recipe(_skill) is { } recipe)
         {
-            b.AddLabel(320, 118, 0x47E, $"{recipe.Amounts[_band]} {ProfessionPractice.ResourceName(recipe.Resource)} each");
-            b.AddLabel(320, 139, 0x47E, "One tool use each");
-            b.AddLabel(320, 168, 0x481, "Attempts");
-            b.AddBackground(395, 165, 71, 25, 3000);
-            b.AddTextEntryLimited(402, 168, 56, 20, 0, CountField, _count.ToString(), size: 4);
-            b.AddButton(320, 205, 4005, 4007, PracticeButton);
-            b.AddLabel(355, 205, 0x481, "Practise");
-            b.AddLabel(320, 234, 0x47E, "Costs rise by skill band.");
-        }
-        else if (_available)
-        {
-            b.AddHtml(320, 118, 159, 64, "<BASEFONT COLOR=#FFFFFF>Available from 30.0 to 70.0 skill.</BASEFONT>",
-                background: false, scrollbar: false);
+            b.AddLabel(22, 80, 0x47E, $"{recipe.Amounts[_band]} {ProfessionPractice.ResourceName(recipe.Resource)} and one tool use per attempt");
+            b.AddLabel(22, 110, 0x481, "Attempts");
+            b.AddBackground(99, 107, 75, 25, 3000);
+            b.AddTextEntryLimited(105, 110, 60, 20, 0, CountField, _count.ToString(), size: 4);
+            b.AddButton(22, 145, 4005, 4007, PracticeButton);
+            b.AddLabel(57, 145, 0x481, "Practise");
         }
         if (_result != null)
         {
             string result = WebUtility.HtmlEncode(_result).Replace("\n", "<BR>");
-            b.AddHtml(320, 261, 160, 90, $"<BASEFONT COLOR=#FFFFFF>{result}</BASEFONT>", background: false, scrollbar: false);
+            b.AddHtml(22, 180, 312, 60, $"<BASEFONT COLOR=#FFFFFF>{result}</BASEFONT>");
         }
+        b.AddButton(22, 250, 4014, 4015, 1);
+        b.AddLabel(57, 250, 0x481, "Back to recipes");
     }
 
     private void ShowResult(PlayerMobile owner, int count, string result)
     {
         if (owner.NetState is { Running: true })
-            owner.SendGump(new ProfessionToolGump(owner, _tool, count, result));
+            owner.SendGump(new ProfessionPracticeGump(owner, _tool, count, result));
     }
 
     private void StartPractice(PlayerMobile owner, string text)
@@ -241,10 +197,10 @@ public sealed class ProfessionToolGump : DynamicGump
             return;
         }
 
-        var menu = new ProfessionToolGump(owner, _tool, count);
+        var menu = new ProfessionPracticeGump(owner, _tool, count);
         menu._batch = new ProfessionPractice.Batch(owner, _tool, count, _band, result => ShowResult(owner, count, result));
         owner.SendGump(menu);
-        if (ReferenceEquals(owner.FindGump<ProfessionToolGump>(), menu))
+        if (ReferenceEquals(owner.FindGump<ProfessionPracticeGump>(), menu))
             menu._batch.Start();
     }
 
@@ -267,21 +223,8 @@ public sealed class ProfessionToolGump : DynamicGump
         if (info.ButtonID == 0 || !ClassProfessions.Affected(owner) || !ClassProfessions.Ready(owner)
             || !ProfessionPractice.HasTool(owner, _tool) || _tool.CraftSystem.MainSkill != _skill)
             return;
-        if (EquipmentRepairs.DedicatedTool(_tool) && info.ButtonID != 5) { return; }
         if (info.ButtonID == 1)
-        {
-            if (_skill == SkillName.Imbuing)
-            {
-                if (ClassProfessions.Request(owner, _skill, _tool, true)) { EssenceGump.DisplayTo(owner); }
-            }
-            else if (ClassProfessions.Request(owner, _skill, _tool, true)) { CraftItem.ShowCraftMenu(owner, _tool.CraftSystem, _tool); }
-        }
-        else if (info.ButtonID == 11 && _tool is TinkerTools gemTool) { GemUpgradeGump.Target(owner, gemTool); }
-        else if (info.ButtonID == 10 && _tool is ScribesPen pen) { RuneCraftGump.Target(owner, pen); }
-        else if (info.ButtonID == 9 && _tool is TinkerTools socketTool) { SocketGump.Target(owner, socketTool); }
-        else if (info.ButtonID == 6) { EssenceGump.TargetSalvage(owner, _tool); }
-        else if (info.ButtonID == 5) { RepairGump.Target(owner, _tool, null); }
-        else if (info.ButtonID == 3) { ProcessingGump.Target(owner, _tool); }
+            WorkshopActions.OpenBook(owner, _tool);
         else if (info.ButtonID == PracticeButton && _band >= 0 && ProfessionPractice.Recipe(_skill) != null)
         {
             StartPractice(owner, info.GetTextEntry(CountField));

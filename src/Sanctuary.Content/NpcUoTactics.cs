@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Server;
+using Server.Collections;
 using Server.Items;
 using Server.Mobiles;
 using Server.Spells;
@@ -27,8 +28,8 @@ internal static partial class NpcUoCombat
         var field = new Field(source, source.Map, center, ability);
         _fields.Add(field);
         int ticks = Math.Max(1, Duration(ability, level) / TickMs);
-        int left = ticks;
-        int amount = NpcUoAbilityBank.Damage(level, ability.Power) / ticks;
+        int tick = 0;
+        int amount = NpcUoAbilityBank.Damage(level, ability.Power);
 
         if (ability.Graphic != 0)
             Effects.SendLocationEffect(center, field.Map, ability.Graphic, 20);
@@ -44,7 +45,8 @@ internal static partial class NpcUoCombat
             }
             if (ability.Graphic != 0)
                 Effects.SendLocationEffect(center, field.Map, ability.Graphic, 12);
-            foreach (var target in Nearby(field.Map, center, ability.Radius))
+            int share = PulseAmount(amount, ticks, ++tick);
+            foreach (var target in SkillCombat.NearbySnapshot<Mobile>(field.Map, center, ability.Radius))
             {
                 if (!Enemy(source, target, ability.Range + ability.Radius + 4) || Math.Abs(center.Z - target.Z) >= 16)
                     continue;
@@ -54,10 +56,10 @@ internal static partial class NpcUoCombat
                 else if (ability.Variant == "paralyze-field")
                     ApplyEffect(source, target, ability with { Effect = NpcUoEffect.Paralyze, Graphic = 0, Sound = 0,
                         DurationMs = 2300 }, level);
-                else
-                    Damage(source, target, ability, Math.Max(1, amount), SkillDamageKind.Periodic);
+                else if (share > 0)
+                    Damage(source, target, ability, share, SkillDamageKind.Periodic);
             }
-            if (--left == 0)
+            if (tick == ticks)
                 RemoveField(field);
         });
     }
@@ -198,6 +200,28 @@ internal static partial class NpcUoCombat
         PresentEffect(source, ability);
     }
 
+    internal static bool MaintainFoxImage(RedMoon source, int level)
+    {
+        if (_actors.TryGetValue(source, out var actor))
+        {
+            if (actor.Image is { Deleted: false, Alive: true } image && image.Map == source.Map && source.InRange(image, 4))
+                return false;
+            RemoveImage(actor);
+        }
+        if (!PersistentMinions.FindPosition(source.Map, source.Location, at => source.InRange(at, 1) && source.InLOS(at), out var spot))
+            return false;
+        CreateImage(source, NpcUoAbilityBank.Find("Mirror Image"), level);
+        if (!_actors.TryGetValue(source, out actor) || actor.Image == null) return false;
+        actor.Image.CantWalk = true;
+        actor.Image.Location = spot;
+        return true;
+    }
+
+    internal static void ClearFoxImage(RedMoon source)
+    {
+        if (_actors.TryGetValue(source, out var actor)) RemoveImage(actor);
+    }
+
     private static void RemoveImage(Actor actor)
     {
         if (actor.Image is { } image)
@@ -212,7 +236,7 @@ internal static partial class NpcUoCombat
     {
         if (defender is not BaseCreature ninja || !_actors.TryGetValue(ninja, out var actor)
             || actor.Image is not { Alive: true, Deleted: false } image || image.Map != ninja.Map
-            || !ninja.InRange(image, 4) || Utility.Random(100) >= Math.Clamp(15 + CreatureProfiles.Level(ninja) / 3, 15, 48))
+            || !ninja.InRange(image, 4) || Utility.Random(100) >= Math.Clamp(15 + (MercenaryCare.CompanionLevel(ninja) ?? CreatureProfiles.Level(ninja)) / 3, 15, 48))
             return false;
         attacker.MovingEffect(image, 0x373A, 8, 0, false, false, 0, 0);
         RemoveImage(actor);
@@ -221,8 +245,7 @@ internal static partial class NpcUoCombat
 
     private static bool CanArmStance(BaseCreature source, NpcUoAbility ability) =>
         ability.Effect is not (NpcUoEffect.Evasion or NpcUoEffect.CounterAttack or NpcUoEffect.Confidence)
-        || source.FindItemOnLayer(Layer.OneHanded) is BaseWeapon
-        || source.FindItemOnLayer(Layer.TwoHanded) is BaseWeapon or BaseShield;
+        || source.FindItemOnLayer(Layer.TwoHanded) is BaseShield || HasMeleeWeapon(source);
 
     private static bool HasMeleeWeapon(BaseCreature source) =>
         source.Weapon is BaseWeapon and not (Fists or BaseRanged);
@@ -234,7 +257,14 @@ internal static partial class NpcUoCombat
         var stance = EffectsOn(defender).FirstOrDefault(lease =>
             lease.Ability.Effect is NpcUoEffect.Evasion or NpcUoEffect.Confidence
             || lease.Ability.Effect == NpcUoEffect.CounterAttack && !ranged);
-        if (stance == null || !CanArmStance(samurai, stance.Ability)
+        if (!ranged && samurai is CitadelDaimyo && samurai.InRange(attacker, 2) && HasMeleeWeapon(samurai))
+        {
+            if (Utility.Random(100) >= AmazonAvoidance.CompanionChance(CombatAbility.Dodge, CreatureProfiles.Level(samurai))) return false;
+            if (samurai.Body.IsHuman) samurai.Animate(8, 3, 1, true, false, 0);
+            SourceBlocking.Present(samurai, false, 0x37B9, 0x236);
+            if (stance == null) return true;
+        }
+        else if (stance == null || !CanArmStance(samurai, stance.Ability)
             || Utility.Random(100) >= Math.Clamp(stance.Power, 1, 43))
             return false;
 
@@ -254,12 +284,13 @@ internal static partial class NpcUoCombat
         return true;
     }
 
-    internal static void WeaponContact(Mobile attacker, Mobile target, int physical256, bool ranged)
+    internal static Action WeaponContact(Mobile attacker, Mobile target, int physical256, bool ranged)
     {
         if (attacker is not BaseCreature source || Loadout(source) is not { Length: > 0 } loadout || !CanAct(source)
             || !Enemy(source, target, ranged ? 14 : 2))
-            return;
+            return null;
         int level = CreatureProfiles.Level(source);
+        if (!ranged && source is CitadelDaimyo lord && lord.ExecuteWounded(target)) return null;
         if (FindEffect(source, NpcUoEffect.CurseWeapon) is { } curse)
             SkillHealth.Heal(source, physical256 * curse.Power / 100);
         if (FindEffect(source, NpcUoEffect.FireWeapon) is { } flame)
@@ -270,22 +301,53 @@ internal static partial class NpcUoCombat
         foreach (var use in loadout)
         {
             var ability = NpcUoAbilityBank.Find(use.Ability);
+            Mobile recipient = ability.Target == NpcUoTarget.Self ? source : target;
+            int range = use.StrikeRange ?? ability.Range;
+            if (source is CitadelDaimyo && ability.Effect == NpcUoEffect.Honor) continue;
             if (ability.Delivery != NpcUoDelivery.Strike || !Ready(actor, ability, now)
-                || !source.InRange(target, use.StrikeRange ?? ability.Range)
+                || !source.InRange(target, range)
                 || ability.Variant == "ranged" && !ranged || ability.Variant == "melee" && ranged
-                || ability.Effect is NpcUoEffect.Honor or NpcUoEffect.Momentum or NpcUoEffect.KiAttack && ranged
+                || ranged && ability.Effect is (NpcUoEffect.Honor or NpcUoEffect.Momentum or NpcUoEffect.KiAttack
+                    or NpcUoEffect.Whirlwind or NpcUoEffect.FrenziedWhirlwind)
                 || ability.Effect == NpcUoEffect.Infectious && source.Weapon is not BaseWeapon { Poison: not null, PoisonCharges: > 0 }
-                || !Useful(source, target, ability) || !Roll(ability, use) || source.Mana < ability.Mana)
+                || !Useful(source, recipient, ability) || !Roll(ability, use))
                 continue;
 
             if (ability.Effect == NpcUoEffect.KiAttack
                 && (actor.KiUntil <= now || source.InRange(actor.KiOrigin, 1)))
                 continue;
-            source.Mana -= ability.Mana;
+            if (ability.Effect == NpcUoEffect.Momentum)
+            {
+                recipient = MomentumTarget(source, target, ability.Radius);
+                if (recipient == null)
+                    continue;
+            }
             Cooldown(actor, ability, use, now);
-            Strike(source, actor, target, ability, physical256, level);
+            if (ability.Effect is NpcUoEffect.Nerve or NpcUoEffect.Paralyze)
+                return ParalysisAfterHit(source, recipient, ability, level, range);
+            Strike(source, actor, recipient, ability, physical256, level);
             break;
         }
+        return null;
+    }
+
+    private static Action ParalysisAfterHit(BaseCreature source, Mobile target, NpcUoAbility ability, int level, int range)
+    {
+        var map = source.Map;
+        return () =>
+        {
+            if (source.Map == map && Present(source) && Enemy(source, target, range) && ControlReady(target))
+                ApplyEffect(source, target, ability, level);
+        };
+    }
+
+    private static Mobile MomentumTarget(BaseCreature source, Mobile primary, int radius)
+    {
+        using var candidates = PooledRefQueue<Mobile>.Create();
+        foreach (var nearby in source.GetMobilesInRange<Mobile>(radius))
+            if (nearby != primary && nearby.Combatant == source && Enemy(source, nearby, radius))
+                candidates.Enqueue(nearby);
+        return candidates.Count > 0 ? candidates.PeekRandom() : null;
     }
 
     private static void Strike(BaseCreature source, Actor actor, Mobile target, NpcUoAbility ability, int physical256, int level)
@@ -301,16 +363,21 @@ internal static partial class NpcUoCombat
                 MarkDeathStrike(source, target, ability, level);
                 break;
             case NpcUoEffect.Momentum:
-            case NpcUoEffect.Whirlwind:
-                foreach (var nearby in Nearby(source.Map, target.Location, ability.Radius))
-                {
-                    if (nearby == target || !Enemy(source, nearby, 2))
-                        continue;
-                    Damage(source, nearby, ability, amount, SkillDamageKind.Return);
-                    if (ability.Effect == NpcUoEffect.Momentum)
-                        break;
-                }
+                Damage(source, target, ability, amount, SkillDamageKind.Return);
                 break;
+            case NpcUoEffect.Whirlwind:
+            case NpcUoEffect.FrenziedWhirlwind:
+                foreach (var nearby in SkillCombat.NearbySnapshot<Mobile>(source.Map, source.Location, ability.Radius))
+                {
+                    if (nearby == target || !Enemy(source, nearby, ability.Radius))
+                        continue;
+                    if (ability.Effect == NpcUoEffect.FrenziedWhirlwind)
+                        Periodic(source, nearby, ability, amount, ability.DurationMs, interval: 250, startImmediately: true);
+                    else
+                        Damage(source, nearby, ability, amount, SkillDamageKind.Return);
+                }
+                PresentEffect(source, ability);
+                return;
             case NpcUoEffect.Crush:
             case NpcUoEffect.DoubleStrike:
             case NpcUoEffect.Focus:
@@ -326,7 +393,7 @@ internal static partial class NpcUoCombat
                 if (!target.Alive)
                 {
                     SkillHealth.Heal(source, amount * 256);
-                    Apply(source, source, ability with { Effect = NpcUoEffect.Stat, Variant = "dex" }, 10, 6000);
+                    Apply(source, source, ability with { Effect = NpcUoEffect.Stat, Target = NpcUoTarget.Self, Variant = "dex" }, 10, 6000);
                 }
                 else
                     Apply(source, source, ability with { Effect = NpcUoEffect.Ward, Variant = "failed-execution" }, -20, 5000);
@@ -351,9 +418,6 @@ internal static partial class NpcUoCombat
                     target.ApplyPoison(source, scaled ?? poison);
                 }
                 break;
-            case NpcUoEffect.Ward:
-                ApplyEffect(source, source, ability, level);
-                return;
             default:
                 ApplyEffect(source, target, ability, level);
                 return;
@@ -403,10 +467,8 @@ internal static partial class NpcUoCombat
         foreach (var use in loadout)
         {
             var ability = NpcUoAbilityBank.Find(use.Ability);
-            if (ability.Delivery == NpcUoDelivery.Accuracy && Ready(actor, ability, now)
-                && source.Mana >= ability.Mana && Roll(ability, use))
+            if (ability.Delivery == NpcUoDelivery.Accuracy && Ready(actor, ability, now) && Roll(ability, use))
             {
-                source.Mana -= ability.Mana;
                 Cooldown(actor, ability, use, now);
                 PresentEffect(source, ability);
                 return NpcUoAbilityBank.ScalePercent(ability.Power, CreatureProfiles.Level(source));

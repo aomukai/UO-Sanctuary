@@ -8,6 +8,7 @@ public enum StoryDiscoveries : ulong
     None = 0, UnexpectedSummons = 1, MetGeoffrey = 2, IoloRetired = 4, RoyalAudience = 8,
     DisplacedPixies = 16, UnquietRatman = 32, DespiseLetter = 64, StolenSapling = 128,
     CoveSiege = 256, CoveJaana = 512, CoveMessenger = 1024, CoveFerry = 2048, GnawFreed = 4096, CoveChief = 8192,
+    ZeviorRescued = 1u << 14, ZeviorTreated = 1u << 15,
     // New entries travel outside the original 16-bit journal snapshot.
     HedgeTobin = 1u << 16, HedgeRoderic = 1u << 17, HedgeOrvath = 1u << 18,
     IoloDungeonReports = 1u << 19, RoyalInvestigation = 1u << 20, JaanaBeltReceived = 1u << 21,
@@ -24,7 +25,9 @@ public enum StoryDiscoveries : ulong
     DestardEntranceRune = 1UL << 49, HythlothEntranceRune = 1UL << 50,
     WrongEntranceRune = 1UL << 51, DestardQueenAudience = 1UL << 52,
     LegacyEntranceRunesFiled = 1UL << 53,
-    MetMerydwen = 1UL << 54, MetWolfgang = 1UL << 55, MetCeleste = 1UL << 56, MetNightwind = 1UL << 57
+    MetMerydwen = 1UL << 54, MetWolfgang = 1UL << 55, MetCeleste = 1UL << 56, MetNightwind = 1UL << 57,
+    RainsongLetter = 1UL << 58, RainsongAbbey = 1UL << 59, RainsongFamily = 1UL << 60,
+    RainsongPassage = 1UL << 61, RainsongRing = 1UL << 62, ZeviorDeparted = 1UL << 63
 }
 
 [Flags]
@@ -129,7 +132,10 @@ public enum NpcPortrait : ushort
     Shigemori,
     DanAsmodeus,
     SamuelNewman,
-    LongWinfeng
+    LongWinfeng,
+    HavenStylist, Fujimoto, RedMoon, Zevior,
+    OdeliaFerris, TomasVell, NellCopperby, BramRusk, MinaSen,
+    EdrinVale, AnwenPike, OswinReed, IdraWren, PerritGrey, Harunobu, Merryn, Vareth, Sayaka, Julia, BessWren, WolfgangVeteran, Thaelion, Eranil
 }
 
 public enum MerydwenStage : byte
@@ -200,7 +206,7 @@ public static class AuthoredTextProtocol
 
 public enum CompanionChatCharacter : byte
 {
-    None, Wolfgang, Merydwen, Celeste, Grind, Iolo, LordBritish
+    None, Wolfgang, Merydwen, Celeste, Grind, Iolo, LordBritish, Nightwind, Fujimoto, RedMoon, Zevior
 }
 
 public static class CompanionChatProtocol
@@ -245,7 +251,7 @@ public static class PortraitProtocol
         portrait is >= FirstTrainerPortrait and < FirstTrainerPortrait + TrainerPortraitSheets * TrainerPortraitsPerSheet;
 
     public static bool IsNpcPortrait(ushort portrait) =>
-        portrait <= VesperMayorPortrait || IsTrainerPortrait(portrait)
+        portrait <= VesperMayorPortrait || IsTrainerPortrait(portrait) || StylistCatalogue.TryDecodeCompanion(portrait, out _, out _, out _)
         || portrait is >= FirstStandaloneNpcPortrait and < FirstTrainerPortrait && Enum.IsDefined((NpcPortrait)portrait);
 
     // Preserve the original class byte for face 1 and accept it from older clients.

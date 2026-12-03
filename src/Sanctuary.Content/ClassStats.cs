@@ -125,6 +125,7 @@ public static class ClassStats
     }
     public static int Defense(Mobile mobile)
     {
+        if (RedMoon.Exposed(mobile)) return 0;
         int defense=EliteAuras.Defense(mobile,Math.Max(0,BaseDefense(mobile)));
         int percent=mobile is PlayerMobile player?BarbarianBerserk.DefenseOverride(player):GoatmanBerserkEffects.DefenseOverride(mobile);
         return BarbarianBerserk.ApplyOverride(defense,percent);
@@ -261,6 +262,10 @@ public static class ClassStats
             }
         }
         if(hit && classDefense && ClassAvoidance.Weapon((PlayerMobile)defender,projectile,Core.TickCount)){hit=false;}
+        if (hit && npcDefense && defender is RedMoon fox && fox.Block(roll))
+            hit = false;
+        if (hit && npcDefense && !projectile && defender is Fujimoto ronin && ronin.Parry(attacker, roll))
+            hit = false;
         if (hit && npcDefense && defender is Wolfgang wolfgang && wolfgang.BlockChance is > 0 and var companionBlock
             && roll() * 100 < companionBlock)
         {

@@ -99,7 +99,7 @@ public static class BarbsAuraChecks
     {
         var p=Fresh();var at=TimedEffects.Now.AddHours(2);var body=Body(p,at);var prior=PaladinAuras.Snapshot();
         var enemy=new Ogre{CantWalk=true,Frozen=true,NoKillAwards=true};enemy.MoveToWorld(new(p.X+1,p.Y,p.Z),p.Map);enemy.AIObject.AITimer.Stop();enemy.SetHits(10000);enemy.SetResistance(ResistanceType.Physical,33);
-        var helm=RuneSocketChecks.Host(p,typeof(PlateHelm));GemActivationChecks.Install(p,GemActivationChecks.Gem(p,"Amber"),helm);
+        var helm=RuneSocketChecks.Host(p,typeof(PlateHelm),1);GemActivationChecks.Install(p,GemActivationChecks.Gem(p,"Amber"),helm);
         try
         {
             p.AddItem(helm);Require(helm.Parent==p,"Actual Amber helm");ClassGear.Refresh(p);Require(ClassGear.Bonus(p,"thorns")==20,"Actual item ATD");
@@ -129,9 +129,9 @@ public static class BarbsAuraChecks
             Require(SkillHealth.Balance256(enemy)==before,"ATD bypassed physical immunity");
             enemy.SetResistance(ResistanceType.Physical,33);before=SkillHealth.Balance256(enemy);int bodyLife=SkillHealth.Balance256(body);
             AOS.Damage(body,enemy,10,false,100,0,0,0,0,weaponDamage:true);
-            Require(before-SkillHealth.Balance256(enemy)==32*256*67/100&&bodyLife-SkillHealth.Balance256(body)==10*256*75/100,"Actual vulnerable Barbs self ATD/physical resistance or recursion");
+            Require(SkillHealth.Balance256(enemy)==before&&SkillHealth.Balance256(body)==bodyLife,"An attack on the protected spirit dealt or reflected damage");
             before=SkillHealth.Balance256(enemy);bodyLife=SkillHealth.Balance256(body);AOS.Damage(body,enemy,10,false,0,100,0,0,0,spellDamage:true);
-            Require(SkillHealth.Balance256(enemy)==before&&bodyLife-SkillHealth.Balance256(body)==10*256*75/100,"Barbs elemental damage/spell exclusion");
+            Require(SkillHealth.Balance256(enemy)==before&&bodyLife==SkillHealth.Balance256(body),"Barbs elemental damage/spell exclusion");
             bodyLife=SkillHealth.Balance256(body);AOS.Damage(body,enemy,10,false,0,0,0,100,0,spellDamage:true);
             Require(SkillHealth.Balance256(body)==bodyLife&&body.PoisonResistance>=100,"Barbs poison passive/resistance immunity");
         }
@@ -142,7 +142,7 @@ public static class BarbsAuraChecks
         Source();StateRules();Combat();var p=Fresh();var at=TimedEffects.Now.AddDays(30);var body=Body(p,at);
         DruidWolverineAuras.Pulse(body,at);SkillHealth.SetBalance256(body,6407);PersistentMinions.Suspend(p);
         File.WriteAllText(Manifest,JsonSerializer.Serialize(new Saved(p.Serial.Value,body.Serial.Value,body.Prepared,SkillHealth.Balance256(body),body.MaximumLife256,State(body,true),State(p))));
-        Log.Information("Barbs:440source callback transports,distinct states/legacy Heart JSON,rank/creator/expiry/zero-mana/NPC Command, vulnerable self/elemental/poison and actual Amber+Thorns aggregation/native miss/hit/ranged/spell/immunity/nonrecursion pass; full HP/death order remains separate");
+        Log.Information("Barbs:440source callback transports,distinct states/legacy Heart JSON,rank/creator/expiry/zero-mana/NPC Command, protected spirit/elemental/poison and actual Amber+Thorns aggregation/native miss/hit/ranged/spell/immunity/nonrecursion pass; full HP/death order remains separate");
     }
     private static void Reload()
     {

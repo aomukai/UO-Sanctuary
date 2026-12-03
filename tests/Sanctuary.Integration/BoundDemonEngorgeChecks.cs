@@ -47,7 +47,7 @@ public static class BoundDemonEngorgeChecks
         SkillHealth.SetBalance256(body,SkillHealth.Maximum256(body)/3);if(clipped){SkillHealth.SetBalance256(target,256);}
         int before=SkillHealth.Balance256(body),victim=SkillHealth.Balance256(target),owner=SkillHealth.Balance256(p),calls=0,physical=0;
         var hook=ClassCombatHooks.PreparedWeaponDamage;ClassCombatHooks.PreparedWeaponDamage=(from,to,amount,ranged)=>
-        {if(from==body&&to==target){calls++;physical=amount;Require(!ranged,"Dagger became ranged");}hook?.Invoke(from,to,amount,ranged);};
+        {if(from==body&&to==target){calls++;physical=amount;Require(!ranged,"Dagger became ranged");}return hook?.Invoke(from,to,amount,ranged);};
         try{((Dagger)body.FindItemOnLayer(Layer.OneHanded)).OnHit(body,target);}finally{ClassCombatHooks.PreparedWeaponDamage=hook;}
         int divisor=MonsterVariants.Difficulty(target)switch{MonsterDifficulty.Nightmare=>2,MonsterDifficulty.Hell=>3,_=>1};
         int gain=WeaponLeech.Calculate(Math.Min(physical,victim),victim,0,EngorgeEffects.Saved(body).Suppliers.MinimumDrainStat,0,GemCombat.Drain(target),divisor,divisor).Life256;

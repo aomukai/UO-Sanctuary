@@ -43,6 +43,7 @@ public static class BritanniaWorld
         SolenHivePassages.Install(map);
 
         int residents = GraveyardPopulation.InstallSpawners(Residents(data, map));
+        TownBuildings.Install();
         _logger.Information("Britannia town life: installed {Count} civilian and vendor spawners", residents);
     }
 
@@ -111,7 +112,7 @@ public static class BritanniaWorld
                 foreach (var definition in definitions.OfType<SpawnerDataDto>())
                 {
                     if (definition.Map != map || !Include(definition.Location) || definition.Guid == AyilaInn.LegacyVendorSpawn
-                        || CoveWorld.ReplacedResident(definition.Guid))
+                        || CoveWorld.ReplacedResident(definition.Guid) || TownBuildings.Replaced(definition.Guid))
                         continue;
                     var civilians = definition.Entries.Where(entry => entry.Enabled
                         && AssemblyHandler.FindTypeByName(entry.SpawnedName) is { } type

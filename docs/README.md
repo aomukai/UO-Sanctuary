@@ -5,8 +5,12 @@
 | Play, travel, recruit a companion, or recover after death | [Player guide](player-guide.md) |
 | Find a talent, class mechanic, or summon rule | [Classes and talents](classes.md) |
 | Find a spawner, place a camp, or author a dungeon | [Worldbuilding and GM catalog](worldbuilding.md) |
+| Find town buildings, staff and proposed housing offices | [Town service audit and inventory](town-service-audit.md) |
+| Review proposed post-Diablo dungeons, spawners and regional immunities | [Dungeon placement proposals](post-diablo-dungeon-spawners.md) |
 | Find a creature sprite, summon, shapeshift, or boss arena | [Custom assets for monster creation](custom-assets.md) |
 | Pick UO spells or weapon moves for a monster | [NPC ability bank](npc-uo-abilities.md) |
+| Read the nine companions’ stories and endings | [Companion stories](companion-stories.md) |
+| Read an NPC’s lines, replies, or companion quest scenes | [NPC dialogue reference](npc-dialogue.md) |
 | Follow or build the Britannia campaign | [Campaign](campaign.md) |
 | Find a recipe system, loot rule, or profession | [Items and crafting](items-and-crafting.md) |
 | Build, test, or update the game | [Local development](local-development.md) |

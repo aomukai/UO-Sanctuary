@@ -82,21 +82,34 @@ public static class ScriptedDialogue
 
     internal static void SendAvatarFace(PlayerMobile player)
     {
+        SendPortrait(player);
+        var capability = Packet(7, PortraitProtocol.InteractionEnabled, stackalloc byte[7]);
+        player.NetState?.Send(capability.Span);
+        YewStory.RestoreJournal(player);
+        SendStoryState(player);
+    }
+
+    internal static void SendPortrait(PlayerMobile player)
+    {
         ushort template = ClassCreation.Profiles.AppearanceTemplate(player.Serial);
-        int length = template == 0 ? 8 : 10;
+        bool styled = StylistCatalogue.Supports(template) && ClassCreation.Profiles.HasStyledHair(player.Serial);
+        int length = styled ? 14 : template == 0 ? 8 : 10;
         var writer = Packet(length, PortraitProtocol.AvatarFace, stackalloc byte[length]);
         writer.Write(ClassCreation.Profiles.Face(player.Serial));
         if (template != 0)
             writer.Write(template);
+        if (styled)
+        {
+            writer.Write((ushort)player.HairItemID);
+            writer.Write((ushort)player.HairHue);
+        }
         player.NetState?.Send(writer.Span);
-        var capability = Packet(7, PortraitProtocol.InteractionEnabled, stackalloc byte[7]);
-        player.NetState?.Send(capability.Span);
-        SendStoryState(player);
     }
 
     internal static void SendStoryState(PlayerMobile player)
     {
         CompanionJournal.RestoreMeetings(player);
+        CompanionJournal.RestoreIntroductions(player);
         var profiles = ClassCreation.Profiles;
         var writer = Packet(12, PortraitProtocol.StoryState, stackalloc byte[12]);
         writer.Write(profiles.HasMetIolo(player.Serial));
@@ -125,12 +138,17 @@ public static class ScriptedDialogue
         if (player.NetState is not { } connection)
             return;
         var order = ClassCreation.Profiles.DiscoveryOrder(player.Serial);
-        int length = 8 + order.Count;
-        var writer = Packet(length, PortraitProtocol.JournalOrder, stackalloc byte[length]);
-        writer.Write((byte)GrindQuest.Stage(player));
-        foreach (byte bit in order)
-            writer.Write(bit);
-        connection.Send(writer.Span);
+        if (order.Any(id => id >= 64)) SendOrder(order.Where(id => id < 64).ToArray());
+        SendOrder(order);
+
+        void SendOrder(IReadOnlyList<byte> entries)
+        {
+            int length = 8 + entries.Count;
+            var writer = Packet(length, PortraitProtocol.JournalOrder, stackalloc byte[length]);
+            writer.Write((byte)GrindQuest.Stage(player));
+            foreach (byte id in entries) writer.Write(id);
+            connection.Send(writer.Span);
+        }
     }
 
     internal static void RecordDiscovery(PlayerMobile player, StoryDiscoveries flag)
@@ -325,6 +343,9 @@ public static class ScriptedDialogue
             Close(player, session.Token);
     }
 
+    internal static bool HasConversation(PlayerMobile player) =>
+        _sessions.TryGetValue(player.Serial, out var current) && Core.TickCount < current.Until;
+
     internal static bool HasScopedConversation(PlayerMobile player, Mobile speaker) =>
         _sessions.TryGetValue(player.Serial, out var session) && session.Speaker == speaker
         && session.CanReply != null && Core.TickCount < session.Until && session.CanReply(player, speaker);
@@ -332,6 +353,7 @@ public static class ScriptedDialogue
     internal static void Show(PlayerMobile player, Mobile speaker, IReadOnlyList<Node> script, byte node = 0,
         Action<PlayerMobile, Mobile> onLeave = null, Func<PlayerMobile, Mobile, bool> canReply = null)
     {
+        if (player.NetState is not { Running: true }) return;
         var page = script[node];
         var discoveries = page.Learns | CompanionJournal.Meeting(speaker);
         var talkative = speaker as IScriptedSpeaker;
@@ -339,6 +361,11 @@ public static class ScriptedDialogue
             ?? throw new InvalidOperationException($"A dialogue portrait is required for {speaker.Name}.");
         if (discoveries != StoryDiscoveries.None)
             RecordDiscovery(player, discoveries);
+        if (speaker is ConversationNpc actor && portrait == actor.Portrait)
+            portrait = actor.CurrentPortrait;
+        if (portrait == PortraitProtocol.WolfgangPortrait && speaker is BessWren or JuliaTheTinker or CampaignRefugee
+            && MercenaryCare.ActiveStoryCompanion(player) is Wolfgang guard)
+            portrait = guard.CurrentPortrait;
         bool extendedPortrait = portrait > byte.MaxValue;
         uint token = ++_nextToken;
         byte[][] texts = [Encoding.UTF8.GetBytes(page.Speaker?.Name ?? talkative?.DialogueName ?? speaker.Name), Encoding.UTF8.GetBytes(page.Line),
@@ -472,7 +499,21 @@ public abstract class ConversationNpc : BaseCreature, IScriptedSpeaker
     internal abstract IReadOnlyList<ScriptedDialogue.Node> Script { get; }
     internal virtual bool CanTalkTo(PlayerMobile player) => true;
     internal virtual void BeginConversation(PlayerMobile player) => ScriptedDialogue.Show(player, this, Script);
-    ushort IScriptedSpeaker.Portrait => Portrait;
+    internal bool HasPaidStyle => MercenaryCare.States.TryGetValue(Serial, out var state) && state.Styled;
+    internal ushort CurrentPortrait
+    {
+        get
+        {
+            if (HasPaidStyle && StylistCatalogue.TryCompanion(Portrait, out var look))
+            {
+                int cut = StylistCatalogue.CutIndex(look, HairItemID);
+                if (cut >= 0)
+                    return StylistCatalogue.CompanionPortrait(look, cut, HairHue);
+            }
+            return Portrait;
+        }
+    }
+    ushort IScriptedSpeaker.Portrait => CurrentPortrait;
     bool IScriptedSpeaker.CanTalkTo(PlayerMobile player) => CanTalkTo(player);
     void IScriptedSpeaker.BeginConversation(PlayerMobile player) => BeginConversation(player);
 

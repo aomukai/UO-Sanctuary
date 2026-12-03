@@ -63,6 +63,8 @@ public sealed record RewardLife(BaseCreature Creature, Corpse Corpse, PlayerMobi
             CoveGateRune.Award(player);
         if (creature is WrongEncounter { Role: WrongRole.Glokurg } && corpse.Map == Map.Trammel)
             DungeonEntranceRunes.Award(player, DungeonEntranceRunes.Wrong, announceRepeat: false, announceMissingBook: false);
+        if (creature is Ronin) Fujimoto.RecogniseBodyguard(player, corpse, random);
+        if (creature is NightwindVampire sleeper) NightwindStory.Defeated(player, sleeper, corpse);
         if (creature is YewVampire)
             YewVampire.LeaveKeepsakes(player, corpse);
 

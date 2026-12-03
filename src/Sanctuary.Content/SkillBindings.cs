@@ -48,10 +48,18 @@ public sealed class SkillBindings : GenericPersistence
             : (CombatAbility.BasicAttack, characterClass == DiabloClass.Necromancer ? CombatAbility.Teeth : CombatAbility.None));
     public CombatAbility GetQuick(Serial owner, DiabloClass characterClass, int slot) => slot is >= 0 and < SkillBindingProtocol.Slots
         && _quick.TryGetValue((owner, characterClass), out var quick) ? quick[slot] : CombatAbility.None;
+    internal static bool QuickAvailable(PlayerMobile player, CombatAbility ability) =>
+        ability switch
+        {
+            SkillBindingProtocol.AnimalTaming => YewStory.Has(player, YewProgress.Taming),
+            SkillBindingProtocol.Skinning => ClassCombat.Enabled(player),
+            _ => ClassCombat.Available(player, ability)
+        };
+
     public bool AssignQuick(PlayerMobile player, int slot, CombatAbility ability)
     {
         if (player == null || !player.Alive || !ClassCombat.Enabled(player) || !AlliedOverlap.Allowed(player)
-            || slot is < 0 or >= SkillBindingProtocol.Slots || ability != CombatAbility.None && !ClassCombat.Available(player, ability)) { return false; }
+            || slot is < 0 or >= SkillBindingProtocol.Slots || ability != CombatAbility.None && !QuickAvailable(player, ability)) { return false; }
         var key = (player.Serial, ProfileClass(player));
         _bindings.TryAdd(key, Get(player));
         if (!_quick.TryGetValue(key, out var quick)) { _quick.Add(key, quick = new CombatAbility[SkillBindingProtocol.Slots]); }
@@ -117,7 +125,7 @@ public sealed class SkillBindings : GenericPersistence
                 for (int slot = 0; slot < slots.Length; slot++)
                 {
                     slots[slot] = (CombatAbility)reader.ReadByte();
-                    if (!ClassAbilities.Valid(slots[slot])) { throw new InvalidDataException("Invalid saved quick-cast binding."); }
+                    if (!SkillBindingProtocol.ValidQuick(slots[slot])) { throw new InvalidDataException("Invalid saved quick-cast binding."); }
                 }
                 quick.Add((serial, characterClass), slots);
             }

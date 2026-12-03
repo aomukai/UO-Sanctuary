@@ -23,5 +23,20 @@
     "type": "PotionPlatedBelt",
     "code": "hbl",
     "rows": 4
+  },
+  {
+    "type": "LightPotionBodySash",
+    "code": "lbl",
+    "rows": 2
+  },
+  {
+    "type": "ReinforcedPotionBodySash",
+    "code": "mbl",
+    "rows": 3
+  },
+  {
+    "type": "HeavyPotionBodySash",
+    "code": "hbl",
+    "rows": 4
   }
 ]

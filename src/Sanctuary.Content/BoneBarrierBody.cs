@@ -17,7 +17,7 @@ public partial class BoneBarrierBody:BoneBarrierSegment,ISourceLifeMaximum
     private BarrierBirthState _prepared;
     internal BarrierBirthState Prepared=>_prepared??(_saved=="{}"?null:_prepared=JsonSerializer.Deserialize<BarrierBirthState>(_saved));
     int ISourceLifeMaximum.MaximumLife256=>Prepared?.Numbers.Life256??19*256;
-    [Constructible]public BoneBarrierBody(){Name="bone barrier [prepared placeholder]";}
+    [Constructible]public BoneBarrierBody(){}
     internal void Prepare(BarrierBirthState state)
     {BoneBarrierBirth.Validate(state);_saved=JsonSerializer.Serialize(state);_prepared=state;Tracked.Add(this);}
     protected override void RecoverLife(long now)

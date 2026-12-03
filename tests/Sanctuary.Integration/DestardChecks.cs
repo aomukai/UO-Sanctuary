@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using Server;
 using Server.Commands;
 using Server.Engines.Spawners;
@@ -23,6 +24,8 @@ public static class DestardChecks
             {
                 switch (args.Trim())
                 {
+                    case "area-damage": CheckAreaDamage(); break;
+                    case "hydra": CheckHydra(false); return;
                     case "reload": Reload(); break;
                     case "paragon-loot": CheckParagonLoot(); break;
                     case "paragon-stats": CheckParagonStats(); break;
@@ -47,6 +50,155 @@ public static class DestardChecks
                 _logger.Error(exception, "destard-check: failed");
             }
         }));
+
+    public sealed class PulseTarget : PlayerMobile
+    {
+        internal Action<PulseTarget> AfterHit;
+        public PulseTarget() { }
+        public PulseTarget(Serial serial) : base(serial) { }
+        public override void Serialize(IGenericWriter writer) => base.Serialize(writer);
+        public override void Deserialize(IGenericReader reader) => base.Deserialize(reader);
+        public override void OnDamage(int amount, Mobile from, bool willKill)
+        {
+            base.OnDamage(amount, from, willKill);
+            AfterHit?.Invoke(this);
+        }
+    }
+
+    private static void CheckAreaDamage()
+    {
+        var caster = new DestardEncounter(DestardRole.Daemon);
+        var targets = new[] { new PulseTarget(), new PulseTarget(), new PulseTarget() };
+        try
+        {
+            FixtureSpace.Corridor(targets[0], 6550, 8);
+            var center = targets[0].Location;
+            var map = targets[0].Map;
+            caster.MoveToWorld(new Point3D(center.X + 2, center.Y, center.Z), map);
+            int hits = 0;
+            PulseTarget escaped = null;
+            foreach (var target in targets)
+            {
+                target.Player = true;
+                target.Body = 0x190;
+                target.Str = 1000;
+                target.Hits = target.HitsMax;
+                target.MoveToWorld(center, map);
+                target.AfterHit = hit =>
+                {
+                    Require(hit != escaped, "A target outside the pulse was hit");
+                    if (++hits == 1)
+                    {
+                        escaped = targets.First(other => other != hit);
+                        escaped.MoveToWorld(new Point3D(center.X + 1, center.Y, center.Z), map);
+                        hit.Internalize();
+                    }
+                };
+            }
+            DestardSpells.DamageAt(caster, center, 0, false, 1);
+            Require(hits == 2, "A change during a pulse must preserve the other valid target");
+        }
+        finally
+        {
+            foreach (var target in targets)
+                target.Delete();
+            caster.Delete();
+        }
+    }
+
+    private static void CheckHydra(bool paragon)
+    {
+        var owner = GearDropChecks.Player();
+        FixtureSpace.Corridor(owner, 6850, 12, 3300);
+        var aim = owner.Location;
+        var map = owner.Map;
+        var caster = new DestardEncounter(DestardRole.Archdaemon) { CantWalk = true };
+        caster.Assign(caster.Dungeon, 63, MonsterDifficulty.Hell, EncounterGrade.Ordinary,
+            ChampionKind.Champion, [], EliteAura.Conviction, "Hydra fixture", new Random(7));
+        caster.MoveToWorld(new Point3D(aim.X + 6, aim.Y, aim.Z), map);
+        var pets = new[] { new Skeleton(), new Skeleton() };
+        var contacts = new List<(Mobile Target, int Damage, int Minimum, int Maximum, long Time)>();
+        void Observe(SkillDamageContact hit)
+        {
+            if (hit.Source != caster)
+                return;
+            int minimum = NamedElements.Resolve256(caster, hit.Target, caster.Basis.MinDamage * 256 / 3, "fire").Damage256;
+            int maximum = NamedElements.Resolve256(caster, hit.Target, caster.Basis.MaxDamage * 256 / 3, "fire").Damage256;
+            contacts.Add((hit.Target, hit.Damage256, minimum, maximum, Core.TickCount));
+        }
+        void Clean()
+        {
+            SkillDamageEvents.BeforeDirectDamage -= Observe;
+            foreach (var pet in pets)
+                pet.Delete();
+            caster.Delete();
+            owner.Delete();
+        }
+        void Burn()
+        {
+            // Fire Wall and the lingering Meteor flames share this periodic damage route.
+            for (int i = 0; i < 24; i++)
+                SourceFireFields.Deliver(owner, caster, new(0, 256, 0, 0, 16385, HitClass: 32,
+                    HitClassActive: true, Fire256: 256), new(0, 0, 0, 0, 0), TimedEffects.Now, 41);
+        }
+        try
+        {
+            if (paragon)
+                Require(ParagonBalance.TrySpawn(caster, map, 0));
+            for (int i = 0; i < pets.Length; i++)
+            {
+                var pet = pets[i];
+                Require(pet.SetControlMaster(owner));
+                pet.Frozen = true;
+                pet.SetHits(1500);
+                pet.MoveToWorld(new Point3D(aim.X, aim.Y + (i == 0 ? -1 : 1), aim.Z), map);
+                pet.AIObject.AITimer.Stop();
+            }
+            caster.AIObject.AITimer.Stop();
+            owner.Hits = owner.HitsMax;
+            SkillDamageEvents.BeforeDirectDamage += Observe;
+            Burn();
+            Require(EliteBolts.Inspect(caster).Length == 0 && contacts.Count == 0, "Ground fire launched a retaliation");
+            Require(caster.BeginFirebolt(owner), "Archdaemon did not start its ordinary Hydra cast");
+            Burn();
+            caster.AIObject.AITimer.Stop();
+        }
+        catch
+        {
+            Clean();
+            throw;
+        }
+        Timer.DelayCall(TimeSpan.FromSeconds(5), () =>
+        {
+            try
+            {
+                Require(!caster.BeginFirebolt(owner), "A second Hydra cast overlapped the recovery window");
+                Require(contacts.Count == 4 && contacts.Select(hit => hit.Target).Distinct().Count() > 1,
+                    $"Expected four Hydra shots spread across the group, saw {contacts.Count} hits on {contacts.Select(h => h.Target).Distinct().Count()} targets");
+                foreach (var hit in contacts)
+                {
+                    Require(hit.Damage >= hit.Minimum && hit.Damage <= hit.Maximum,
+                        $"Hydra damage {hit.Damage} outside [{hit.Minimum}, {hit.Maximum}] on {hit.Target} (paragon {paragon})");
+                }
+                Require(contacts.Zip(contacts.Skip(1)).All(pair => pair.Second.Time - pair.First.Time >= 650),
+                    $"Several heads hit together (paragon {paragon}): {string.Join(", ", contacts.Select(h => $"{h.Target.Serial}@{h.Time}"))}");
+            }
+            catch (Exception error)
+            {
+                _logger.Error(error, "destard-check: failed");
+                return;
+            }
+            finally { Clean(); }
+
+            if (paragon)
+                _logger.Information("destard-check: passed");
+            else
+            {
+                try { CheckHydra(true); }
+                catch (Exception error) { _logger.Error(error, "destard-check: failed"); }
+            }
+        });
+    }
 
     private static Corpse FindCorpse(string name) => World.Items.Values.OfType<Corpse>().Single(corpse => corpse.Name == name);
     private static PlayerMobile ConnectedViewer() => World.Mobiles.Values.OfType<PlayerMobile>().Single(p => p.NetState?.Running == true);

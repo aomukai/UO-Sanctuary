@@ -38,7 +38,7 @@ public static class EliteCombat
             Magic: NamedElements.Damage(source, target, magic, "mag"));
         double total = parts.Total;
         int amount256=NamedElements.To256(total),amount=amount256/256,before=target.Hits;
-        if(weapon){PreparedWeaponEvents.BeforeReturn(source,target,NamedElements.To256(preparedPhysical),ranged);}
+        var afterDamage = weapon ? PreparedWeaponEvents.BeforeReturn(source,target,NamedElements.To256(preparedPhysical),ranged) : null;
         if (amount256 > 0)
         {
             source.DoHarmful(target);SkillHealth.TypedDamage(source,target,amount256,DirectDamageParts.From(parts),kind);
@@ -51,6 +51,7 @@ public static class EliteCombat
             }
             if (weapon) { GemCombat.WeaponHit(source, target, loss, ranged); }
         }
+        afterDamage?.Invoke();
         EliteAuras.Refresh(target);
         return Math.Max(0, before - target.Hits);
     }

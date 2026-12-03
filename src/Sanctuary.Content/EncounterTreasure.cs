@@ -77,6 +77,8 @@ public static class EncounterTreasure
     }
     internal static string Root(EncounterCreature creature)
     {
+        if (creature is CitadelDaimyo or FoxPactEncounter)
+            return creature.Leader ? "Act 5 (H) Unique C" : "Act 5 (H) H2H C";
         if (creature is CampaignBoss)
             return _campaignBossRoots[creature.Dungeon.Id];
         if (creature is HythlothEncounter { Leader: true })
@@ -112,7 +114,7 @@ public static class EncounterTreasure
             return $"Act 3 {kind} C";
         }
         if (creature is FrontierEncounter or CovetousEncounter or CoveEncounter or HedgeEncounter or YewEncounter
-            or YewVampire or OrcFortEncounter or BrigandEncounter or HythlothEncounter or ShameEncounter)
+            or YewVampire or NightwindVampire or OrcFortEncounter or BrigandEncounter or HythlothEncounter or ShameEncounter)
         {
             string tier = CreatureProfiles.Level(creature) >= 25 ? "B" : "A";
             string kind = creature.Leader ? "Unique" : creature.Grade == EncounterGrade.Champion ? "Champ"

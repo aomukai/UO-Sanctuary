@@ -1,0 +1,35 @@
+diff --git a/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs b/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs
+--- a/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs
++++ b/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs
+@@ -747,6 +747,7 @@
+             SkeletonAppearance.Executioner => 1.28f,
+             SkeletonAppearance.CorruptedHatchling or SkeletonAppearance.Spiderling => SkeletonAppearanceProtocol.SmallBodyScale,
+             SkeletonAppearance.FleetCaptain => 2f,
++            SkeletonAppearance.BloodIncubus => 1.5f,
+             _ => 1f
+         };
+ 
+@@ -967,9 +968,9 @@
+ 
+             bool druidForm = entity == null && id == owner.DruidFormBody;
+             bool summonBody = entity == null && SummonBodyAppearance.IsBody(id);
+-            bool fleetCaptain = owner.SkeletonCosmetics == SkeletonAppearance.FleetCaptain;
++            bool scaleEquipment = owner.SkeletonCosmetics is SkeletonAppearance.FleetCaptain or SkeletonAppearance.BloodIncubus;
+             float scale = druidForm ? owner.DruidFormScale
+-                : entity == null || fleetCaptain ? owner.SpecialBodyScale : 1f;
++                : entity == null || scaleEquipment ? owner.SpecialBodyScale : 1f;
+             bool spectral = !owner.IsDead && owner.SkeletonCosmetics is SkeletonAppearance.ShameGhost or SkeletonAppearance.FleetCaptain;
+             int anchorX = (int)Math.Round((mirror ? spriteInfo.UV.Width - spriteInfo.Center.X : spriteInfo.Center.X) * scale);
+             int anchorY = (int)Math.Round((spriteInfo.UV.Height + spriteInfo.Center.Y) * scale);
+diff --git a/src/ClassicUO.Client/Network/PacketHandlers.cs b/src/ClassicUO.Client/Network/PacketHandlers.cs
+--- a/src/ClassicUO.Client/Network/PacketHandlers.cs
++++ b/src/ClassicUO.Client/Network/PacketHandlers.cs
+@@ -4188,7 +4188,7 @@
+                         corpse.SmallCorpse = true;
+                     }
+                     else if (appearance != Sanctuary.SkeletonAppearance.SmallCorpse
+-                        && appearance <= Sanctuary.SkeletonAppearance.LightningMageRobe
++                        && appearance <= Sanctuary.SkeletonAppearance.BloodIncubus
+                         && world.Mobiles.TryGetValue(serial, out var mobile))
+                     {
+                         mobile.SkeletonCosmetics = appearance;

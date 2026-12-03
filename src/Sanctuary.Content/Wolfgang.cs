@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using ModernUO.Serialization;
 using Server;
 using Server.Items;
@@ -8,15 +9,58 @@ using Server.Mobiles;
 
 namespace Sanctuary;
 
-[SerializationGenerator(1)]
+[SerializationGenerator(2)]
 public partial class Wolfgang : ConversationNpc, IClassCompanion
 {
     [SerializableField(0)]
     private bool _recruited;
     [SerializableField(1)]
     private bool _starterArmorIssued;
+    [SerializableField(2)] private int _levelsTogether;
+    [SerializableField(3)] private DateTime _levelCapSinceUtc;
+    [SerializableField(4)] private bool _atPeace;
+    [SerializableField(5)] private Bag _guardKit;
+    [SerializableField(6)] private MonkRobe _workSmock;
+    internal long NextStoryCheck;
+    internal StoryJournal.CompanionEntry LastPrompt;
+    private TimerExecutionToken _changeBack;
+
+    internal void ChangeForWindow()
+    {
+        PutUniformOn();
+        GuardKit = new Bag { Name = "Wolfgang’s folded uniform", Movable = false };
+        Backpack.DropItem(GuardKit);
+        foreach (var item in Items.ToArray())
+            if (item.Layer is >= Layer.OneHanded and <= Layer.InnerLegs
+                && item.Layer is not (Layer.Backpack or Layer.Hair or Layer.FacialHair or Layer.Shoes))
+                GuardKit.DropItem(item);
+        WorkSmock = new MonkRobe(0x3E8) { Movable = false };
+        AddItem(WorkSmock);
+        Timer.StartTimer(TimeSpan.FromMinutes(2), PutUniformOn, out _changeBack);
+    }
+
+    internal void PutUniformOn()
+    {
+        _changeBack.Cancel();
+        WorkSmock?.Delete();
+        WorkSmock = null;
+        if (GuardKit == null) return;
+        foreach (var item in GuardKit.Items.ToArray())
+        {
+            if (FindItemOnLayer(item.Layer) == null) AddItem(item);
+            else Backpack.DropItem(item);
+        }
+        GuardKit.Delete();
+        GuardKit = null;
+    }
+
     private TimerExecutionToken _swing;
     private DateTime _nextShout;
+    private long _nextStun;
+    private BarbarianConcentrate.Mode _concentrate;
+    internal bool Concentrating => _concentrate is { } stance && Core.TickCount < stance.Until && Recruited
+        && Alive && !IsDeadPet && !Frozen && !Paralyzed && Map == stance.Map && Location == stance.Origin
+        && Weapon is BaseSword sword && sword.Serial == stance.Weapon && CompanionBuild.Worn(sword);
     private DateTime _rushUntil, _nextRush;
 
     private const DiabloClass CombatClass = DiabloClass.Barbarian;
@@ -28,7 +72,7 @@ public partial class Wolfgang : ConversationNpc, IClassCompanion
     public override bool CanRegenMana => false;
     public override int ManaMax => 0;
     public override bool WandersWhileGuarding => false;
-    internal override ushort Portrait => PortraitProtocol.WolfgangPortrait;
+    internal override ushort Portrait => AtPeace ? (ushort)NpcPortrait.WolfgangVeteran : PortraitProtocol.WolfgangPortrait;
     internal override IReadOnlyList<ScriptedDialogue.Node> Script => Recruited ? _company : _recruit;
     internal static readonly ScriptedDialogue.Voice Voice = new("Wolfgang", PortraitProtocol.WolfgangPortrait);
 
@@ -69,9 +113,20 @@ public partial class Wolfgang : ConversationNpc, IClassCompanion
         ];
     }
 
-    internal override void BeginConversation(PlayerMobile player) =>
-        ScriptedDialogue.Show(player, this,
+    internal override void BeginConversation(PlayerMobile player)
+    {
+        if (Recruited && WolfgangQuest.SpeakWithWolfgang(player, this)) return;
+        ScriptedDialogue.Show(player, this, AtPeace ? _veteran :
             Recruited && ClassCreation.Profiles.WolfgangOpenedUp(player.Serial) ? _trusted : Script);
+    }
+
+    private static readonly ScriptedDialogue.Node[] _veteran =
+    [
+        _trusted[0] with { Line = "Ready, Avatar. Give me the street side. I like to see who might need a hand." },
+        _trusted[1],
+        _trusted[2] with { Line = "Geoffrey could have locked me up. Instead he sat with me till I could stand. Next lad I find bleeding in an alley gets the same chance." },
+        _trusted[3]
+    ];
 
     [Constructible]
     public Wolfgang()
@@ -92,11 +147,15 @@ public partial class Wolfgang : ConversationNpc, IClassCompanion
         AddItem(new Boots(0x0590));
     }
 
-    private void Deserialize(IGenericReader reader, int version) => _recruited = reader.ReadBool();
+    private void Deserialize(IGenericReader reader, int version)
+    {
+        _recruited = reader.ReadBool();
+        if (version >= 1) _starterArmorIssued = reader.ReadBool();
+    }
 
     internal static Wolfgang Join(PlayerMobile player)
     {
-        if (!BritainStory.Retired(player) || MercenaryCare.HasActiveCompanion(player)
+        if (WolfgangQuest.Left(player) || !BritainStory.Retired(player) || MercenaryCare.HasActiveCompanion(player)
             || MercenaryCare.HasContract<Wolfgang>(player))
             return null;
 
@@ -116,7 +175,7 @@ public partial class Wolfgang : ConversationNpc, IClassCompanion
     private bool OwnedBy(Mobile from) => from is PlayerMobile player && Recruited && MercenaryCare.IsCompanion(player, this);
     internal override bool CanTalkTo(PlayerMobile player) =>
         Recruited ? OwnedBy(player) : BritainStory.MobileVisible(player, this);
-    private bool CanHandleGear(Mobile from) => OwnedBy(from) && from.Alive && Alive && !IsDeadPet
+    private bool CanHandleGear(Mobile from) => GuardKit == null && OwnedBy(from) && from.Alive && Alive && !IsDeadPet
         && from.Map == Map && Math.Abs(from.Z - Z) < 16 && from.InRange(this, PortraitProtocol.NpcInteractionRange)
         && from.CanSee(this) && from.InLOS(this);
 
@@ -206,7 +265,8 @@ public partial class Wolfgang : ConversationNpc, IClassCompanion
                 return 0;
 
             int ironSkin = (int)CompanionBuild.Values(CombatAbility.IronSkin, level).Eval("passivecalc1");
-            return ActiveShield == null ? ironSkin : ironSkin + HolyShields.DefensePercent(CompanionBuild.Values(CombatAbility.HolyShield, level));
+            return ironSkin + (Concentrating ? _concentrate.Defense : 0)
+                + (ActiveShield == null ? 0 : HolyShields.DefensePercent(CompanionBuild.Values(CombatAbility.HolyShield, level)));
         }
     }
 
@@ -262,6 +322,7 @@ public partial class Wolfgang : ConversationNpc, IClassCompanion
         if (!Recruited)
             return;
         ObserveCombatBarks();
+        WolfgangQuest.Observe(this);
 
         var now = TimedEffects.Now;
         if (ActiveMoveSpeed == RushPace && (now >= _rushUntil || Combatant == null || InRange(Combatant, 1)))
@@ -297,33 +358,34 @@ public partial class Wolfgang : ConversationNpc, IClassCompanion
             || !InRange(target, 1) || ClassGear.Broken(weapon))
             return TimeSpan.FromMilliseconds(100);
 
-        var timing = CompanionBuild.Timing(this, CombatClass, CombatAbility.BasicAttack, weapon);
+        long now = Core.TickCount;
+        var ability = CombatAbility.BasicAttack;
+        if (weapon is BaseSword && CompanionBuild.Worn(weapon))
+            ability = now >= _nextStun && target is BaseCreature foe && CombatStuns.Rules(foe, out bool boss, out int velocity) && !boss && velocity != 0
+                ? CombatAbility.Stun : CombatAbility.Concentrate;
+
+        var values = ability == CombatAbility.BasicAttack ? null : CompanionBuild.Values(ability, MercenaryCare.CompanionLevel(this) ?? 1);
+        var timing = CompanionBuild.Timing(this, CombatClass, ability, weapon);
+        _concentrate = ability == CombatAbility.Concentrate
+            ? new(weapon.Serial, Location, Map, now + timing.DurationMs, (int)values.Eval("aurastatcalc1")) : null;
+        if (ability == CombatAbility.Stun)
+            _nextStun = now + 5000;
         Direction = GetDirectionTo(target);
         weapon.PlaySwingAnimation(this);
-        Timer.StartTimer(TimeSpan.FromMilliseconds(timing.EffectMs), () => Strike(target, weapon), out _swing);
+        if (values != null) BarbarianStrikeVisuals.Swing(this, ability);
+        Timer.StartTimer(TimeSpan.FromMilliseconds(timing.EffectMs), () => Strike(target, weapon, values), out _swing);
         return TimeSpan.FromMilliseconds(timing.DurationMs);
     }
 
-    private void Strike(Mobile target, BaseWeapon weapon)
+    private void Strike(Mobile target, BaseWeapon weapon, SkillValues values)
     {
         if (!CanFight(target, out _) || Weapon != weapon || !InRange(target, 1) || ClassGear.Broken(weapon))
             return;
-        DoHarmful(target);
-
         int level = MercenaryCare.CompanionLevel(this) ?? 1;
-        var mastery = SwordMastery(weapon, level);
-        int attack = CompanionBuild.Bonus(this, "att%") + (int)(mastery?.Eval("passivecalc1") ?? 0);
-        if (ClassStats.CheckHit(this, target, attack) != true)
-            return;
-
-        var (minimum, maximum, factor) = CompanionBuild.WeaponDamage(this, weapon, level, (int)(mastery?.Eval("passivecalc2") ?? 0));
-        double physical = Utility.RandomMinMax(minimum, maximum) * factor / 100.0;
-        if (mastery != null && Utility.Random(100) < mastery.Eval("passivecalc3"))
-            physical *= 2;
-
-        var parts = DefensiveArmors.Absorb(target, new GearDamage(physical, 0, 0, 0, 0), this);
-        parts = parts with { Physical = GemCombat.Component(target, parts.Physical, target.PhysicalResistance, false) };
-        var settled = DirectDamageParts.From(parts);
-        SkillHealth.TypedDamage(this, target, checked((int)settled.Total), settled);
+        if (values?.Ability == CombatAbility.Concentrate && !Concentrating) return;
+        bool hit = CompanionBuild.WeaponHit(this, target, weapon, level, SwordMastery(weapon, level),
+            accuracy: (int)(values?.Formula("toht") ?? 0), skillBonus: (int)(values?.Eval("calc1") ?? 0));
+        if (hit && values?.Ability == CombatAbility.Stun && target is BaseCreature { Alive: true, Deleted: false } foe)
+            CombatStuns.Apply(foe, values.DurationFrames);
     }
 }

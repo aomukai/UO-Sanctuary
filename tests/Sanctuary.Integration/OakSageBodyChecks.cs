@@ -69,8 +69,8 @@ public static class OakSageBodyChecks
         var p=Fresh();var supplier=Fresh(DiabloClass.Barbarian);var at=TimedEffects.Now.AddHours(1);var body=DruidOakBody.CreatePrepared(p,Point(p),at);
         try
         {
-            Require(body is{Blessed:false,BleedImmune:false,PoisonImmune:null,CanRegenHits:false,CanRegenMana:false,CanRegenStam:false,ControlSlots:0}
-                && body.ControlMaster==p && body.Permitted(p) && body.CanBeDamaged(),"Oak inherited skeleton/Raven immunity or ownership");
+            Require(body is{Blessed:true,CanTarget:false,BleedImmune:false,PoisonImmune:null,CanRegenHits:false,CanRegenMana:false,CanRegenStam:false,ControlSlots:0}
+                && body.ControlMaster==p && body.Permitted(p) && !body.CanBeDamaged(),"Incorrect Oak protection or ownership");
             Require(body.MaximumLife256==15360 && body.HitsMax==60 && BattleOrders.Regeneration256(body)==11
                 && ClassStats.Level(body)==99 && ClassStats.Defense(body)==body.Prepared.Birth.Defense,"Oak base life/level/defense/regen");
             Require(body.PhysicalResistance==25 && body.FireResistance==25 && body.ColdResistance==25 && body.EnergyResistance==25
@@ -127,11 +127,42 @@ public static class OakSageBodyChecks
             var snapshot=DruidOakAuras.Snapshot();DruidOakAuras.Restore(JsonSerializer.Deserialize<OakAuraSave>(JsonSerializer.Serialize(snapshot)));
             Require(DruidOakAuras.State(p)==high,"Round-trip aura state changed rank/source");
             p.MoveToWorld(new(1420,1698,0),Map.Trammel);p.Z=p.Map.GetAverageZ(p.X,p.Y);first.MoveToWorld(Point(p),p.Map);
-            Require(SpellHelper.IsTown(first.Location,p)&&!DruidOakAuras.Recipient(first,p,p,30),"Source0x100town target filter");
-            Require(DruidOakAuras.Pulse(first,at)&&DruidOakAuras.State(first,true)!=null,"Town self control aura was incorrectly target-filtered");
+            Require(SpellHelper.IsTown(first.Location,p)&&DruidOakAuras.Recipient(first,p,p,30),"Guarded town blocked Oak Sage");
+            DruidOakAuras.Clear(p);
+            int townLife = p.HitsMax;
+            Require(DruidOakAuras.Pulse(first,at) && DruidOakAuras.Percent(p)==30
+                && p.HitsMax>townLife && DruidOakAuras.State(first,true)!=null, "Oak pulse missed the player in town");
         }
         finally{End(p);End(other);}
     }
+    private static void GuardedTownAuras()
+    {
+        var player = Fresh();
+        try
+        {
+            player.MoveToWorld(new Point3D(1420, 1698, 0), Map.Trammel);
+            Require(SpellHelper.IsTown(player.Location, player), "Expected a guarded town");
+            foreach (var ability in new[] { CombatAbility.OakSage, CombatAbility.HeartOfWolverine, CombatAbility.SpiritOfBarbs })
+            {
+                Train(player, SkillMechanics.For(ability).TalentId);
+                NecromancerEffects.SetMana256(player, player.ManaMax * 256);
+                var at = TimedEffects.Now;
+                Require(DruidOakCasting.Commit(player, Serial.Zero, player.Location, at, out var spirit, ability),
+                    $"Could not summon {ability} in town");
+                spirit.Advance(at.AddMilliseconds(200), true);
+                Require(ability switch
+                {
+                    CombatAbility.OakSage => DruidOakAuras.Percent(player) == 30,
+                    CombatAbility.HeartOfWolverine => DruidWolverineAuras.AttackPercent(player) == 25
+                        && DruidWolverineAuras.DamagePercent(player) == 20,
+                    CombatAbility.SpiritOfBarbs => PaladinThorns.FlatDamage(player) == 32,
+                    _ => false
+                }, $"Rank-one {ability} missed its owner in town");
+            }
+        }
+        finally { DruidWolverineAuras.Clear(player); End(player); }
+    }
+
     private static void Lifecycle()
     {
         var p=Fresh();var at=TimedEffects.Now.AddHours(1);var body=DruidOakBody.CreatePrepared(p,Point(p),at);var facets=SummonDifficulties.Facets();
@@ -180,11 +211,11 @@ public static class OakSageBodyChecks
     }
     private static void Check()
     {
-        ClockAndSource();LifeAndStacking();RecipientsAndOverlap();Lifecycle();
+        ClockAndSource();LifeAndStacking();RecipientsAndOverlap();GuardedTownAuras();Lifecycle();
         var p=Fresh();var at=TimedEffects.Now.AddDays(2);var body=DruidOakBody.CreatePrepared(p,Point(p),at);DruidOakAuras.Pulse(body,at);
         SkillHealth.SetBalance256(body,6407);SkillHealth.SetBalance256(p,SkillHealth.Maximum256(p)/2+7);PersistentMinions.Suspend(p);Malformed(body);
         File.WriteAllText(Manifest,JsonSerializer.Serialize(new Saved(p.Serial.Value,body.Serial.Value,body.Prepared,SkillHealth.Balance256(body),body.MaximumLife256,BattleOrders.Regeneration256(body),SkillHealth.Balance256(p),SkillHealth.Maximum256(p),DruidOakAuras.State(body,true),DruidOakAuras.State(p),p.Map.MapID,p.Location)));
-        Log.Information("Prepared Oak: saved vulnerable60life body, raw170/200poison and25magic, exact recovery, do65self/recipient states, additive BO, proportional life, expiry/rank/creator, range/town/vine gates and offline/wardrobe/facet/orphan/death controls pass; Totem movement and learned casting pending");
+        Log.Information("Prepared Oak: saved protected spirit, raw170/200poison and25magic, exact recovery, do65self/recipient states, additive BO, proportional life, expiry/rank/creator, range/town/vine gates and offline/wardrobe/facet/orphan/death controls pass; Totem movement and learned casting pending");
     }
     private static void Reload()
     {

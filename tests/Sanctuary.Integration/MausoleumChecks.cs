@@ -65,6 +65,12 @@ public static class MausoleumChecks
                 CampaignArenas.EnsureBoss(arena);
                 Require(arena.Difficulty == MonsterDifficulty.Normal && arena.Boss.HitsMax == life,
                     $"{arena.Name} did not have its normal profile and {life} HP");
+                var basis = MonsterBalance.For(arena.Profile.Archetype, arena.BossLevel);
+                int percent = arena.IsDiablo ? 125 : 100;
+                var attack = arena.Boss.EncounterProfile.Attack1;
+                Require(attack.MinDamage == basis.MinDamage * percent / 100 && attack.MaxDamage == basis.MaxDamage * percent / 100
+                    && arena.Boss.CombatProfile.MinDamage == attack.MinDamage && arena.Boss.CombatProfile.MaxDamage == attack.MaxDamage,
+                    $"Incorrect outgoing damage for {arena.Name}");
             }
             foreach (var grade in Enum.GetValues<EncounterGrade>())
             foreach (var champion in Enum.GetValues<ChampionKind>())

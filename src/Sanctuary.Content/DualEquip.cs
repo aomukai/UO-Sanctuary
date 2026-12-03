@@ -41,6 +41,9 @@ public static class DualEquip
         Profiles=new();ClassGearHooks.EquipTransaction=Prepare;
         ClassGearHooks.ConflictingLayer = (mobile, first, second) =>
         {
+            if (mobile is RedMoon { Recruited: true } && first is BaseWeapon claw && second is BaseWeapon other
+                && claw.Layer != other.Layer && RedMoon.NinjaWeapon(claw) && RedMoon.NinjaWeapon(other))
+                return false;
             if (mobile is GrindHrodisson { Recruited: true } && first is BaseAxe primary && second is BaseAxe secondary
                 && primary.Layer != secondary.Layer && GrindHrodisson.CanPair(primary) && GrindHrodisson.CanPair(secondary))
                 return false;

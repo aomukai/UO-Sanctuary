@@ -188,6 +188,8 @@ public partial class Merydwen
         double physical = CompanionBuild.BowPhysicalDamage(this, bow, level, skillPercent);
         if (skill == CombatAbility.MultipleShot)
             physical *= 0.75;
+        if (this is Nightwind && Utility.RandomDouble() * 100 < CompanionBuild.Values(CombatAbility.CriticalStrike, level).Eval("passivecalc1"))
+            physical *= 2;
         CompanionBuild.BowHit(this, target, new(physical, 0, 0, 0, 0));
         AmazonBowEffects.Contact(this, target, skill);
     }

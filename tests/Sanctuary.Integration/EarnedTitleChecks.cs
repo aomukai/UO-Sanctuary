@@ -97,6 +97,9 @@ public static class EarnedTitleChecks
             && !TownRecognition.HasAccess(gatherer) && TownRecognition.Profiles.Find(gatherer).Eligible == 0,
             "Gathering title granted civic/wardrobe rights");
         var legacy = new PlayerMobile { Name = "Legacy", Title = "the Scribe", Fame = 15000, Karma = 10000 };
+        Titles.AwardFame(legacy, 1000, true);
+        Titles.AwardKarma(legacy, -1000, true);
+        Require(legacy.Fame == 0 && legacy.Karma == 0, "Legacy reputation awards changed the player");
         string old = Titles.ComputeTitle(legacy, legacy); EarnedTitles.Refresh(legacy);
         Require(EarnedTitles.Display(legacy) == null && Titles.ComputeTitle(legacy, legacy) == old, "Legacy character title formatting changed"); legacy.Delete();
         byte[] original = Encode(EarnedTitles.Profiles);

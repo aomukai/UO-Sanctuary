@@ -25,8 +25,7 @@ public static class MobileNameColours
             || creature is ConversationNpc or BaseVendor or BaseEscortable or BaseHire)
             return MobileNameStyle.Friendly;
 
-        if (creature.AlwaysMurderer || creature.FightMode is FightMode.Closest or FightMode.Strongest or FightMode.Weakest
-            || creature.FightMode == FightMode.Evil && viewer?.Karma < 0)
+        if (creature.AlwaysMurderer || creature.FightMode is FightMode.Closest or FightMode.Strongest or FightMode.Weakest)
             return MobileNameStyle.Hostile;
 
         if (creature.Blessed || creature.IsInvulnerable)

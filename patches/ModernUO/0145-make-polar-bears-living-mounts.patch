@@ -1,0 +1,78 @@
+diff --git a/Projects/UOContent/Mobiles/Animals/Bears/PolarBear.cs b/Projects/UOContent/Mobiles/Animals/Bears/PolarBear.cs
+index 51b1a97..e3366f6 100644
+--- a/Projects/UOContent/Mobiles/Animals/Bears/PolarBear.cs
++++ b/Projects/UOContent/Mobiles/Animals/Bears/PolarBear.cs
+@@ -1,15 +1,19 @@
+-using ModernUO.Serialization;
++using System.IO;
+ 
+ namespace Server.Mobiles
+ {
+     [TypeAlias("Server.Mobiles.Polarbear")]
+-    [SerializationGenerator(0, false)]
+-    public partial class PolarBear : BaseCreature
++    public class PolarBear : BaseMount
+     {
++        private const int RidingGraphic = 0x3EC5;
++        // Old records begin with Mobile's non-negative version. New records contain the full BaseMount payload.
++        private const int MountedSaveFormat = -1;
++
++        public PolarBear(Serial serial) : base(serial) { }
++
+         [Constructible]
+-        public PolarBear() : base(AIType.AI_Animal, FightMode.Aggressor)
++        public PolarBear() : base(213, RidingGraphic, AIType.AI_Animal, FightMode.Aggressor)
+         {
+-            Body = 213;
+             BaseSoundID = 0xA3;
+ 
+             SetStr(116, 140);
+@@ -39,7 +43,33 @@ namespace Server.Mobiles
+ 
+             Tamable = true;
+             ControlSlots = 1;
+-            MinTameSkill = 35.1;
++            MinTameSkill = 100.0;
++        }
++
++        public override void Serialize(IGenericWriter writer)
++        {
++            writer.Write(MountedSaveFormat);
++            base.Serialize(writer);
++        }
++
++        public override void Deserialize(IGenericReader reader)
++        {
++            if (reader.ReadInt() == MountedSaveFormat)
++            {
++                base.Deserialize(reader);
++                return;
++            }
++
++            reader.Seek(-sizeof(int), SeekOrigin.Current);
++            DeserializeFormerCreature(reader);
++            reader.ReadInt(); // PolarBear version 0 stored no fields.
++            Timer.DelayCall(() =>
++            {
++                if (Deleted) return;
++                InternalItem = new MountItem(this, RidingGraphic) { Hue = Hue };
++                MinTameSkill = 100.0;
++                this.MarkDirty();
++            });
+         }
+ 
+         public override string CorpseName => "a polar bear corpse";
+diff --git a/Projects/UOContent/Mobiles/Animals/Mounts/BaseMount.cs b/Projects/UOContent/Mobiles/Animals/Mounts/BaseMount.cs
+index addbf7f..9c0c59e 100644
+--- a/Projects/UOContent/Mobiles/Animals/Mounts/BaseMount.cs
++++ b/Projects/UOContent/Mobiles/Animals/Mounts/BaseMount.cs
+@@ -25,6 +25,9 @@ public abstract partial class BaseMount : BaseCreature, IMount
+         InternalItem = new MountItem(this, itemID);
+     }
+ 
++    // Used when a species previously serialized directly as a BaseCreature.
++    protected void DeserializeFormerCreature(IGenericReader reader) => base.Deserialize(reader);
++
+     public virtual TimeSpan MountAbilityDelay => TimeSpan.Zero;
+ 
+     [SerializableField(0)]

@@ -75,7 +75,7 @@ public static class HexSiphonCastChecks
             Require(HexSiphon.Debuff(t)?.Rank==saved.Rank&&SkillHealth.Balance256(t)==hp,"Class melee miss did not Hex");
             var origin=t.Location;t.MoveToWorld(new(p.X+12,p.Y,p.Z),p.Map);HexSiphon.ClearDebuff(t);sword.OnMiss(p,t);Require(HexSiphon.Debuff(t)==null,"Out-of-reach melee applied Siphon");t.MoveToWorld(origin,p.Map);
             p.AddToBackpack(sword);Require(p.EquipItem(bow),"Siphon bow");ClassGear.Refresh(p);bow.OnMiss(p,t);Require(HexSiphon.Debuff(t)==null,"Ranged miss applied Siphon");
-            ClassCombatHooks.PreparedWeaponDamage=(a,b,amount,ranged)=>{prepared(a,b,amount,ranged);if(a==p&&b==t&&ranged){observed=HexSiphon.Debuff(t)!=null&&SkillHealth.Balance256(t)==before;}};
+            ClassCombatHooks.PreparedWeaponDamage=(a,b,amount,ranged)=>{var afterDamage=prepared(a,b,amount,ranged);if(a==p&&b==t&&ranged){observed=HexSiphon.Debuff(t)!=null&&SkillHealth.Balance256(t)==before;}return afterDamage;};
             foreach(var c in new[]{(Physical:100,Weapon:true,Immune:false,Apply:true),(Physical:0,Weapon:true,Immune:false,Apply:true),(Physical:100,Weapon:true,Immune:true,Apply:true),(Physical:100,Weapon:false,Immune:false,Apply:false)})
             {
                 HexSiphon.ClearDebuff(t);before=SkillHealth.Balance256(t);observed=false;t.SetResistance(ResistanceType.Physical,c.Immune?100:0);

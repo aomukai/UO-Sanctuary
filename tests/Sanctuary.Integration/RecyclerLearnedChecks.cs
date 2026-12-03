@@ -96,23 +96,23 @@ public static class RecyclerLearnedChecks
         }
         finally{enemy.Delete();End(p);}
     }
-    private static void Vulnerability()
+    private static void Protection()
     {
         var p=Fresh();var enemy=PoisonDaggerChecks.Target(p);var poison=DruidCreeperBody.CreatePrepared(p,new(p.X+1,p.Y,p.Z),TimedEffects.Now.AddDays(2));
         try
         {
-            int hp=SkillHealth.Balance256(poison);Require(poison.CanBeDamaged()&&SkillHealth.Damage(enemy,poison,256)>0&&SkillHealth.Balance256(poison)<hp,"Always-vulnerable Poison Creeper backend");poison.Delete();
+            int hp=SkillHealth.Balance256(poison);Require(!poison.CanTarget&&!enemy.CanBeHarmful(poison,false)&&SkillHealth.Damage(enemy,poison,256)==0&&SkillHealth.Balance256(poison)==hp,"Poison Creeper was targetable or took damage");poison.Delete();
             foreach(var a in Skills)
             {
                 NecromancerEffects.SetMana256(p,p.ManaMax*256);var b=Cast(p,a);int before=SkillHealth.Balance256(b);
-                Require(b.CanBeDamaged()&&SkillHealth.Damage(enemy,b,256)>0&&SkillHealth.Balance256(b)<before,"Always-vulnerable learned recycler");
+                Require(!b.CanTarget&&!enemy.CanBeHarmful(b,false)&&SkillHealth.Damage(enemy,b,256)==0&&SkillHealth.Balance256(b)==before,"Recycler vine was targetable or took damage");
             }
         }
         finally{poison.Delete();enemy.Delete();End(p);}
     }
     private static void Check()
     {
-        Models();Transactions();Vulnerability();var saved=new Actor[2];
+        Models();Transactions();Protection();var saved=new Actor[2];
         for(int i=0;i<Skills.Length;i++)
         {
             var p=Fresh();var a=Skills[i];var b=Cast(p,a);Require(SkillBindings.Instance.Assign(p,false,a)&&SkillBindings.Instance.AssignQuick(p,7,a),"Saved bindings");
@@ -126,7 +126,7 @@ public static class RecyclerLearnedChecks
         }
         var pending=Fresh();Require(ClassCombat.Perform(pending,CombatAbility.CarrionVine,null,pending.Location,Core.TickCount+300000),"Public unpaid staged cast");
         File.WriteAllText(Manifest,Json(new Saved(saved,pending.Serial.Value,NecromancerEffects.ManaBalance256(pending))));
-        Log.Information("Learned recycler vines:252approved Solar whole-point controls;public SC/FCR,target/ground,hard-point/binding,once-only payment/replacement,cancel/move/low release mana,all3always-vulnerable bodies,live innate Command/captured delayed rank and original saved actors/resources/bindings/pending recovery pass");
+        Log.Information("Learned recycler vines:252approved Solar whole-point controls;public SC/FCR,target/ground,hard-point/binding,once-only payment/replacement,cancel/move/low release mana,all three protected vines,live innate Command/captured delayed rank and original saved actors/resources/bindings/pending recovery pass");
     }
     private static void Reload()
     {
@@ -172,11 +172,11 @@ public static class RecyclerLearnedChecks
     }
     private static void Live(NetState network)
     {
-        var p=Fresh();var commander=Commander(p);FixtureNetwork.Authenticate(network,p,"recycler-learned");int index=0,life=0,mana=0;DruidRecyclerBody body=null;Corpse corpse=null;RecyclerRecovery effect=null;bool hurt=false;long deadline=0;
+        var p=Fresh();var commander=Commander(p);FixtureNetwork.Authenticate(network,p,"recycler-learned");int index=0,life=0,mana=0;DruidRecyclerBody body=null;Corpse corpse=null;RecyclerRecovery effect=null;bool checkedProtection=false;long deadline=0;
         void EndAll(){corpse?.Delete();commander.Delete();End(p);}
         void Start()
         {
-            body=null;effect=null;hurt=false;deadline=Core.TickCount+12000;var a=Skills[index];SkillHealth.SetBalance256(p,a==CombatAbility.CarrionVine?SkillHealth.Maximum256(p)/2+17:SkillHealth.Maximum256(p));NecromancerEffects.SetMana256(p,a==CombatAbility.SolarCreeper?p.ManaMax*128+17:p.ManaMax*256);
+            body=null;effect=null;checkedProtection=false;deadline=Core.TickCount+12000;var a=Skills[index];SkillHealth.SetBalance256(p,a==CombatAbility.CarrionVine?SkillHealth.Maximum256(p)/2+17:SkillHealth.Maximum256(p));NecromancerEffects.SetMana256(p,a==CombatAbility.SolarCreeper?p.ManaMax*128+17:p.ManaMax*256);
             corpse?.Delete();corpse=RecyclerRecoveryChecks.Corpse(p);Ready(p);Require(ClassCombat.Perform(p,a,null,new(p.X+2,p.Y,p.Z),Core.TickCount),"Natural public cast");
         }
         void Poll()
@@ -189,14 +189,14 @@ public static class RecyclerLearnedChecks
                 if(body?.Prepared.Controller is{Fault:not null} failed){throw new InvalidOperationException(failed.Fault);}
                 if(body!=null&&effect==null&&body.Prepared.Controller.LastRecovery>0)
                 {effect=DruidRecyclerRecovery.Get(body.Prepared.Controller.LastRecovery);Require(effect is{Rank:2}&&effect.Actor==body.Serial.Value&&effect.Owner==p.Serial.Value,$"Natural live innate rank/delayed creator:effect={Json(effect)},actor={body.Serial.Value},owner={p.Serial.Value},birth={body.Prepared.Snapshot.Birth.RecyclerRank},bonus={BattleCommand.Bonus(body)},mode={Json(body.Prepared.Controller)}");}
-                if(body!=null&&effect!=null&&!hurt)
-                {var enemy=PoisonDaggerChecks.Target(p);try{int hp=SkillHealth.Balance256(body);Require(body.CanBeDamaged()&&SkillHealth.Damage(enemy,body,256)>0&&SkillHealth.Balance256(body)<hp,"Feeding vine was protected");hurt=true;}finally{enemy.Delete();}}
+                if(body!=null&&effect!=null&&!checkedProtection)
+                {var enemy=PoisonDaggerChecks.Target(p);try{int hp=SkillHealth.Balance256(body);Require(!body.CanTarget&&!enemy.CanBeHarmful(body,false)&&SkillHealth.Damage(enemy,body,256)==0&&SkillHealth.Balance256(body)==hp,"Feeding vine was targetable or took damage");checkedProtection=true;}finally{enemy.Delete();}}
                 int current=Skills[index]==CombatAbility.CarrionVine?SkillHealth.Balance256(p):NecromancerEffects.ManaBalance256(p);
                 int before=Skills[index]==CombatAbility.CarrionVine?life:mana;
                 if(effect!=null&&current!=before)
                 {
                     int max=Skills[index]==CombatAbility.CarrionVine?SkillHealth.Maximum256(p):p.ManaMax*256;
-                    Require(current==Math.Min(max/256,before/256+(max/256)*5/100)*256&&hurt&&CorpseSkillRules.NoSelect(corpse)&&corpse.GetAmount(typeof(Gold))==1,"Natural delayed whole-point gain/loot/vulnerability");
+                    Require(current==Math.Min(max/256,before/256+(max/256)*5/100)*256&&checkedProtection&&CorpseSkillRules.NoSelect(corpse)&&corpse.GetAmount(typeof(Gold))==1,"Natural delayed whole-point gain/loot/protection");
                     if(++index==Skills.Length){EndAll();Log.Information("recycler-learned-live-result: passed");return;}Start();
                 }
                 Timer.StartTimer(TimeSpan.FromMilliseconds(20),Poll);

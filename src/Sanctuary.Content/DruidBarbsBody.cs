@@ -12,7 +12,6 @@ public partial class DruidBarbsBody:DruidOakBody
     internal override void StopAura()=>DruidWolverineAuras.Stop(this);
     public DruidBarbsBody()
     {
-        Name="Spirit of Barbs [placeholder]";Hue=0x48D;SetHits(213);
-        // Silent UO wisp/violet hue is a labelled placeholder for final X4 art.
+        SetHits(213);
     }
 }

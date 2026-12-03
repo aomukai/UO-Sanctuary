@@ -15,6 +15,8 @@ public static class DiabloCaveChecks
 
     public static void Configure()
     {
+        ConsoleInputHandler.RegisterCommand("diablo-meteor-check", "Check Diablo's ranged Meteor", _ =>
+            Core.LoopContext.Post(CheckMeteor));
         ConsoleInputHandler.RegisterCommand("diablo-cave-check", "Check the installed Diablo cave and travel", _ =>
             Core.LoopContext.Post(() =>
             {
@@ -28,6 +30,83 @@ public static class DiabloCaveChecks
                     _logger.Error(exception, "diablo-cave-check: failed");
                 }
             }));
+    }
+
+    private static void CheckMeteor()
+    {
+        var arena = CampaignArenas.All.Single(entry => entry.IsDiablo);
+        var map = Map.Trammel;
+        var runner = GearDropChecks.Player();
+        var bystander = GearDropChecks.Player();
+        var boss = arena.Boss;
+        var hits = new List<SkillDamageContact>();
+        void Observe(SkillDamageContact hit)
+        {
+            if (hit.Source == boss)
+                hits.Add(hit);
+        }
+        void Finish(Exception error = null)
+        {
+            SkillDamageEvents.BeforeDirectDamage -= Observe;
+            runner.Delete();
+            bystander.Delete();
+            boss?.Delete();
+            if (error == null) _logger.Information("diablo-meteor-check: passed");
+            else _logger.Error(error, "diablo-meteor-check: failed");
+        }
+        void CheckAfter(double seconds, Action verify) => Timer.DelayCall(TimeSpan.FromSeconds(seconds), () =>
+        {
+            try { verify(); }
+            catch (Exception error) { Finish(error); }
+        });
+
+        try
+        {
+            CampaignArenas.EnsureBoss(arena);
+            boss = arena.Boss;
+            boss.MoveToWorld(arena.Center, map);
+            boss.AIObject.AITimer.Stop();
+            arena.EmptySince = null;
+            Point3D Tile(int x, int y) => new(boss.X + x, boss.Y + y, boss.Z);
+            var mark = Tile(13, 0);
+            runner.MoveToWorld(mark, map);
+            runner.Hits = runner.HitsMax;
+            while (bystander.HitsMax <= 392)
+                Require(ClassCreation.Profiles.TrySpendStat(bystander, CharacterStat.Vitality), "Meteor fixture needs two hits' worth of life");
+            bystander.Hits = bystander.HitsMax;
+            SkillDamageEvents.BeforeDirectDamage += Observe;
+            boss.Combatant = runner;
+            boss.OnThink();
+            boss.AIObject.AITimer.Stop();
+            runner.MoveToWorld(Tile(1, 0), map);
+            bystander.MoveToWorld(mark, map);
+            int expected = NamedElements.Resolve256(boss, bystander, 196 * 256, "fire").Damage256;
+
+            void CheckHits(int count) => Require(hits.Count == count
+                && hits.All(hit => hit.Target == bystander && hit.Damage256 == expected),
+                $"Expected {count} Meteor impacts of {expected}/256 on the stationary target, saw {string.Join(", ", hits)}");
+            CheckAfter(3.2, () =>
+            {
+                CheckHits(1);
+                boss.Combatant = runner;
+                boss.TryArenaStrike();
+                CheckAfter(7.2, () =>
+                {
+                    CheckHits(1);
+                    // Diablo is occupied by a melee opponent. Only the backliner should draw this cast.
+                    Require(bystander.Location == mark && EliteCombat.Enemy(boss, bystander, 18),
+                        $"Backliner left combat before the second cast: {bystander.Location}, HP {bystander.Hits}");
+                    boss.Combatant = runner;
+                    boss.TryArenaStrike();
+                    CheckAfter(3.2, () =>
+                    {
+                        CheckHits(2);
+                        Finish();
+                    });
+                });
+            });
+        }
+        catch (Exception error) { Finish(error); }
     }
 
     private static void Check()

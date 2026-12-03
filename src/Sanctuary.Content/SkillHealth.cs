@@ -106,13 +106,16 @@ public static class SkillHealth
         =>DamageCore(source,target,damage256,kind,null);
     internal static int TypedDamage(Mobile source,Mobile target,int damage256,DirectDamageParts parts,SkillDamageKind kind=SkillDamageKind.Direct,bool notifySuppressedDirect=false)
         =>DamageCore(source,target,damage256,kind,parts,notifySuppressedDirect);
-    private static int DamageCore(Mobile source,Mobile target,int damage256,SkillDamageKind kind,DirectDamageParts? parts,bool notifySuppressedDirect=false)
+    internal static int Execute(Server.Mobiles.BaseCreature source, Mobile target) =>
+        DamageCore(source, target, Balance256(target), SkillDamageKind.Direct, null, execution: true);
+    private static int DamageCore(Mobile source,Mobile target,int damage256,SkillDamageKind kind,DirectDamageParts? parts,bool notifySuppressedDirect=false,bool execution=false)
     {
         if (damage256 <= 0 || target is not { Alive: true, Deleted: false } || !target.CanBeDamaged()) { return 0; }
         if (source != null && target is ShameEncounter { IsExpeditionActor: true } actor
             && !ShameExpedition.AllowsCombat(actor, source)) { return 0; }
         int incoming256 = damage256;
         damage256 = NpcUoCombat.BeforeDamage(source, target, damage256, kind, parts);
+        if (execution) damage256 = incoming256;
         if (damage256 <= 0) { return 0; }
         if (parts is { } typed && damage256 != incoming256)
         {
@@ -140,12 +143,14 @@ public static class SkillHealth
         bool lethal=(long)before*256-total<256;
         int whole=lethal?before:(int)Math.Min(total/256,int.MaxValue);
         var cultist = target is YewEncounter { HumanForm: true } human ? human : null;
+        var daimyo = target is CitadelDaimyo { HumanForm: true } lord ? lord : null;
         if (whole>0) { target.Damage(whole, source); CombatDamage.Finish(target, source); }
         // A cultist that just changed form starts at full health, including its fractional balance.
-        if (cultist is { HumanForm: false }) { return 0; }
+        if (cultist is { HumanForm: false } || daimyo is { HumanForm: false }) { return 0; }
         if (!lethal && target is { Alive: true, Deleted: false } && total % 256 != 0) { Profiles.Remainders[target.Serial] = ((int)(total % 256), target.Hits); }
         else { Clear(target); }
         cultist?.TryTransform();
+        daimyo?.TryReveal();
         return Math.Max(0, before - target.Hits);
     }
 }

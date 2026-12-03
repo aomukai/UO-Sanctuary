@@ -9,17 +9,17 @@ namespace Sanctuary;
 public static class JewelleryCrafting
 {
     public static EquipmentRecipe[] Recipes { get; private set; } = [];
-    public static bool IsOutput(Type type) => type == typeof(GoldRing) || type == typeof(SilverNecklace);
+    public static bool IsOutput(Type type) => type == typeof(GoldRing) || type == typeof(SilverNecklace) || type == typeof(SilverEarrings);
     public static void Load()
     {
         var rows = new List<EquipmentRecipe>();
         foreach (var band in TieredImbuing.Jewellery)
         {
-            foreach (var type in new[] { typeof(GoldRing), typeof(SilverNecklace) })
+            foreach (var type in new[] { typeof(GoldRing), typeof(SilverNecklace), typeof(SilverEarrings) })
             {
                 EquipmentBalance.TryGet(type, out var definition);
                 rows.Add(new("jewellery-" + band.Name + "-" + type.Name, type.Name,
-                    band.Name + (type == typeof(GoldRing) ? " ring" : " amulet"), SkillName.Tinkering, GearTier.Normal,
+                    band.Name + (type == typeof(GoldRing) ? " ring" : type == typeof(SilverEarrings) ? " earrings" : " amulet"), SkillName.Tinkering, GearTier.Normal,
                     definition.BaseCode, band.Skill, band.Skill + 50, [new("IronIngot", band.Ingots)]));
             }
         }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
 using Server;
+using Server.Engines.Harvest;
 using Server.Items;
 using Server.Mobiles;
 
@@ -11,6 +12,34 @@ public sealed record CorpseSkin(int Amount, HideType Type);
 internal static class CorpseSkinning
 {
     public static void Configure() => ClassFoodHooks.Skinning = Resolve;
+
+    internal static bool UseBlade(PlayerMobile player)
+    {
+        // Axes and polearms use their harvest system on double-click. Only lumber tools can carve.
+        bool Usable(BaseWeapon weapon) => weapon is (BaseKnife or BaseSword
+                or BaseAxe { HarvestSystem: Lumberjacking, UsesRemaining: > 0 }
+                or BasePoleArm { HarvestSystem: Lumberjacking, UsesRemaining: > 0 })
+            && !weapon.Deleted && weapon.IsAccessibleTo(player) && weapon.CheckItemUse(player);
+
+        BaseWeapon Equipped(Layer layer) =>
+            player.FindItemOnLayer(layer) is BaseWeapon weapon && Usable(weapon) ? weapon : null;
+        var blade = Equipped(Layer.OneHanded) ?? Equipped(Layer.TwoHanded)
+            ?? player.Backpack?.FindItemByType<BaseWeapon>(true, Usable);
+        if (blade == null)
+        {
+            player.SendMessage("Skinning requires a bladed weapon in your hands or backpack.");
+            return false;
+        }
+
+        if (player.AccessLevel < AccessLevel.Counselor && Core.TickCount < player.NextActionTime)
+        {
+            player.SendActionMessage();
+            return false;
+        }
+        player.Use(blade);
+        player.NextActionTime = Core.TickCount + Mobile.ActionDelay;
+        return player.Target != null;
+    }
 
     private static (int Amount, HideType Type)? Resolve(Mobile from, BaseCreature creature, Corpse corpse)
     {

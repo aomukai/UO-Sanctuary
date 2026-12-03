@@ -11,6 +11,14 @@ public static class CombatProtocol
     public const int SightRange = 18, BasicRange = 1, TeethRange = 16, MaxHostiles = 64, MaxAllies = 64;
     public const int HoldHeartbeatMs = 200, HoldLeaseMs = 750;
     public const int CombatTickMs = 40, StateIntervalMs = 200;
+    public const int ApproachRange = 8;
+    public const string ApproachHint = "Click to walk up and use";
+    public const string PassageHint = ApproachHint + " this passage";
+    public static readonly (int X, int Y, string Label)[] WorkSides =
+    [
+        (0, -1, "north"), (1, -1, "northeast"), (1, 0, "east"), (1, 1, "southeast"),
+        (0, 1, "south"), (-1, 1, "southwest"), (-1, 0, "west"), (-1, -1, "northwest")
+    ];
     public const byte DoorDoubleClick = byte.MaxValue;
 
     internal static int PayloadLength(CombatRequest request) => request switch

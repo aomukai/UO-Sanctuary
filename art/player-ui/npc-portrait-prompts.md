@@ -256,3 +256,49 @@ The likeness revision used the first Dan painting and [Anthropic’s Dario Amode
 [Long portrait](portrait-npc-longwinfeng.png)
 
 > Use case: stylized-concept. Paint one original square full-bleed Sanctuary dialogue portrait, in the style of a late-1990s isometric fantasy CRPG. Tight head-and-shoulders framing, whole hairline inside the frame, facial features clearly readable at 100 pixels. Original oil-and-gouache painting with richly visible brushwork, warm amber side lighting, deep shadows, and a low-detail brown backdrop. Both eyes clearly visible and meeting the player's gaze. Keep the face recognizably like the person named, in a medieval Ultima-style fantasy setting. No text, watermark, border, modern clothes, or other figures. Long Winfeng, a meticulous medieval merchant who repairs and recharges enchanted equipment, with the recognizable face of Liang Wenfeng. Preserve his distinctive short, tidy side-parted black hair, clean-shaven face and thoughtful direct expression. He wears a practical dark teal cross-collar robe with a subtle bronze clasp and a charcoal inner layer. His composed expression suggests earnest conviction. Shadowed wooden workroom, perhaps a faint brass detail in the background.
+
+#### Linnet, the Britain hair stylist
+
+Linnet welcomes players in her studio in eastern Britain. Her dialogue uses a dedicated painting. [Linnet portrait](portrait-npc-havenstylist.png)
+
+> Paint a square dialogue portrait of Linnet, New Haven's human hair stylist, a middle-aged woman with a silver-streaked chestnut braided updo, dark teal working dress, embroidered linen collar, small brass comb tucked into her hair. Eyes meet the viewer. Close head-and-shoulders framing, warm amber light, dark timber backdrop, grounded late-1990s medieval fantasy CRPG oil and gouache illustration, readable at 100 pixels. No text or border.
+
+### Future companions
+
+ImageGen painted these three original dialogue portraits. Each portrait also supplies the identity reference for the stylist. Their encounter locations and recruitment stories are deferred.
+
+- **Fujimoto** wears indigo lamellar armour, with a samurai topknot, dark brows, and a weathered face. [Fujimoto](portrait-npc-fujimoto.png)
+- **Red Moon** wears a slate travelling jacket and a red cord in her tied-back hair. Her face is uncovered. [Red Moon](portrait-npc-redmoon.png)
+- **Zevior** has ash-red skin, amber eyes, pointed ears, an indigo scholar’s robe and a copper clasp. His horn studies preserve his complexion and bare jaw. [Zevior](portrait-npc-zevior.png)
+
+All three used square head-and-shoulders framing, eyes meeting the player, amber sidelighting and late-1990s fantasy CRPG oil-and-gouache brushwork.
+
+### Trammel workshop socket makers
+
+The ten standalone paintings use individual square cells from an original workshop portrait sheet. In reading order they depict Odelia Ferris (Britain), Tomas Vell (Jhelom), Nell Copperby (Magincia), Bram Rusk (Minoc), Mina Sen (New Haven), Edrin Vale (Papua), Anwen Pike (Serpent’s Hold), Oswin Reed (Trinsic), Idra Wren (Vesper), and Perrit Grey (Wind). The brief called for direct eye contact, practical work clothes and warm sidelight against a dark workshop backdrop.
+
+### Harunobu of Zento
+
+Harunobu is sixteen and has just inherited his murdered father's court. His portrait shows a clean-shaven face, a dark topknot, an indigo kataginu with a white plum crest, and a lifted chin. His eyes meet the visitor's gaze. [Dialogue painting](portrait-npc-harunobu.png) · [Full painting](originals/portrait-npc-harunobu.png)
+
+### Merryn
+
+[New Haven’s healer](portrait-npc-merryn.png) faces the Avatar with one eyebrow raised. The painting shows a woman in her fifties with a braided coil of greying brown hair, a russet healer’s robe, and a small copper brooch from Ter Mur. Built-in ImageGen painted the square portrait in warm oil and gouache for her reunion with Zevior.
+
+
+### Blood and the Zento succession
+
+- [Vareth](portrait-npc-vareth.png) is the incubus of Blood. The square oil portrait gives him a human face, swept horns, dark hair, bone arm pieces, bare shoulders and a pendant. Warm light catches his eyes as he looks directly at the Avatar.
+- [Sayaka](portrait-npc-sayaka.png) is Harunobu’s elder sister. She wears indigo with a crimson lining and a simple clasp. Her hair is tied off her face and her eyes meet the Avatar’s. The lookout and the ruler at court share this painting.
+
+### Julia’s valve plate
+
+- [Julia](portrait-npc-julia.png) runs the Britain workshop. Her red hair is plaited clear of her work, her apron is worn at the shoulder, and she looks up from a brass valve. Her work for the courts recalls the shelter she ran in Minoc. [Julia in the Ultima Codex](https://wiki.ultimacodex.com/wiki/Julia)
+- [Bess Wren](portrait-npc-besswren.png) meets the Avatar’s gaze over a blue scarf in the sewer guildroom. She keeps the same painting when she goes to Julia.
+- [Wolfgang after the quest](portrait-wolfgang-veteran.png) uses the existing veteran painting. The raised, uncertain eyebrows of the recruit have settled, the freckles and chestnut curls are familiar, and he wears a guard’s gorget. Linnet’s veteran study is template 1010.
+
+### Nightwind’s search in Ilshenar
+
+- [Thaelion](portrait-npc-thaelion.png) is the old shop assistant in Lakeshire. Silver hair, a blue and gold waistcoat, and a shelf of folded cloth place him behind his counter.
+- [Eranil](portrait-npc-eranil.png) is Lethiel’s surviving brother in Bet-Lem Reg. His dark hair and worn leather coat frame his face against the tree houses. Both elves meet the Avatar’s gaze.
+- Vael uses his existing portrait when he meets his daughter again.

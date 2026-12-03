@@ -14,15 +14,16 @@ internal static partial class WorkshopRecipes
     // Only stock recipes supported by Sanctuary belong alongside the authored recipes.
     private static readonly HashSet<Type> StockOutputs =
     [
+        typeof(LeatherDyePot), typeof(MetalDyePot), typeof(WoodDyePot),
         typeof(Kindling), typeof(Shaft), typeof(Arrow), typeof(Bolt),
         typeof(FishingPole), typeof(BarrelStaves), typeof(BarrelLid), typeof(BarrelTap), typeof(BarrelHoops),
-        typeof(Scissors), typeof(Hatchet), typeof(Shovel), typeof(Pickaxe), typeof(Lockpick),
+        typeof(WeaponEngravingTool), typeof(Scissors), typeof(Hatchet), typeof(Shovel), typeof(Pickaxe), typeof(Lockpick),
         typeof(BeltLantern), typeof(Lantern), typeof(HeatingStand), typeof(KeyRing),
         typeof(ClockFrame), typeof(Axle), typeof(Gears), typeof(AxleGears), typeof(Springs), typeof(Hinge),
         typeof(ClockParts), typeof(SextantParts), typeof(ClockLeft), typeof(ClockRight), typeof(Sextant),
         typeof(Doublet), typeof(Shirt), typeof(FancyShirt), typeof(Tunic), typeof(Surcoat), typeof(PlainDress),
         typeof(FancyDress), typeof(Cloak), typeof(Robe), typeof(JesterSuit), typeof(ShortPants), typeof(LongPants),
-        typeof(Kilt), typeof(Skirt), typeof(BodySash), typeof(FullApron), typeof(OilCloth),
+        typeof(Pouch), typeof(Bag), typeof(Backpack), typeof(Kilt), typeof(Skirt), typeof(BodySash), typeof(FullApron), typeof(OilCloth),
         typeof(LocalMap), typeof(CityMap), typeof(SeaChart), typeof(WorldMap),
         typeof(SackFlour), typeof(Dough), typeof(SweetDough), typeof(CakeMix), typeof(CookieMix),
         typeof(UnbakedQuiche), typeof(UnbakedMeatPie), typeof(UncookedSausagePizza), typeof(UncookedCheesePizza),
@@ -33,12 +34,25 @@ internal static partial class WorkshopRecipes
         typeof(LambLeg), typeof(Ribs)
     ];
 
+    // The native recipes retain their expansion, race, material and skill checks.
+    internal static readonly HashSet<Type> TailoredLegwear =
+    [
+        typeof(LeatherLegs), typeof(LeatherShorts), typeof(LeatherSkirt), typeof(StuddedLegs), typeof(BoneLegs),
+        typeof(FurSarong), typeof(Hakama), typeof(TattsukeHakama), typeof(LeatherNinjaPants), typeof(LeatherHaidate),
+        typeof(LeatherSuneate), typeof(StuddedHaidate), typeof(StuddedSuneate), typeof(ElvenPants),
+        typeof(LeafLegs), typeof(LeafTonlet), typeof(HidePants),
+        typeof(GargishClothLegsType1), typeof(GargishClothLegsType2),
+        typeof(GargishLeatherLegsType1), typeof(GargishLeatherLegsType2),
+        typeof(GargishStuddedLegsType1), typeof(GargishStuddedLegsType2)
+    ];
+
     private static readonly Dictionary<CraftSystem, List<CraftGroup>> Catalogues = new();
     private static readonly Dictionary<CraftItem, EquipmentRecipe> EquipmentRows = new();
     private static readonly Dictionary<EquipmentRecipe, CraftItem> EquipmentItems = new();
 
     internal static void Configure()
     {
+        TradeSkillHooks.CatalogueSections = WorkshopActions.Sections;
         TradeSkillHooks.CatalogueGroups = (owner, system) => ClassProfessions.Affected(owner) ? Groups(system) : null;
         TradeSkillHooks.CatalogueAllows = (owner, item) => !ClassProfessions.Affected(owner)
             || EquipmentRows.ContainsKey(item) || UtilityRows.ContainsKey(item) || AllowsStock(item);
@@ -230,6 +244,8 @@ internal static partial class WorkshopRecipes
     internal static bool AllowsStock(CraftItem recipe)
     {
         var output = recipe.ItemType;
+        if (!EquipmentCrafting.IsOutput(output) && TailoredLegwear.Contains(output))
+            return recipe.Recipe == null && (int)recipe.RequiredExpansion <= (int)Core.Expansion;
         return recipe.Recipe == null && recipe.RequiredExpansion == Expansion.None
             && !EquipmentCrafting.IsOutput(output) && !JewelleryCrafting.IsOutput(output) && !CarpentryCrafting.IsOutput(output)
             && (StockOutputs.Contains(output) || CraftTransactions.ToolType(output) || CraftFacilities.Processing(output)

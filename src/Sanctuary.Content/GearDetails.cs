@@ -13,7 +13,12 @@ public static class GearDetails
     public static bool Socketable(Item item) => ClassGear.Slot(item) is
         GearSlot.Weapon or GearSlot.Shield or GearSlot.Head or GearSlot.Body or GearSlot.Quiver;
 
-    internal static int SocketLimit(Item item) => item is SanctuaryQuiver ? QuiverEquipment.SocketLimit : 5;
+    internal static int SocketLimit(Item item) => ClassGear.Slot(item) switch
+    {
+        GearSlot.Head => 3,
+        GearSlot.Quiver => QuiverEquipment.SocketLimit,
+        _ => 5
+    };
 
     // Native serializers remain the sole owners of resource, maker and wear state.
     public static NativeGearDetails Read(Item item)

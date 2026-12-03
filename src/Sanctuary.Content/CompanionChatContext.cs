@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using Server;
 using Server.Engines.Spawners;
@@ -20,7 +21,9 @@ internal static class CompanionChatContext
     internal static void Send(PlayerMobile player, Mobile speaker, ushort portrait, uint token,
         Func<PlayerMobile, Mobile, bool> canReply)
     {
-        if (speaker is not IScriptedSpeaker authored || authored.Portrait != portrait
+        if (speaker is not IScriptedSpeaker authored || (authored.Portrait != portrait
+            && !(speaker is CampaignRefugee { Kind: RefugeeKind.Wolfgang }
+                && MercenaryCare.ActiveStoryCompanion(player) is Wolfgang guard && guard.CurrentPortrait == portrait))
             || !player.Alive || player.Warmode || player.Combatant is { Alive: true } || speaker.Combatant is { Alive: true }
             || !(canReply ?? ScriptedDialogue.CanTalk)(player, speaker) || Build(player, speaker) is not { } context)
             return;
@@ -120,22 +123,30 @@ internal static class CompanionChatContext
             return null;
         string storyId = context.Character switch
         {
-            CompanionChatCharacter.Merydwen when context.Tier > 0 => StoryJournal.Merydwen,
+            CompanionChatCharacter.Iolo => StoryJournal.Return,
+            CompanionChatCharacter.Wolfgang => StoryJournal.Wolfgang,
+            CompanionChatCharacter.Nightwind => StoryJournal.Nightwind,
+            CompanionChatCharacter.Fujimoto => StoryJournal.Fujimoto,
+            CompanionChatCharacter.RedMoon => StoryJournal.RedMoon,
+            CompanionChatCharacter.Zevior => StoryJournal.Zevior,
+            CompanionChatCharacter.Merydwen => StoryJournal.Merydwen,
             CompanionChatCharacter.Grind => StoryJournal.Grind,
-            CompanionChatCharacter.Celeste when context.Tier > 0 => StoryJournal.Celeste,
+            CompanionChatCharacter.Celeste => StoryJournal.Celeste,
             _ => null
         };
         if (storyId == null)
             return context;
 
         var profiles = ClassCreation.Profiles;
-        var topic = System.Linq.Enumerable.First(StoryJournal.Contents, topic => topic.Id == storyId);
+        var topic = StoryJournal.Contents.First(topic => topic.Id == storyId);
         var chapter = StoryJournal.Read(topic, profiles.Discoveries(player.Serial), profiles.DiscoveryOrder(player.Serial),
             MerydwenQuest.Journal(player), GrindQuest.Stage(player), DateTimeOffset.UtcNow);
         if (chapter.Entries.Count == 0)
             return context;
 
         var facts = new StringBuilder(context.Facts);
+        // Keep every unlocked entry ID even when only the latest entries fit in the prose budget.
+        facts.Append("\nStory checkpoints: ").AppendJoin(' ', chapter.Entries.Select(e => e.Id));
         facts.Append("\nShared journal events, recorded by the Avatar. Use them as background and preserve who witnessed what:");
         int remaining = CompanionChatProtocol.MaxFactsBytes - Encoding.UTF8.GetByteCount(facts.ToString());
         var events = new Stack<string>();
@@ -157,9 +168,36 @@ internal static class CompanionChatContext
     {
         var profiles = ClassCreation.Profiles;
         var known = profiles.Discoveries(player.Serial);
-        bool hired = speaker is BaseCreature companion && MercenaryCare.IsCompanion(player, companion);
+        bool hired = MercenaryCare.States.TryGetValue(speaker.Serial, out var contractState)
+            && contractState.Owner == player.Serial && !contractState.Retired;
+        // The shore refugees are alternate appearances of the same people during the empty-towns chapter.
+        if (speaker is CampaignRefugee refugee)
+        {
+            var role = refugee.Kind switch
+            {
+                RefugeeKind.Wolfgang => CompanionChatCharacter.Wolfgang,
+                RefugeeKind.Merydwen => CompanionChatCharacter.Merydwen,
+                RefugeeKind.Nightwind => CompanionChatCharacter.Nightwind,
+                _ => CompanionChatCharacter.None
+            };
+            if (role == CompanionChatCharacter.None) return null;
+            foreach (var (serial, contract) in MercenaryCare.States)
+                if (contract.Owner == player.Serial && !contract.Retired && World.FindMobile(serial) is ConversationNpc ally
+                    && (ally.Portrait == refugee.Portrait || ally is Wolfgang && role == CompanionChatCharacter.Wolfgang))
+                {
+                    var self = BuildCharacter(player, ally);
+                    if (self != null) return self with { Facts = self.Facts + " You are sheltering in New Haven while the towns are empty. The shore is where you are speaking now." };
+                }
+            return new(role, 0, "You are sheltering in New Haven while the towns are empty. Speak from what you have seen here.");
+        }
         switch (speaker)
         {
+            case Wolfgang { AtPeace: true } when hired:
+                return new(CompanionChatCharacter.Wolfgang, 3,
+                    "You helped restore Julia’s public pump. Geoffrey once gave you a chance, and protecting the people in the courts is why you wear his shield. "
+                    + (WolfgangQuest.Stage(player) == StoryJournal.CompanionEntry.BessApprentice
+                        ? "Your old friend Bess returned the brass plate herself and agreed to consider Julia’s apprenticeship."
+                        : "You and the Avatar returned the plate to Julia and kept your promise to Bess."));
             case Wolfgang:
                 return profiles.WolfgangOpenedUp(player.Serial) && hired
                     ? new(CompanionChatCharacter.Wolfgang, 2,
@@ -168,7 +206,26 @@ internal static class CompanionChatContext
                     : new(CompanionChatCharacter.Wolfgang, hired ? (byte)1 : (byte)0, hired
                         ? "You travel with the Avatar. Geoffrey trained you to take the first blow on your shield. Keep your childhood private."
                         : "You are a recruit. You barely know the Avatar. Geoffrey advises you to meet people's eyes.");
-            case Merydwen when speaker is not Nightwind:
+            case Nightwind:
+                bool ring = YewStory.Has(player, YewProgress.ReturnedRing);
+                return new(CompanionChatCharacter.Nightwind, hired ? (byte)2 : ring ? (byte)1 : (byte)0,
+                    ring ? "The Avatar brought back your father Vael’s wedding ring. You remember the nick in it under your thumb when you sat on his knee. Rainsong was your mother. Distinguish what people suspect from what they have actually told you."
+                    : "You are a ranger from Heartwood. You know these woods, their animals and their trails. You have just met this traveller.");
+            case Fujimoto:
+                return new(CompanionChatCharacter.Fujimoto, hired ? (byte)1 : (byte)0, hired
+                    ? "You keep your dying lord’s promise by living. You carry a no-dachi and seek the person who ordered his death. Shigemori is an old friend."
+                    : "You live quietly on Isamu-Jima. Offer a visitor water. Keep the reasons for your exile private until you recognise a trusted introduction.");
+            case RedMoon:
+                return new(CompanionChatCharacter.RedMoon, hired ? (byte)1 : (byte)0, hired
+                    ? "You and the Avatar follow the trail of the bells. Answer questions about your own past only as far as the shared events establish."
+                    : "A traveller caught you going through a dead ronin’s gear on Homare-Jima. You dislike being caught off guard.");
+            case Zevior:
+                bool treated = (known & StoryDiscoveries.ZeviorTreated) != 0;
+                return new(CompanionChatCharacter.Zevior, treated ? (byte)2 : hired ? (byte)1 : (byte)0,
+                    treated ? "Merryn set your wing in New Haven. She knows your habits from Ter Mur. You still want to recover the expedition’s book."
+                    : hired ? "Your injured wing needs Merryn. You know she returned to Britannia and still hope she practises healing. You do not know which town."
+                    : "You hurt your wing exploring the wyrm den in Ice Dungeon. You have a copper leaf from an expedition’s book.");
+            case Merydwen:
                 var voyage = MerydwenQuest.Stage(player);
                 return new(CompanionChatCharacter.Merydwen, !hired ? (byte)0 : voyage switch
                 {
@@ -203,6 +260,10 @@ internal static class CompanionChatContext
                     history = witness == speaker.Serial
                         ? " You fought beside the Avatar against an unusually powerful ogre below the New Haven mine."
                         : " The Avatar reported fighting an unusually powerful ogre below the New Haven mine. You did not witness it.";
+                if (profiles.ReceivedIoloRunebook(player.Serial))
+                    history += " You gave the Avatar your runebook, marked with a rune to the college.";
+                if ((known & StoryDiscoveries.IoloDungeonReports) != 0)
+                    history += " You shared the reports about the trouble in the dungeons.";
                 if (BritainStory.Retired(player))
                     return new(CompanionChatCharacter.Iolo, 2,
                         "The Avatar is an old friend. You retired from adventuring to teach young bards at the college in Britain." + history);

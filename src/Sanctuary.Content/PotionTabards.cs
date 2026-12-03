@@ -44,7 +44,7 @@ public static class PotionBeltCatalog
             }
             _potions.Add((row.Kind, row.Tier), row);
         }
-        if (_belts.Count != 5 || _potions.Count != 19)
+        if (_belts.Count != 8 || _potions.Count != 19)
         {
             throw new InvalidDataException("Potion belt catalog is incomplete.");
         }
@@ -99,6 +99,32 @@ public partial class PotionHeavyBelt : PotionTabard
 public partial class PotionPlatedBelt : PotionTabard
 {
     [Constructible] public PotionPlatedBelt() : base("Plated belt tabard") { }
+}
+
+// Body sashes and tabards both occupy MiddleTorso, so potion rows cannot stack.
+[SerializationGenerator(0)]
+[Flippable(0x1541, 0x1542)]
+public abstract partial class PotionBodySash : PotionTabard
+{
+    protected PotionBodySash(string name) : base(name) => ItemID = 0x1541;
+}
+
+[SerializationGenerator(0)]
+public partial class LightPotionBodySash : PotionBodySash
+{
+    [Constructible] public LightPotionBodySash() : base("Light potion body sash") { }
+}
+
+[SerializationGenerator(0)]
+public partial class ReinforcedPotionBodySash : PotionBodySash
+{
+    [Constructible] public ReinforcedPotionBodySash() : base("Reinforced potion body sash") { }
+}
+
+[SerializationGenerator(0)]
+public partial class HeavyPotionBodySash : PotionBodySash
+{
+    [Constructible] public HeavyPotionBodySash() : base("Heavy potion body sash") { }
 }
 
 [SerializationGenerator(0)]

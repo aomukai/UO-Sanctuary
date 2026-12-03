@@ -1,0 +1,28 @@
+--- a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryWorkshopTheme.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryWorkshopTheme.cs
+@@ -39,6 +39,7 @@
+     private const uint MountMarket = 0x6031E3F5;
+     private const uint MountListingPrice = 0xD102092E;
+     private const uint CorpseEscrow = 0x02570348;
++    private const uint Pets = 0xD3F6AED3;
+     private const uint CorpseSummon = 0x2D8F45D2;
+     private const uint Gambling = 0x5541378A;
+     private const uint RegionalGambling = 0xADA71DEC;
+@@ -57,7 +58,7 @@
+             or ProfessionTool or Inscription or EquipmentCraft or RuneCraft or Processing or Socket or Jewellery
+             or Essence or Survey or Repair or Alchemy or GemUpgrade or GemInsertion or Meal or TreasureKey
+             or FortificationCraft or Carpentry or MountConfirmation or MountMarket or MountListingPrice or CorpseEscrow
+-            or CorpseSummon or Gambling or RegionalGambling or Wardrobe or WardrobeGear or Respec or EarnedTitle or Recognition or StylistMirror))
++            or CorpseSummon or Pets or Gambling or RegionalGambling or Wardrobe or WardrobeGear or Respec or EarnedTitle or Recognition or StylistMirror))
+             return;
+ 
+         var children = gump.Children.ToArray();
+@@ -113,7 +114,7 @@
+                 case HtmlControl html:
+                     if (html.Text is { } text && text.Contains("COLOR=#FFFFFF", StringComparison.OrdinalIgnoreCase))
+                         html.Text = text.Replace("COLOR=#FFFFFF", "COLOR=#FFEBD2", StringComparison.OrdinalIgnoreCase);
+-                    html.ApplySanctuaryColors(Text);
++                    html.ApplySanctuaryColors(Text, hideUnusedScrollbar: gump.ServerSerial == Pets);
+                     break;
+                 case Button { ButtonGraphicNormal: 4005 or 4014 or 4017 } button:
+                     if (!previewAvailable && gump.ServerSerial == StylistMirror && button.ButtonID == 1)

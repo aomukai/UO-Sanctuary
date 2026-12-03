@@ -52,11 +52,40 @@ public static partial class TownMarkets
     public static void Initialize()
     {
         var used = new HashSet<(Map, Point3D)>();
+        var active = Sites.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+        var towns = Sites.Where(s => s.Map == "Trammel").Select(s => s.Town).ToHashSet();
+        foreach (var old in Profiles.All.ToArray())
+        {
+            if (old.Site?.Split('/') is not ["Trammel", var town, _] || !towns.Contains(town)
+                || active.Contains(old.Site) || World.FindMobile(old.Vendor) is not ProfessionInstructor obsolete) continue;
+            if (World.FindItem(old.Station) is TownCraftStation station) station.Delete();
+            if (World.FindItem(old.Forge) is TownCraftStation forge) forge.Delete();
+            obsolete.Delete();
+        }
+        Profiles.Prune();
+        var moved = new HashSet<Serial>();
+        foreach (var site in Sites)
+        {
+            if (TownBuildings.At(site.Id) is not { } post || post.Fixtures.Length == 0
+                || Profiles.At(site.Id) is not { } owner) continue;
+            Map.TryParse(site.Map, null, out var map);
+            var state = Profiles.Find(owner.Serial);
+            state.Station = RelocateFixture(state.Station, post.Fixture(0), map);
+            if (post.Fixtures.Length == 2) state.Forge = RelocateFixture(state.Forge, post.Fixture(1), map);
+        }
+        Serial RelocateFixture(Serial serial, Point3D point, Map map)
+        {
+            if (World.FindItem(serial) is not TownCraftStation station || !moved.Add(serial)) return Serial.Zero;
+            if (station.Map != map || station.Location != point) station.MoveToWorld(point, map);
+            return serial;
+        }
+
         int created = 0;
         foreach (var site in Sites)
         {
             Map.TryParse(site.Map, null, out var map);
             var vendor = Profiles.At(site.Id);
+            var post = TownBuildings.At(site.Id);
             var anchor = new Point3D(site.X, site.Y, site.Z);
             if (vendor is not { Deleted: false })
             {
@@ -85,13 +114,16 @@ public static partial class TownMarkets
                 vendor.Home = point;
                 vendor.RangeHome = 0;
                 vendor.MoveToWorld(point, map);
-                var market = Profiles.Find(vendor.Serial);
-                if (World.FindItem(market.Station) is TownCraftStation station)
-                    station.Delete();
-                if (World.FindItem(market.Forge) is TownCraftStation forge)
-                    forge.Delete();
-                market.Station = Serial.Zero;
-                market.Forge = Serial.Zero;
+                if (post == null)
+                {
+                    var market = Profiles.Find(vendor.Serial);
+                    if (World.FindItem(market.Station) is TownCraftStation station)
+                        station.Delete();
+                    if (World.FindItem(market.Forge) is TownCraftStation forge)
+                        forge.Delete();
+                    market.Station = Serial.Zero;
+                    market.Forge = Serial.Zero;
+                }
             }
             MatchTrainerPortrait(vendor, site);
             used.Add((map, vendor.Location));
@@ -101,7 +133,7 @@ public static partial class TownMarkets
                 var station = World.FindItem(state.Station) as TownCraftStation;
                 if (station is not { Deleted: false })
                 {
-                    var point = Floor(map, new(vendor.X + 2, vendor.Y, vendor.Z), used, false, site.FixedPosition);
+                    var point = post?.Fixture(0) ?? Floor(map, new(vendor.X + 2, vendor.Y, vendor.Z), used, false, site.FixedPosition);
                     station = CraftFacilities.Register(new(craft, map.Name, point.X, point.Y, point.Z, CraftFacilities.DefaultGraphic(craft)));
                     state.Station = station.Serial;
                 }
@@ -113,7 +145,7 @@ public static partial class TownMarkets
                     var forge = World.FindItem(state.Forge) as TownCraftStation;
                     if (forge is not { Deleted: false })
                     {
-                        var point = Floor(map, new(station.X + 1, station.Y, station.Z), used, false, site.FixedPosition);
+                        var point = post?.Fixture(1) ?? Floor(map, new(station.X + 1, station.Y, station.Z), used, false, site.FixedPosition);
                         forge = CraftFacilities.Register(new(craft, map.Name, point.X, point.Y, point.Z, 0xFB1));
                         state.Forge = forge.Serial;
                     }

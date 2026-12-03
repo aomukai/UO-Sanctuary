@@ -95,6 +95,13 @@ public static class CraftTransactions
             system.AddRes(index, typeof(Beeswax), "Beeswax", 1, "You need beeswax.");
             system.SetUseSubRes2(index, true);
         }
+        if (system.CraftItems.SearchFor(typeof(WeaponEngravingTool)) == null)
+        {
+            int index = system.AddCraft(typeof(WeaponEngravingTool), 1044046, "Weapon engraving tool", 75, 120,
+                typeof(IronIngot), "Iron ingots", 4, "You need four iron ingots.");
+            system.AddRes(index, typeof(BlueDiamond), "Blue diamond", 1, "You need a blue diamond.");
+            system.CraftItems[index].ForceNonExceptional = true;
+        }
         if (system.CraftItems.SearchFor(typeof(RepairHammer)) == null)
         {
             int index = system.AddCraft(typeof(RepairHammer), 1044046, "repair hammer", repair.ToolRequiredSkill,

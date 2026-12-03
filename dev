@@ -291,8 +291,10 @@ def configure(args, *, missing_only=False):
         raise ValueError("Local configuration already exists. Edit it directly; configure never overwrites it.")
     expansions = json.loads((SERVER_SOURCE / "Distribution/Data/expansions.json").read_text())
     expansion = next(entry for entry in expansions if entry["Id"] == {"AOS": 5, "SA": 8}[args.expansion])
-    for name in expansion["MapSelectionFlags"]:
-        expansion["MapSelectionFlags"][name] = name in ("Felucca", "Trammel")
+    # The stock JSON spells Ter Mur differently from the ModernUO map flag.
+    flags = expansion["MapSelectionFlags"]
+    if "TerMer" in flags:
+        flags["TerMur"] = flags.pop("TerMer")
     configs = [{
         "assemblyDirectories": ["./Assemblies"], "dataDirectories": [str(data)],
         "listeners": ["127.0.0.1:2593"],
@@ -314,7 +316,7 @@ def configure(args, *, missing_only=False):
         with path.open("x") as output:
             json.dump(content, output, indent=2)
             output.write("\n")
-    print(f"Configured loopback-only play, Britannia maps, provisional {args.expansion} era.")
+    print(f"Configured loopback-only play, campaign moongates, provisional {args.expansion} era.")
     print("Run ./dev server, create your owner account at its console, then ./dev client in another terminal.")
 
 
@@ -488,7 +490,10 @@ def doctor():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    commands = parser.add_subparsers(dest="command", required=True)
+    commands = parser.add_subparsers(dest="command", required=True, title="available commands", metavar="COMMAND")
+    help_command = commands.add_parser("help", help="List available commands or show help for one command")
+    help_command.add_argument("topic", nargs="?", choices=commands.choices, metavar="COMMAND",
+                              help="Command to describe, for example mob-creator")
     commands.add_parser("setup", help="Download pinned sources and the project-local .NET SDK")
     commands.add_parser("install-data", help="Install Classic Client data from the publisher's patch servers")
     classic_music = commands.add_parser("install-classic-music", help="Render the optional classic MIDI recordings")
@@ -508,7 +513,9 @@ def main():
     commands.add_parser("doctor", help="Report source, SDK, native libraries, build, and config readiness")
     args = parser.parse_args()
     try:
-        if args.command == "setup":
+        if args.command == "help":
+            (commands.choices[args.topic] if args.topic else parser).print_help()
+        elif args.command == "setup":
             setup()
         elif args.command == "install-data":
             run([sys.executable, ROOT / "tools/install_game_data.py"])

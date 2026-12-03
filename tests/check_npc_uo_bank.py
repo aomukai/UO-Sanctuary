@@ -39,9 +39,20 @@ def check(stage: Path):
         profiles = folder / "Data/Sanctuary/Balance/uo-creatures.json"
         rows = json.loads(profiles.read_text())
         loadouts = {
+            "Sanctuary.GraveyardLich": [{"ability": "Fireball", "cooldownMs": 1000}, {"ability": "Bless"}],
             "Server.Mobiles.Zombie": [
                 {"ability": "Bless"}, {"ability": "Mass Curse"}, {"ability": "Bleed Attack", "chance": 100}],
             "Server.Mobiles.Ninja": [{"ability": "Backstab"}, {"ability": "Mirror Image"}],
+            "Server.Mobiles.Ettin": [{"ability": "Nerve Strike", "chance": 100},
+                                     {"ability": "Bleed Attack", "chance": 100}],
+            "Server.Mobiles.Ratman": [{"ability": "Paralyzing Blow", "chance": 100},
+                                      {"ability": "Mortal Strike", "chance": 100}],
+            "Server.Mobiles.Orc": [{"ability": "Momentum Strike", "chance": 100},
+                                   {"ability": "Lightning Strike", "chance": 100}],
+            "Server.Mobiles.Skeleton": [{"ability": "Block", "chance": 100, "cooldownMs": 1000},
+                                        {"ability": "Defense Mastery", "chance": 100}],
+            "Server.Mobiles.Ogre": [{"ability": "Whirlwind Attack", "chance": 100}],
+            "Server.Mobiles.Troll": [{"ability": "Frenzied Whirlwind", "chance": 100}],
         }
         for row in rows:
             if row["type"] in loadouts:
@@ -74,6 +85,15 @@ def check(stage: Path):
                         session.expect(listener)
                     session.send(command)
                     assert session.expect(command + r": (passed|failed)", timeout=120).group(1) == "passed"
+                    session.send("npc-uo-control-check")
+                    assert session.expect(r"npc-uo-control-check: (passed|failed)", timeout=30).group(1) == "passed"
+                    with socket.create_connection(("127.0.0.1", port), timeout=10):
+                        session.send("npc-fireball-check")
+                        assert session.expect(r"npc-fireball-check: (passed|failed)", timeout=30).group(1) == "passed"
+                    if command == "npc-uo-bank-check":
+                        with socket.create_connection(("127.0.0.1", port), timeout=10):
+                            session.send("npc-uo-sweep-check")
+                            assert session.expect(r"npc-uo-sweep-check: (passed|failed)", timeout=30).group(1) == "passed"
                     session.send("save")
                     session.expect("Writing world save snapshot done")
                     session.send("shutdown")

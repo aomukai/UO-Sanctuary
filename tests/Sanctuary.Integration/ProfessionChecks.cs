@@ -198,6 +198,15 @@ public static class ProfessionChecks
         input.Amount = 100;
         player.Backpack.DropItem(input);
         tool.UsesRemaining = 20;
+        foreach (int start in new[] { 0, 99, 199, 299 })
+        {
+            skill.BaseFixedPoint = start;
+            player.NextSkillTime = Core.TickCount;
+            int before = input.Amount;
+            Require(ProfessionPractice.Attempt(player, tool, 0, out bool gained, new Roll(0)) && gained
+                && skill.BaseFixedPoint == start + 1 && before - input.Amount == ProfessionPractice.Recipe(name).Amounts[0],
+                $"Beginner practice failed for {name} at {start / 10.0:F1}");
+        }
         for (int band = 0; band < 4; band++)
         {
             skill.BaseFixedPoint = 300 + band * 100;

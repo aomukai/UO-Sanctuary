@@ -20,13 +20,20 @@ public static class CampaignExitChecks
         var avatar = new PlayerMobile { Body = 0x190, Player = true };
         var pet = new Dog();
         var map = Map.Trammel;
-        var landing = CampaignDungeonRoutes.HythlothSurfaceLanding;
         var arenas = CampaignArenas.All;
+        Point3D Landing(CampaignArenas.Arena arena) => arena.Victory switch
+        {
+            CampaignProgress.SkeletonKing => new(4721, 3816, 0),
+            CampaignProgress.Lazarus => new(4111, 432, 5),
+            CampaignProgress.Diablo => new(1176, 2637, 0),
+            _ => throw new InvalidOperationException($"Unknown arena {arena.Name}")
+        };
         try
         {
             Require(pet.SetControlMaster(avatar), "Could not bind test follower");
             foreach (var arena in arenas)
             {
+                var landing = Landing(arena);
                 Require(arena.ExitGate == null && !arena.Cleared, $"Early exit gate in {arena.Name}");
                 CampaignArenas.EnsureBoss(arena);
                 var boss = arena.Boss;
@@ -41,7 +48,8 @@ public static class CampaignExitChecks
                 boss.Kill();
                 var gate = arena.ExitGate;
                 Require(arena.Cleared && gate is { Visible: true, Movable: false, ItemID: 0xDDA }
-                    && gate.Location == point && gate.PointDest == landing && gate.MapDest == map,
+                    && gate.Location == point && gate.PointDest == landing && gate.MapDest == map
+                    && gate.Name.Contains(arena.Dungeon, StringComparison.Ordinal),
                     $"Victory did not open the red exit in {arena.Name}");
                 CampaignArenas.Defeated(boss);
                 Require(arena.ExitGate == gate, $"Duplicate exit in {arena.Name}");
@@ -70,16 +78,18 @@ public static class CampaignExitChecks
                 {
                     Require(exits.All(gate => gate.Deleted) && arenas.All(arena => !arena.Cleared && arena.ExitGate == null),
                         "An exit gate remained after its room reset");
-                    var throne = arenas[0];
-                    avatar.MoveToWorld(throne.ExitPoint, map);
-                    pet.MoveToWorld(throne.ExitPoint, map);
-                    CampaignArenas.RestoreExit(avatar);
-                    Require(throne.ExitGate == null, "An uncredited character opened an exit on return");
-                    BritanniaCampaign.Record(avatar, throne.Victory);
-                    CampaignArenas.RestoreExit(avatar);
-                    Require(throne.Cleared && throne.ExitGate is { Deleted: false }, "A returning victor could not reopen the exit");
-                    throne.ExitGate.OnDoubleClick(avatar);
-                    Require(avatar.Location == landing, "The restored exit did not return to Hythloth");
+                    foreach (var arena in arenas)
+                    {
+                        avatar.MoveToWorld(arena.ExitPoint, map);
+                        pet.MoveToWorld(arena.ExitPoint, map);
+                        CampaignArenas.RestoreExit(avatar);
+                        Require(arena.ExitGate == null, $"An uncredited character reopened the exit in {arena.Name}");
+                        BritanniaCampaign.Record(avatar, arena.Victory);
+                        CampaignArenas.RestoreExit(avatar);
+                        Require(arena.Cleared && arena.ExitGate is { Deleted: false }, $"Missing restored exit in {arena.Name}");
+                        arena.ExitGate.OnDoubleClick(avatar);
+                        Require(avatar.Location == Landing(arena), $"Wrong destination from the restored exit in {arena.Name}");
+                    }
                     Log.Information("campaign-exit-check: passed");
                 }
                 catch (Exception error)

@@ -88,13 +88,30 @@ public static class NewHavenStoryChecks
             var player = new PlayerMobile();
             try
             {
-                BritanniaCampaign.Record(player, CampaignProgress.SkeletonKing | CampaignProgress.Lazarus);
                 Require(ClassMapHooks.PublicGateWorlds(player) is [{ Name: "Britannia" } world] && world.Map == Map.Trammel,
                     "The public moongate should offer only Britannia before Diablo");
                 BritanniaCampaign.Record(player, CampaignProgress.Diablo);
-                Map[] destinations = [Map.Trammel, Map.Ilshenar, Map.Malas, Map.Tokuno, Map.TerMur];
+                var worlds = ClassMapHooks.PublicGateWorlds(player);
+                Require(!BritanniaCampaign.Complete(player), "The facet check must exercise Diablo credit alone");
+                Require(worlds.Length == 6 && worlds[1].Name == "Lost Lands" && worlds[1].Entries.Length == 2, "Missing Lost Lands routes");
+                Require(ClassMapHooks.PublicGateCatalogue().SequenceEqual(worlds), "The chart and the unlocked routes disagree");
+                Require(worlds.Single(list => list.Map == Map.Tokuno).Entries.Select(e => e.Number)
+                    .SequenceEqual(new[] { 1063412, 1063413, 1063414 }), "The chart must include each Tokuno island");
+                var blocked = new List<string>();
+                foreach (var list in worlds)
+                    foreach (var entry in list.Entries)
+                    {
+                        bool gate = false;
+                        foreach (var item in list.Map.GetItemsInRange<PublicMoongate>(entry.Location, 0))
+                            gate |= item.Location == entry.Location;
+                        Require(gate, $"Missing return gate at {entry.Location} on {list.Map}");
+                        if (!list.Map.CanFit(entry.Location, 16, checkMobiles: false) || !CanLeaveAndReturn(player, list.Map, entry.Location))
+                            blocked.Add($"{list.Name} {entry.Location}");
+                    }
+                Require(blocked.Count == 0, $"Obstructed public landings: {string.Join(", ", blocked)}");
+                Map[] destinations = [Map.Trammel, Map.Trammel, Map.Ilshenar, Map.Malas, Map.Tokuno, Map.TerMur];
                 Require(ClassMapHooks.PublicGateWorlds(player).Select(destination => destination.Map).SequenceEqual(destinations),
-                    "The post-Diablo moongate should offer Britannia, Ilshenar, Malas, Tokuno, and Ter Mur");
+                    "The post-Diablo moongate should offer Britannia, the Lost Lands, Ilshenar, Malas, Tokuno, and Ter Mur");
             }
             finally
             {
@@ -106,7 +123,7 @@ public static class NewHavenStoryChecks
             var player = Avatar;
             var scholar = TownMarkets.Profiles.At("Trammel/New Haven/Scholar") as Scholar;
             Require(scholar != null, "Elara was not installed");
-            player.MoveToWorld(new Point3D(3485, 2495, 52), Map.Trammel);
+            player.MoveToWorld(TownBuildingPost.Point(TownBuildings.At("Trammel/New Haven/Scholar").Customer), Map.Trammel);
             player.NextActionTime = 0;
             Require(TownMarkets.Trading(scholar, player), $"Scholar at {scholar.Location} is inaccessible");
             player.Backpack.DropItem(new Gold(500));
@@ -150,7 +167,7 @@ public static class NewHavenStoryChecks
         {
             var player = Avatar;
             var alchemist = TownMarkets.Profiles.At("Trammel/New Haven/Alchemist");
-            player.MoveToWorld(new Point3D(3483, 2494, 52), Map.Trammel);
+            player.MoveToWorld(TownBuildingPost.Point(TownBuildings.At("Trammel/New Haven/Alchemist").Customer), Map.Trammel);
             player.NextActionTime = 0;
             Require(player.InLOS(alchemist) && player.InRange(alchemist, 3), "Cannot approach the alchemy trainer");
             Require(!ClassProfessions.Profiles.Find(player).Confirmed, "First craft already chosen");
@@ -388,6 +405,18 @@ public static class NewHavenStoryChecks
             Require(player.Map == Map.Trammel && player.Location == britain.Location
                 && ClassCreation.Profiles.HasDepartedNewHaven(player.Serial), "Travel did not land at Britain");
         });
+        Register("gate-ui-defeat-diablo", () =>
+        {
+            BritanniaCampaign.Record(Avatar, CampaignProgress.Diablo);
+            OpenArrivalGate();
+        });
+        foreach (var island in PMList.Tokuno.Entries)
+            Register($"gate-ui-island-{island.Number}", () =>
+            {
+                Require(Avatar.Map == Map.Tokuno && Avatar.Location == island.Location, $"Missed island {island.Number}");
+                OpenArrivalGate();
+            });
+
         BaseDoor innDoor = null;
         Register("doorway", () =>
         {
@@ -1053,6 +1082,32 @@ public static class NewHavenStoryChecks
                 $"Iolo's dialogue did not open privately after the first journey ({companion.Location} to {player.Location})");
         }
         finally { horse.Rider = null; horse.Delete(); dog.Delete(); }
+    }
+
+    private static bool CanLeaveAndReturn(PlayerMobile player, Map map, Point3D tile)
+    {
+        player.MoveToWorld(tile, map);
+        for (int i = 0; i < 8; i++)
+        {
+            var direction = (Direction)i;
+            if (!Server.Movement.Movement.CheckMovement(player, map, tile, direction, out int z))
+                continue;
+            var next = tile;
+            Server.Movement.Movement.Offset(direction, ref next);
+            next.Z = z;
+            if (Server.Movement.Movement.CheckMovement(player, map, next, (Direction)((i + 4) % 8), out int backZ)
+                && backZ == tile.Z)
+                return true;
+        }
+        return false;
+    }
+
+    private static void OpenArrivalGate()
+    {
+        foreach (var gate in Avatar.Map.GetItemsInRange<PublicMoongate>(Avatar.Location, 0))
+            if (gate.Location == Avatar.Location && gate.UseGate(Avatar))
+                return;
+        throw new InvalidOperationException($"No usable arrival gate at {Avatar.Location} on {Avatar.Map}");
     }
 
     private static PublicMoongate CheckGate()

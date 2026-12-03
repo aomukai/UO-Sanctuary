@@ -19,7 +19,7 @@ internal static class MagePetBuffs
         if(row.CharacterClass!=DiabloClass.Sorceress){throw new NotSupportedException("Mage NPC spell requires a Sorceress row");}
         return new(row,key=>string.Equals(key,row.SourceKey,StringComparison.OrdinalIgnoreCase)?rank:0,_=>0,level);
     }
-    internal static ColdArmorState Armor(Mobile actor)=>actor is NecromancerMinion{Alive:true,IsMage:true,MageElement:1} mage&&HardRank(mage)>=20
+    internal static ColdArmorState Armor(Mobile actor)=>actor is Zevior mystic ? mystic.InnateArmor : actor is NecromancerMinion{Alive:true,IsMage:true,MageElement:1} mage&&HardRank(mage)>=20
         ?_armor??=SorceressEffects.PrepareColdArmor(CombatAbility.FrozenArmor,Values(CombatAbility.FrozenArmor,20,1),DateTime.MaxValue):null;
     internal static void CombatStart(NecromancerMinion actor,PlayerMobile owner)
     {

@@ -19,7 +19,17 @@ ROLES = dict(Smith=['Blacksmith','Weaponsmith','Armorer','BlacksmithGuildmaster'
              Imbuer=['Alchemist','Mage','Scribe'], Miner=['Miner','Blacksmith','BlacksmithGuildmaster'],
              Lumberjack=['Lumberjack','Carpenter','Bowyer'], Fisher=['Fisherman','FisherGuildmaster'],
              Jeweller=['Jeweler','Tinker','Provisioner'])
-MAGE_TOWER = {'Alchemist': (3482, 2492, True), 'Scribe': (3487, 2494, True), 'Scholar': (3485, 2493, False)}
+MAGE_TOWER = {'Scribe': (3477, 2494, 71), 'Scholar': (3475, 2499, 52)}
+HAVEN_WORKSHOPS = {
+    'Alchemist': (3463, 2565, 35, 'apothecary'),
+    'Cook': (3464, 2576, 35, 'kitchen'),
+    'Carpenter': (3440, 2636, 28, 'southern woodworking shop'),
+    'Lumberjack': (3444, 2633, 28, 'southern log store'),
+    'Bowyer': (3530, 2544, 20, 'training yard'),
+    'Cartographer': (3468, 2526, 48, 'writing room'),
+    'Miner': (3526, 2536, 20, 'ironworks'),
+    'Imbuer': (3484, 2494, 52, 'mage tower'),
+}
 ROADSIDE_TRAINERS = {'Fisher': (2733, 1061, 0), 'Cook': (2745, 1066, 0)}
 HEARTWOOD_MARKETS = {
     'Bowyer': (7053, 338, 'Heartwood workshop'),
@@ -62,7 +72,17 @@ def build():
                 roles = ['Jeweller']
             elif facet == 'Trammel' and name == 'New Haven':
                 roles.insert(roles.index('Scribe') + 1, 'Scholar')
+            occupied_spawns = set()
             for role in roles:
+                if facet == 'Trammel' and name == 'New Haven' and role in HAVEN_WORKSHOPS:
+                    x, y, z, building = HAVEN_WORKSHOPS[role]
+                    result.append(dict(id=f'{facet}/{name}/{role}', town=name, map=facet, role=role,
+                                       x=x, y=y, z=z, source=f'New Haven {building}', sharedWorkshop=False))
+                    continue
+                if (facet, name, role) == ('Trammel', 'Minoc', 'Miner'):
+                    result.append(dict(id='Trammel/Minoc/Miner', town=name, map=facet, role=role, x=2454, y=429, z=15,
+                                       source="The Old Miners' Supplies", sharedWorkshop=False))
+                    continue
                 if name == 'Wind':
                     x, y, z = WIND_MARKETS[role]
                     assert inside((x, y, z)), (facet, role)
@@ -70,18 +90,23 @@ def build():
                                        source='Wind market posts', sharedWorkshop=False, fixedPosition=True))
                     continue
                 if facet == 'Trammel' and name == 'New Haven' and role in MAGE_TOWER:
-                    x, y, relocate = MAGE_TOWER[role]
-                    site = dict(id=f'{facet}/{name}/{role}', town=name, map=facet, role=role, x=x, y=y, z=52,
+                    x, y, z = MAGE_TOWER[role]
+                    site = dict(id=f'{facet}/{name}/{role}', town=name, map=facet, role=role, x=x, y=y, z=z,
                                 source='New Haven mage tower')
-                    if relocate:
-                        site['relocate'] = True
                     site['sharedWorkshop'] = False
                     result.append(site)
                     continue
                 types = ROLES[role]
                 ranked = [(min((types.index(e['name']) for e in r['entries'] if e['name'] in types),default=999), r,p)
                           for r,p in choices]
+                if facet == 'Trammel':
+                    # A profession only has a post where a suitable shop actually exists.
+                    ranked = [row for row in ranked if row[0] < 999
+                              and tuple(row[1]['location'][:2]) not in occupied_spawns]
+                    if not ranked:
+                        continue
                 _, spawn, path = min(ranked,key=lambda row:(row[0],row[1]['guid']))
+                occupied_spawns.add(tuple(spawn['location'][:2]))
                 x,y,z = spawn['location']
                 result.append(dict(id=f'{facet}/{name}/{role}',town=name,map=facet,role=role,x=x,y=y,z=z,
                                    source=f'{path}#{spawn["guid"]}',sharedWorkshop=not any(e['name'] in types for e in spawn['entries'])))

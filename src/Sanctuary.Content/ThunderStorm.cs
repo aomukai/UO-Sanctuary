@@ -41,7 +41,7 @@ public static class ThunderStorm
     }
     internal static void Cancel(Serial serial)
     { if (_timers.Remove(serial, out var timer)) { timer.Cancel(); } }
-    private static void Charge(PlayerMobile owner) =>
+    internal static void Charge(Mobile owner) =>
         owner.FixedEffect(SpellEffectGraphics.ThunderStormCharge, 10, SpellEffectGraphics.ThunderStormChargeDuration);
     internal static void Schedule(Serial serial, ThunderStormState storm)
     {
@@ -70,18 +70,8 @@ public static class ThunderStorm
             storm=storm with{NextStrikeUtc=now.AddMilliseconds(storm.IntervalFrames*StrikeFrameMs)};
             SorceressEffects.Profiles.Store(owner,state with{Storm=storm});Schedule(serial,storm);return;
         }
-        Mobile selected = null;
-        if (owner.Map != null && owner.Map != Map.Internal)
-        {
-            // The source picks the next greater unit ID, wrapping to the smallest; a sole target may repeat.
-            var targets = SkillCombat.Targets(owner, owner.Location, SkillGeometry.Tiles(storm.RadiusSubtiles));
-            foreach (var candidate in targets)
-            {
-                selected ??= candidate;
-                if (candidate.Serial.Value > storm.LastTarget) { selected = candidate; break; }
-            }
-        }
-        storm = storm with { NextStrikeUtc = now.AddMilliseconds(storm.IntervalFrames * StrikeFrameMs), LastTarget = selected?.Serial.Value ?? 0 };
+        var selected = NextTarget(SkillCombat.Targets(owner, owner.Location, SkillGeometry.Tiles(storm.RadiusSubtiles)), storm.LastTarget);
+        storm = storm with { NextStrikeUtc = now.AddMilliseconds(IntervalMs(storm)), LastTarget = selected?.Serial.Value ?? 0 };
         SorceressEffects.Profiles.Store(owner, state with { Storm = storm });
         Schedule(serial, storm); // Missed/offline periods never replay a burst of strikes.
         if (SpellHelper.IsTown(owner.Location, owner)) { return; }
@@ -91,6 +81,24 @@ public static class ThunderStorm
         // do29 creates a fresh instantaneous missile at retained rank. Reuse
         // the supported live creation modifiers/slow payload and typed impact.
         var modifiers=DruidFirestorm.Modifiers(owner);var slow=AmazonSlowMissiles.Capture(owner,false);
+        Strike(owner, selected, values, modifiers, slow, now);
+    }
+
+    internal static int IntervalMs(ThunderStormState storm) => storm.IntervalFrames * StrikeFrameMs;
+
+    internal static Mobile NextTarget(IEnumerable<Mobile> targets, uint previous)
+    {
+        Mobile first = null, next = null;
+        foreach (var target in targets)
+        {
+            if (first == null || target.Serial.Value < first.Serial.Value) first = target;
+            if (target.Serial.Value > previous && (next == null || target.Serial.Value < next.Serial.Value)) next = target;
+        }
+        return next ?? first;
+    }
+
+    internal static void Strike(Mobile owner, Mobile selected, SkillValues values, FirestormModifiers modifiers, SlowMissilePayload slow, DateTime now)
+    {
         var ends=DruidFirestorm.Endpoints(values,modifiers.LightningMastery,slow);
         ulong seed=SourceRandom.InitLow(SorceressSpellMissiles.SeedLow());int raw=SorceressSpellMissiles.Roll(ends.Min,ends.Max,seed,out _);
         var impact = selected.Location;

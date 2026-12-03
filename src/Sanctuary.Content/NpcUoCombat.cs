@@ -47,6 +47,19 @@ internal static partial class NpcUoCombat
         && NamedControl.SpecialAllowed(source) && CreatureHitRecovery.Remaining(source) == 0
         && (source is not GraveyardUndead undead || !undead.ReturningHome);
 
+    private static bool WildCaster(BaseCreature source) =>
+        !source.Controlled && !source.Summoned && source.GetMaster() is not PlayerMobile;
+
+    internal static bool FireballSource(BaseCreature source, long? reviveOrder) =>
+        Present(source) && (source is not GraveyardUndead undead || !undead.ReturningHome)
+        && (reviveOrder.HasValue
+            ? ReviveNativeActivation.State(source)?.Order == reviveOrder && ReviveNativeActivation.CanAct(source)
+            : WildCaster(source));
+
+    private static bool AllowedCaster(BaseCreature source, NpcUoAbility ability, long? reviveOrder) =>
+        source is Zevior mystic ? mystic.ActiveOwner != null && Zevior.Knows(ability) :
+        ability.Effect == NpcUoEffect.Fireball ? FireballSource(source, reviveOrder) : WildCaster(source);
+
     private static bool InPlay(BaseCreature source, Mobile target, int range, bool visible = true) =>
         target is { Alive: true, Deleted: false } && target.Map == source.Map && source.InRange(target, range)
         && Math.Abs(source.Z - target.Z) < 16 && (!visible || source.CanSee(target)) && source.InLOS(target)
@@ -55,21 +68,13 @@ internal static partial class NpcUoCombat
 
     internal static bool Enemy(BaseCreature source, Mobile target, int range, bool visible = true) =>
         target != source && InPlay(source, target, range, visible) && !target.Blessed
-        && source.IsEnemy(target) && ClassCombatHooks.Friendly?.Invoke(source, target) != true
+        && (source is Zevior mystic ? mystic.Hostile(target) : source.IsEnemy(target)) && ClassCombatHooks.Friendly?.Invoke(source, target) != true
         && source.CanBeHarmful(target, false) && ClassCombatHooks.TargetAllowed?.Invoke(source, target) != false;
 
     private static bool Ally(BaseCreature source, Mobile target, int range) =>
-        InPlay(source, target, range) && (target == source || ClassCombat.Friendly(source, target)
+        InPlay(source, target, range) && (source is Zevior mystic ? mystic.Allied(target) : target == source || ClassCombat.Friendly(source, target)
             || target is BaseCreature creature && creature is not BaseVendor && source.IsFriend(creature) && !source.IsEnemy(creature))
         && source.CanBeBeneficial(target, false);
-
-    private static Mobile[] Nearby(Map map, Point3D point, int range)
-    {
-        var mobiles = new List<Mobile>();
-        foreach (var mobile in map.GetMobilesInRange(point, range))
-            mobiles.Add(mobile);
-        return mobiles.ToArray();
-    }
 
     private static bool Ready(Actor actor, NpcUoAbility ability, long now) =>
         !actor.ReadyAt.TryGetValue(ability, out var until) || now - until >= 0;
@@ -83,15 +88,18 @@ internal static partial class NpcUoCombat
     private static bool Useful(BaseCreature source, Mobile target, NpcUoAbility ability) => ability.Effect switch
     {
         NpcUoEffect.Heal when ability.Variant == "cleanse" && (target.Poisoned || HasHarmful(target)) => true,
+        NpcUoEffect.Renewal when HasEffect(target, ability) => false,
         NpcUoEffect.Renewal when target.Poisoned => true,
         NpcUoEffect.Heal or NpcUoEffect.Renewal => (long)SkillHealth.Balance256(target) * 100 <= (long)SkillHealth.Maximum256(target) * 70
             && !target.Poisoned && !Mortal(target),
         NpcUoEffect.Cure when ability.Variant == "purge" => EffectsOn(target).Any(lease => !HarmfulEffect(lease.Ability)),
         NpcUoEffect.Cure => target.Poisoned || ability.Variant == "cleanse" && HasHarmful(target),
         NpcUoEffect.Poison or NpcUoEffect.Infectious => !target.Poisoned,
-        NpcUoEffect.Paralyze or NpcUoEffect.Sleep => ControlReady(target),
+        NpcUoEffect.Paralyze or NpcUoEffect.Nerve or NpcUoEffect.Sleep => ControlReady(target),
         NpcUoEffect.Mirror => !_actors.TryGetValue(source, out var actor) || actor.Image is not { Alive: true, Deleted: false },
         NpcUoEffect.DispelField => FindEnemyField(source, ability.Range) != null,
+        NpcUoEffect.ManaDrain or NpcUoEffect.ManaVampire => target is PlayerMobile && target.Mana > 0,
+        NpcUoEffect.Rot when target is not PlayerMobile => false,
         NpcUoEffect.Dismount => target.Mounted,
         NpcUoEffect.Hide => source.Hits * 2 <= source.HitsMax && !source.Hidden,
         NpcUoEffect.FireWeapon when ability.Variant == "weapon" => HasMeleeWeapon(source) && !HasEffect(source, ability),
@@ -143,18 +151,18 @@ internal static partial class NpcUoCombat
     {
         if (Loadout(source) is not { Length: > 0 } loadout)
             return false;
-        if (!Present(source) || source.Controlled || source.Summoned || source.GetMaster() is PlayerMobile)
+        bool revived = ReviveNativeActivation.State(source) != null;
+        if (!Present(source) || (revived
+            ? !ReviveNativeActivation.CanAct(source) || !loadout.Any(use => NpcUoAbilityBank.Find(use.Ability).Effect == NpcUoEffect.Fireball)
+            : !WildCaster(source)))
         {
             StopStealth(source);
             return false;
         }
         var actor = _actors.GetValue(source, static _ => new());
-        if (!actor.Initialized)
+        if (!revived && !actor.Initialized)
         {
             actor.Initialized = true;
-            int reserve = 55 + CreatureProfiles.Level(source) * 2;
-            if (source.ManaMax < reserve)
-                source.SetMana(reserve);
             if (source.AIObject?.GetType() == typeof(MageAI))
             {
                 source.ChangeAIType(AIType.AI_Melee);
@@ -191,6 +199,8 @@ internal static partial class NpcUoCombat
         foreach (var use in loadout)
         {
             var ability = NpcUoAbilityBank.Find(use.Ability);
+            if (revived && ability.Effect != NpcUoEffect.Fireball)
+                continue;
             if (!Ready(actor, ability, now) || ability.Delivery is NpcUoDelivery.Strike or NpcUoDelivery.Accuracy)
                 continue;
 
@@ -217,7 +227,8 @@ internal static partial class NpcUoCombat
     internal static bool TryCast(BaseCreature source, Mobile target, NpcUoAbility ability)
     {
         if (target == null || ability?.Delivery is not (NpcUoDelivery.Cast or NpcUoDelivery.Ambush)
-            || !CanAct(source) || source.Spell != null || !CanArmStance(source, ability)
+            || !CanAct(source) || !AllowedCaster(source, ability, ReviveNativeActivation.State(source)?.Order)
+            || source.Spell != null || !CanArmStance(source, ability)
             || ability.Delivery == NpcUoDelivery.Ambush && !source.Hidden || !CanResolve(source, target, ability))
             return false;
         return new BankCast(source, target, ability).Cast();
@@ -237,6 +248,7 @@ internal static partial class NpcUoCombat
             ? original.Info : new SpellInfo(ability.Name, "", 16))
     {
         private readonly Map _map = source.Map;
+        private readonly long? _reviveOrder = ReviveNativeActivation.State(source)?.Order;
         private readonly Point3D _origin = source.Location;
         public override bool ClearHandsOnCast => false;
         public override bool ConsumeReagents() => true;
@@ -247,8 +259,7 @@ internal static partial class NpcUoCombat
         public override TimeSpan CastDelayBase => TimeSpan.FromMilliseconds(ability.WindupMs * (100 + CastingSlow(source)) / 100);
         public override TimeSpan GetCastDelay() => CastDelayBase;
         public override bool OnCastInTown(Region region) => false;
-        public override int GetMana() => ability.Mana;
-        public override int ScaleMana(int mana) => base.ScaleMana(mana) * (100 + ManaCostPercent(source)) / 100;
+        public override int GetMana() => 0;
         public override void OnCasterHurt()
         {
             if (IsCasting && !Protected(source))
@@ -268,8 +279,9 @@ internal static partial class NpcUoCombat
             {
                 if (source.Map == _map && source.Location == _origin && CanAct(source)
                     && (ability.Delivery != NpcUoDelivery.Ambush || source.Hidden && source.AllowedStealthSteps > 0)
+                    && AllowedCaster(source, ability, _reviveOrder)
                     && CanResolve(source, target, ability) && CheckSequence())
-                    Resolve(source, target, ability, CreatureProfiles.Level(source));
+                    Resolve(source, target, ability, MercenaryCare.CompanionLevel(source) ?? CreatureProfiles.Level(source));
             }
             finally
             {

@@ -60,6 +60,8 @@ public partial class HythlothEncounter : EncounterCreature
         return new($"hythloth-{role.ToString().ToLowerInvariant()}", "Hythloth", name, kind, "Hythloth royal court",
             min - bonus, max - bonus, body, human ? 0 : 0x48D, new(0, 0, 0, 0, 0, human ? 0 : 50))
         {
+            // Give the Herald the Chamberlain's health range while retaining his level-32 archer stats.
+            LifeBonusPercent = role == HythlothRole.Herald ? 560 : 0,
             SkeletalRole = role switch
             {
                 HythlothRole.RoyalSoldier => SkeletalMonsterRole.Warrior,
@@ -327,6 +329,11 @@ public partial class HythlothEncounter : EncounterCreature
             return;
 
         _nextWhirlwind = now + 9000;
+        BeginWhirlwind(target);
+    }
+
+    internal void BeginWhirlwind(Mobile target, Func<double> hitRoll = null)
+    {
         StartAction(target);
         var direction = GetDirectionTo(target);
         var map = Map;
@@ -341,12 +348,12 @@ public partial class HythlothEncounter : EncounterCreature
             }
             Direction = (Direction)(((int)Direction + 2) & 7);
             Animate(13, 4, 1, true, false, 0);
-            foreach (var enemy in map.GetMobilesInRange<Mobile>(Location, 1))
+            foreach (var enemy in SkillCombat.NearbySnapshot<Mobile>(map, Location, 1))
             {
                 if (!EliteCombat.Enemy(this, enemy, 1) || !hit.Add(enemy.Serial))
                     continue;
                 using var contact = PaladinThorns.Attempt(this, enemy, false);
-                if (ClassStats.CheckHit(this, enemy, 0) == true)
+                if (ClassStats.CheckHit(this, enemy, 0, hitRoll) == true)
                     EliteCombat.Hit(this, enemy, Utility.RandomMinMax(Basis.MinDamage, Basis.MaxDamage), ResistanceType.Physical);
             }
             var next = Location;

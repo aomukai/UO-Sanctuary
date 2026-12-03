@@ -192,7 +192,33 @@ public static class GrindQuestChecks
         Require(!grind.EquipItem(plate), "Grind could equip heavy armour");
         plate.Delete();
 
+        var arms = grind.FindItemOnLayer(Layer.Arms);
+        grind.Backpack.DropItem(arms);
+        int unarmoredArms = ClassStats.Defense(grind);
+        Require(grind.EquipItem(arms) && ClassStats.Defense(grind) > unarmoredArms,
+            "Equipped arm armor did not raise Grind's combat defense");
+        var ring = NamedGear.Create(NamedGear.Catalog.Items.Single(x => x.SourceKey == "Cathan's Seal").Id, 99, new Random(73), true);
+        Require(grind.EquipItem(ring) && CompanionBuild.Bonus(grind, "life-steal%") == 6,
+            "Grind could not equip a life-steal ring");
+        var ogre = new Ogre { CantWalk = true, NoKillAwards = true };
+        ogre.MoveToWorld(new(origin.X + 1, origin.Y, origin.Z), player.Map);
+        ogre.AIObject.AITimer.Stop();
+        try
+        {
+            var parts = new DirectDamageParts(10 * 256, 0, 0, 0, 0);
+            SkillHealth.SetBalance256(grind, 10 * 256);
+            CompanionBuild.MeleeHit(grind, ogre, null, parts);
+            Require(SkillHealth.Balance256(grind) == 10 * 256, "Leap splash leeched life");
+            SkillHealth.SetBalance256(ogre, 5 * 256);
+            CompanionBuild.MeleeHit(grind, ogre, (BaseWeapon)grind.Weapon, parts);
+            Require(!ogre.Alive && SkillHealth.Balance256(grind) == 10 * 256 + 76,
+                "Six percent life steal did not respect remaining life and fractional healing");
+        }
+        finally { if (!ogre.Deleted) ogre.Delete(); }
+        SkillHealth.SetBalance256(grind, SkillHealth.Maximum256(grind));
         var target = new HythlothEncounter(HythlothRole.RoyalSoldier) { CantWalk = true };
+        target.SetHits(3000);
+        target.NextCombatTime = Core.TickCount + 60_000;
         target.MoveToWorld(new(player.X + 6, player.Y, player.Z), player.Map);
         target.AIObject.AITimer.Stop();
         grind.Combatant = target;
@@ -219,11 +245,22 @@ public static class GrindQuestChecks
             Later(stun.EffectMs + 100, () =>
             {
                 Require(CombatStuns.Remaining(target) > 0, "Grind's Stun strike failed to stun an eligible target");
+                target.Delete();
+                var livingTarget = new Ogre { CantWalk = true, NoKillAwards = true };
+                livingTarget.SetHits(3000);
+                livingTarget.NextCombatTime = Core.TickCount + 60_000;
+                livingTarget.MoveToWorld(new(grind.X, grind.Y + 1, grind.Z), grind.Map);
+                livingTarget.AIObject.AITimer.Stop();
+                grind.Combatant = livingTarget;
+                SkillHealth.SetBalance256(grind, 20 * 256);
                 var frenzy = CompanionBuild.Timing(grind, DiabloClass.Barbarian, CombatAbility.BasicAttack, (BaseWeapon)grind.Weapon);
-                grind.BeginMelee(target);
+                grind.BeginMelee(livingTarget);
                 Later(frenzy.EffectMs + 300, () =>
                 {
                     Require(BarbarianFrenzyEffects.State(grind) is { Charges: >= 2 }, "Frenzy did not register both axe hits");
+                    Require(SkillHealth.Balance256(grind) > 20 * 256 && livingTarget.Hits < livingTarget.HitsMax,
+                        $"Frenzy recovery: Grind life {SkillHealth.Balance256(grind)}/256, ogre HP {livingTarget.Hits}/{livingTarget.HitsMax}, drain {GemCombat.Drain(livingTarget)}");
+                    livingTarget.Delete();
                     rolls.Dispose();
                     Log.Information("grind-quest-check: passed");
                 });

@@ -18,7 +18,7 @@ For a Sanctuary encounter, add the loadout to its species' DungeonProfile. For a
 ]
 ```
 
-The order is the priority for abilities that share a trigger. Put a situational effect higher when that mob should try it first. Give a spell no override to use its default targeting, windup, mana, chance, and cooldown. Weapon specials use landed hits unless they specifically modify the attack roll. Bushido stances can react to a parry. NPC casts spend mana and can be interrupted without requiring player books, reagents, skill training, or a targeting cursor.
+The order is the priority for abilities that share a trigger. Put a situational effect higher when that mob should try it first. Give a spell no override to use its default targeting, windup, chance, and cooldown. Weapon specials use landed hits unless they specifically modify the attack roll. Bushido stances can react to a parry. NPCs, monsters, and companions use UO spells and moves at zero mana cost. Windups can still be interrupted. Players spend mana on their Diablo class abilities, and hostile spells such as Mana Drain and Mind Rot still affect that resource.
 
 For a landed-hit special, `strikeRange` can set the maximum distance in tiles. The swamp lizardman's slingshot uses `strikeRange: 10` to let Dismount trigger on a ranged hit.
 
@@ -40,9 +40,15 @@ Use these names when writing a spawn list. The [ability catalogue](../data/Sanct
 
 ## Sanctuary behavior
 
+- Fireball flies toward the tile the opponent occupied at release. The first eligible enemy in its path takes the single-target fire hit. A wall stops the shot, and a sidestep can let it pass. A revived creature with Fireball in its authored loadout can cast it at its owner's enemies while active. Its owner and allies can stand in the flight path safely.
+
+- Momentum Strike follows a melee hit with one blow against another nearby opponent fighting the attacker. With no such opponent, the move stays ready. Whirlwind Attack hits the other enemies around the attacker once. Frenzied Whirlwind spreads its damage to each of them across twelve quarter-second pulses.
+
 - Damage and healing use Sanctuary's caster damage curve for the mob's level and a weight for each ability. A field or periodic effect budgets damage across its ticks. Stat changes, poison tiers, control, and defensive effects use the mob's level with bounded durations. Timed effects can be inspected alongside Diablo effects in the Buffs gump.
-- Equipment still matters when it gives the move its meaning. Immolating Weapon and Enchant need a melee weapon. Infectious Strike consumes poison from the weapon. Double Shot needs ranged contact. Evasion, Confidence, and Counter Attack need parry equipment. Ki Attack needs a melee hit after a run-up, and Momentum Strike needs a second nearby enemy to deliver its follow-up.
-- Honorable Execution looks for a near-death target and can penalize a failed execution. Word of Death deals extra damage against low life instead of dropping a player outright. Mortal Strike blocks Sanctuary life recovery during its short duration. Magic Reflection reflects bank spell damage. Protection and Arch Protection protect NPC windups against damage interruption.
+- Equipment still matters when it gives the move its meaning. Immolating Weapon and Enchant need a melee weapon. Infectious Strike consumes poison from the weapon. Double Shot needs ranged contact. Evasion, Confidence, and Counter Attack require a shield or a melee weapon. Ki Attack needs a melee hit after a run-up.
+- Nerve Strike and Paralyzing Blow apply paralysis after their weapon damage. A subsequent damaging hit breaks it. During the target’s control immunity, the attacker can select another eligible move. Cleansing Winds releases allies from active bank paralysis and removes Mortal Strike. A mortally wounded ally can receive healing again on a later cast.
+- Block and Defense Mastery apply to the attacker. While the defense is active, subsequent hits can select another eligible move. Purge Magic can remove these buffs.
+- Honorable Execution looks for a near-death target and can penalize a failed execution. Word of Death deals extra damage against low life instead of dropping a player outright. Mortal Strike blocks Sanctuary life recovery during its short duration. Magic Reflection sends bank spell damage back to the attacker and ends when its capacity is spent. Gift of Renewal finishes its current healing cycle before another caster can renew it. Protection and Arch Protection protect NPC windups against damage interruption.
 - The magic fields in this bank apply an area effect. They do not place obstacles. Reveals, movement, and teleports go through world checks. Mid-cast actions, timed effects, and temporary images end on a restart.
 
 ## Excluded abilities

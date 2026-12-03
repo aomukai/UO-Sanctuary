@@ -47,7 +47,8 @@ internal static class CompanionBuild
     }
 
     internal static bool Worn(Item item) => ClassGear.Converted(item)
-        && ClassGear.State(item) is not { Identified: false } && !ClassGear.Broken(item);
+        && ClassGear.State(item) is not { Identified: false } && !ClassGear.Broken(item)
+        && (ClassGear.Slot(item) != GearSlot.Legs || item.Parent is Mobile wearer && WearableSlots.ActiveLegs(wearer, item));
 
     internal static int Bonus(BaseCreature actor, string code, Item except = null)
     {
@@ -71,10 +72,12 @@ internal static class CompanionBuild
         return defense;
     }
 
-    internal static int Resistance(BaseCreature actor, ResistanceType type, int native)
+    internal static int Resistance(BaseCreature actor, ResistanceType type, int native, bool naturalResistance = false)
     {
-        if (!MercenaryCare.CompanionLevel(actor).HasValue)
+        if (MercenaryCare.CompanionLevel(actor) is not { } level)
             return native;
+        if (naturalResistance && type != ResistanceType.Physical)
+            native += (int)Values(CombatAbility.NaturalResistance, level).Eval("passivecalc1");
         string code = type switch
         {
             ResistanceType.Fire => "res-fire", ResistanceType.Cold => "res-cold", ResistanceType.Energy => "res-ltng",
@@ -95,15 +98,15 @@ internal static class CompanionBuild
     {
         BeltLantern or BaseQuiver => true,
         BaseWeapon weapon => CombatTiming.Weapon(weapon).Family == family,
-        _ => ClassGear.Definition(item) is { Slot: GearSlot.Cosmetic or GearSlot.Belt or GearSlot.Ring or GearSlot.Amulet }
-            || ClassGear.Definition(item) is { Slot: GearSlot.Head or GearSlot.Body or GearSlot.Hands or GearSlot.Feet }
+        _ => ClassGear.Definition(item) is { Slot: GearSlot.Cosmetic or GearSlot.Belt or GearSlot.Ring or GearSlot.Amulet or GearSlot.Earrings }
+            || ClassGear.Definition(item) is { Slot: GearSlot.Head or GearSlot.Body or GearSlot.Hands or GearSlot.Feet or GearSlot.Arms or GearSlot.Legs or GearSlot.Gorget }
                 && EquipmentBalance.EffectiveWeight(item) is GearWeight.Light or GearWeight.Medium
     };
 
     internal static string ArcherGearRefusal(Item item, string weaponType) => item switch
     {
         BaseWeapon => $"I can only use {weaponType}.",
-        _ when ClassGear.Definition(item) is { Slot: GearSlot.Head or GearSlot.Body or GearSlot.Hands or GearSlot.Feet }
+        _ when ClassGear.Definition(item) is { Slot: GearSlot.Head or GearSlot.Body or GearSlot.Hands or GearSlot.Feet or GearSlot.Arms or GearSlot.Legs or GearSlot.Gorget }
             && EquipmentBalance.EffectiveWeight(item) == GearWeight.Heavy => "I can only wear light or medium armour.",
         _ => "I can't use that."
     };
@@ -113,10 +116,53 @@ internal static class CompanionBuild
         var (minimum, maximum) = ClassGear.Damage(weapon, level);
         var basis = ClassGear.Base(weapon);
         int strength = actor.Str + Bonus(actor, "str"), dexterity = actor.Dex + Bonus(actor, "dex");
+        // Her ninja weapons all use the Assassin's claw Strength/Dexterity coefficients.
+        if (actor is RedMoon && RedMoon.NinjaWeapon(weapon)) basis = EquipmentBalance.Base("clw");
         int damagePercent = (basis == null ? (weapon is BaseRanged ? 0 : strength)
             : ClassStats.WeaponStatPercent(strength, dexterity, basis.StrengthBonus, basis.DexterityBonus))
-            + Bonus(actor, "dmg%", except: weapon) + skillPercent;
+            + Bonus(actor, "dmg%", except: weapon) + CombatAuras.DamagePercent(actor) + skillPercent;
         return (minimum, maximum, 100 + Math.Max(-90, damagePercent));
+    }
+
+    internal static bool WeaponHit(BaseCreature actor, Mobile target, BaseWeapon weapon, int level, SkillValues mastery = null, int accuracy = 0, int damagePercent = 100, int skillBonus = 0)
+    {
+        // Secondary strikes and ripostes share this path and must preserve the main opponent.
+        actor.DoHarmful(target, indirect: true);
+
+        int attack = accuracy + Bonus(actor, "att%") + (int)(mastery?.Eval("passivecalc1") ?? 0);
+        if (ClassStats.CheckHit(actor, target, attack) != true)
+            return false;
+
+        var (minimum, maximum, factor) = WeaponDamage(actor, weapon, level, skillBonus + (int)(mastery?.Eval("passivecalc2") ?? 0));
+        double physical = Utility.RandomMinMax(minimum, maximum) * (factor / 100.0) * damagePercent / 100.0;
+        if (mastery != null && Utility.Random(100) < mastery.Eval("passivecalc3"))
+            physical *= 2;
+
+        var parts = DefensiveArmors.Absorb(target, new GearDamage(physical, 0, 0, 0, 0), actor);
+        parts = parts with { Physical = GemCombat.Component(target, parts.Physical, target.PhysicalResistance, false) };
+        var settled = DirectDamageParts.From(parts);
+        MeleeHit(actor, target, weapon, settled);
+        return true;
+    }
+
+    internal static void MeleeHit(BaseCreature actor, Mobile target, BaseWeapon weapon, DirectDamageParts parts)
+    {
+        // A shield bash or leap landing can deal physical damage without a weapon hit.
+        var otherWeapon = weapon?.Layer == Layer.TwoHanded ? Layer.OneHanded : Layer.TwoHanded;
+        int percent = weapon != null && parts.Physical256 > 0
+            ? Bonus(actor, "life-steal%", actor.FindItemOnLayer(otherWeapon) as BaseWeapon) : 0;
+        if (percent <= 0 || target is not BaseCreature victim)
+        {
+            SkillHealth.TypedDamage(actor, target, checked((int)parts.Total), parts);
+            return;
+        }
+
+        int lifeBefore = SkillHealth.Balance256(victim);
+        int drain = GemCombat.Drain(victim), divisor = WeaponLeech.DifficultyDivisor(victim);
+        SkillHealth.TypedDamage(actor, victim, checked((int)parts.Total), parts);
+        int lifeAfter = victim.Alive && !victim.Deleted ? SkillHealth.Balance256(victim) : 0;
+        var recovery = WeaponLeech.Calculate(parts.Physical256, lifeBefore - lifeAfter, 0, percent, 0, drain, divisor, divisor);
+        SkillHealth.Heal(actor, recovery.Life256);
     }
 
     internal static double BowPhysicalDamage(BaseCreature actor, BaseRanged weapon, int level, int skillPercent = 0)

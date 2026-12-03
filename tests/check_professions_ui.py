@@ -31,7 +31,11 @@ def exercise(window, click, capture):
     click(552, 105)  # Close status before opening the tool.
     command('tool')
     time.sleep(.3)
-    click(130, 182)
+    click(223, 108)  # Next page of sewing categories.
+    command('second-page')
+    click(195, 108)  # Return to the first page.
+    command('first-page')
+    click(65, 288)  # Practice category.
     capture('profession-first-choice.png')
     click(400, 322)
     command('cancelled')
@@ -41,24 +45,25 @@ def exercise(window, click, capture):
     click(130, 322)
     command('confirmed')
     command('pay')  # Native gold hand-in; first-choice confirmation above used the client.
-    command('tool')
+    command('station')
     time.sleep(.3)
+    click(65, 288)
     capture('profession-practice.png')
-    click(432, 292)
+    click(130, 232)
     command('single')
 
     def practise(count):
-        click(520, 254)
+        click(230, 196)
         subprocess.run(['xdotool', 'key', '--window', window, 'ctrl+a'], check=True)
         subprocess.run(['xdotool', 'type', '--window', window, str(count)], check=True)
-        click(432, 292)
+        click(130, 232)
 
     practise(3)
     time.sleep(3.3)
     command('batch')
     capture('profession-practice-batch.png')
     practise(20)
-    click(432, 292)
+    click(130, 232)
     command('stopped')
     time.sleep(1.4)
     command('short-on-cloth')

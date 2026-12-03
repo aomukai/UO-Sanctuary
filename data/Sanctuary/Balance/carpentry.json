@@ -488,6 +488,22 @@
     ]
   },
   {
+    "type": "CommodityDeedBox",
+    "name": "Commodity deed box",
+    "category": "Storage",
+    "skill": 80,
+    "ingredients": [
+      {
+        "type": "Board",
+        "amount": 25
+      },
+      {
+        "type": "IronIngot",
+        "amount": 4
+      }
+    ]
+  },
+  {
     "type": "SmallBedSouthDeed",
     "name": "Small Bed South deed",
     "category": "Household",
@@ -584,6 +600,118 @@
       {
         "type": "Board",
         "amount": 5
+      }
+    ]
+  },
+  {
+    "type": "BannerDeed",
+    "name": "Banner deed",
+    "category": "Household",
+    "skill": 40,
+    "ingredients": [
+      {
+        "type": "Board",
+        "amount": 5
+      },
+      {
+        "type": "Cloth",
+        "amount": 12
+      }
+    ]
+  },
+  {
+    "type": "WallBannerDeed",
+    "name": "Wall banner deed",
+    "category": "Household",
+    "skill": 55,
+    "ingredients": [
+      {
+        "type": "Board",
+        "amount": 10
+      },
+      {
+        "type": "Cloth",
+        "amount": 24
+      }
+    ]
+  },
+  {
+    "type": "DecorativeShieldDeed",
+    "name": "Decorative wall shield deed",
+    "category": "Household",
+    "skill": 60,
+    "ingredients": [
+      {
+        "type": "Board",
+        "amount": 12
+      },
+      {
+        "type": "IronIngot",
+        "amount": 6
+      }
+    ]
+  },
+  {
+    "type": "RewardBrazierDeed",
+    "name": "Brazier deed",
+    "category": "Household",
+    "skill": 65,
+    "ingredients": [
+      {
+        "type": "Board",
+        "amount": 8
+      },
+      {
+        "type": "IronIngot",
+        "amount": 12
+      }
+    ]
+  },
+  {
+    "type": "HangingSkeletonDeed",
+    "name": "Hanging skeleton deed",
+    "category": "Household",
+    "skill": 70,
+    "ingredients": [
+      {
+        "type": "Board",
+        "amount": 12
+      },
+      {
+        "type": "Bone",
+        "amount": 20
+      }
+    ]
+  },
+  {
+    "type": "ContestMiniHouseDeed",
+    "name": "Malas Mountain Pass miniature deed",
+    "category": "Household",
+    "skill": 75,
+    "ingredients": [
+      {
+        "type": "Board",
+        "amount": 24
+      },
+      {
+        "type": "IronIngot",
+        "amount": 2
+      }
+    ]
+  },
+  {
+    "type": "MinotaurStatueDeed",
+    "name": "Minotaur statue deed",
+    "category": "Household",
+    "skill": 90,
+    "ingredients": [
+      {
+        "type": "Board",
+        "amount": 60
+      },
+      {
+        "type": "IronIngot",
+        "amount": 10
       }
     ]
   },

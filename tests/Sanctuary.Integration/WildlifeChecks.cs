@@ -22,6 +22,7 @@ public static class WildlifeChecks
     {
         Register("wildlife-check", Survey);
         Register("wildlife-migration-check", Migration);
+        Register("jhelom-pens-check", CheckPens);
     }
 
     private static void Register(string name, Action check) =>
@@ -75,6 +76,35 @@ public static class WildlifeChecks
         GearDropChecks.Require(new[] { "Hind", "GreatHart", "Bird", "Cow", "Bull" }.All(name => prey.Any(m => m.GetType().Name == name)),
             "A requested prey species is missing from the live world");
         GearDropChecks.Require(distances.Count > 1000 && p95 <= 64, "More than 5% of sampled wilderness has no prey within 64 tiles");
+    }
+
+    private static void CheckPens()
+    {
+        foreach (var point in new[] { new Point3D(1183, 3607, 0), new Point3D(1127, 3583, 0) })
+        {
+            var site = World.Items.Values.OfType<BaseSpawner>().Single(s => s.Map == Map.Trammel
+                && s.Location == point && s.Name == "Britannia Wildlife");
+            void CheckHerd()
+            {
+                var herd = site.Spawned.Keys.OfType<BaseCreature>().ToArray();
+                GearDropChecks.Require(site.Running && site.Count == 5 && site.Entries.Count == 2
+                    && herd.Count(m => m is Bull) == 4 && herd.Count(m => m is Cow) == 1
+                    && herd.All(m => m.Tamable && !m.Controlled && m.InRange(point, 15)
+                        && Utility.InRange(m.Home, point, 15 - m.RangeHome)
+                        && MobileNameColours.Classify(null, m) == MobileNameStyle.Neutral),
+                    $"Incorrect cattle or roaming range in the Jhelom pen at {point}");
+            }
+            CheckHerd();
+            var cow = site.Spawned.Keys.OfType<Cow>().Single();
+            var bull = site.Spawned.Keys.OfType<Bull>().First();
+            bull.Delete();
+            site.OnTick();
+            CheckHerd();
+            var before = site.Spawned.Keys.ToHashSet();
+            BritanniaWildlife.Install();
+            GearDropChecks.Require(before.SetEquals(site.Spawned.Keys) && !cow.Deleted,
+                "A repeat install replaced the established herd");
+        }
     }
 
     private static void Migration()

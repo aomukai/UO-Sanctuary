@@ -1,0 +1,1519 @@
+Town,Map,Kind,Type,Sign text or service title,Sanctuary NPC name,X,Y,Z
+Britain,Trammel,npc,Alchemist,the alchemist,,1484,1548,37
+Britain,Trammel,npc,Alchemist,the alchemist,,1500,1658,27
+Britain,Trammel,npc,Alchemist,the alchemist,,1589,1656,10
+Britain,Trammel,npc,AnimalTrainer,the animal trainer,,1295,1760,10
+Britain,Trammel,npc,AnimalTrainer,the animal trainer,,1385,1653,30
+Britain,Trammel,npc,AnimalTrainer,the animal trainer,,1509,1543,25
+Britain,Trammel,npc,Architect,the architect,,1432,1597,20
+Britain,Trammel,npc,Architect,the architect,,1632,1672,15
+Britain,Trammel,npc,Armorer,the armorer,,1362,1573,30
+Britain,Trammel,npc,Armorer,the armorer,,1445,1647,10
+Britain,Trammel,npc,Armorer,the armorer,,1480,1583,20
+Britain,Trammel,npc,Armorer,the armorer,,1638,1691,36
+Britain,Trammel,npc,AyilaInn,the innkeeper,Ayila,1594,1586,20
+Britain,Trammel,npc,Baker,the baker,,1452,1618,20
+Britain,Trammel,npc,Banker,the banker,,1424,1691,0
+Britain,Trammel,npc,Banker,the banker,,1651,1607,20
+Britain,Trammel,npc,Bard,the bard,,1455,1556,30
+Britain,Trammel,npc,BardGuildmaster,the bard guildmaster,,1453,1557,30
+Britain,Trammel,npc,Barkeeper,the barkeeper,,1428,1715,20
+Britain,Trammel,npc,Barkeeper,the barkeeper,,1497,1691,20
+Britain,Trammel,npc,Barkeeper,the barkeeper,,1545,1768,10
+Britain,Trammel,npc,Barkeeper,the barkeeper,,1621,1587,0
+Britain,Trammel,npc,Blacksmith,the blacksmith,,1352,1777,15
+Britain,Trammel,npc,Blacksmith,the blacksmith,,1417,1547,30
+Britain,Trammel,npc,BlacksmithGuildmaster,the blacksmith guildmistress,,1347,1776,15
+Britain,Trammel,npc,BlacksmithGuildmaster,the blacksmith guildmistress,,1417,1545,30
+Britain,Trammel,npc,BlackthornBridgeGuard,the Britain city guard,Ada,1526,1506,5
+Britain,Trammel,npc,BlackthornBridgeGuard,the Britain city guard,Rowan,1520,1506,5
+Britain,Trammel,npc,Bowyer,the bowyer,,1469,1577,20
+Britain,Trammel,npc,BritainHarbourMaster,the Britain harbour master,Elowen Marr,1483,1754,-2
+Britain,Trammel,npc,BritainSentry,the Britain city guard,Edric,1342,1742,20
+Britain,Trammel,npc,BritainSentry,the Britain city guard,Maud,1345,1742,20
+Britain,Trammel,npc,Butcher,the butcher,,1449,1721,6
+Britain,Trammel,npc,CampaignBlackthorn,,Lord Blackthorn,1324,1623,55
+Britain,Trammel,npc,CampaignShamino,,Shamino,1324,1626,55
+Britain,Trammel,npc,Carpenter,the carpenter,,1433,1596,20
+Britain,Trammel,npc,CivicRegistrar,of Britain,the civic registrar,1634,1673,15
+Britain,Trammel,npc,Cobbler,the cobbler,,1469,1666,0
+Britain,Trammel,npc,Cobbler,the cobbler,,1601,1709,20
+Britain,Trammel,npc,CollegeIolo,the bard,Iolo,1439,1557,32
+Britain,Trammel,npc,Cook,the cook,,1426,1715,20
+Britain,Trammel,npc,Cook,the cook,,1499,1692,20
+Britain,Trammel,npc,Cook,the cook,,1548,1770,10
+Britain,Trammel,npc,Cook,the cook,,1617,1584,0
+Britain,Trammel,npc,CustomHairstylist,the hairstylist,,1499,1658,27
+Britain,Trammel,npc,Farmer,the farmer,,1148,1613,0
+Britain,Trammel,npc,Farmer,the farmer,,1159,1542,0
+Britain,Trammel,npc,Farmer,the farmer,,1191,1709,0
+Britain,Trammel,npc,Farmer,the farmer,,1225,1577,0
+Britain,Trammel,npc,Farmer,the farmer,,1245,1698,0
+Britain,Trammel,npc,Fisherman,the fisher,,1440,1760,-2
+Britain,Trammel,npc,Fisherman,the fisher,,1470,1764,-2
+Britain,Trammel,npc,Furtrader,the furtrader,,1430,1614,20
+Britain,Trammel,npc,Geoffrey,captain of the Britain city guard,Geoffrey,1342,1746,20
+Britain,Trammel,npc,HarborMaster,the Harbor Mistress,,1435,1752,14
+Britain,Trammel,npc,Healer,the healer,,1471,1611,20
+Britain,Trammel,npc,HealerGuildmaster,the healer guildmaster,,1472,1612,20
+Britain,Trammel,npc,Herbalist,the herbalist,,1498,1657,27
+Britain,Trammel,npc,InnKeeper,the innkeeper,,1459,1526,20
+Britain,Trammel,npc,InnKeeper,the innkeeper,,1494,1614,20
+Britain,Trammel,npc,InsuranceClerk,the insurance clerk,Barrett,1648,1606,20
+Britain,Trammel,npc,InsuranceClerk,the insurance clerk,Ryan,1425,1688,0
+Britain,Trammel,npc,Jeweler,the jeweler,,1450,1680,0
+Britain,Trammel,npc,Jeweler,the jeweler,,1651,1643,0
+Britain,Trammel,npc,LordBritish,,Lord British,1323,1625,55
+Britain,Trammel,npc,Mage,the mage,,1415,1817,0
+Britain,Trammel,npc,Mage,the mage,,1484,1549,32
+Britain,Trammel,npc,Mage,the mage,,1590,1656,10
+Britain,Trammel,npc,MageGuildmaster,the mage guildmaster,,1487,1548,32
+Britain,Trammel,npc,MageGuildmaster,the mage guildmistress,,1591,1656,10
+Britain,Trammel,npc,Mapmaker,the mapmaker,,1414,1754,10
+Britain,Trammel,npc,MerchantGuildmaster,the merchant guildmaster,,1474,1595,20
+Britain,Trammel,npc,MinerGuildmaster,the miner guildmistress,,1417,1576,30
+Britain,Trammel,npc,Minter,the minter,,1426,1690,0
+Britain,Trammel,npc,Minter,the minter,,1651,1608,20
+Britain,Trammel,npc,MountMerchant,the horse groom,Rowena,1516,1547,25
+Britain,Trammel,npc,ProfessionInstructor,the Alchemy trainer,Jihan,1485,1550,30
+Britain,Trammel,npc,ProfessionInstructor,the Blacksmithing trainer,Davene,1349,1778,15
+Britain,Trammel,npc,ProfessionInstructor,the Bowcraft/Fletching trainer,Meda,1470,1578,20
+Britain,Trammel,npc,ProfessionInstructor,the Carpentry trainer,Ketzia,1429,1596,20
+Britain,Trammel,npc,ProfessionInstructor,the Cartography trainer,Joy,1416,1754,10
+Britain,Trammel,npc,ProfessionInstructor,the Cooking trainer,Kamala,1547,1768,10
+Britain,Trammel,npc,ProfessionInstructor,the Fishing trainer,Zaid,1438,1761,-2
+Britain,Trammel,npc,ProfessionInstructor,the Imbuing trainer,Ingram,1485,1550,90
+Britain,Trammel,npc,ProfessionInstructor,the Inscription trainer,Tivona,1409,1590,42
+Britain,Trammel,npc,ProfessionInstructor,the Jeweller merchant,Beth,1650,1642,0
+Britain,Trammel,npc,ProfessionInstructor,the Lumberjacking trainer,Muriel,1429,1597,20
+Britain,Trammel,npc,ProfessionInstructor,the Mining trainer,Ross,1349,1778,35
+Britain,Trammel,npc,ProfessionInstructor,the Tailoring trainer,Blorn,1547,1659,26
+Britain,Trammel,npc,ProfessionInstructor,the Tinkering trainer,Edana,1422,1654,10
+Britain,Trammel,npc,Provisioner,the provisioner,,1469,1667,0
+Britain,Trammel,npc,Provisioner,the provisioner,,1602,1711,20
+Britain,Trammel,npc,Rancher,the rancher,,1139,1542,0
+Britain,Trammel,npc,Rancher,the rancher,,1151,1621,0
+Britain,Trammel,npc,Rancher,the rancher,,1191,1708,0
+Britain,Trammel,npc,Rancher,the rancher,,1230,1578,0
+Britain,Trammel,npc,Rancher,the rancher,,1242,1698,0
+Britain,Trammel,npc,RealEstateBroker,the real estate broker,,1429,1598,20
+Britain,Trammel,npc,Scribe,the scribe,,1410,1590,30
+Britain,Trammel,npc,Scribe,the scribe,,1496,1714,6
+Britain,Trammel,npc,Shipwright,the shipwright,,1418,1752,10
+Britain,Trammel,npc,Tailor,the tailor,,1386,1589,30
+Britain,Trammel,npc,Tailor,the tailor,,1467,1688,0
+Britain,Trammel,npc,Tailor,the tailor,,1549,1658,26
+Britain,Trammel,npc,TailorGuildmaster,the tailor guildmaster,,1468,1687,0
+Britain,Trammel,npc,TailorGuildmaster,the tailor guildmaster,,1544,1662,26
+Britain,Trammel,npc,TailorGuildmaster,the tailor guildmistress,,1390,1586,30
+Britain,Trammel,npc,Tanner,the tanner,,1429,1613,20
+Britain,Trammel,npc,TavernGambler,the gambler,Arlen,1546,1768,10
+Britain,Trammel,npc,TavernGambler,the gambler,Baylor,1427,1716,20
+Britain,Trammel,npc,TavernGambler,the gambler,Saba,1620,1586,0
+Britain,Trammel,npc,TavernGambler,the gambler,Tacita,1498,1691,20
+Britain,Trammel,npc,TavernKeeper,the tavern keeper,,1428,1717,20
+Britain,Trammel,npc,TavernKeeper,the tavern keeper,,1496,1693,20
+Britain,Trammel,npc,TavernKeeper,the tavern keeper,,1546,1769,10
+Britain,Trammel,npc,TavernKeeper,the tavern keeper,,1622,1584,0
+Britain,Trammel,npc,TinkerGuildmaster,the tinker guildmistress,,1422,1655,10
+Britain,Trammel,npc,TownCrier,the town crier,,1422,1697,0
+Britain,Trammel,npc,TownCrier,the town crier,,1482,1761,-2
+Britain,Trammel,npc,TownCrier,the town crier,,1661,1612,20
+Britain,Trammel,npc,Waiter,the waiter,,1428,1716,20
+Britain,Trammel,npc,Waiter,the waiter,,1495,1692,20
+Britain,Trammel,npc,Waiter,the waiter,,1547,1770,10
+Britain,Trammel,npc,Waiter,the waiter,,1622,1585,0
+Britain,Trammel,npc,WarriorGuildmaster,the warrior guildmistress,,1342,1735,20
+Britain,Trammel,npc,Weaponsmith,the weaponsmith,,1362,1572,30
+Britain,Trammel,npc,Weaponsmith,the weaponsmith,,1445,1646,10
+Britain,Trammel,npc,Weaponsmith,the weaponsmith,,1480,1582,20
+Britain,Trammel,npc,Weaponsmith,the weaponsmith,,1638,1693,36
+Britain,Trammel,npc,Weaver,the weaver,,1390,1587,30
+Britain,Trammel,npc,Weaver,the weaver,,1466,1684,0
+Britain,Trammel,npc,Weaver,the weaver,,1546,1658,26
+Britain,Trammel,npc,Wolfgang,the recruit,Wolfgang,1341,1746,20
+Britain,Trammel,sign,LocalizedSign,A Girl's Best Friend,,1660,1648,0
+Britain,Trammel,sign,LocalizedSign,Artistic Armor,,1640,1688,32
+Britain,Trammel,sign,LocalizedSign,Artists' Guild,,1444,1670,10
+Britain,Trammel,sign,LocalizedSign,Audience granted by appointment only,,1400,1630,50
+Britain,Trammel,sign,LocalizedSign,Bay Side Road,,1558,1753,30
+Britain,Trammel,sign,LocalizedSign,Bay Side Road,,1562,1720,50
+Britain,Trammel,sign,LocalizedSign,Bay Side Road,,1595,1678,22
+Britain,Trammel,sign,LocalizedSign,Bay Side Road,,1595,1678,25
+Britain,Trammel,sign,LocalizedSign,Bay Side Road,,1617,1679,35
+Britain,Trammel,sign,LocalizedSign,Bay Side Road,,1640,1680,33
+Britain,Trammel,sign,LocalizedSign,Bay Side Road,,1664,1574,20
+Britain,Trammel,sign,LocalizedSign,Bay Side Road,,1664,1592,15
+Britain,Trammel,sign,LocalizedSign,Bay Side Road,,1667,1559,38
+Britain,Trammel,sign,LocalizedSign,Bay Side Road,,1676,1625,10
+Britain,Trammel,sign,LocalizedSign,Britain Public Library,,1420,1595,30
+Britain,Trammel,sign,LocalizedSign,Britain's Blacksmith Guild,,1360,1776,15
+Britain,Trammel,sign,LocalizedSign,Britain's Premier Provisioners and Fish Shoppe,,1468,1676,0
+Britain,Trammel,sign,LocalizedSign,Britannia Animal Care,,1505,1576,20
+Britain,Trammel,sign,LocalizedSign,Castle Britannia,,1400,1622,50
+Britain,Trammel,sign,LocalizedSign,Cavalry Guild,,1592,1562,20
+Britain,Trammel,sign,LocalizedSign,Counselor's Guild,,1505,1528,40
+Britain,Trammel,sign,LocalizedSign,Counselor's Guild,,1634,1673,26
+Britain,Trammel,sign,LocalizedSign,Customs,,1480,1746,0
+Britain,Trammel,sign,LocalizedSign,East Side Park,,1614,1636,40
+Britain,Trammel,sign,LocalizedSign,Ethereal Goods,,1508,1662,20
+Britain,Trammel,sign,LocalizedSign,Good Eats,,1460,1610,20
+Britain,Trammel,sign,LocalizedSign,Healer of Britain,,1480,1610,20
+Britain,Trammel,sign,LocalizedSign,Heavy Metal Armorer,,1446,1654,10
+Britain,Trammel,sign,LocalizedSign,Incantations & Enchantments,,1590,1665,22
+Britain,Trammel,sign,LocalizedSign,Lord British's Conservatory of Music,,1454,1561,30
+Britain,Trammel,sign,LocalizedSign,Merchants' Guild,,1477,1600,20
+Britain,Trammel,sign,LocalizedSign,Poor Gate,,1421,1638,50
+Britain,Trammel,sign,LocalizedSign,Premier Gems,,1458,1683,0
+Britain,Trammel,sign,LocalizedSign,Profuse Provisions,,1602,1720,20
+Britain,Trammel,sign,LocalizedSign,Quality Fletching,,1472,1584,20
+Britain,Trammel,sign,LocalizedSign,Quarantine Area: No pets permitted beyond this point!,,1495,1640,35
+Britain,Trammel,sign,LocalizedSign,River Road,,1532,1705,35
+Britain,Trammel,sign,LocalizedSign,River Road,,1537,1668,35
+Britain,Trammel,sign,LocalizedSign,River Road,,1546,1624,23
+Britain,Trammel,sign,LocalizedSign,River Road,,1546,1624,27
+Britain,Trammel,sign,LocalizedSign,River Road,,1559,1695,45
+Britain,Trammel,sign,LocalizedSign,River Road,,1561,1670,36
+Britain,Trammel,sign,LocalizedSign,River Road,,1565,1584,43
+Britain,Trammel,sign,LocalizedSign,River Road,,1566,1678,35
+Britain,Trammel,sign,LocalizedSign,River Road,,1572,1600,29
+Britain,Trammel,sign,LocalizedSign,River Road,,1584,1527,52
+Britain,Trammel,sign,LocalizedSign,River Road,,1599,1571,33
+Britain,Trammel,sign,LocalizedSign,River Road,,1599,1571,36
+Britain,Trammel,sign,LocalizedSign,Sage Advice,,1575,1721,46
+Britain,Trammel,sign,LocalizedSign,Sewer Entrance: ENTER AT YOUR OWN PERIL!,,1495,1643,35
+Britain,Trammel,sign,LocalizedSign,Sosarian Steeds,,1306,1761,25
+Britain,Trammel,sign,LocalizedSign,Stables,,1386,1664,30
+Britain,Trammel,sign,LocalizedSign,Strength and Steel,,1489,1587,32
+Britain,Trammel,sign,LocalizedSign,Sweet Dreams,,1501,1627,25
+Britain,Trammel,sign,LocalizedSign,The Best Hides of Britain,,1440,1611,20
+Britain,Trammel,sign,LocalizedSign,The Blue Boar,,1502,1689,20
+Britain,Trammel,sign,LocalizedSign,The Bucking Horse Stables,,1516,1553,36
+Britain,Trammel,sign,LocalizedSign,The Cat's Lair,,1432,1730,20
+Britain,Trammel,sign,LocalizedSign,The Chamber of Virtue,,1557,1613,21
+Britain,Trammel,sign,LocalizedSign,The Cleaver,,1449,1728,1
+Britain,Trammel,sign,LocalizedSign,The First Bank of Britain,,1436,1693,0
+Britain,Trammel,sign,LocalizedSign,The First Library of Britain,,1493,1724,5
+Britain,Trammel,sign,LocalizedSign,The Great Southern Way,,1415,1736,25
+Britain,Trammel,sign,LocalizedSign,The Great Southern Way,,1441,1732,19
+Britain,Trammel,sign,LocalizedSign,The Great Southern Way,,1468,1732,15
+Britain,Trammel,sign,LocalizedSign,The Great Southern Way,,1485,1709,15
+Britain,Trammel,sign,LocalizedSign,The Great Southern Way,,1488,1731,15
+Britain,Trammel,sign,LocalizedSign,The Great Southern Way,,1532,1705,33
+Britain,Trammel,sign,LocalizedSign,The Great Southern Way,,1552,1728,34
+Britain,Trammel,sign,LocalizedSign,The Great Southern Way,,1552,1728,37
+Britain,Trammel,sign,LocalizedSign,The Hammer and Anvil,,1428,1546,30
+Britain,Trammel,sign,LocalizedSign,The King's Men Theater,,1441,1584,20
+Britain,Trammel,sign,LocalizedSign,The King's Men Theater,,1454,1600,20
+Britain,Trammel,sign,LocalizedSign,The Lord's Arms,,1370,1584,30
+Britain,Trammel,sign,LocalizedSign,The Lord's Clothiers,,1470,1696,0
+Britain,Trammel,sign,LocalizedSign,The Miners' Guild,,1425,1584,30
+Britain,Trammel,sign,LocalizedSign,The North Side Inn,,1474,1520,20
+Britain,Trammel,sign,LocalizedSign,The Oaken Oar,,1424,1747,10
+Britain,Trammel,sign,LocalizedSign,The Right Fit,,1555,1665,37
+Britain,Trammel,sign,LocalizedSign,The Salty Dog,,1610,1592,0
+Britain,Trammel,sign,LocalizedSign,The Salty Dog,,1632,1586,0
+Britain,Trammel,sign,LocalizedSign,The Saw Horse,,1433,1600,20
+Britain,Trammel,sign,LocalizedSign,"The Sorcerer's Delight:  Shop, Library, & Guild",,1488,1572,30
+Britain,Trammel,sign,LocalizedSign,The Tinkers' Guild,,1432,1656,10
+Britain,Trammel,sign,LocalizedSign,The Unicorn's Horn,,1549,1776,10
+Britain,Trammel,sign,LocalizedSign,The Watch Tower,,1619,1769,70
+Britain,Trammel,sign,LocalizedSign,The Wayfarer's Inn,,1600,1589,20
+Britain,Trammel,sign,LocalizedSign,To Britain,,1262,1742,9
+Britain,Trammel,sign,LocalizedSign,To Britain,,1314,1749,26
+Britain,Trammel,sign,LocalizedSign,To Britain,,1355,1835,16
+Britain,Trammel,sign,LocalizedSign,To Britain,,1362,1756,23
+Britain,Trammel,sign,LocalizedSign,To Britain,,1375,1811,18
+Britain,Trammel,sign,LocalizedSign,To Britain,,1392,1892,9
+Britain,Trammel,sign,LocalizedSign,To Minoc,,1643,1521,50
+Britain,Trammel,sign,LocalizedSign,To Skara Brae,,1362,1756,30
+Britain,Trammel,sign,LocalizedSign,To Trinsic,,1262,1742,12
+Britain,Trammel,sign,LocalizedSign,To Trinsic,,1355,1835,16
+Britain,Trammel,sign,LocalizedSign,To Trinsic,,1362,1756,27
+Britain,Trammel,sign,LocalizedSign,To Trinsic,,1375,1811,14
+Britain,Trammel,sign,LocalizedSign,To Trinsic,,1392,1892,18
+Britain,Trammel,sign,LocalizedSign,To the Farms,,1262,1742,15
+Britain,Trammel,sign,LocalizedSign,To the coast,,1392,1892,13
+Britain,Trammel,sign,LocalizedSign,Virtue's Path,,1428,1622,32
+Britain,Trammel,sign,LocalizedSign,Virtue's Path,,1459,1622,35
+Britain,Trammel,sign,LocalizedSign,Virtue's Path,,1489,1627,34
+Britain,Trammel,sign,LocalizedSign,Warriors' Guild,,1342,1744,20
+Britain,Trammel,sign,LocalizedSign,the Great Northern Bridge,,1570,1526,46
+Britain,Trammel,sign,LocalizedSign,the Great Northern Road,,1432,1538,42
+Britain,Trammel,sign,LocalizedSign,the Great Northern Road,,1498,1536,46
+Britain,Trammel,sign,LocalizedSign,the Great Northern Road,,1519,1525,55
+Britain,Trammel,sign,LocalizedSign,the Great Northern Road,,1584,1527,56
+Britain,Trammel,sign,LocalizedSign,the Main Gate,,1470,1643,34
+Britain,Trammel,sign,LocalizedSign,the Main Gate,,1480,1643,34
+Britain,Trammel,sign,LocalizedSign,the Moat,,1415,1736,31
+Britain,Trammel,sign,LocalizedSign,the Moat,,1422,1672,25
+Britain,Trammel,sign,LocalizedSign,the Moat,,1424,1701,18
+Britain,Trammel,sign,LocalizedSign,the Moat,,1428,1622,37
+Britain,Trammel,sign,LocalizedSign,the Moat,,1432,1538,47
+Britain,Trammel,sign,LocalizedSign,the Moat,,1435,1570,45
+Britain,Trammel,sign,LocalizedSign,the Moat,,1439,1585,35
+Britain,Trammel,sign,LocalizedSign,the Northern Bridge,,1539,1527,45
+Britain,Trammel,sign,Sign,Britain Bard's College,,1437,1560,43
+Britain,Trammel,sign,Sign,Britain City Guard Headquarters,,1345,1743,33
+Britain,Trammel,station,TownCraftStation,public Alchemy station,,1487,1550,30
+Britain,Trammel,station,TownCraftStation,public Blacksmithing station,,1351,1778,15
+Britain,Trammel,station,TownCraftStation,public Blacksmithing station,,1352,1778,15
+Britain,Trammel,station,TownCraftStation,public Bowcraft/Fletching station,,1472,1578,20
+Britain,Trammel,station,TownCraftStation,public Carpentry station,,1432,1595,20
+Britain,Trammel,station,TownCraftStation,public Cartography station,,1418,1754,10
+Britain,Trammel,station,TownCraftStation,public Cooking station,,1549,1768,10
+Britain,Trammel,station,TownCraftStation,public Imbuing cauldron,,1487,1550,90
+Britain,Trammel,station,TownCraftStation,public Inscription station,,1411,1590,30
+Britain,Trammel,station,TownCraftStation,public Tailoring station,,1549,1659,26
+Britain,Trammel,station,TownCraftStation,public Tinkering station,,1423,1653,10
+Britain,Trammel,wardrobe,PublicRecognitionWardrobe,Britain public wardrobe and recognition office,,1636,1673,15
+Buccaneer's Den,Trammel,npc,Architect,the architect,,2626,2102,10
+Buccaneer's Den,Trammel,npc,Banker,the banker,,2729,2189,0
+Buccaneer's Den,Trammel,npc,Barkeeper,the barkeeper,,2681,2238,2
+Buccaneer's Den,Trammel,npc,Blacksmith,the blacksmith,,2634,2082,10
+Buccaneer's Den,Trammel,npc,BlacksmithGuildmaster,the blacksmith guildmaster,,2635,2081,10
+Buccaneer's Den,Trammel,npc,Carpenter,the carpenter,,2629,2099,10
+Buccaneer's Den,Trammel,npc,Cobbler,the cobbler,,2736,2250,0
+Buccaneer's Den,Trammel,npc,Cook,the cook,,2681,2236,2
+Buccaneer's Den,Trammel,npc,Fisherman,the fisher,,2752,2157,-2
+Buccaneer's Den,Trammel,npc,Furtrader,the furtrader,,2705,2179,0
+Buccaneer's Den,Trammel,npc,Healer,the healer,,2709,2130,0
+Buccaneer's Den,Trammel,npc,HealerGuildmaster,the healer guildmistress,,2709,2130,0
+Buccaneer's Den,Trammel,npc,InnKeeper,the innkeeper,,2713,2097,0
+Buccaneer's Den,Trammel,npc,InsuranceClerk,the insurance clerk,Richter,2729,2192,0
+Buccaneer's Den,Trammel,npc,Merydwen,the freebooter,Merydwen,2685,2235,2
+Buccaneer's Den,Trammel,npc,MerydwenStoryNpc,,Captain Mara Vale,2745,2164,-2
+Buccaneer's Den,Trammel,npc,Minter,the minter,,2730,2190,0
+Buccaneer's Den,Trammel,npc,ProfessionInstructor,the Alchemy trainer,Melodie,2708,2130,0
+Buccaneer's Den,Trammel,npc,ProfessionInstructor,the Blacksmithing trainer,Connor,2634,2083,10
+Buccaneer's Den,Trammel,npc,ProfessionInstructor,the Bowcraft/Fletching trainer,Kenley,2708,2129,0
+Buccaneer's Den,Trammel,npc,ProfessionInstructor,the Carpentry trainer,Taurin,2627,2100,10
+Buccaneer's Den,Trammel,npc,ProfessionInstructor,the Cartography trainer,Isaiah,2708,2131,0
+Buccaneer's Den,Trammel,npc,ProfessionInstructor,the Cooking trainer,Wanda,2680,2238,2
+Buccaneer's Den,Trammel,npc,ProfessionInstructor,the Fishing trainer,Celina,2752,2155,-2
+Buccaneer's Den,Trammel,npc,ProfessionInstructor,the Imbuing trainer,Krister,2707,2129,0
+Buccaneer's Den,Trammel,npc,ProfessionInstructor,the Inscription trainer,Bent,2709,2131,0
+Buccaneer's Den,Trammel,npc,ProfessionInstructor,the Jeweller merchant,Hypatia,2737,2250,0
+Buccaneer's Den,Trammel,npc,ProfessionInstructor,the Lumberjacking trainer,Reuben,2626,2099,10
+Buccaneer's Den,Trammel,npc,ProfessionInstructor,the Mining trainer,Kalila,2633,2082,10
+Buccaneer's Den,Trammel,npc,ProfessionInstructor,the Tailoring trainer,Danett,2709,2130,0
+Buccaneer's Den,Trammel,npc,ProfessionInstructor,the Tinkering trainer,Casta,2707,2128,0
+Buccaneer's Den,Trammel,npc,Provisioner,the provisioner,,2737,2249,0
+Buccaneer's Den,Trammel,npc,RealEstateBroker,the real estate broker,,2626,2100,10
+Buccaneer's Den,Trammel,npc,Tanner,the tanner,,2706,2179,0
+Buccaneer's Den,Trammel,npc,TavernGambler,the gambler,Shanley,2679,2237,2
+Buccaneer's Den,Trammel,npc,TavernKeeper,the tavern keeper,,2678,2235,2
+Buccaneer's Den,Trammel,npc,ThiefGuildmaster,the thief guildmistress,,2657,2195,4
+Buccaneer's Den,Trammel,npc,Waiter,the waiter,,2683,2238,2
+Buccaneer's Den,Trammel,sign,LocalizedSign,Bank,,2732,2192,0
+Buccaneer's Den,Trammel,sign,LocalizedSign,Buccaneer's Bath,,2666,2096,5
+Buccaneer's Den,Trammel,sign,LocalizedSign,Buccaneer's Den Leatherworks,,2712,2178,0
+Buccaneer's Den,Trammel,sign,LocalizedSign,Cutlass Smithing,,2634,2088,10
+Buccaneer's Den,Trammel,sign,LocalizedSign,Healer of Buccaneer's Den,,2706,2152,0
+Buccaneer's Den,Trammel,sign,LocalizedSign,Pirate's Den,,2664,2192,4
+Buccaneer's Den,Trammel,sign,LocalizedSign,Pirates Provisioner,,2744,2248,-4
+Buccaneer's Den,Trammel,sign,LocalizedSign,The Peg Leg Inn,,2714,2104,0
+Buccaneer's Den,Trammel,sign,LocalizedSign,The Pirate's Plunder,,2688,2232,-4
+Buccaneer's Den,Trammel,sign,LocalizedSign,Violente Woodworks,,2632,2102,10
+Buccaneer's Den,Trammel,station,TownCraftStation,public Alchemy station,,2710,2130,0
+Buccaneer's Den,Trammel,station,TownCraftStation,public Blacksmithing station,,2636,2083,10
+Buccaneer's Den,Trammel,station,TownCraftStation,public Blacksmithing station,,2637,2083,10
+Buccaneer's Den,Trammel,station,TownCraftStation,public Bowcraft/Fletching station,,2710,2128,0
+Buccaneer's Den,Trammel,station,TownCraftStation,public Carpentry station,,2629,2100,10
+Buccaneer's Den,Trammel,station,TownCraftStation,public Cartography station,,2710,2131,0
+Buccaneer's Den,Trammel,station,TownCraftStation,public Cooking station,,2682,2238,2
+Buccaneer's Den,Trammel,station,TownCraftStation,public Imbuing cauldron,,2707,2130,0
+Buccaneer's Den,Trammel,station,TownCraftStation,public Inscription station,,2710,2132,0
+Buccaneer's Den,Trammel,station,TownCraftStation,public Tailoring station,,2710,2129,0
+Buccaneer's Den,Trammel,station,TownCraftStation,public Tinkering station,,2707,2126,0
+Cove,Trammel,npc,Armorer,the armorer,,2217,1167,0
+Cove,Trammel,npc,Banker,the banker,,2227,1197,0
+Cove,Trammel,npc,Cobbler,the cobbler,,2214,1190,0
+Cove,Trammel,npc,CoveCrier,the town crier,Perrin,2254,1207,0
+Cove,Trammel,npc,CoveGuard,the Cove guard,Rowan,2285,1211,0
+Cove,Trammel,npc,CoveGuard,the Cove guard,Thomas,2285,1208,0
+Cove,Trammel,npc,CoveHealer,the healer,Brencis,2245,1226,0
+Cove,Trammel,npc,CoveResident,,fisher,2255,1177,-2
+Cove,Trammel,npc,CoveResident,,hunter,2268,1202,0
+Cove,Trammel,npc,CoveResident,,peasant,2239,1211,0
+Cove,Trammel,npc,CoveResident,,trapper,2258,1231,0
+Cove,Trammel,npc,InsuranceClerk,the insurance clerk,Ker,2226,1195,0
+Cove,Trammel,npc,MayorJaana,the mayor of Cove,Jaana,2237,1186,0
+Cove,Trammel,npc,ProfessionInstructor,the Jeweller merchant,Ferran,2216,1192,0
+Cove,Trammel,npc,Provisioner,the provisioner,,2218,1196,0
+Cove,Trammel,npc,Weaponsmith,the weaponsmith,,2215,1166,0
+Cove,Trammel,sign,LocalizedSign,Farmers' Market,,2221,1193,4
+Cove,Trammel,sign,LocalizedSign,The Healing Hand,,2248,1227,0
+Cove,Trammel,sign,LocalizedSign,The Warrior's Supplies,,2224,1165,0
+Cove,Trammel,sign,Sign,Bank of Cove,,2232,1199,0
+Delucia,Trammel,npc,Alchemist,the alchemist,,5296,3978,37
+Delucia,Trammel,npc,AnimalTrainer,the animal trainer,,5297,4007,40
+Delucia,Trammel,npc,Banker,the banker,,5275,3977,37
+Delucia,Trammel,npc,Blacksmith,the blacksmith,,5225,4000,38
+Delucia,Trammel,npc,BlacksmithGuildmaster,the blacksmith guildmistress,,5225,4000,38
+Delucia,Trammel,npc,Cobbler,the cobbler,,5219,4012,37
+Delucia,Trammel,npc,Healer,the healer,,5191,3989,37
+Delucia,Trammel,npc,HealerGuildmaster,the healer guildmaster,,5191,3989,37
+Delucia,Trammel,npc,InnKeeper,the innkeeper,,5197,4060,37
+Delucia,Trammel,npc,InsuranceClerk,the insurance clerk,Farley,5273,3975,37
+Delucia,Trammel,npc,Mage,the mage,,5296,3978,37
+Delucia,Trammel,npc,MageGuildmaster,the mage guildmistress,,5296,3978,37
+Delucia,Trammel,npc,Minter,the minter,,5275,3977,37
+Delucia,Trammel,npc,ProfessionInstructor,the Alchemy trainer,Bart,5296,3978,37
+Delucia,Trammel,npc,ProfessionInstructor,the Blacksmithing trainer,Ramsey,5225,4000,38
+Delucia,Trammel,npc,ProfessionInstructor,the Bowcraft/Fletching trainer,Iolanthe,5297,4007,40
+Delucia,Trammel,npc,ProfessionInstructor,the Carpentry trainer,Alec,5296,4007,40
+Delucia,Trammel,npc,ProfessionInstructor,the Cartography trainer,Mariel,5296,4008,40
+Delucia,Trammel,npc,ProfessionInstructor,the Cooking trainer,Terry,5197,4060,37
+Delucia,Trammel,npc,ProfessionInstructor,the Fishing trainer,Dwight,5295,4005,40
+Delucia,Trammel,npc,ProfessionInstructor,the Imbuing trainer,Nami,5295,3977,37
+Delucia,Trammel,npc,ProfessionInstructor,the Inscription trainer,Bevan,5296,3978,56
+Delucia,Trammel,npc,ProfessionInstructor,the Jeweller merchant,Rica,5219,4012,37
+Delucia,Trammel,npc,ProfessionInstructor,the Lumberjacking trainer,Ambrose,5297,4008,41
+Delucia,Trammel,npc,ProfessionInstructor,the Mining trainer,Gilen,5224,3999,41
+Delucia,Trammel,npc,ProfessionInstructor,the Tailoring trainer,Kontar,5234,4025,37
+Delucia,Trammel,npc,ProfessionInstructor,the Tinkering trainer,Nelek,5297,4006,40
+Delucia,Trammel,npc,Provisioner,the provisioner,,5219,4012,37
+Delucia,Trammel,npc,Tailor,the tailor,,5234,4025,37
+Delucia,Trammel,npc,TailorGuildmaster,the tailor guildmistress,,5234,4025,37
+Delucia,Trammel,npc,TownCrier,the town crier,,5291,3986,37
+Delucia,Trammel,npc,Weaver,the weaver,,5234,4025,37
+Delucia,Trammel,sign,LocalizedSign,Hut o' Magics,,5291,3982,37
+Delucia,Trammel,sign,LocalizedSign,Stables,,5304,3997,37
+Delucia,Trammel,sign,LocalizedSign,The Barely Inn,,5204,4060,37
+Delucia,Trammel,sign,LocalizedSign,The Supply Depot,,5217,4019,48
+Delucia,Trammel,sign,LocalizedSign,Ye Olde Eleventh Bank,,5270,3988,36
+Delucia,Trammel,sign,LocalizedSign,Zoot's Hammer,,5228,4008,37
+Delucia,Trammel,station,TownCraftStation,public Alchemy station,,5298,3978,37
+Delucia,Trammel,station,TownCraftStation,public Blacksmithing station,,5227,4000,38
+Delucia,Trammel,station,TownCraftStation,public Blacksmithing station,,5228,4000,38
+Delucia,Trammel,station,TownCraftStation,public Bowcraft/Fletching station,,5298,4006,40
+Delucia,Trammel,station,TownCraftStation,public Carpentry station,,5298,4007,40
+Delucia,Trammel,station,TownCraftStation,public Cartography station,,5298,4008,40
+Delucia,Trammel,station,TownCraftStation,public Cooking station,,5199,4060,37
+Delucia,Trammel,station,TownCraftStation,public Imbuing cauldron,,5297,3977,38
+Delucia,Trammel,station,TownCraftStation,public Inscription station,,5298,3978,56
+Delucia,Trammel,station,TownCraftStation,public Tailoring station,,5236,4025,37
+Delucia,Trammel,station,TownCraftStation,public Tinkering station,,5298,4005,40
+Fjellheim,Trammel,npc,Blacksmith,the blacksmith,,3987,561,0
+Fjellheim,Trammel,npc,DaggerThingResident,,Jarl Asbjorn Isisson,4023,556,0
+Fjellheim,Trammel,npc,DaggerThingResident,,Seer Herkja,4025,556,0
+Fjellheim,Trammel,npc,DaggerThingResident,the Thing guard,Ketil,4024,568,0
+Fjellheim,Trammel,npc,DaggerThingResident,the Thing guard,Sten,4018,568,0
+Fjellheim,Trammel,npc,Provisioner,the provisioner,,3987,564,0
+Fjellheim,Trammel,npc,Tailor,the tailor,,3993,561,0
+Fjellheim,Trammel,station,TownCraftStation,public Alchemy station,,4006,557,0
+Fjellheim,Trammel,station,TownCraftStation,public Blacksmithing station,,4001,558,0
+Fjellheim,Trammel,station,TownCraftStation,public Blacksmithing station,,4002,558,0
+Fjellheim,Trammel,station,TownCraftStation,public Bowcraft/Fletching station,,4000,564,0
+Fjellheim,Trammel,station,TownCraftStation,public Cartography station,,4001,556,0
+Fjellheim,Trammel,station,TownCraftStation,public Imbuing cauldron,,4005,559,0
+Fjellheim,Trammel,station,TownCraftStation,public Inscription station,,3999,556,0
+Fjellheim,Trammel,station,TownCraftStation,public Tinkering station,,3999,558,0
+Heartwood,Trammel,npc,Banker,the banker,,6994,346,0
+Heartwood,Trammel,npc,Healer,the healer,,7010,363,0
+Heartwood,Trammel,npc,HeartwoodResident,the herbalist,Elaris,7063,350,0
+Heartwood,Trammel,npc,HeartwoodResident,the orchard keeper,Nimriel,7082,367,0
+Heartwood,Trammel,npc,HeartwoodResident,the watchman,Varenn,7031,409,7
+Heartwood,Trammel,npc,HeartwoodResident,the woodcarver,Thalanil,6990,340,0
+Heartwood,Trammel,npc,InsuranceClerk,the insurance clerk,Orman,6992,344,0
+Heartwood,Trammel,npc,Nightwind,the ranger,Nightwind,6983,336,0
+Heartwood,Trammel,npc,ProfessionInstructor,the Bowcraft/Fletching trainer,Caelira,7053,338,0
+Heartwood,Trammel,npc,ProfessionInstructor,the Carpentry trainer,Orren,7048,382,0
+Heartwood,Trammel,npc,ProfessionInstructor,the provisioner,Syllen,7090,387,0
+Heartwood,Trammel,station,TownCraftStation,public Bowcraft/Fletching station,,7055,338,0
+Heartwood,Trammel,station,TownCraftStation,public Carpentry station,,7050,382,0
+Jhelom,Trammel,npc,Alchemist,the alchemist,,1425,3981,0
+Jhelom,Trammel,npc,Architect,the architect,,1423,3702,0
+Jhelom,Trammel,npc,Architect,the architect,,1435,3818,0
+Jhelom,Trammel,npc,Armorer,the armorer,,1355,3753,0
+Jhelom,Trammel,npc,Armorer,the armorer,,1441,3719,0
+Jhelom,Trammel,npc,Armorer,the armorer,,1456,3850,0
+Jhelom,Trammel,npc,Armorer,the armorer,,1475,3865,0
+Jhelom,Trammel,npc,Baker,the baker,,1364,3732,0
+Jhelom,Trammel,npc,Banker,the banker,,1317,3772,0
+Jhelom,Trammel,npc,Barkeeper,the barkeeper,,1452,3770,0
+Jhelom,Trammel,npc,Blacksmith,the blacksmith,,1395,3705,0
+Jhelom,Trammel,npc,Blacksmith,the blacksmith,,1417,3858,0
+Jhelom,Trammel,npc,BlacksmithGuildmaster,the blacksmith guildmaster,,1395,3705,0
+Jhelom,Trammel,npc,BlacksmithGuildmaster,the blacksmith guildmaster,,1419,3857,0
+Jhelom,Trammel,npc,Butcher,the butcher,,1387,3825,0
+Jhelom,Trammel,npc,Butcher,the butcher,,1452,4024,0
+Jhelom,Trammel,npc,Carpenter,the carpenter,,1436,3818,0
+Jhelom,Trammel,npc,CivicRegistrar,of Jhelom,the civic registrar,1425,3704,0
+Jhelom,Trammel,npc,Cobbler,the cobbler,,1443,3802,0
+Jhelom,Trammel,npc,Cook,the cook,,1452,3770,0
+Jhelom,Trammel,npc,Farmer,the farmer,,1385,3824,0
+Jhelom,Trammel,npc,FisherGuildmaster,the fisher guildmaster,,1437,3750,0
+Jhelom,Trammel,npc,Fisherman,the fisher,,1370,3909,-2
+Jhelom,Trammel,npc,Healer,the healer,,1416,3779,0
+Jhelom,Trammel,npc,HealerGuildmaster,the healer guildmistress,,1416,3777,0
+Jhelom,Trammel,npc,InnKeeper,the innkeeper,,1359,3813,0
+Jhelom,Trammel,npc,InsuranceClerk,the insurance clerk,Drew,1315,3771,0
+Jhelom,Trammel,npc,Jeweler,the jeweler,,1445,3982,0
+Jhelom,Trammel,npc,Mage,the mage,,1425,3980,0
+Jhelom,Trammel,npc,MageGuildmaster,the mage guildmaster,,1423,3980,0
+Jhelom,Trammel,npc,Mapmaker,the mapmaker,,1452,3747,0
+Jhelom,Trammel,npc,Minter,the minter,,1317,3775,0
+Jhelom,Trammel,npc,ProfessionInstructor,the Alchemy trainer,Abel,1425,3981,0
+Jhelom,Trammel,npc,ProfessionInstructor,the Blacksmithing trainer,Shea,1395,3705,0
+Jhelom,Trammel,npc,ProfessionInstructor,the Bowcraft/Fletching trainer,Brier,1437,3750,0
+Jhelom,Trammel,npc,ProfessionInstructor,the Carpentry trainer,Kalare,1434,3819,0
+Jhelom,Trammel,npc,ProfessionInstructor,the Cartography trainer,Redmond,1452,3747,0
+Jhelom,Trammel,npc,ProfessionInstructor,the Cooking trainer,Lorelei,1452,3770,0
+Jhelom,Trammel,npc,ProfessionInstructor,the Fishing trainer,Nitara,1372,3908,-2
+Jhelom,Trammel,npc,ProfessionInstructor,the Imbuing trainer,Amabel,1424,3980,0
+Jhelom,Trammel,npc,ProfessionInstructor,the Inscription trainer,Lynnette,1387,3771,0
+Jhelom,Trammel,npc,ProfessionInstructor,the Jeweller merchant,Kennedy,1447,3981,0
+Jhelom,Trammel,npc,ProfessionInstructor,the Lumberjacking trainer,Alligra,1434,3821,0
+Jhelom,Trammel,npc,ProfessionInstructor,the Mining trainer,Ziazan,1394,3704,0
+Jhelom,Trammel,npc,ProfessionInstructor,the Tailoring trainer,Katrien,1454,4003,0
+Jhelom,Trammel,npc,ProfessionInstructor,the Tinkering trainer,Chet,1404,3802,0
+Jhelom,Trammel,npc,Provisioner,the provisioner,,1443,3803,0
+Jhelom,Trammel,npc,RealEstateBroker,the real estate broker,,1434,3817,0
+Jhelom,Trammel,npc,Scribe,the scribe,,1387,3768,0
+Jhelom,Trammel,npc,Shipwright,the shipwright,,1452,3747,0
+Jhelom,Trammel,npc,Tailor,the tailor,,1358,3783,0
+Jhelom,Trammel,npc,Tailor,the tailor,,1456,4001,0
+Jhelom,Trammel,npc,TailorGuildmaster,the tailor guildmistress,,1356,3779,0
+Jhelom,Trammel,npc,TailorGuildmaster,the tailor guildmistress,,1453,4004,0
+Jhelom,Trammel,npc,TavernGambler,the gambler,Aspasia,1451,3769,0
+Jhelom,Trammel,npc,TavernKeeper,the tavern keeper,,1452,3770,0
+Jhelom,Trammel,npc,Tinker,the tinker,,1401,3804,0
+Jhelom,Trammel,npc,TinkerGuildmaster,the tinker guildmaster,,1403,3801,0
+Jhelom,Trammel,npc,TownCrier,the town crier,,1329,3777,0
+Jhelom,Trammel,npc,Waiter,the waiter,,1452,3770,0
+Jhelom,Trammel,npc,Weaponsmith,the weaponsmith,,1354,3753,0
+Jhelom,Trammel,npc,Weaponsmith,the weaponsmith,,1441,3719,0
+Jhelom,Trammel,npc,Weaponsmith,the weaponsmith,,1456,3850,0
+Jhelom,Trammel,npc,Weaponsmith,the weaponsmith,,1475,3865,0
+Jhelom,Trammel,npc,Weaver,the weaver,,1355,3780,0
+Jhelom,Trammel,npc,Weaver,the weaver,,1452,4005,0
+Jhelom,Trammel,sign,LocalizedSign,Adventurer's Needle,,1360,3786,0
+Jhelom,Trammel,sign,LocalizedSign,Adventurer's Needle,,1458,4008,0
+Jhelom,Trammel,sign,LocalizedSign,Baker's Dozen,,1368,3733,0
+Jhelom,Trammel,sign,LocalizedSign,Brothers in Arms,,1368,3713,0
+Jhelom,Trammel,sign,LocalizedSign,Call to Arms,,1472,3872,0
+Jhelom,Trammel,sign,LocalizedSign,Counselor's Guild,,1425,3704,0
+Jhelom,Trammel,sign,LocalizedSign,Deadly Intentions,,1362,3768,0
+Jhelom,Trammel,sign,LocalizedSign,Deadly Intentions,,1368,3752,0
+Jhelom,Trammel,sign,LocalizedSign,Farmer's Market,,1391,3832,0
+Jhelom,Trammel,sign,LocalizedSign,Farmer's Market,,1400,3825,0
+Jhelom,Trammel,sign,LocalizedSign,Finest Cuts,,1464,4024,0
+Jhelom,Trammel,sign,LocalizedSign,First Defense,,1385,3712,0
+Jhelom,Trammel,sign,LocalizedSign,From Tree to Yew,,1425,3824,0
+Jhelom,Trammel,sign,LocalizedSign,Gadgets and Things,,1411,3808,0
+Jhelom,Trammel,sign,LocalizedSign,Hand of Death,,1440,3864,0
+Jhelom,Trammel,sign,LocalizedSign,Jhelom Armory,,1449,3864,0
+Jhelom,Trammel,sign,LocalizedSign,Jhelom Armory,,1464,3849,0
+Jhelom,Trammel,sign,LocalizedSign,Jhelom Bank and Jeweler,,1328,3771,0
+Jhelom,Trammel,sign,LocalizedSign,Jhelom Dueling Pit,,1376,3752,0
+Jhelom,Trammel,sign,LocalizedSign,Jhelom Healer,,1409,3792,0
+Jhelom,Trammel,sign,LocalizedSign,Jhelom Library,,1400,3769,0
+Jhelom,Trammel,sign,LocalizedSign,Jhelom Mage,,1427,3993,10
+Jhelom,Trammel,sign,LocalizedSign,Needful Things,,1434,3800,0
+Jhelom,Trammel,sign,LocalizedSign,Ocean's Treasure,,1440,3746,0
+Jhelom,Trammel,sign,LocalizedSign,Performing Arts Centre,,1441,4010,10
+Jhelom,Trammel,sign,LocalizedSign,Sailor's Keeper,,1449,3752,0
+Jhelom,Trammel,sign,LocalizedSign,Second Skin,,1448,3721,0
+Jhelom,Trammel,sign,LocalizedSign,The Horse's Head,,1433,3776,0
+Jhelom,Trammel,sign,LocalizedSign,The Morning Star Inn,,1368,3829,0
+Jhelom,Trammel,sign,LocalizedSign,The Morning Star Inn,,1376,3814,0
+Jhelom,Trammel,sign,LocalizedSign,The Pearl of Jhelom,,1443,3993,10
+Jhelom,Trammel,sign,LocalizedSign,Warrior's Bounty,,1424,3859,0
+Jhelom,Trammel,station,TownCraftStation,public Alchemy station,,1427,3981,0
+Jhelom,Trammel,station,TownCraftStation,public Blacksmithing station,,1397,3705,0
+Jhelom,Trammel,station,TownCraftStation,public Blacksmithing station,,1398,3705,0
+Jhelom,Trammel,station,TownCraftStation,public Bowcraft/Fletching station,,1438,3749,0
+Jhelom,Trammel,station,TownCraftStation,public Carpentry station,,1436,3819,0
+Jhelom,Trammel,station,TownCraftStation,public Cartography station,,1454,3747,0
+Jhelom,Trammel,station,TownCraftStation,public Cooking station,,1454,3770,0
+Jhelom,Trammel,station,TownCraftStation,public Imbuing cauldron,,1426,3980,0
+Jhelom,Trammel,station,TownCraftStation,public Inscription station,,1389,3771,0
+Jhelom,Trammel,station,TownCraftStation,public Tailoring station,,1456,4003,0
+Jhelom,Trammel,station,TownCraftStation,public Tinkering station,,1406,3802,0
+Jhelom,Trammel,wardrobe,PublicRecognitionWardrobe,Jhelom public wardrobe and recognition office,,1427,3704,0
+Magincia,Trammel,npc,Alchemist,the alchemist,,3699,2218,20
+Magincia,Trammel,npc,Architect,the architect,,3718,2182,20
+Magincia,Trammel,npc,Baker,the baker,,3683,2171,20
+Magincia,Trammel,npc,Baker,the baker,,3755,2227,20
+Magincia,Trammel,npc,Banker,the banker,,3734,2149,20
+Magincia,Trammel,npc,Barkeeper,the barkeeper,,3727,2224,20
+Magincia,Trammel,npc,CivicRegistrar,of Magincia,the civic registrar,3720,2184,20
+Magincia,Trammel,npc,Cook,the cook,,3727,2224,20
+Magincia,Trammel,npc,FisherGuildmaster,the fisher guildmistress,,3683,2252,20
+Magincia,Trammel,npc,Fisherman,the fisher,,3674,2289,-2
+Magincia,Trammel,npc,Healer,the healer,,3687,2227,20
+Magincia,Trammel,npc,HealerGuildmaster,the healer guildmistress,,3687,2227,20
+Magincia,Trammel,npc,InnKeeper,the innkeeper,,3699,2163,20
+Magincia,Trammel,npc,InsuranceClerk,the insurance clerk,Nevin,3732,2148,20
+Magincia,Trammel,npc,Jeweler,the jeweler,,3661,2183,20
+Magincia,Trammel,npc,Mage,the mage,,3699,2218,20
+Magincia,Trammel,npc,MageGuildmaster,the mage guildmaster,,3699,2218,20
+Magincia,Trammel,npc,Mapmaker,the mapmaker,,3667,2252,20
+Magincia,Trammel,npc,MerchantGuildmaster,the merchant guildmistress,,3703,2249,20
+Magincia,Trammel,npc,MinerGuildmaster,the miner guildmaster,,3665,2140,20
+Magincia,Trammel,npc,Minter,the minter,,3734,2149,20
+Magincia,Trammel,npc,ProfessionInstructor,the Alchemy trainer,Delano,3698,2218,20
+Magincia,Trammel,npc,ProfessionInstructor,the Blacksmithing trainer,Patton,3683,2171,20
+Magincia,Trammel,npc,ProfessionInstructor,the Bowcraft/Fletching trainer,Sherman,3682,2170,20
+Magincia,Trammel,npc,ProfessionInstructor,the Carpentry trainer,Callidora,3682,2171,20
+Magincia,Trammel,npc,ProfessionInstructor,the Cartography trainer,Carly,3666,2251,20
+Magincia,Trammel,npc,ProfessionInstructor,the Cooking trainer,Karylin,3727,2224,20
+Magincia,Trammel,npc,ProfessionInstructor,the Fishing trainer,Stephanie,3675,2288,11
+Magincia,Trammel,npc,ProfessionInstructor,the Imbuing trainer,Trisha,3697,2219,20
+Magincia,Trammel,npc,ProfessionInstructor,the Inscription trainer,Michaela,3697,2217,20
+Magincia,Trammel,npc,ProfessionInstructor,the Jeweller merchant,Balia,3661,2183,22
+Magincia,Trammel,npc,ProfessionInstructor,the Lumberjacking trainer,Rhianne,3683,2170,20
+Magincia,Trammel,npc,ProfessionInstructor,the Mining trainer,Tainn,3682,2172,20
+Magincia,Trammel,npc,ProfessionInstructor,the Tailoring trainer,Manuel,3666,2235,20
+Magincia,Trammel,npc,ProfessionInstructor,the Tinkering trainer,Brencis,3720,2126,20
+Magincia,Trammel,npc,Shipwright,the shipwright,,3667,2252,20
+Magincia,Trammel,npc,Tailor,the tailor,,3666,2235,20
+Magincia,Trammel,npc,TailorGuildmaster,the tailor guildmaster,,3666,2235,20
+Magincia,Trammel,npc,TavernGambler,the gambler,Phillip,3726,2223,20
+Magincia,Trammel,npc,TavernKeeper,the tavern keeper,,3727,2224,20
+Magincia,Trammel,npc,Tinker,the tinker,,3720,2126,20
+Magincia,Trammel,npc,TinkerGuildmaster,the tinker guildmistress,,3720,2126,20
+Magincia,Trammel,npc,TownCrier,the town crier,,3720,2160,20
+Magincia,Trammel,npc,Waiter,the waiter,,3727,2224,20
+Magincia,Trammel,npc,Weaver,the weaver,,3666,2235,20
+Magincia,Trammel,sign,LocalizedSign,Baker's Dozen,,3753,2232,20
+Magincia,Trammel,sign,LocalizedSign,Bank of New Magincia,,3728,2160,20
+Magincia,Trammel,sign,LocalizedSign,Counselor's Guild,,3720,2184,20
+Magincia,Trammel,sign,LocalizedSign,Fishermen's Guild & Supplies,,3682,2261,20
+Magincia,Trammel,sign,LocalizedSign,Great Horns Tavern,,3736,2230,20
+Magincia,Trammel,sign,LocalizedSign,Healer of Magincia,,3685,2231,20
+Magincia,Trammel,sign,LocalizedSign,Magincia Miner's Guild,,3673,2138,24
+Magincia,Trammel,sign,LocalizedSign,Magincia's Magicka,,3712,2215,20
+Magincia,Trammel,sign,LocalizedSign,Merchants' Guild,,3712,2242,20
+Magincia,Trammel,sign,LocalizedSign,Stitchin' Time,,3672,2232,20
+Magincia,Trammel,sign,LocalizedSign,The Bread Basket,,3681,2176,20
+Magincia,Trammel,sign,LocalizedSign,The Family Jewels,,3673,2184,30
+Magincia,Trammel,sign,LocalizedSign,The Furled Sail,,3669,2261,20
+Magincia,Trammel,sign,LocalizedSign,The Stag and Lion,,3704,2167,20
+Magincia,Trammel,sign,LocalizedSign,The Tic - Toc Shop,,3712,2136,20
+Magincia,Trammel,station,TownCraftStation,public Alchemy station,,3698,2219,20
+Magincia,Trammel,station,TownCraftStation,public Blacksmithing station,,3685,2171,20
+Magincia,Trammel,station,TownCraftStation,public Blacksmithing station,,3686,2171,20
+Magincia,Trammel,station,TownCraftStation,public Bowcraft/Fletching station,,3684,2170,20
+Magincia,Trammel,station,TownCraftStation,public Carpentry station,,3684,2171,20
+Magincia,Trammel,station,TownCraftStation,public Cartography station,,3668,2251,20
+Magincia,Trammel,station,TownCraftStation,public Cooking station,,3729,2224,20
+Magincia,Trammel,station,TownCraftStation,public Imbuing cauldron,,3698,2220,20
+Magincia,Trammel,station,TownCraftStation,public Inscription station,,3697,2218,20
+Magincia,Trammel,station,TownCraftStation,public Tailoring station,,3668,2235,20
+Magincia,Trammel,station,TownCraftStation,public Tinkering station,,3722,2126,20
+Magincia,Trammel,wardrobe,PublicRecognitionWardrobe,Magincia public wardrobe and recognition office,,3722,2184,20
+Minoc,Trammel,npc,AnimalTrainer,the animal trainer,,2526,375,23
+Minoc,Trammel,npc,Architect,the architect,,2426,534,0
+Minoc,Trammel,npc,Architect,the architect,,2513,477,15
+Minoc,Trammel,npc,Armorer,the armorer,,2533,571,0
+Minoc,Trammel,npc,Banker,the banker,,2503,552,0
+Minoc,Trammel,npc,Bard,the bard,,2424,555,0
+Minoc,Trammel,npc,BardGuildmaster,the bard guildmaster,,2424,555,0
+Minoc,Trammel,npc,Barkeeper,the barkeeper,,2475,397,15
+Minoc,Trammel,npc,Blacksmith,the blacksmith,,2471,564,5
+Minoc,Trammel,npc,BlacksmithGuildmaster,the blacksmith guildmistress,,2471,564,5
+Minoc,Trammel,npc,Butcher,the butcher,,2438,410,15
+Minoc,Trammel,npc,Carpenter,the carpenter,,2513,477,15
+Minoc,Trammel,npc,CivicRegistrar,of Minoc,the civic registrar,2428,536,0
+Minoc,Trammel,npc,Cobbler,the cobbler,,2450,428,15
+Minoc,Trammel,npc,Cobbler,the cobbler,,2526,545,0
+Minoc,Trammel,npc,Cook,the cook,,2475,397,15
+Minoc,Trammel,npc,Furtrader,the furtrader,,2522,524,0
+Minoc,Trammel,npc,Healer,the healer,,2577,599,0
+Minoc,Trammel,npc,HealerGuildmaster,the healer guildmaster,,2577,599,0
+Minoc,Trammel,npc,InsuranceClerk,the insurance clerk,Liam,2501,552,0
+Minoc,Trammel,npc,MinerGuildmaster,the miner guildmaster,,2455,487,15
+Minoc,Trammel,npc,MinerGuildmaster,the miner guildmaster,,2505,432,15
+Minoc,Trammel,npc,Minter,the minter,,2503,552,0
+Minoc,Trammel,npc,ProfessionInstructor,the Alchemy trainer,Ambis,2471,563,5
+Minoc,Trammel,npc,ProfessionInstructor,the Blacksmithing trainer,Flavia,2471,564,5
+Minoc,Trammel,npc,ProfessionInstructor,the Bowcraft/Fletching trainer,Helen,2470,565,5
+Minoc,Trammel,npc,ProfessionInstructor,the Carpentry trainer,Elliot,2513,477,15
+Minoc,Trammel,npc,ProfessionInstructor,the Cartography trainer,Lincoln,2471,565,5
+Minoc,Trammel,npc,ProfessionInstructor,the Cooking trainer,Jacinthe,2475,397,15
+Minoc,Trammel,npc,ProfessionInstructor,the Fishing trainer,Amber,2469,565,5
+Minoc,Trammel,npc,ProfessionInstructor,the Imbuing trainer,Chaim,2469,563,5
+Minoc,Trammel,npc,ProfessionInstructor,the Inscription trainer,Ben,2469,562,5
+Minoc,Trammel,npc,ProfessionInstructor,the Jeweller merchant,Audrey,2460,456,15
+Minoc,Trammel,npc,ProfessionInstructor,the Lumberjacking trainer,Sharon,2512,476,15
+Minoc,Trammel,npc,ProfessionInstructor,the Mining trainer,Vokes,2469,564,5
+Minoc,Trammel,npc,ProfessionInstructor,the Tailoring trainer,Khalida,2470,564,5
+Minoc,Trammel,npc,ProfessionInstructor,the Tinkering trainer,Ellis,2461,457,15
+Minoc,Trammel,npc,Provisioner,the provisioner,,2450,428,15
+Minoc,Trammel,npc,Provisioner,the provisioner,,2526,546,0
+Minoc,Trammel,npc,RealEstateBroker,the real estate broker,,2513,477,15
+Minoc,Trammel,npc,Tanner,the tanner,,2522,524,0
+Minoc,Trammel,npc,TavernGambler,the gambler,Krischan,2475,398,15
+Minoc,Trammel,npc,TavernKeeper,the tavern keeper,,2475,397,15
+Minoc,Trammel,npc,Tinker,the tinker,,2461,457,15
+Minoc,Trammel,npc,TinkerGuildmaster,the tinker guildmaster,,2461,457,15
+Minoc,Trammel,npc,TownCrier,the town crier,,2514,558,0
+Minoc,Trammel,npc,Waiter,the waiter,,2475,397,15
+Minoc,Trammel,npc,WarriorGuildmaster,the warrior guildmistress,,2478,427,15
+Minoc,Trammel,npc,Weaponsmith,the weaponsmith,,2533,572,0
+Minoc,Trammel,sign,LocalizedSign,Bank of Minoc,,2505,560,0
+Minoc,Trammel,sign,LocalizedSign,Gears and Gadgets,,2472,458,15
+Minoc,Trammel,sign,LocalizedSign,Minoc Town Hall,,2428,536,0
+Minoc,Trammel,sign,LocalizedSign,Mount Kendall,,2525,498,26
+Minoc,Trammel,sign,LocalizedSign,Stables,,2521,379,23
+Minoc,Trammel,sign,LocalizedSign,The Barnacle,,2474,405,15
+Minoc,Trammel,sign,LocalizedSign,The Forgery,,2470,569,5
+Minoc,Trammel,sign,LocalizedSign,The Golden Pick Axe,,2500,440,15
+Minoc,Trammel,sign,LocalizedSign,The Healing Hand,,2576,603,0
+Minoc,Trammel,sign,LocalizedSign,The Matewan,,2459,492,15
+Minoc,Trammel,sign,LocalizedSign,The Mysitcal Lute,,2432,555,0
+Minoc,Trammel,sign,LocalizedSign,The New World Order,,2482,440,15
+Minoc,Trammel,sign,LocalizedSign,The Oak Throne,,2510,482,15
+Minoc,Trammel,sign,LocalizedSign,The Old Miners' Supplies,,2459,432,15
+Minoc,Trammel,sign,LocalizedSign,The Slaughtered Cow,,2442,416,15
+Minoc,Trammel,sign,LocalizedSign,The Stretched Hide,,2523,536,0
+Minoc,Trammel,sign,LocalizedSign,The Survival Shop,,2534,560,0
+Minoc,Trammel,sign,LocalizedSign,Warriors' Battle Gear,,2525,578,0
+Minoc,Trammel,station,TownCraftStation,public Alchemy station,,2473,563,5
+Minoc,Trammel,station,TownCraftStation,public Blacksmithing station,,2473,564,5
+Minoc,Trammel,station,TownCraftStation,public Blacksmithing station,,2474,564,5
+Minoc,Trammel,station,TownCraftStation,public Bowcraft/Fletching station,,2472,565,5
+Minoc,Trammel,station,TownCraftStation,public Carpentry station,,2515,477,15
+Minoc,Trammel,station,TownCraftStation,public Cartography station,,2473,565,5
+Minoc,Trammel,station,TownCraftStation,public Cooking station,,2477,397,15
+Minoc,Trammel,station,TownCraftStation,public Imbuing cauldron,,2470,562,5
+Minoc,Trammel,station,TownCraftStation,public Inscription station,,2471,562,5
+Minoc,Trammel,station,TownCraftStation,public Tailoring station,,2472,564,5
+Minoc,Trammel,station,TownCraftStation,public Tinkering station,,2463,457,15
+Minoc,Trammel,wardrobe,PublicRecognitionWardrobe,Minoc public wardrobe and recognition office,,2430,536,0
+Moonglow,Trammel,npc,Alchemist,the alchemist,,4409,1111,0
+Moonglow,Trammel,npc,Alchemist,the alchemist,,4416,1132,0
+Moonglow,Trammel,npc,Alchemist,the alchemist,,4449,1088,0
+Moonglow,Trammel,npc,Architect,the architect,,4416,1085,0
+Moonglow,Trammel,npc,Architect,the architect,,4476,1128,0
+Moonglow,Trammel,npc,Armorer,the armorer,,4392,1117,0
+Moonglow,Trammel,npc,Armorer,the armorer,,4440,1162,0
+Moonglow,Trammel,npc,Baker,the baker,,4392,1068,0
+Moonglow,Trammel,npc,Banker,the banker,,4471,1156,0
+Moonglow,Trammel,npc,Butcher,the butcher,,4395,1137,0
+Moonglow,Trammel,npc,Butcher,the butcher,,4478,1083,0
+Moonglow,Trammel,npc,Carpenter,the carpenter,,4416,1084,0
+Moonglow,Trammel,npc,CivicRegistrar,of Moonglow,the civic registrar,4477,1130,0
+Moonglow,Trammel,npc,Cobbler,the cobbler,,4417,1063,0
+Moonglow,Trammel,npc,CustomHairstylist,the hairstylist,,4409,1111,0
+Moonglow,Trammel,npc,CustomHairstylist,the hairstylist,,4415,1133,0
+Moonglow,Trammel,npc,Farmer,the farmer,,4480,1084,0
+Moonglow,Trammel,npc,Fisherman,the fisher,,4406,1038,-2
+Moonglow,Trammel,npc,Healer,the healer,,4394,1084,0
+Moonglow,Trammel,npc,HealerGuildmaster,the healer guildmaster,,4394,1083,0
+Moonglow,Trammel,npc,Herbalist,the herbalist,,4409,1111,0
+Moonglow,Trammel,npc,Herbalist,the herbalist,,4416,1133,0
+Moonglow,Trammel,npc,InnKeeper,the innkeeper,,4401,1164,0
+Moonglow,Trammel,npc,InnKeeper,the innkeeper,,4484,1064,0
+Moonglow,Trammel,npc,InsuranceClerk,the insurance clerk,Sutherland,4469,1156,0
+Moonglow,Trammel,npc,Mage,the mage,,4448,1090,0
+Moonglow,Trammel,npc,MageGuildmaster,the mage guildmistress,,4448,1088,0
+Moonglow,Trammel,npc,MageGuildmaster,the mage guildmistress,,4544,861,30
+Moonglow,Trammel,npc,Minter,the minter,,4471,1156,0
+Moonglow,Trammel,npc,ProfessionInstructor,the Alchemy trainer,Theodosia,4416,1133,0
+Moonglow,Trammel,npc,ProfessionInstructor,the Blacksmithing trainer,Carleen,4392,1117,0
+Moonglow,Trammel,npc,ProfessionInstructor,the Bowcraft/Fletching trainer,Sidra,4391,1116,0
+Moonglow,Trammel,npc,ProfessionInstructor,the Carpentry trainer,Brock,4416,1085,0
+Moonglow,Trammel,npc,ProfessionInstructor,the Cartography trainer,Lina,4391,1117,0
+Moonglow,Trammel,npc,ProfessionInstructor,the Cooking trainer,Hadi,4392,1068,0
+Moonglow,Trammel,npc,ProfessionInstructor,the Fishing trainer,Ellery,4406,1038,-2
+Moonglow,Trammel,npc,ProfessionInstructor,the Imbuing trainer,Katrina,4415,1132,0
+Moonglow,Trammel,npc,ProfessionInstructor,the Inscription trainer,Gelasia,4448,1090,0
+Moonglow,Trammel,npc,ProfessionInstructor,the Jeweller merchant,Cochiti,4417,1064,0
+Moonglow,Trammel,npc,ProfessionInstructor,the Lumberjacking trainer,Cecania,4415,1085,0
+Moonglow,Trammel,npc,ProfessionInstructor,the Mining trainer,Paolo,4392,1116,0
+Moonglow,Trammel,npc,ProfessionInstructor,the Tailoring trainer,Leon,4458,1060,0
+Moonglow,Trammel,npc,ProfessionInstructor,the Tinkering trainer,Jesse,4391,1118,0
+Moonglow,Trammel,npc,Provisioner,the provisioner,,4417,1064,0
+Moonglow,Trammel,npc,RealEstateBroker,the real estate broker,,4416,1085,0
+Moonglow,Trammel,npc,Tailor,the tailor,,4457,1059,0
+Moonglow,Trammel,npc,TailorGuildmaster,the tailor guildmistress,,4460,1059,0
+Moonglow,Trammel,npc,TownCrier,the town crier,,4452,1154,0
+Moonglow,Trammel,npc,Weaponsmith,the weaponsmith,,4392,1117,0
+Moonglow,Trammel,npc,Weaponsmith,the weaponsmith,,4438,1160,0
+Moonglow,Trammel,npc,Weaver,the weaver,,4458,1058,0
+Moonglow,Trammel,sign,LocalizedSign,Beware - animals cannot survive the journey through this portal!,,4545,848,47
+Moonglow,Trammel,sign,LocalizedSign,Britannia Royal Zoo,,4518,1402,21
+Moonglow,Trammel,sign,LocalizedSign,Britannia Royal Zoo,,4537,1376,23
+Moonglow,Trammel,sign,LocalizedSign,Counselor's Guild,,4477,1130,0
+Moonglow,Trammel,sign,LocalizedSign,Encyclopedia Magicka,,4548,873,37
+Moonglow,Trammel,sign,LocalizedSign,Farmer's Market,,4478,1092,0
+Moonglow,Trammel,sign,LocalizedSign,First Bank of Moonglow and Tinkersguild,,4469,1176,0
+Moonglow,Trammel,sign,LocalizedSign,Herbal Splendor,,4419,1136,0
+Moonglow,Trammel,sign,LocalizedSign,Illusionist's Guild,,4632,1200,0
+Moonglow,Trammel,sign,LocalizedSign,Mage's Bread,,4390,1072,0
+Moonglow,Trammel,sign,LocalizedSign,Moonglow Academy of Arts,,4528,1069,0
+Moonglow,Trammel,sign,LocalizedSign,Moonglow Healer,,4396,1088,0
+Moonglow,Trammel,sign,LocalizedSign,Moonglow Reagent Shop,,4424,1108,0
+Moonglow,Trammel,sign,LocalizedSign,Moonglow Student Hostel,,4483,1072,0
+Moonglow,Trammel,sign,LocalizedSign,Moonglow's Finest Alchemy,,4451,1096,0
+Moonglow,Trammel,sign,LocalizedSign,Scholars Cut,,4459,1072,0
+Moonglow,Trammel,sign,LocalizedSign,Second Defense Armory,,4436,1168,0
+Moonglow,Trammel,sign,LocalizedSign,Sorcerer's Guild,,4686,1423,0
+Moonglow,Trammel,sign,LocalizedSign,The Lycaeum,,4308,1012,0
+Moonglow,Trammel,sign,LocalizedSign,The Mighty Axe,,4400,1115,0
+Moonglow,Trammel,sign,LocalizedSign,The Scholar's Inn,,4407,1168,0
+Moonglow,Trammel,sign,LocalizedSign,the Fatted Calf,,4400,1132,0
+Moonglow,Trammel,sign,LocalizedSign,the Mage's Seat,,4414,1096,0
+Moonglow,Trammel,sign,LocalizedSign,the Scholar's Goods,,4424,1062,0
+Moonglow,Trammel,station,TownCraftStation,public Alchemy station,,4418,1133,0
+Moonglow,Trammel,station,TownCraftStation,public Blacksmithing station,,4394,1117,0
+Moonglow,Trammel,station,TownCraftStation,public Blacksmithing station,,4395,1117,0
+Moonglow,Trammel,station,TownCraftStation,public Bowcraft/Fletching station,,4393,1116,0
+Moonglow,Trammel,station,TownCraftStation,public Carpentry station,,4418,1085,0
+Moonglow,Trammel,station,TownCraftStation,public Cartography station,,4393,1117,0
+Moonglow,Trammel,station,TownCraftStation,public Cooking station,,4394,1068,0
+Moonglow,Trammel,station,TownCraftStation,public Imbuing cauldron,,4417,1132,0
+Moonglow,Trammel,station,TownCraftStation,public Inscription station,,4450,1090,0
+Moonglow,Trammel,station,TownCraftStation,public Tailoring station,,4460,1060,0
+Moonglow,Trammel,station,TownCraftStation,public Tinkering station,,4393,1118,0
+Moonglow,Trammel,wardrobe,PublicRecognitionWardrobe,Moonglow public wardrobe and recognition office,,4479,1130,0
+New Haven,Trammel,npc,ArrivalGuard,the New Haven guard,Elin,3503,2572,14
+New Haven,Trammel,npc,Banker,the banker,,3484,2570,20
+New Haven,Trammel,npc,CampaignRefugee,,Dupre,3503,2523,27
+New Haven,Trammel,npc,CampaignRefugee,,Jaana,3503,2518,27
+New Haven,Trammel,npc,CampaignRefugee,,Merydwen,3544,2542,20
+New Haven,Trammel,npc,CampaignRefugee,,Nightwind,3485,2529,40
+New Haven,Trammel,npc,CampaignRefugee,,Shamino,3511,2542,15
+New Haven,Trammel,npc,CampaignRefugee,,Wolfgang,3529,2529,20
+New Haven,Trammel,npc,HarvestBarkeeper,the barkeeper,Mara,3497,2516,27
+New Haven,Trammel,npc,HarvestResident,the maid,Nell,3504,2520,27
+New Haven,Trammel,npc,HarvestResident,the traveler,Gwen,3505,2515,27
+New Haven,Trammel,npc,HarvestResident,the traveler,Osric,3499,2515,27
+New Haven,Trammel,npc,HavenHairStylist,the hair stylist,Linnet,3495,2552,20
+New Haven,Trammel,npc,InsuranceClerk,the insurance clerk,Zion,3482,2570,20
+New Haven,Trammel,npc,Iolo,the bard,Iolo,3506,2524,27
+New Haven,Trammel,npc,NewHavenHealer,the healer,Merryn,3463,2558,35
+New Haven,Trammel,npc,ProfessionInstructor,the Alchemy trainer,Rose,3482,2492,52
+New Haven,Trammel,npc,ProfessionInstructor,the Blacksmithing trainer,Clark,3470,2539,36
+New Haven,Trammel,npc,ProfessionInstructor,the Bowcraft/Fletching trainer,Karmina,3469,2536,41
+New Haven,Trammel,npc,ProfessionInstructor,the Carpentry trainer,Dellan,3468,2535,41
+New Haven,Trammel,npc,ProfessionInstructor,the Cartography trainer,Clinton,3468,2536,41
+New Haven,Trammel,npc,ProfessionInstructor,the Cooking trainer,Floyd,3497,2518,27
+New Haven,Trammel,npc,ProfessionInstructor,the Fishing trainer,Sheena,3520,2598,1
+New Haven,Trammel,npc,ProfessionInstructor,the Imbuing trainer,Axel,3460,2565,35
+New Haven,Trammel,npc,ProfessionInstructor,the Inscription trainer,Rusty,3487,2494,52
+New Haven,Trammel,npc,ProfessionInstructor,the Jeweller merchant,Edolie,3508,2553,20
+New Haven,Trammel,npc,ProfessionInstructor,the Lumberjacking trainer,Pia,3468,2537,38
+New Haven,Trammel,npc,ProfessionInstructor,the Mining trainer,Riva,3526,2536,20
+New Haven,Trammel,npc,ProfessionInstructor,the Tailoring trainer,Candan,3497,2552,20
+New Haven,Trammel,npc,ProfessionInstructor,the Tinkering trainer,Shira,3458,2528,53
+New Haven,Trammel,npc,Scholar,the Scholar,Elara,3485,2493,52
+New Haven,Trammel,npc,TavernGambler,the gambler,Thirza,3437,2566,53
+New Haven,Trammel,sign,Sign,New Haven Healer,,3460,2558,36
+New Haven,Trammel,sign,Sign,The Bountiful Harvest Inn,,3507,2527,38
+New Haven,Trammel,station,TownCraftStation,public Alchemy station,,3484,2492,71
+New Haven,Trammel,station,TownCraftStation,public Blacksmithing station,,3472,2539,36
+New Haven,Trammel,station,TownCraftStation,public Blacksmithing station,,3473,2539,33
+New Haven,Trammel,station,TownCraftStation,public Bowcraft/Fletching station,,3471,2536,41
+New Haven,Trammel,station,TownCraftStation,public Carpentry station,,3470,2535,41
+New Haven,Trammel,station,TownCraftStation,public Cartography station,,3470,2536,41
+New Haven,Trammel,station,TownCraftStation,public Cooking station,,3499,2518,27
+New Haven,Trammel,station,TownCraftStation,public Imbuing cauldron,,3462,2565,35
+New Haven,Trammel,station,TownCraftStation,public Inscription station,,3489,2494,51
+New Haven,Trammel,station,TownCraftStation,public Tailoring station,,3499,2552,20
+New Haven,Trammel,station,TownCraftStation,public Tinkering station,,3460,2528,53
+Nujel'm,Trammel,npc,Architect,the architect,,3774,1193,0
+Nujel'm,Trammel,npc,Banker,the banker,,3766,1319,0
+Nujel'm,Trammel,npc,BardGuildmaster,the bard guildmistress,,3739,1195,0
+Nujel'm,Trammel,npc,Barkeeper,the barkeeper,,3728,1257,0
+Nujel'm,Trammel,npc,Barkeeper,the barkeeper,,3770,1221,0
+Nujel'm,Trammel,npc,Blacksmith,the blacksmith,,3548,1185,0
+Nujel'm,Trammel,npc,Blacksmith,the blacksmith,,3554,1202,0
+Nujel'm,Trammel,npc,BlacksmithGuildmaster,the blacksmith guildmaster,,3546,1185,0
+Nujel'm,Trammel,npc,BlacksmithGuildmaster,the blacksmith guildmistress,,3554,1200,0
+Nujel'm,Trammel,npc,Bowyer,the bowyer,,3547,1193,0
+Nujel'm,Trammel,npc,Butcher,the butcher,,3555,1171,0
+Nujel'm,Trammel,npc,CivicRegistrar,of Nujel'm,the civic registrar,3776,1196,0
+Nujel'm,Trammel,npc,Cook,the cook,,3729,1257,0
+Nujel'm,Trammel,npc,Cook,the cook,,3770,1217,0
+Nujel'm,Trammel,npc,Furtrader,the furtrader,,3544,1179,0
+Nujel'm,Trammel,npc,InnKeeper,the innkeeper,,3732,1321,0
+Nujel'm,Trammel,npc,InsuranceClerk,the insurance clerk,Humphrey,3762,1315,0
+Nujel'm,Trammel,npc,Jeweler,the jeweler,,3776,1172,0
+Nujel'm,Trammel,npc,Mapmaker,the mapmaker,,3702,1213,0
+Nujel'm,Trammel,npc,MerydwenStoryNpc,,Captain Mara Vale,3791,1278,0
+Nujel'm,Trammel,npc,MerydwenStoryNpc,,Edgar ‘Deceiver’ Derane,3772,1127,20
+Nujel'm,Trammel,npc,MerydwenStoryNpc,,Ovummutt,3665,1074,0
+Nujel'm,Trammel,npc,MerydwenStoryNpc,,Silas Venn,3773,1221,0
+Nujel'm,Trammel,npc,Minter,the minter,,3763,1316,0
+Nujel'm,Trammel,npc,NujelmResident,,Derane’s thug,3775,1127,20
+Nujel'm,Trammel,npc,NujelmResident,,Derane’s thug,3775,1133,20
+Nujel'm,Trammel,npc,NujelmResident,,a slave driver,3662,1073,0
+Nujel'm,Trammel,npc,NujelmResident,,a slave driver,3663,1086,0
+Nujel'm,Trammel,npc,NujelmResident,,a slave driver,3669,1110,0
+Nujel'm,Trammel,npc,NujelmResident,,a slave driver,3730,1212,0
+Nujel'm,Trammel,npc,NujelmResident,,a slave driver,3790,1274,0
+Nujel'm,Trammel,npc,NujelmResident,,a slave market auctioneer,3665,1085,0
+Nujel'm,Trammel,npc,NujelmResident,,an enslaved laborer,3664,1085,0
+Nujel'm,Trammel,npc,NujelmResident,,an enslaved laborer,3664,1113,0
+Nujel'm,Trammel,npc,NujelmResident,,an enslaved laborer,3666,1082,0
+Nujel'm,Trammel,npc,NujelmResident,,an enslaved laborer,3668,1085,0
+Nujel'm,Trammel,npc,NujelmResident,,an enslaved laborer,3672,1112,0
+Nujel'm,Trammel,npc,NujelmResident,,an enslaved laborer,3704,1191,0
+Nujel'm,Trammel,npc,NujelmResident,,an enslaved laborer,3730,1214,0
+Nujel'm,Trammel,npc,NujelmResident,,an enslaved laborer,3748,1241,0
+Nujel'm,Trammel,npc,NujelmResident,,an enslaved laborer,3767,1314,0
+Nujel'm,Trammel,npc,ProfessionInstructor,the Alchemy trainer,Sheridan,3553,1201,0
+Nujel'm,Trammel,npc,ProfessionInstructor,the Blacksmithing trainer,Anorah,3554,1202,0
+Nujel'm,Trammel,npc,ProfessionInstructor,the Bowcraft/Fletching trainer,Valentina,3546,1194,0
+Nujel'm,Trammel,npc,ProfessionInstructor,the Carpentry trainer,Bel,3554,1202,20
+Nujel'm,Trammel,npc,ProfessionInstructor,the Cartography trainer,Gaynor,3700,1214,0
+Nujel'm,Trammel,npc,ProfessionInstructor,the Cooking trainer,Chalmers,3729,1258,0
+Nujel'm,Trammel,npc,ProfessionInstructor,the Fishing trainer,Ward,3553,1203,20
+Nujel'm,Trammel,npc,ProfessionInstructor,the Imbuing trainer,Sarngin,3553,1202,21
+Nujel'm,Trammel,npc,ProfessionInstructor,the Inscription trainer,Caprice,3553,1201,20
+Nujel'm,Trammel,npc,ProfessionInstructor,the Jeweller merchant,Rohanna,3778,1172,0
+Nujel'm,Trammel,npc,ProfessionInstructor,the Lumberjacking trainer,Donner,3546,1194,20
+Nujel'm,Trammel,npc,ProfessionInstructor,the Mining trainer,Aron,3553,1203,0
+Nujel'm,Trammel,npc,ProfessionInstructor,the Tailoring trainer,Stoyan,3774,1265,0
+Nujel'm,Trammel,npc,ProfessionInstructor,the Tinkering trainer,Galen,3553,1202,0
+Nujel'm,Trammel,npc,Shipwright,the shipwright,,3700,1213,0
+Nujel'm,Trammel,npc,Tailor,the tailor,,3777,1267,0
+Nujel'm,Trammel,npc,TailorGuildmaster,the tailor guildmaster,,3772,1266,0
+Nujel'm,Trammel,npc,Tanner,the tanner,,3545,1176,0
+Nujel'm,Trammel,npc,TavernGambler,the gambler,Ramsay,3769,1218,0
+Nujel'm,Trammel,npc,TavernGambler,the gambler,Reade,3729,1258,20
+Nujel'm,Trammel,npc,TavernKeeper,the tavern keeper,,3728,1260,0
+Nujel'm,Trammel,npc,TavernKeeper,the tavern keeper,,3767,1216,0
+Nujel'm,Trammel,npc,TownCrier,the town crier,,3774,1307,0
+Nujel'm,Trammel,npc,Waiter,the waiter,,3730,1258,0
+Nujel'm,Trammel,npc,Waiter,the waiter,,3767,1217,0
+Nujel'm,Trammel,npc,Weaver,the weaver,,3774,1266,0
+Nujel'm,Trammel,sign,LocalizedSign,Bank of Nujelm,,3768,1313,0
+Nujel'm,Trammel,sign,LocalizedSign,Bardic Guild,,3743,1207,0
+Nujel'm,Trammel,sign,LocalizedSign,Counselor's Guild,,3776,1196,0
+Nujel'm,Trammel,sign,LocalizedSign,Customs,,3720,1224,0
+Nujel'm,Trammel,sign,LocalizedSign,Debtor's Prison,,3720,1380,0
+Nujel'm,Trammel,sign,LocalizedSign,Jewel of the Isle,,3778,1176,0
+Nujel'm,Trammel,sign,LocalizedSign,Mystical Spirits,,3784,1231,0
+Nujel'm,Trammel,sign,LocalizedSign,Nujel'm Court,,3732,1394,0
+Nujel'm,Trammel,sign,LocalizedSign,Nujel'm Marketplace,,3561,1174,9
+Nujel'm,Trammel,sign,LocalizedSign,Nujel'm Theater,,3753,1240,14
+Nujel'm,Trammel,sign,LocalizedSign,Nujelm Blacksmith,,3551,1186,0
+Nujel'm,Trammel,sign,LocalizedSign,Nujelm Bowry,,3551,1194,0
+Nujel'm,Trammel,sign,LocalizedSign,Nujelm Butcher,,3554,1175,0
+Nujel'm,Trammel,sign,LocalizedSign,Nujelm Tannery,,3551,1178,0
+Nujel'm,Trammel,sign,LocalizedSign,Public Smithing,,3554,1199,0
+Nujel'm,Trammel,sign,LocalizedSign,Restful Slumber,,3740,1314,0
+Nujel'm,Trammel,sign,LocalizedSign,Seaborne Ships,,3704,1213,0
+Nujel'm,Trammel,sign,LocalizedSign,Tailor of the Isle,,3784,1264,0
+Nujel'm,Trammel,sign,LocalizedSign,The Silver Bow,,3748,1256,0
+Nujel'm,Trammel,station,TownCraftStation,public Alchemy station,,3555,1201,0
+Nujel'm,Trammel,station,TownCraftStation,public Blacksmithing station,,3556,1202,0
+Nujel'm,Trammel,station,TownCraftStation,public Blacksmithing station,,3557,1202,0
+Nujel'm,Trammel,station,TownCraftStation,public Bowcraft/Fletching station,,3548,1194,0
+Nujel'm,Trammel,station,TownCraftStation,public Carpentry station,,3556,1202,20
+Nujel'm,Trammel,station,TownCraftStation,public Cartography station,,3702,1214,0
+Nujel'm,Trammel,station,TownCraftStation,public Cooking station,,3731,1258,20
+Nujel'm,Trammel,station,TownCraftStation,public Imbuing cauldron,,3555,1202,20
+Nujel'm,Trammel,station,TownCraftStation,public Inscription station,,3555,1201,20
+Nujel'm,Trammel,station,TownCraftStation,public Tailoring station,,3776,1265,0
+Nujel'm,Trammel,station,TownCraftStation,public Tinkering station,,3555,1202,0
+Nujel'm,Trammel,wardrobe,PublicRecognitionWardrobe,Nujel'm public wardrobe and recognition office,,3778,1196,0
+Papua,Trammel,npc,Alchemist,the alchemist,,5714,3202,12
+Papua,Trammel,npc,Alchemist,the alchemist,,5731,3192,9
+Papua,Trammel,npc,AnimalTrainer,the animal trainer,,5671,3287,11
+Papua,Trammel,npc,Architect,the architect,,5691,3209,11
+Papua,Trammel,npc,Armorer,the armorer,,5805,3300,11
+Papua,Trammel,npc,Baker,the baker,,5746,3200,16
+Papua,Trammel,npc,Banker,the banker,,5669,3131,14
+Papua,Trammel,npc,Butcher,the butcher,,5698,3282,15
+Papua,Trammel,npc,Carpenter,the carpenter,,5691,3209,11
+Papua,Trammel,npc,Cobbler,the cobbler,,5736,3263,15
+Papua,Trammel,npc,CustomHairstylist,the hairstylist,,5714,3202,12
+Papua,Trammel,npc,Fisherman,the fisher,,5839,3256,2
+Papua,Trammel,npc,Healer,the healer,,5737,3222,11
+Papua,Trammel,npc,HealerGuildmaster,the healer guildmistress,,5737,3222,11
+Papua,Trammel,npc,Herbalist,the herbalist,,5714,3202,12
+Papua,Trammel,npc,InnKeeper,the innkeeper,,5775,3161,14
+Papua,Trammel,npc,InsuranceClerk,the insurance clerk,Berenger,5667,3130,14
+Papua,Trammel,npc,Jeweler,the jeweler,,5662,3150,13
+Papua,Trammel,npc,Mage,the mage,,5731,3192,9
+Papua,Trammel,npc,MageGuildmaster,the mage guildmistress,,5731,3192,9
+Papua,Trammel,npc,Mapmaker,the mapmaker,,5805,3270,11
+Papua,Trammel,npc,Minter,the minter,,5669,3131,14
+Papua,Trammel,npc,ProfessionInstructor,the Alchemy trainer,Angelo,5731,3192,9
+Papua,Trammel,npc,ProfessionInstructor,the Blacksmithing trainer,Israel,5805,3300,11
+Papua,Trammel,npc,ProfessionInstructor,the Bowcraft/Fletching trainer,Delicia,5751,3271,-1
+Papua,Trammel,npc,ProfessionInstructor,the Carpentry trainer,Abby,5691,3209,-15
+Papua,Trammel,npc,ProfessionInstructor,the Cartography trainer,Olivia,5805,3270,11
+Papua,Trammel,npc,ProfessionInstructor,the Cooking trainer,Nailah,5746,3200,16
+Papua,Trammel,npc,ProfessionInstructor,the Fishing trainer,Manco,5839,3256,-2
+Papua,Trammel,npc,ProfessionInstructor,the Imbuing trainer,Duane,5730,3192,8
+Papua,Trammel,npc,ProfessionInstructor,the Inscription trainer,Jillian,5730,3191,8
+Papua,Trammel,npc,ProfessionInstructor,the Jeweller merchant,Frederica,5662,3150,13
+Papua,Trammel,npc,ProfessionInstructor,the Lumberjacking trainer,Hoyt,5691,3209,10
+Papua,Trammel,npc,ProfessionInstructor,the Mining trainer,Lan,5751,3271,15
+Papua,Trammel,npc,ProfessionInstructor,the Tailoring trainer,Bazyli,5752,3272,15
+Papua,Trammel,npc,ProfessionInstructor,the Tinkering trainer,Jacy,5726,3243,-15
+Papua,Trammel,npc,Provisioner,the provisioner,,5736,3263,15
+Papua,Trammel,npc,RealEstateBroker,the real estate broker,,5691,3209,11
+Papua,Trammel,npc,Shipwright,the shipwright,,5805,3270,11
+Papua,Trammel,npc,Tailor,the tailor,,5752,3272,16
+Papua,Trammel,npc,TailorGuildmaster,the tailor guildmaster,,5752,3272,16
+Papua,Trammel,npc,Tinker,the tinker,,5726,3243,16
+Papua,Trammel,npc,TinkerGuildmaster,the tinker guildmistress,,5726,3243,16
+Papua,Trammel,npc,TownCrier,the town crier,,5686,3147,-6
+Papua,Trammel,npc,Weaponsmith,the weaponsmith,,5805,3300,11
+Papua,Trammel,npc,Weaver,the weaver,,5752,3272,16
+Papua,Trammel,sign,LocalizedSign,Adventure Outfitters,,5740,3267,13
+Papua,Trammel,sign,LocalizedSign,Nature's Best Baked Goods,,5744,3209,16
+Papua,Trammel,sign,LocalizedSign,Pier 39,,5804,3282,16
+Papua,Trammel,sign,LocalizedSign,Southside Stables,,5678,3286,10
+Papua,Trammel,sign,LocalizedSign,Strange Rocks,,5671,3148,21
+Papua,Trammel,sign,LocalizedSign,The Carpentry House,,5703,3210,10
+Papua,Trammel,sign,LocalizedSign,The Healing Hand,,5740,3216,6
+Papua,Trammel,sign,LocalizedSign,The Just Inn,,5774,3175,20
+Papua,Trammel,sign,LocalizedSign,The Reagent Shoppe,,5720,3205,19
+Papua,Trammel,sign,LocalizedSign,The Revenge Shoppe,,5802,3287,13
+Papua,Trammel,sign,LocalizedSign,The Southside Butchery,,5698,3289,24
+Papua,Trammel,sign,LocalizedSign,Tinker's Paradise,,5729,3250,26
+Papua,Trammel,sign,LocalizedSign,Tricks of the Trade,,5730,3204,19
+Papua,Trammel,sign,LocalizedSign,Ye Olde Loan & Savings,,5674,3139,10
+Papua,Trammel,station,TownCraftStation,public Alchemy station,,5733,3192,9
+Papua,Trammel,station,TownCraftStation,public Blacksmithing station,,5807,3300,11
+Papua,Trammel,station,TownCraftStation,public Blacksmithing station,,5808,3300,10
+Papua,Trammel,station,TownCraftStation,public Bowcraft/Fletching station,,5753,3271,-4
+Papua,Trammel,station,TownCraftStation,public Carpentry station,,5693,3209,-9
+Papua,Trammel,station,TownCraftStation,public Cartography station,,5807,3270,11
+Papua,Trammel,station,TownCraftStation,public Cooking station,,5748,3200,-3
+Papua,Trammel,station,TownCraftStation,public Imbuing cauldron,,5732,3192,9
+Papua,Trammel,station,TownCraftStation,public Inscription station,,5732,3191,9
+Papua,Trammel,station,TownCraftStation,public Tailoring station,,5754,3272,15
+Papua,Trammel,station,TownCraftStation,public Tinkering station,,5728,3243,-15
+Serpent's Hold,Trammel,npc,Alchemist,the alchemist,,3003,3355,15
+Serpent's Hold,Trammel,npc,Alchemist,the alchemist,,3013,3353,15
+Serpent's Hold,Trammel,npc,AnimalTrainer,the animal trainer,,2905,3517,10
+Serpent's Hold,Trammel,npc,AnimalTrainer,the animal trainer,,3036,3464,15
+Serpent's Hold,Trammel,npc,Architect,the architect,,2966,3365,15
+Serpent's Hold,Trammel,npc,Armorer,the armorer,,3020,3428,15
+Serpent's Hold,Trammel,npc,Baker,the baker,,2975,3353,15
+Serpent's Hold,Trammel,npc,Banker,the banker,,2880,3472,15
+Serpent's Hold,Trammel,npc,Barkeeper,the barkeeper,,2971,3424,15
+Serpent's Hold,Trammel,npc,Barkeeper,the barkeeper,,3010,3454,15
+Serpent's Hold,Trammel,npc,Blacksmith,the blacksmith,,3007,3406,15
+Serpent's Hold,Trammel,npc,BlacksmithGuildmaster,the blacksmith guildmaster,,3004,3404,15
+Serpent's Hold,Trammel,npc,Bowyer,the bowyer,,3051,3367,15
+Serpent's Hold,Trammel,npc,Butcher,the butcher,,2906,3485,10
+Serpent's Hold,Trammel,npc,CivicRegistrar,of Serpent's Hold,the civic registrar,2968,3367,15
+Serpent's Hold,Trammel,npc,Cobbler,the cobbler,,3008,3389,15
+Serpent's Hold,Trammel,npc,Cook,the cook,,2972,3424,15
+Serpent's Hold,Trammel,npc,Cook,the cook,,3009,3455,15
+Serpent's Hold,Trammel,npc,CustomHairstylist,the hairstylist,,3013,3353,15
+Serpent's Hold,Trammel,npc,Fisherman,the fisher,,2940,3408,1
+Serpent's Hold,Trammel,npc,Fisherman,the fisher,,2992,3449,16
+Serpent's Hold,Trammel,npc,Healer,the healer,,2995,3428,15
+Serpent's Hold,Trammel,npc,HealerGuildmaster,the healer guildmistress,,2995,3429,15
+Serpent's Hold,Trammel,npc,Herbalist,the herbalist,,3013,3353,15
+Serpent's Hold,Trammel,npc,InnKeeper,the innkeeper,,2967,3408,15
+Serpent's Hold,Trammel,npc,InsuranceClerk,the insurance clerk,Barclay,2878,3470,15
+Serpent's Hold,Trammel,npc,Mage,the mage,,3003,3355,15
+Serpent's Hold,Trammel,npc,MageGuildmaster,the mage guildmistress,,3003,3355,15
+Serpent's Hold,Trammel,npc,Minter,the minter,,2880,3472,15
+Serpent's Hold,Trammel,npc,ProfessionInstructor,the Alchemy trainer,Harrison,3013,3353,55
+Serpent's Hold,Trammel,npc,ProfessionInstructor,the Blacksmithing trainer,Ashlin,3007,3408,15
+Serpent's Hold,Trammel,npc,ProfessionInstructor,the Bowcraft/Fletching trainer,Kiefer,3051,3367,15
+Serpent's Hold,Trammel,npc,ProfessionInstructor,the Carpentry trainer,Brutus,2967,3408,15
+Serpent's Hold,Trammel,npc,ProfessionInstructor,the Cartography trainer,Amina,2967,3408,35
+Serpent's Hold,Trammel,npc,ProfessionInstructor,the Cooking trainer,Sheena,3009,3455,15
+Serpent's Hold,Trammel,npc,ProfessionInstructor,the Fishing trainer,Antje,2992,3451,16
+Serpent's Hold,Trammel,npc,ProfessionInstructor,the Imbuing trainer,Edmund,3012,3352,15
+Serpent's Hold,Trammel,npc,ProfessionInstructor,the Inscription trainer,Gerri,3003,3355,15
+Serpent's Hold,Trammel,npc,ProfessionInstructor,the Jeweller merchant,Juliane,2939,3499,10
+Serpent's Hold,Trammel,npc,ProfessionInstructor,the Lumberjacking trainer,Berton,3050,3366,15
+Serpent's Hold,Trammel,npc,ProfessionInstructor,the Mining trainer,Ardis,3006,3407,15
+Serpent's Hold,Trammel,npc,ProfessionInstructor,the Tailoring trainer,Hadara,2883,3502,10
+Serpent's Hold,Trammel,npc,ProfessionInstructor,the Tinkering trainer,Gresham,2940,3500,10
+Serpent's Hold,Trammel,npc,Provisioner,the provisioner,,3008,3388,15
+Serpent's Hold,Trammel,npc,Tailor,the tailor,,2883,3502,10
+Serpent's Hold,Trammel,npc,TailorGuildmaster,the tailor guildmistress,,2883,3502,10
+Serpent's Hold,Trammel,npc,TavernGambler,the gambler,Afra,3008,3454,15
+Serpent's Hold,Trammel,npc,TavernGambler,the gambler,Tracey,2972,3425,15
+Serpent's Hold,Trammel,npc,TavernKeeper,the tavern keeper,,2972,3423,15
+Serpent's Hold,Trammel,npc,TavernKeeper,the tavern keeper,,3009,3455,15
+Serpent's Hold,Trammel,npc,Tinker,the tinker,,2940,3500,10
+Serpent's Hold,Trammel,npc,TinkerGuildmaster,the tinker guildmistress,,2940,3500,10
+Serpent's Hold,Trammel,npc,TownCrier,the town crier,,2891,3475,15
+Serpent's Hold,Trammel,npc,Waiter,the waiter,,2973,3426,15
+Serpent's Hold,Trammel,npc,Waiter,the waiter,,3010,3453,15
+Serpent's Hold,Trammel,npc,WarriorGuildmaster,the warrior guildmistress,,3026,3346,15
+Serpent's Hold,Trammel,npc,WarriorGuildmaster,the warrior guildmistress,,3056,3405,15
+Serpent's Hold,Trammel,npc,Weaponsmith,the weaponsmith,,3018,3426,15
+Serpent's Hold,Trammel,npc,Weaver,the weaver,,2883,3502,10
+Serpent's Hold,Trammel,sign,LocalizedSign,Bank,,2890,3479,15
+Serpent's Hold,Trammel,sign,LocalizedSign,Britannian Herbs,,3009,3360,15
+Serpent's Hold,Trammel,sign,LocalizedSign,Counselor's Guild,,2968,3367,15
+Serpent's Hold,Trammel,sign,LocalizedSign,Fisherman's Brew,,3011,3464,15
+Serpent's Hold,Trammel,sign,LocalizedSign,Plenty O' Dough,,2977,3360,15
+Serpent's Hold,Trammel,sign,LocalizedSign,Serpent Hold Meats,,2909,3496,10
+Serpent's Hold,Trammel,sign,LocalizedSign,Serpent Warrior's,,3054,3408,15
+Serpent's Hold,Trammel,sign,LocalizedSign,Serpent's Hold Healer,,2994,3440,15
+Serpent's Hold,Trammel,sign,LocalizedSign,Serpent's Spells,,3005,3360,15
+Serpent's Hold,Trammel,sign,LocalizedSign,Serpents Arms,,3024,3430,15
+Serpent's Hold,Trammel,sign,LocalizedSign,Serpents Hold Stablery,,2912,3517,10
+Serpent's Hold,Trammel,sign,LocalizedSign,Serpents Hold Stablery,,3043,3463,25
+Serpent's Hold,Trammel,sign,LocalizedSign,Silver Serpent Bows,,3053,3376,15
+Serpent's Hold,Trammel,sign,LocalizedSign,Silver Serpent Tailors,,2888,3502,10
+Serpent's Hold,Trammel,sign,LocalizedSign,Supplies,,3016,3386,15
+Serpent's Hold,Trammel,sign,LocalizedSign,The Broken Arrow Inn,,2976,3406,15
+Serpent's Hold,Trammel,sign,LocalizedSign,The Dog and Lion Pub,,2970,3432,15
+Serpent's Hold,Trammel,sign,LocalizedSign,Tinker of the Isle,,2931,3512,10
+Serpent's Hold,Trammel,station,TownCraftStation,public Alchemy station,,3014,3352,55
+Serpent's Hold,Trammel,station,TownCraftStation,public Blacksmithing station,,3009,3408,15
+Serpent's Hold,Trammel,station,TownCraftStation,public Blacksmithing station,,3010,3408,15
+Serpent's Hold,Trammel,station,TownCraftStation,public Bowcraft/Fletching station,,3053,3367,15
+Serpent's Hold,Trammel,station,TownCraftStation,public Carpentry station,,2969,3408,35
+Serpent's Hold,Trammel,station,TownCraftStation,public Cartography station,,2969,3408,55
+Serpent's Hold,Trammel,station,TownCraftStation,public Cooking station,,3011,3455,15
+Serpent's Hold,Trammel,station,TownCraftStation,public Imbuing cauldron,,3014,3352,15
+Serpent's Hold,Trammel,station,TownCraftStation,public Inscription station,,3005,3355,15
+Serpent's Hold,Trammel,station,TownCraftStation,public Tailoring station,,2885,3502,10
+Serpent's Hold,Trammel,station,TownCraftStation,public Tinkering station,,2942,3500,10
+Serpent's Hold,Trammel,wardrobe,PublicRecognitionWardrobe,Serpent's Hold public wardrobe and recognition office,,2970,3367,15
+Skara Brae,Trammel,npc,Alchemist,the alchemist,,602,2180,0
+Skara Brae,Trammel,npc,Alchemist,the alchemist,,659,2141,0
+Skara Brae,Trammel,npc,AnimalTrainer,the animal trainer,,570,2121,0
+Skara Brae,Trammel,npc,Architect,the architect,,574,2208,0
+Skara Brae,Trammel,npc,Architect,the architect,,627,2163,0
+Skara Brae,Trammel,npc,Armorer,the armorer,,586,2170,0
+Skara Brae,Trammel,npc,Armorer,the armorer,,650,2161,0
+Skara Brae,Trammel,npc,Banker,the banker,,587,2146,0
+Skara Brae,Trammel,npc,Blacksmith,the blacksmith,,630,2194,0
+Skara Brae,Trammel,npc,BlacksmithGuildmaster,the blacksmith guildmistress,,630,2194,0
+Skara Brae,Trammel,npc,Bowyer,the bowyer,,590,2205,0
+Skara Brae,Trammel,npc,Butcher,the butcher,,582,2186,0
+Skara Brae,Trammel,npc,Butcher,the butcher,,611,2157,0
+Skara Brae,Trammel,npc,Carpenter,the carpenter,,627,2163,0
+Skara Brae,Trammel,npc,CivicRegistrar,of Skara Brae,the civic registrar,576,2209,0
+Skara Brae,Trammel,npc,Cobbler,the cobbler,,578,2227,0
+Skara Brae,Trammel,npc,Farmer,the farmer,,611,2157,0
+Skara Brae,Trammel,npc,Fisherman,the fisher,,656,2235,-3
+Skara Brae,Trammel,npc,Healer,the healer,,620,2218,0
+Skara Brae,Trammel,npc,HealerGuildmaster,the healer guildmistress,,617,2222,0
+Skara Brae,Trammel,npc,InnKeeper,the innkeeper,,554,2178,0
+Skara Brae,Trammel,npc,InnKeeper,the innkeeper,,601,2235,0
+Skara Brae,Trammel,npc,InsuranceClerk,the insurance clerk,Jerolin,585,2144,0
+Skara Brae,Trammel,npc,Mage,the mage,,602,2180,0
+Skara Brae,Trammel,npc,Mage,the mage,,659,2141,0
+Skara Brae,Trammel,npc,MageGuildmaster,the mage guildmistress,,602,2180,0
+Skara Brae,Trammel,npc,MageGuildmaster,the mage guildmistress,,659,2141,0
+Skara Brae,Trammel,npc,Mapmaker,the mapmaker,,592,2277,0
+Skara Brae,Trammel,npc,Minter,the minter,,587,2146,0
+Skara Brae,Trammel,npc,ProfessionInstructor,the Alchemy trainer,Chiara,659,2141,0
+Skara Brae,Trammel,npc,ProfessionInstructor,the Blacksmithing trainer,Dee,630,2194,0
+Skara Brae,Trammel,npc,ProfessionInstructor,the Bowcraft/Fletching trainer,Gretchen,590,2205,0
+Skara Brae,Trammel,npc,ProfessionInstructor,the Carpentry trainer,Alger,627,2163,0
+Skara Brae,Trammel,npc,ProfessionInstructor,the Cartography trainer,Russ,592,2277,0
+Skara Brae,Trammel,npc,ProfessionInstructor,the Cooking trainer,Sive,601,2235,0
+Skara Brae,Trammel,npc,ProfessionInstructor,the Fishing trainer,Jarvia,656,2235,-2
+Skara Brae,Trammel,npc,ProfessionInstructor,the Imbuing trainer,Foster,658,2141,0
+Skara Brae,Trammel,npc,ProfessionInstructor,the Inscription trainer,Wilson,658,2140,0
+Skara Brae,Trammel,npc,ProfessionInstructor,the Jeweller merchant,Alani,579,2226,0
+Skara Brae,Trammel,npc,ProfessionInstructor,the Lumberjacking trainer,Fuller,626,2162,0
+Skara Brae,Trammel,npc,ProfessionInstructor,the Mining trainer,Bud,629,2193,0
+Skara Brae,Trammel,npc,ProfessionInstructor,the Tailoring trainer,Raynell,650,2178,0
+Skara Brae,Trammel,npc,ProfessionInstructor,the Tinkering trainer,Rumer,586,2170,0
+Skara Brae,Trammel,npc,Provisioner,the provisioner,,578,2227,0
+Skara Brae,Trammel,npc,RangerGuildmaster,the ranger guildmistress,,560,2148,0
+Skara Brae,Trammel,npc,RealEstateBroker,the real estate broker,,627,2163,0
+Skara Brae,Trammel,npc,Shipwright,the shipwright,,592,2277,0
+Skara Brae,Trammel,npc,Tailor,the tailor,,650,2178,0
+Skara Brae,Trammel,npc,TailorGuildmaster,the tailor guildmaster,,650,2178,0
+Skara Brae,Trammel,npc,TownCrier,the town crier,,604,2140,0
+Skara Brae,Trammel,npc,Weaponsmith,the weaponsmith,,586,2170,0
+Skara Brae,Trammel,npc,Weaponsmith,the weaponsmith,,650,2161,0
+Skara Brae,Trammel,npc,Weaver,the weaver,,650,2178,0
+Skara Brae,Trammel,sign,LocalizedSign,Bank of Skara Brae,,595,2152,0
+Skara Brae,Trammel,sign,LocalizedSign,Beasts of Burden,,578,2128,0
+Skara Brae,Trammel,sign,LocalizedSign,Bloody Bowman,,593,2216,0
+Skara Brae,Trammel,sign,LocalizedSign,Bloody Bowman,,600,2209,0
+Skara Brae,Trammel,sign,LocalizedSign,Bountiful Meats,,582,2192,0
+Skara Brae,Trammel,sign,LocalizedSign,Bountiful Meats,,592,2185,0
+Skara Brae,Trammel,sign,LocalizedSign,Builders' Delight,,633,2168,0
+Skara Brae,Trammel,sign,LocalizedSign,Counselor's Guild,,617,2144,0
+Skara Brae,Trammel,sign,LocalizedSign,Counselor's Guild,,624,2112,0
+Skara Brae,Trammel,sign,LocalizedSign,Farmer's Market,,610,2168,0
+Skara Brae,Trammel,sign,LocalizedSign,Farmer's Market,,616,2154,0
+Skara Brae,Trammel,sign,LocalizedSign,Gore Galore,,648,2168,0
+Skara Brae,Trammel,sign,LocalizedSign,Healer of Skara Brae,,621,2224,0
+Skara Brae,Trammel,sign,LocalizedSign,Mages' Menagerie,,609,2184,0
+Skara Brae,Trammel,sign,LocalizedSign,More Than Just Mail,,592,2170,0
+Skara Brae,Trammel,sign,LocalizedSign,Mystic Treasures,,656,2144,0
+Skara Brae,Trammel,sign,LocalizedSign,On Guard Armory,,632,2185,0
+Skara Brae,Trammel,sign,LocalizedSign,Rangers' Guild,,576,2145,0
+Skara Brae,Trammel,sign,LocalizedSign,Shear Pleasure,,648,2192,0
+Skara Brae,Trammel,sign,LocalizedSign,Skara Brae Town Hall,,576,2209,0
+Skara Brae,Trammel,sign,LocalizedSign,Sundry Supplies,,592,2225,0
+Skara Brae,Trammel,sign,LocalizedSign,Superior Ships,,608,2273,0
+Skara Brae,Trammel,sign,LocalizedSign,The Falconer's Inn,,616,2232,0
+Skara Brae,Trammel,sign,LocalizedSign,The Shattered Skull ,,568,2177,0
+Skara Brae,Trammel,station,TownCraftStation,public Alchemy station,,661,2141,0
+Skara Brae,Trammel,station,TownCraftStation,public Blacksmithing station,,632,2194,0
+Skara Brae,Trammel,station,TownCraftStation,public Blacksmithing station,,633,2194,0
+Skara Brae,Trammel,station,TownCraftStation,public Bowcraft/Fletching station,,592,2205,0
+Skara Brae,Trammel,station,TownCraftStation,public Carpentry station,,629,2163,0
+Skara Brae,Trammel,station,TownCraftStation,public Cartography station,,594,2277,0
+Skara Brae,Trammel,station,TownCraftStation,public Cooking station,,602,2234,0
+Skara Brae,Trammel,station,TownCraftStation,public Imbuing cauldron,,660,2141,0
+Skara Brae,Trammel,station,TownCraftStation,public Inscription station,,660,2140,0
+Skara Brae,Trammel,station,TownCraftStation,public Tailoring station,,652,2178,0
+Skara Brae,Trammel,station,TownCraftStation,public Tinkering station,,588,2170,0
+Skara Brae,Trammel,wardrobe,PublicRecognitionWardrobe,Skara Brae public wardrobe and recognition office,,578,2209,0
+Trinsic,Trammel,npc,Alchemist,the alchemist,,1846,2715,10
+Trinsic,Trammel,npc,AnimalTrainer,the animal trainer,,1822,2737,0
+Trinsic,Trammel,npc,AnimalTrainer,the animal trainer,,2008,2805,0
+Trinsic,Trammel,npc,Architect,the architect,,1895,2842,20
+Trinsic,Trammel,npc,Armorer,the armorer,,1895,2653,10
+Trinsic,Trammel,npc,Baker,the baker,,1880,2802,0
+Trinsic,Trammel,npc,Banker,the banker,,1812,2825,0
+Trinsic,Trammel,npc,Banker,the banker,,1897,2684,10
+Trinsic,Trammel,npc,Barkeeper,the barkeeper,,1934,2798,0
+Trinsic,Trammel,npc,Blacksmith,the blacksmith,,1936,2767,10
+Trinsic,Trammel,npc,BlacksmithGuildmaster,the blacksmith guildmaster,,1938,2765,10
+Trinsic,Trammel,npc,Butcher,the butcher,,1988,2889,5
+Trinsic,Trammel,npc,CivicRegistrar,of Trinsic,the civic registrar,1896,2842,20
+Trinsic,Trammel,npc,Cobbler,the cobbler,,1850,2798,-8
+Trinsic,Trammel,npc,Cobbler,the cobbler,,1853,2833,10
+Trinsic,Trammel,npc,Cook,the cook,,1936,2795,0
+Trinsic,Trammel,npc,Fisherman,the fisher,,2072,2855,-2
+Trinsic,Trammel,npc,Furtrader,the furtrader,,1993,2867,20
+Trinsic,Trammel,npc,GrindHrodisson,the Ostman,Grind Hrodisson,1844,2769,0
+Trinsic,Trammel,npc,GrindTrinsicActor,of the Trinsic watch,Captain Marius,1938,2793,0
+Trinsic,Trammel,npc,GrindTrinsicActor,of the Trinsic watch,Corvin,1852,2778,0
+Trinsic,Trammel,npc,GrindTrinsicActor,the jailer,Sergeant Alban,1850,2778,0
+Trinsic,Trammel,npc,GrindTrinsicActor,the tavern keeper,Marta Venn,1939,2792,0
+Trinsic,Trammel,npc,Healer,the healer,,1911,2804,0
+Trinsic,Trammel,npc,HealerGuildmaster,the healer guildmistress,,1910,2805,0
+Trinsic,Trammel,npc,InnKeeper,the innkeeper,,1844,2733,0
+Trinsic,Trammel,npc,InnKeeper,the innkeeper,,2033,2801,10
+Trinsic,Trammel,npc,InsuranceClerk,the insurance clerk,Archibald,1896,2682,10
+Trinsic,Trammel,npc,InsuranceClerk,the insurance clerk,Jay,1811,2825,0
+Trinsic,Trammel,npc,Jeweler,the jeweler,,1899,2804,0
+Trinsic,Trammel,npc,Mage,the mage,,1846,2715,10
+Trinsic,Trammel,npc,MageGuildmaster,the mage guildmaster,,1846,2715,10
+Trinsic,Trammel,npc,Mapmaker,the mapmaker,,2028,2846,0
+Trinsic,Trammel,npc,Minter,the minter,,1815,2825,0
+Trinsic,Trammel,npc,Minter,the minter,,1897,2684,10
+Trinsic,Trammel,npc,ProfessionInstructor,the Alchemy trainer,Brett,1845,2715,10
+Trinsic,Trammel,npc,ProfessionInstructor,the Blacksmithing trainer,Andras,1935,2766,10
+Trinsic,Trammel,npc,ProfessionInstructor,the Bowcraft/Fletching trainer,Kenyangi,1846,2715,10
+Trinsic,Trammel,npc,ProfessionInstructor,the Carpentry trainer,Isaura,1845,2714,10
+Trinsic,Trammel,npc,ProfessionInstructor,the Cartography trainer,Alex,2026,2845,0
+Trinsic,Trammel,npc,ProfessionInstructor,the Cooking trainer,Elkan,1935,2796,0
+Trinsic,Trammel,npc,ProfessionInstructor,the Fishing trainer,Season,2072,2856,-2
+Trinsic,Trammel,npc,ProfessionInstructor,the Imbuing trainer,Carlen,1845,2716,10
+Trinsic,Trammel,npc,ProfessionInstructor,the Inscription trainer,Kazia,2002,2721,30
+Trinsic,Trammel,npc,ProfessionInstructor,the Jeweller merchant,Dyna,1897,2805,0
+Trinsic,Trammel,npc,ProfessionInstructor,the Lumberjacking trainer,Penny,1846,2716,10
+Trinsic,Trammel,npc,ProfessionInstructor,the Mining trainer,Vern,1935,2766,30
+Trinsic,Trammel,npc,ProfessionInstructor,the Tailoring trainer,Augustus,1981,2838,15
+Trinsic,Trammel,npc,ProfessionInstructor,the Tinkering trainer,Aldrick,1848,2680,0
+Trinsic,Trammel,npc,Provisioner,the provisioner,,1850,2794,-8
+Trinsic,Trammel,npc,Provisioner,the provisioner,,1853,2831,10
+Trinsic,Trammel,npc,Scribe,the scribe,,2002,2721,30
+Trinsic,Trammel,npc,Shipwright,the shipwright,,2027,2844,0
+Trinsic,Trammel,npc,Tailor,the tailor,,1984,2836,15
+Trinsic,Trammel,npc,TailorGuildmaster,the tailor guildmaster,,1979,2839,15
+Trinsic,Trammel,npc,Tanner,the tanner,,1991,2870,20
+Trinsic,Trammel,npc,TavernGambler,the gambler,Roth,1935,2796,20
+Trinsic,Trammel,npc,TavernKeeper,the tavern keeper,,1937,2797,0
+Trinsic,Trammel,npc,TinkerGuildmaster,the tinker guildmaster,,1848,2680,0
+Trinsic,Trammel,npc,TownCrier,the town crier,,1829,2812,0
+Trinsic,Trammel,npc,TownCrier,the town crier,,1913,2688,2
+Trinsic,Trammel,npc,Waiter,the waiter,,1934,2792,0
+Trinsic,Trammel,npc,WarriorGuildmaster,the warrior guildmistress,,1939,2737,10
+Trinsic,Trammel,npc,WarriorGuildmaster,the warrior guildmistress,,2019,2748,30
+Trinsic,Trammel,npc,Weaponsmith,the weaponsmith,,1895,2653,10
+Trinsic,Trammel,npc,Weaver,the weaver,,1977,2839,15
+Trinsic,Trammel,sign,LocalizedSign,Adventurer's Clothing,,1986,2846,15
+Trinsic,Trammel,sign,LocalizedSign,Baked Delights,,1881,2814,6
+Trinsic,Trammel,sign,LocalizedSign,Bank of Brittania : Trinsic Branch,,1819,2825,0
+Trinsic,Trammel,sign,LocalizedSign,Barracks,,1938,2694,20
+Trinsic,Trammel,sign,LocalizedSign,Barracks,,1947,2691,30
+Trinsic,Trammel,sign,LocalizedSign,Barracks,,1959,2695,20
+Trinsic,Trammel,sign,LocalizedSign,Britannia Provisions,,1851,2800,-8
+Trinsic,Trammel,sign,LocalizedSign,Brotherhood of Trinsic,,1942,2736,10
+Trinsic,Trammel,sign,LocalizedSign,Counselor's Guild,,1896,2842,20
+Trinsic,Trammel,sign,LocalizedSign,Encyclopedia Magicka,,1852,2709,10
+Trinsic,Trammel,sign,LocalizedSign,First Trinsic Stablery,,2005,2813,-1
+Trinsic,Trammel,sign,LocalizedSign,Honorable Arms,,1933,2776,10
+Trinsic,Trammel,sign,LocalizedSign,Jail,,1850,2777,0
+Trinsic,Trammel,sign,LocalizedSign,Mess Hall,,1939,2701,30
+Trinsic,Trammel,sign,LocalizedSign,Paladin's Library,,2002,2728,30
+Trinsic,Trammel,sign,LocalizedSign,Shining Path Armory,,1899,2664,0
+Trinsic,Trammel,sign,LocalizedSign,Sons of the Sea,,2037,2843,0
+Trinsic,Trammel,sign,LocalizedSign,The Keg and Anchor,,1942,2791,0
+Trinsic,Trammel,sign,LocalizedSign,The Pearl of Trinsic,,1901,2814,0
+Trinsic,Trammel,sign,LocalizedSign,The Rusty Anchor,,2030,2813,9
+Trinsic,Trammel,sign,LocalizedSign,The Travellers Inn,,1841,2744,0
+Trinsic,Trammel,sign,LocalizedSign,The Trinsic Cut,,2000,2888,5
+Trinsic,Trammel,sign,LocalizedSign,Tinkers Guild,,1844,2688,0
+Trinsic,Trammel,sign,LocalizedSign,Tinkers Guild,,1855,2688,0
+Trinsic,Trammel,sign,LocalizedSign,Trinsic Fine Skins,,1997,2864,10
+Trinsic,Trammel,sign,LocalizedSign,Trinsic Healer,,1914,2813,0
+Trinsic,Trammel,sign,LocalizedSign,Trinsic Meeting Hall,,1912,2713,20
+Trinsic,Trammel,sign,LocalizedSign,Trinsic Royal Bank,,1904,2686,10
+Trinsic,Trammel,sign,LocalizedSign,Trinsic Stablery,,1828,2743,0
+Trinsic,Trammel,sign,LocalizedSign,Trinsic Training Hall,,2016,2753,30
+Trinsic,Trammel,station,TownCraftStation,public Alchemy station,,1847,2715,10
+Trinsic,Trammel,station,TownCraftStation,public Blacksmithing station,,1937,2766,10
+Trinsic,Trammel,station,TownCraftStation,public Blacksmithing station,,1938,2766,10
+Trinsic,Trammel,station,TownCraftStation,public Bowcraft/Fletching station,,1848,2715,10
+Trinsic,Trammel,station,TownCraftStation,public Carpentry station,,1846,2713,10
+Trinsic,Trammel,station,TownCraftStation,public Cartography station,,2028,2845,0
+Trinsic,Trammel,station,TownCraftStation,public Cooking station,,1937,2796,20
+Trinsic,Trammel,station,TownCraftStation,public Imbuing cauldron,,1847,2716,10
+Trinsic,Trammel,station,TownCraftStation,public Inscription station,,2004,2721,30
+Trinsic,Trammel,station,TownCraftStation,public Tailoring station,,1983,2838,15
+Trinsic,Trammel,station,TownCraftStation,public Tinkering station,,1850,2680,0
+Trinsic,Trammel,wardrobe,PublicRecognitionWardrobe,Trinsic public wardrobe and recognition office,,1898,2842,20
+Vesper,Trammel,npc,Alchemist,the alchemist,,2889,649,0
+Vesper,Trammel,npc,Alchemist,the alchemist,,2917,673,0
+Vesper,Trammel,npc,Alchemist,the alchemist,,2993,842,0
+Vesper,Trammel,npc,Architect,the architect,,2846,928,0
+Vesper,Trammel,npc,Architect,the architect,,2917,797,0
+Vesper,Trammel,npc,Armorer,the armorer,,2838,802,0
+Vesper,Trammel,npc,Armorer,the armorer,,2865,850,0
+Vesper,Trammel,npc,Baker,the baker,,2998,762,0
+Vesper,Trammel,npc,Banker,the banker,,2880,686,0
+Vesper,Trammel,npc,Barkeeper,the barkeeper,,2901,907,0
+Vesper,Trammel,npc,Beekeeper,the beekeeper,,2955,704,0
+Vesper,Trammel,npc,Bowyer,the bowyer,,2857,814,0
+Vesper,Trammel,npc,Butcher,the butcher,,2987,776,0
+Vesper,Trammel,npc,Butcher,the butcher,,3013,780,0
+Vesper,Trammel,npc,Butcher,the butcher,,3018,760,0
+Vesper,Trammel,npc,Carpenter,the carpenter,,2916,796,0
+Vesper,Trammel,npc,CivicRegistrar,of Vesper,the civic registrar,2845,928,0
+Vesper,Trammel,npc,Cobbler,the cobbler,,2986,637,0
+Vesper,Trammel,npc,Cook,the cook,,2903,907,0
+Vesper,Trammel,npc,CustomHairstylist,the hairstylist,,2992,842,0
+Vesper,Trammel,npc,Farmer,the farmer,,3011,780,0
+Vesper,Trammel,npc,Farmer,the farmer,,3017,761,0
+Vesper,Trammel,npc,FisherGuildmaster,the fisher guildmistress,,2963,813,0
+Vesper,Trammel,npc,Fisherman,the fisher,,3036,827,-2
+Vesper,Trammel,npc,Furtrader,the furtrader,,2857,999,0
+Vesper,Trammel,npc,Healer,the healer,,2921,855,0
+Vesper,Trammel,npc,HealerGuildmaster,the healer guildmaster,,2920,855,0
+Vesper,Trammel,npc,Herbalist,the herbalist,,2993,846,0
+Vesper,Trammel,npc,InnKeeper,the innkeeper,,2784,971,0
+Vesper,Trammel,npc,InnKeeper,the innkeeper,,2962,885,0
+Vesper,Trammel,npc,InsuranceClerk,the insurance clerk,Osgood,2879,682,0
+Vesper,Trammel,npc,Jeweler,the jeweler,,2884,723,0
+Vesper,Trammel,npc,Mage,the mage,,2891,652,0
+Vesper,Trammel,npc,Mage,the mage,,2916,674,0
+Vesper,Trammel,npc,MageGuildmaster,the mage guildmaster,,2890,653,0
+Vesper,Trammel,npc,MageGuildmaster,the mage guildmaster,,2918,670,0
+Vesper,Trammel,npc,Mapmaker,the mapmaker,,2993,815,0
+Vesper,Trammel,npc,MayorOswin,the mayor of Vesper,Oswin,2840,931,0
+Vesper,Trammel,npc,MinerGuildmaster,the miner guildmistress,,2855,734,0
+Vesper,Trammel,npc,Minter,the minter,,2881,683,0
+Vesper,Trammel,npc,ProfessionInstructor,the Alchemy trainer,Capri,2918,672,0
+Vesper,Trammel,npc,ProfessionInstructor,the Blacksmithing trainer,Jean,2865,852,0
+Vesper,Trammel,npc,ProfessionInstructor,the Bowcraft/Fletching trainer,Roarke,2861,812,0
+Vesper,Trammel,npc,ProfessionInstructor,the Carpentry trainer,Imogene,2917,798,0
+Vesper,Trammel,npc,ProfessionInstructor,the Cartography trainer,Delia,2995,815,0
+Vesper,Trammel,npc,ProfessionInstructor,the Cooking trainer,Kenyon,2901,908,0
+Vesper,Trammel,npc,ProfessionInstructor,the Fishing trainer,Dempsey,3034,827,-2
+Vesper,Trammel,npc,ProfessionInstructor,the Imbuing trainer,Dieter,2918,672,40
+Vesper,Trammel,npc,ProfessionInstructor,the Inscription trainer,Bernadette,2918,672,20
+Vesper,Trammel,npc,ProfessionInstructor,the Jeweller merchant,Zora,2882,723,0
+Vesper,Trammel,npc,ProfessionInstructor,the Lumberjacking trainer,Bazyli,2916,797,0
+Vesper,Trammel,npc,ProfessionInstructor,the Mining trainer,Harden,2954,705,0
+Vesper,Trammel,npc,ProfessionInstructor,the Tailoring trainer,Ajinora,2840,885,0
+Vesper,Trammel,npc,ProfessionInstructor,the Tinkering trainer,Helaku,2899,790,0
+Vesper,Trammel,npc,Provisioner,the provisioner,,2986,637,0
+Vesper,Trammel,npc,RealEstateBroker,the real estate broker,,2917,799,0
+Vesper,Trammel,npc,Shipwright,the shipwright,,2996,814,0
+Vesper,Trammel,npc,Tailor,the tailor,,2842,882,0
+Vesper,Trammel,npc,Tailor,the tailor,,2961,621,0
+Vesper,Trammel,npc,TailorGuildmaster,the tailor guildmaster,,2961,621,0
+Vesper,Trammel,npc,TailorGuildmaster,the tailor guildmistress,,2839,886,0
+Vesper,Trammel,npc,Tanner,the tanner,,2861,999,0
+Vesper,Trammel,npc,TavernGambler,the gambler,Alston,2900,907,0
+Vesper,Trammel,npc,TavernKeeper,the tavern keeper,,2902,907,0
+Vesper,Trammel,npc,Tinker,the tinker,,2896,791,0
+Vesper,Trammel,npc,TinkerGuildmaster,the tinker guildmaster,,2900,790,0
+Vesper,Trammel,npc,TownCrier,the town crier,,2894,687,0
+Vesper,Trammel,npc,Waiter,the waiter,,2900,908,0
+Vesper,Trammel,npc,WarriorGuildmaster,the warrior guildmaster,,2841,907,0
+Vesper,Trammel,npc,Weaponsmith,the weaponsmith,,2834,804,0
+Vesper,Trammel,npc,Weaponsmith,the weaponsmith,,2863,854,0
+Vesper,Trammel,npc,Weaver,the weaver,,2840,884,0
+Vesper,Trammel,npc,Weaver,the weaver,,2961,621,0
+Vesper,Trammel,sign,LocalizedSign,Farmer's Market,,3019,768,0
+Vesper,Trammel,sign,LocalizedSign,Fisherman's Wharf,,3024,777,0
+Vesper,Trammel,sign,LocalizedSign,Healer of Vesper,,2928,852,0
+Vesper,Trammel,sign,LocalizedSign,Tanner's Shop,,2863,989,0
+Vesper,Trammel,sign,LocalizedSign,The Adventurer's Friend,,2840,873,0
+Vesper,Trammel,sign,LocalizedSign,The Adventurers Supplies,,2977,640,0
+Vesper,Trammel,sign,LocalizedSign,The Bubbling Brew,,2894,664,0
+Vesper,Trammel,sign,LocalizedSign,The Busy Bees,,2958,712,0
+Vesper,Trammel,sign,LocalizedSign,The Butcher's Knife,,3000,777,0
+Vesper,Trammel,sign,LocalizedSign,The Champions of Light,,2856,910,0
+Vesper,Trammel,sign,LocalizedSign,The Circles of Magic,,2919,680,0
+Vesper,Trammel,sign,LocalizedSign,The Colored Canvas,,2905,720,0
+Vesper,Trammel,sign,LocalizedSign,The Fishermen's Guild,,2976,817,0
+Vesper,Trammel,sign,LocalizedSign,The Gadget's Corner,,2904,794,0
+Vesper,Trammel,sign,LocalizedSign,The Hammer and Nail,,2913,808,0
+Vesper,Trammel,sign,LocalizedSign,The Ironwood Inn,,2769,976,0
+Vesper,Trammel,sign,LocalizedSign,The Ironworks,,2857,856,0
+Vesper,Trammel,sign,LocalizedSign,The Magical Light,,2912,680,0
+Vesper,Trammel,sign,LocalizedSign,The Magician's Friend,,3000,833,0
+Vesper,Trammel,sign,LocalizedSign,The Majestic Boat,,2993,824,0
+Vesper,Trammel,sign,LocalizedSign,The Marsh Hall,,2916,905,0
+Vesper,Trammel,sign,LocalizedSign,The Mint of Vesper,,2896,673,0
+Vesper,Trammel,sign,LocalizedSign,The Musician's Hall,,2904,737,0
+Vesper,Trammel,sign,LocalizedSign,The Ore of Vesper,,2864,731,0
+Vesper,Trammel,sign,LocalizedSign,The Ranger's Tool,,2860,801,0
+Vesper,Trammel,sign,LocalizedSign,The Shimmering Jewel,,2888,721,0
+Vesper,Trammel,sign,LocalizedSign,The Spinning Wheel,,2840,878,0
+Vesper,Trammel,sign,LocalizedSign,The Spinning Wheel,,2969,624,0
+Vesper,Trammel,sign,LocalizedSign,The Twisted Oven,,2995,768,0
+Vesper,Trammel,sign,LocalizedSign,Vesper Customs,,2952,929,0
+Vesper,Trammel,sign,LocalizedSign,Vesper Townhall,,2848,929,0
+Vesper,Trammel,sign,LocalizedSign,Vesper Youth Hostel,,2976,875,0
+Vesper,Trammel,sign,LocalizedSign,Warrior's Companion,,2840,801,0
+Vesper,Trammel,station,TownCraftStation,public Alchemy station,,2920,672,0
+Vesper,Trammel,station,TownCraftStation,public Blacksmithing station,,2867,852,0
+Vesper,Trammel,station,TownCraftStation,public Blacksmithing station,,2868,852,0
+Vesper,Trammel,station,TownCraftStation,public Bowcraft/Fletching station,,2862,811,0
+Vesper,Trammel,station,TownCraftStation,public Carpentry station,,2918,797,0
+Vesper,Trammel,station,TownCraftStation,public Cartography station,,2997,815,0
+Vesper,Trammel,station,TownCraftStation,public Cooking station,,2903,908,0
+Vesper,Trammel,station,TownCraftStation,public Imbuing cauldron,,2920,672,40
+Vesper,Trammel,station,TownCraftStation,public Inscription station,,2920,672,20
+Vesper,Trammel,station,TownCraftStation,public Tailoring station,,2842,885,0
+Vesper,Trammel,station,TownCraftStation,public Tinkering station,,2901,790,0
+Vesper,Trammel,wardrobe,PublicRecognitionWardrobe,Vesper public wardrobe and recognition office,,2840,928,0
+Wind,Trammel,npc,Alchemist,the alchemist,,5150,60,25
+Wind,Trammel,npc,Alchemist,the alchemist,,5215,119,1
+Wind,Trammel,npc,Alchemist,the alchemist,,5300,89,15
+Wind,Trammel,npc,Baker,the baker,,5351,56,15
+Wind,Trammel,npc,Banker,the banker,,5343,76,25
+Wind,Trammel,npc,Cobbler,the cobbler,,5156,97,5
+Wind,Trammel,npc,CustomHairstylist,the hairstylist,,5215,118,1
+Wind,Trammel,npc,Healer,the healer,,5261,127,20
+Wind,Trammel,npc,HealerGuildmaster,the healer guildmaster,,5264,127,20
+Wind,Trammel,npc,Herbalist,the herbalist,,5216,114,0
+Wind,Trammel,npc,InnKeeper,the innkeeper,,5161,29,24
+Wind,Trammel,npc,InnKeeper,the innkeeper,,5220,175,5
+Wind,Trammel,npc,InnKeeper,the innkeeper,,5307,37,40
+Wind,Trammel,npc,InsuranceClerk,the insurance clerk,Hoyt,5345,75,25
+Wind,Trammel,npc,Mage,the mage,,5146,60,25
+Wind,Trammel,npc,Mage,the mage,,5302,91,15
+Wind,Trammel,npc,MageGuildmaster,the mage guildmaster,,5148,58,25
+Wind,Trammel,npc,MageGuildmaster,the mage guildmaster,,5299,89,15
+Wind,Trammel,npc,Minter,the minter,,5343,75,25
+Wind,Trammel,npc,ProfessionInstructor,the Alchemy trainer,Volesh,5212,118,1
+Wind,Trammel,npc,ProfessionInstructor,the Blacksmithing trainer,ForLem,5223,190,5
+Wind,Trammel,npc,ProfessionInstructor,the Bowcraft/Fletching trainer,Fodus,5216,174,5
+Wind,Trammel,npc,ProfessionInstructor,the Carpentry trainer,Fodus,5334,88,15
+Wind,Trammel,npc,ProfessionInstructor,the Cartography trainer,Quaeven,5237,143,15
+Wind,Trammel,npc,ProfessionInstructor,the Cooking trainer,Horffe,5351,55,15
+Wind,Trammel,npc,ProfessionInstructor,the Fishing trainer,Betra,5161,34,17
+Wind,Trammel,npc,ProfessionInstructor,the Imbuing trainer,ForLem,5301,91,15
+Wind,Trammel,npc,ProfessionInstructor,the Inscription trainer,Tereg,5242,181,15
+Wind,Trammel,npc,ProfessionInstructor,the Jeweller merchant,Horffe,5347,77,25
+Wind,Trammel,npc,ProfessionInstructor,the Lumberjacking trainer,Fodus,5189,112,5
+Wind,Trammel,npc,ProfessionInstructor,the Mining trainer,Forbrak,5224,194,5
+Wind,Trammel,npc,ProfessionInstructor,the Tailoring trainer,WisSur,5203,88,5
+Wind,Trammel,npc,ProfessionInstructor,the Tinkering trainer,Ansiraal,5154,98,5
+Wind,Trammel,npc,Provisioner,the provisioner,,5155,97,5
+Wind,Trammel,npc,Scribe,the scribe,,5237,142,15
+Wind,Trammel,npc,Scribe,the scribe,,5243,178,15
+Wind,Trammel,npc,Tailor,the tailor,,5203,86,5
+Wind,Trammel,npc,TailorGuildmaster,the tailor guildmistress,,5203,86,5
+Wind,Trammel,npc,Weaver,the weaver,,5203,86,5
+Wind,Trammel,sign,LocalizedSign,Mage's Appetite,,5351,64,15
+Wind,Trammel,sign,LocalizedSign,Mages'sThings,,5158,107,5
+Wind,Trammel,sign,LocalizedSign,Magical Supplies,,5217,124,0
+Wind,Trammel,sign,LocalizedSign,Seat of Knowledge,,5250,184,22
+Wind,Trammel,sign,LocalizedSign,Seeker's Inn,,5168,35,22
+Wind,Trammel,sign,LocalizedSign,The Alchemist of Wind,,5305,94,19
+Wind,Trammel,sign,LocalizedSign,The Learned Mage,,5236,155,15
+Wind,Trammel,sign,LocalizedSign,Wind Alchemy,,5152,77,28
+Wind,Trammel,sign,LocalizedSign,Wind Healer,,5267,131,20
+Wind,Trammel,sign,LocalizedSign,Windy Clothes,,5200,98,5
+Wind,Trammel,sign,LocalizedSign,Windy Inn,,5222,183,8
+Wind,Trammel,station,TownCraftStation,public Alchemy station,,5214,118,1
+Wind,Trammel,station,TownCraftStation,public Blacksmithing station,,5225,190,5
+Wind,Trammel,station,TownCraftStation,public Blacksmithing station,,5226,190,5
+Wind,Trammel,station,TownCraftStation,public Bowcraft/Fletching station,,5218,174,5
+Wind,Trammel,station,TownCraftStation,public Carpentry station,,5336,88,15
+Wind,Trammel,station,TownCraftStation,public Cartography station,,5239,143,15
+Wind,Trammel,station,TownCraftStation,public Cooking station,,5353,55,15
+Wind,Trammel,station,TownCraftStation,public Imbuing cauldron,,5303,91,15
+Wind,Trammel,station,TownCraftStation,public Inscription station,,5244,181,15
+Wind,Trammel,station,TownCraftStation,public Tailoring station,,5205,88,5
+Wind,Trammel,station,TownCraftStation,public Tinkering station,,5156,98,5
+Yew,Trammel,npc,Architect,the architect,,566,1012,0
+Yew,Trammel,npc,Architect,the architect,,614,982,0
+Yew,Trammel,npc,Baker,the baker,,554,985,0
+Yew,Trammel,npc,Banker,the banker,,654,821,0
+Yew,Trammel,npc,Bowyer,the bowyer,,568,968,0
+Yew,Trammel,npc,Bowyer,the bowyer,,624,1145,0
+Yew,Trammel,npc,Butcher,the butcher,,528,1009,0
+Yew,Trammel,npc,Carpenter,the carpenter,,566,1013,0
+Yew,Trammel,npc,CivicRegistrar,of Yew,the civic registrar,616,984,0
+Yew,Trammel,npc,Cobbler,the cobbler,,535,867,0
+Yew,Trammel,npc,EmpathAbbeyCleric,the cleric,Sister Meriel,635,821,0
+Yew,Trammel,npc,Furtrader,the furtrader,,517,984,0
+Yew,Trammel,npc,Healer,the healer,,540,965,0
+Yew,Trammel,npc,Healer,the healer,,642,1084,0
+Yew,Trammel,npc,HealerGuildmaster,the healer guildmaster,,542,967,0
+Yew,Trammel,npc,HealerGuildmaster,the healer guildmistress,,643,1083,0
+Yew,Trammel,npc,InnKeeper,the innkeeper,,611,808,0
+Yew,Trammel,npc,InsuranceClerk,the insurance clerk,Nalren,650,818,0
+Yew,Trammel,npc,Mapmaker,the mapmaker,,631,1035,0
+Yew,Trammel,npc,MayorOfYew,the mayor of Yew,Aldwyn,558,987,0
+Yew,Trammel,npc,Minter,the minter,,652,818,0
+Yew,Trammel,npc,MountMerchant,the mount trader,Brennan,562,1113,0
+Yew,Trammel,npc,ProfessionInstructor,the Alchemy trainer,Deval,609,809,20
+Yew,Trammel,npc,ProfessionInstructor,the Blacksmithing trainer,Kesare,610,810,0
+Yew,Trammel,npc,ProfessionInstructor,the Bowcraft/Fletching trainer,Barse,624,1145,0
+Yew,Trammel,npc,ProfessionInstructor,the Carpentry trainer,Belana,564,1011,0
+Yew,Trammel,npc,ProfessionInstructor,the Cartography trainer,Thana,631,1034,0
+Yew,Trammel,npc,ProfessionInstructor,the Cooking trainer,Eric,553,985,0
+Yew,Trammel,npc,ProfessionInstructor,the Fishing trainer,Andrey,610,809,20
+Yew,Trammel,npc,ProfessionInstructor,the Imbuing trainer,Jasper,609,811,20
+Yew,Trammel,npc,ProfessionInstructor,the Inscription trainer,Avella,609,810,0
+Yew,Trammel,npc,ProfessionInstructor,the Jeweller merchant,Debra,535,867,0
+Yew,Trammel,npc,ProfessionInstructor,the Lumberjacking trainer,Leila,563,1010,0
+Yew,Trammel,npc,ProfessionInstructor,the Mining trainer,Migina,610,809,0
+Yew,Trammel,npc,ProfessionInstructor,the Tailoring trainer,Anke,609,809,0
+Yew,Trammel,npc,ProfessionInstructor,the Tinkering trainer,Averill,609,811,0
+Yew,Trammel,npc,Provisioner,the provisioner,,535,867,0
+Yew,Trammel,npc,RealEstateBroker,the real estate broker,,568,1014,0
+Yew,Trammel,npc,Shipwright,the shipwright,,633,1033,0
+Yew,Trammel,npc,Tanner,the tanner,,516,987,0
+Yew,Trammel,npc,TownCrier,the town crier,,626,865,0
+Yew,Trammel,sign,LocalizedSign,Bloody Thumb Woodworks,,561,1016,0
+Yew,Trammel,sign,LocalizedSign,Bloody Thumb Woodworks,,576,1009,0
+Yew,Trammel,sign,LocalizedSign,Counselor's Guild,,616,984,0
+Yew,Trammel,sign,LocalizedSign,Empath Abbey,,636,856,5
+Yew,Trammel,sign,LocalizedSign,Great Oak Bowyer,,618,1152,0
+Yew,Trammel,sign,LocalizedSign,Great Oak Vessels,,626,1040,0
+Yew,Trammel,sign,LocalizedSign,Healer of Yew,,544,970,0
+Yew,Trammel,sign,LocalizedSign,The Jolly Baker,,557,1000,0
+Yew,Trammel,sign,LocalizedSign,The Sturdy Bow,,563,976,0
+Yew,Trammel,sign,LocalizedSign,The Tanned Hide,,520,986,0
+Yew,Trammel,sign,LocalizedSign,Ye Olde Winery,,624,886,2
+Yew,Trammel,sign,LocalizedSign,Yew Mill,,547,832,0
+Yew,Trammel,sign,LocalizedSign,Yew's Finest Cuts,,544,1008,0
+Yew,Trammel,station,TownCraftStation,public Alchemy station,,611,809,20
+Yew,Trammel,station,TownCraftStation,public Blacksmithing station,,612,810,0
+Yew,Trammel,station,TownCraftStation,public Blacksmithing station,,613,810,0
+Yew,Trammel,station,TownCraftStation,public Bowcraft/Fletching station,,626,1145,0
+Yew,Trammel,station,TownCraftStation,public Carpentry station,,566,1011,0
+Yew,Trammel,station,TownCraftStation,public Cartography station,,633,1034,0
+Yew,Trammel,station,TownCraftStation,public Cooking station,,554,984,0
+Yew,Trammel,station,TownCraftStation,public Imbuing cauldron,,611,811,20
+Yew,Trammel,station,TownCraftStation,public Inscription station,,611,810,0
+Yew,Trammel,station,TownCraftStation,public Tailoring station,,611,809,0
+Yew,Trammel,station,TownCraftStation,public Tinkering station,,611,811,0
+Yew,Trammel,wardrobe,PublicRecognitionWardrobe,Yew public wardrobe and recognition office,,618,984,0
+Zento,Tokuno,npc,TavernGambler,the gambler,Nasuno,692,1213,25

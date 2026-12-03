@@ -32,6 +32,7 @@ STATUS_REPLY = "Britain baseline status:"
 SAVE_DONE = "Writing world save snapshot done"
 SAVE_FAILURES = ("Preparing to save world failed", "Saving world failed", "Writing world save snapshot failed")
 SERVER_RESTART_EXIT_CODE = 75
+CLIENT_QUIT_EXIT_CODE = 76  # Character gump's Quit to desktop in ClassicUO.
 ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 
 
@@ -207,6 +208,8 @@ class LocalGame:
         self.server = None
         self.client = None
         self.client_destination = None
+        self.client_hosting = False
+        self.attached_instance = None
         self.console = None
         self.output = None
         self.snapshot_in_progress = False
@@ -261,6 +264,11 @@ class LocalGame:
     def owns_server(self):
         return self.server is not None and self.server.poll() is None
 
+    def session_server_running(self):
+        if self.owns_server():
+            return True
+        return self.attached_instance is not None and (self.running_server() or {}).get("instance") == self.attached_instance
+
     def connection_count(self):
         status = self.control_status()
         pid = self.server.pid if self.owns_server() else (self.running_server() or {}).get("pid")
@@ -300,14 +308,22 @@ class LocalGame:
             environment = {**environment, "SDL_VIDEODRIVER": "x11"}
         return argv, folder, environment
 
-    def start_client(self, spec, mode, progress):
+    def start_client(self, spec, mode, progress, *, hosting=False):
         if self.config is not None and "-launcherlogin" not in spec[0]:
             raise LauncherLoginRequired("Enter the game login in Sanctuary's connection settings.")
         progress("Opening ClassicUO…")
         self.client = self.spawn(spec, "client", subprocess.DEVNULL)
         self.client_destination = mode
+        self.client_hosting = bool(hosting)
         if os.name == "nt" and self.client_process is not None:
             write_private_json(self.client_process, {"pid": self.client.pid})
+
+    def should_stop_on_client_exit(self, save_on_close):
+        if self.client_destination != "local":
+            return False
+        if self.client.returncode == CLIENT_QUIT_EXIT_CODE:
+            return not self.client_hosting
+        return save_on_close
 
     def client_login_error(self):
         try:
@@ -326,13 +342,17 @@ class LocalGame:
         mode = self.client_destination
         self.client = None
         self.client_destination = None
-        if self.config is not None:
-            self.config.collect_client(mode)
-        if os.name == "nt" and self.client_process is not None:
-            self.client_process.unlink(missing_ok=True)
+        self.client_hosting = False
+        try:
+            if self.config is not None:
+                self.config.collect_client(mode)
+        finally:
+            if os.name == "nt" and self.client_process is not None:
+                self.client_process.unlink(missing_ok=True)
         return mode
 
     def join(self, progress, closing):
+        self.attached_instance = None
         client = self.prepare_client("remote")
         if not closing.is_set():
             self.start_client(client, "remote", progress)
@@ -386,6 +406,7 @@ class LocalGame:
         return path, settings, current, desired
 
     def play(self, progress, closing, *, hosting=None, allow_disconnect=False, create_login=None):
+        self.attached_instance = None
         change = self.network_configuration(hosting) if hosting is not None and self.config is not None else None
         if change is not None and change[2] != change[3] and self.server_running():
             if not allow_disconnect and self.connection_count() != 0:
@@ -410,14 +431,17 @@ class LocalGame:
                 for listener, listener_port in configured
             ):
                 raise ValueError("The local connection does not match a configured ModernUO listener.")
-        server_spec = None if self.server_running() else self.prepare_launch("server")
+        owned = self.owns_server()
+        attached = None if owned else self.running_server()
+        server_spec = None if owned or attached else self.prepare_launch("server")
         client = self.prepare_client("local")
         addresses = addresses or local_addresses(client[1] / "settings.json")
         if server_spec is None:
             if not any(map(socket_open, addresses)):
                 raise RuntimeError("The local server is still starting or shutting down.")
             if not closing.is_set():
-                self.start_client(client, "local", progress)
+                self.attached_instance = attached.get("instance") if attached else None
+                self.start_client(client, "local", progress, hosting=hosting)
             return
         if any(map(socket_open, addresses)):
             raise ValueError("The local game port is already in use. Close the other server and try again.")
@@ -480,7 +504,7 @@ class LocalGame:
 
         if not closing.is_set():
             # Tk and the client use the same X11 display, including on XWayland.
-            self.start_client(client, "local", progress)
+            self.start_client(client, "local", progress, hosting=hosting)
 
     def stop_startup(self):
         # A startup failure can leave the server blocked on an interactive setup prompt.
@@ -492,11 +516,11 @@ class LocalGame:
                 raise RuntimeError("ModernUO is still starting. Try Save & Shut Down again.") from error
         self.release_server()
 
-    def stop(self, progress):
+    def stop(self, progress, *, session_only=False):
         if self.shutdown_requested:
             return self.finish_shutdown(progress)
 
-        client_status = None
+        client_note = ""
         if self.client is not None and self.client_destination != "remote":
             if self.client.poll() is None:
                 progress("Closing ClassicUO…")
@@ -509,15 +533,22 @@ class LocalGame:
                     self.client.wait(timeout=20)
                 except subprocess.TimeoutExpired as error:
                     raise RuntimeError("Close ClassicUO, then try Save & Shut Down again.") from error
-            client_status = self.client.returncode
-            self.collect_client_exit()
+            if self.client.returncode not in (0, CLIENT_QUIT_EXIT_CODE):
+                client_note = f" ClassicUO exited with code {self.client.returncode}."
+            try:
+                self.collect_client_exit()
+            except (OSError, ValueError) as error:
+                client_note += f" Could not import ClassicUO preferences. {error}"
 
         server_status = self.server.poll() if self.server is not None else None
         if server_status is not None:
             self.release_server()
         if self.server is None:
-            if self.running_server() is not None:
-                return self.stop_running_server(progress)
+            running = self.running_server()
+            if session_only and (running is None or running["instance"] != self.attached_instance):
+                return "The server for this game session has already stopped."
+            if running is not None:
+                return self.stop_running_server(progress, running) + client_note
             if server_status == SERVER_RESTART_EXIT_CODE:
                 return "ModernUO stopped. Select Play to load the last completed world save."
             raise RuntimeError("There is no running local server to shut down.")
@@ -533,15 +564,9 @@ class LocalGame:
 
         self.send("shutdown")
         self.shutdown_requested = True
-        result = self.finish_shutdown(progress)
-        if client_status:
-            return f"{result} ClassicUO exited with code {client_status}."
-        return result
+        return self.finish_shutdown(progress) + client_note
 
-    def stop_running_server(self, progress):
-        server = self.running_server()
-        if server is None:
-            raise RuntimeError("There is no running local server to shut down.")
+    def stop_running_server(self, progress, server):
         if os.name == "nt":
             with windows_runtime.open_process(server["pid"]) as process:
                 if process is None:
@@ -699,6 +724,8 @@ def run_launcher(local, prepare_launch, command_environment, *, install_game=Non
         status = tk.StringVar()
         messages = SimpleQueue()
         busy = False
+        starting_local = False
+        exit_observed_at = None
         setup_required = not game_installed
         closing = Event()
         hidden_for_game = False
@@ -894,6 +921,7 @@ def run_launcher(local, prepare_launch, command_environment, *, install_game=Non
             Thread(target=worker, daemon=True).start()
 
         def play():
+            nonlocal starting_local
             chosen_mode = mode.get()
             allow_disconnect = False
             try:
@@ -923,17 +951,22 @@ def run_launcher(local, prepare_launch, command_environment, *, install_game=Non
                           create_login=lambda: ("Avatar-" + secrets.token_hex(4), secrets.token_urlsafe(20)))
                 return "Hosting is active." if chosen_mode == "host" else "Playing locally."
 
+            starting_local = chosen_mode != "remote"
             run_task(start, {"remote": "Joining the selected server…", "host": "Starting your hosted game…",
                              "local": "Opening the local game…"}[chosen_mode])
 
-        def stop():
+        def stop(*, automatic=False, login_error=""):
             count = game.connection_count()
             if count != 0:
                 warning = ("Players are connected to your server. Saving and shutting down will disconnect them."
                            if count is not None else "Connected players could not be counted. Shutting down will disconnect any guests.")
                 if not messagebox.askyesno("Shut down local server?", warning, parent=window):
                     return False
-            run_task(game.stop, "Saving and shutting down…")
+            def shutdown(progress):
+                result = game.stop(progress, session_only=automatic)
+                return f"{login_error} {result}" if login_error else result
+
+            run_task(shutdown, "Saving and shutting down…")
             return True
 
         def open_practice(guided=False):
@@ -953,7 +986,9 @@ def run_launcher(local, prepare_launch, command_environment, *, install_game=Non
 
         def close_window():
             nonlocal hidden_for_game
-            if auto_stop.get() and game.owns_server() and game.client_destination == "local" and game.client_running():
+            # Keep supervising even if the client exited just before the next poll.
+            if (not busy and game.client_destination == "local" and (auto_stop.get() or not game.client_hosting)
+                    and game.session_server_running()):
                 hidden_for_game = True
                 window.iconify()
                 return
@@ -972,7 +1007,7 @@ def run_launcher(local, prepare_launch, command_environment, *, install_game=Non
             auto_checkbox.state(["disabled" if busy else "!disabled"])
 
         def poll():
-            nonlocal busy, hidden_for_game, host_address, address_lookup, game, config, setup_required
+            nonlocal busy, hidden_for_game, host_address, address_lookup, game, config, setup_required, starting_local, exit_observed_at
             while True:
                 try:
                     kind, text = messages.get_nowait()
@@ -1001,12 +1036,17 @@ def run_launcher(local, prepare_launch, command_environment, *, install_game=Non
                     busy = False
                     status.set("")
                     if not closing.is_set():
+                        starting_local = False
                         edit_connection(after_save=play)
                     continue
                 status.set(text)
                 if kind == "progress":
                     continue
                 busy = False
+                if kind == "error" and not starting_local:
+                    # Keep a failed save or shutdown visible, even if Close was pressed while waiting.
+                    closing.clear()
+                    window.deiconify()
                 if setup_required:
                     install_progress.stop()
                     install_button.configure(text="Try again", state="normal")
@@ -1018,9 +1058,22 @@ def run_launcher(local, prepare_launch, command_environment, *, install_game=Non
 
             if not busy:
                 if closing.is_set():
-                    if finish_window():
+                    if (starting_local and (auto_stop.get() or game.client_destination == "local" and not game.client_hosting)
+                            and game.session_server_running()):
+                        starting_local = False
+                        if game.client_destination == "local":
+                            closing.clear()
+                            close_window()
+                        elif stop(automatic=True):
+                            window.after(400, poll)
+                            return
+                        else:
+                            closing.clear()
+                    elif finish_window():
                         return
-                    closing.clear()
+                    else:
+                        closing.clear()
+                starting_local = False
                 server_exited = game.server.poll() if game.server is not None else None
                 if server_exited is not None:
                     game.release_server()
@@ -1028,7 +1081,16 @@ def run_launcher(local, prepare_launch, command_environment, *, install_game=Non
                     status.set("ModernUO stopped. Select Play to load the last completed world save.")
                 if game.client is not None and game.client.poll() is not None:
                     closed_mode = game.client_destination
-                    login_error = game.client_login_error()
+                    automatic = game.should_stop_on_client_exit(auto_stop.get()) and game.session_server_running()
+                    # Server connection counts refresh asynchronously after ClassicUO disconnects.
+                    if automatic and game.connection_count() != 0:
+                        if exit_observed_at is None:
+                            exit_observed_at = time.monotonic()
+                        if time.monotonic() - exit_observed_at < 2:
+                            window.after(250, poll)
+                            return
+                    exit_observed_at = None
+                    login_error = "" if game.client.returncode == CLIENT_QUIT_EXIT_CODE else game.client_login_error()
                     try:
                         game.collect_client_exit()
                         refresh_summary()
@@ -1044,12 +1106,10 @@ def run_launcher(local, prepare_launch, command_environment, *, install_game=Non
                             status.set("ClassicUO closed. The local server is still running.")
                         elif closed_mode == "remote":
                             status.set("ClassicUO closed.")
-                    if not login_error and closed_mode == "local" and auto_stop.get() and game.owns_server():
-                        if hidden_for_game:
-                            window.deiconify()
-                        stop()
-                    elif hidden_for_game:
+                    if hidden_for_game:
                         window.deiconify()
+                    if automatic:
+                        stop(automatic=True, login_error=login_error)
                     hidden_for_game = False
                 if not setup_required:
                     update_buttons()

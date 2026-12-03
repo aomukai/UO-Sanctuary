@@ -299,7 +299,7 @@ public partial class BoneBarrierSegment : BaseCreature
     [AfterDeserialization]
     private void AfterLoad()
     {
-        if(Name == "bone barrier [placeholder]") { Name = _ability == CombatAbility.BoneWall ? "bone wall" : "bone prison"; }
+        if(Name is "bone barrier [placeholder]" or "bone barrier [prepared placeholder]") { Name = _ability == CombatAbility.BoneWall ? "bone wall" : "bone prison"; }
         AIObject?.AITimer.Stop(); _lastRegen = Core.TickCount;
         // Let the zero-delay tick run after all derived saved fields restore.
         // A derived AI clock may still be alive past its nominal deadline.

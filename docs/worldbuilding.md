@@ -64,7 +64,7 @@ Target the center of a clear area. Each ordinary Hythloth spawner maintains one 
 | | Undead Cleric | 35–37 | 25% | Skeleton in a black robe. Fireball, nearby undead healing, and raises fallen human Hythloth allies as skeletal knights. |
 | `[Add HythHigh` | Royal Knight | 36–38 | 50% | Human in Shadow Iron plate with a halberd. Whirlwind and Battle Orders for the nearby court. |
 | | Skeletal Mage | 37–39 | 50% | Skeleton in a black robe. Fire Bolt. |
-| `[Add HythBoss Herald` | The Herald | 32 | — | Skeletal bowman. Announces the Avatar as an unwelcome guest and calls four Royal Soldiers once per life. |
+| `[Add HythBoss Herald` | The Herald | 32 | — | Skeletal bowman with 9,504–9,900 HP and 144–145 defense in Hythloth. Announces the Avatar as an unwelcome guest and calls four Royal Soldiers once per life. |
 | `[Add HythBoss Jester` | The Jester | 35 | — | Skeleton with a jester’s hat. Teleport and Frozen Orb. One combat bark at most every 30 seconds. |
 | `[Add HythBoss Chamberlain` | The Chamberlain | 36 | — | Skeleton with a mace. Landed hits have a 25% chance to stun for three seconds, followed by five seconds of immunity to that stun. Scolds servants at most every 30 seconds. |
 | `[Add HythBoss Executioner` | The Executioner | 38 | — | Oversized skeleton with an executioner’s axe. Landed hits have 10% Crushing Blow and apply Open Wounds. |
@@ -107,7 +107,7 @@ Each spawner draws one creature and checks for a respawn after 75–120 seconds.
 | `[Add DestMed` | Daemon | 59–60 | 50% | Melee and Fire Wall. |
 | | Enslaved Dragon | 60–62 | 50% | Melee, Fireball, and Meteor. 75% fire resistance. |
 | `[Add DestHigh` | Wyrm | 61–63 | 50% | Black wyrm. Melee, Blizzard, and Frozen Orb. 75% cold resistance. |
-| | Archdaemon | 62–64 | 50% | Black daemon. Hydras and Conviction. |
+| | Archdaemon | 62–64 | 50% | Black daemon with Conviction. Casts Hydra on a 6.5-second cooldown. The three heads share four shots, 0.9 seconds apart. Each bolt rolls one third of ordinary caster damage at the daemon’s level, including on paragons. |
 | `[Add DestSpawn` | Corrupted Hatchling | 20 | 50% | Miniature dragon. Melee and Conviction. |
 | | Daemon Spawn | 20 | 50% | Horde Minion model. Melee and Lower Resist. |
 
@@ -215,7 +215,7 @@ The Yew passage opens directly for elves and via the mayor’s permission for ot
 
 The bounty includes the Tokuno surface, Yomotsu Mines, and Fan Dancer’s Dojo. Each credited wild ronin, elite ninja, or fan dancer has a 50% chance to drop one stackable `TokunoFinger`. The two dungeons use the Malas map. Town trainers and the scripted young ronin and ninja from Haochi’s Trials are outside the bounty. Spawner placement and access are part of the upcoming Tokuno content pass.
 
-Place Shigemori in town during the Tokuno content pass. His exchange gambles level 60–99 gear for fingers or gold after 50 lifetime finger turn-ins. He pays 200 gold per finger, and the current shop prices use the same rate. An offer that costs 10 fingers therefore costs 2,000 gold, exactly what those fingers would pay on turn-in. Playtesting can inform separate adjustments to the drop rate, finger prices, and gold prices. [Shigemori](../src/Sanctuary.Content/Shigemori.cs) · [Exchange rules](../src/Sanctuary.Content/RegionalGambling.cs)
+Shigemori works at (688, 1226, 25) in Zento. At 100 lifetime fingers he offers a letter introducing Fujimoto on Isamu-Jima. His exchange gambles level 60–99 gear for fingers or gold after 50 lifetime finger turn-ins. He pays 200 gold per finger, and the current shop prices use the same rate. An offer that costs 10 fingers therefore costs 2,000 gold, exactly what those fingers would pay on turn-in. Playtesting can inform separate adjustments to the drop rate, finger prices, and gold prices. [Shigemori](../src/Sanctuary.Content/Shigemori.cs) · [Exchange rules](../src/Sanctuary.Content/RegionalGambling.cs)
 
 ## Dungeons
 

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sanctuary · The stylist’s mirror</title></head><body>
+<main id="stylist-mirror" aria-label="Sanctuary hairstyle simulator">
+<style>
+#stylist-mirror { box-sizing:border-box; max-width:760px; margin:0 auto; color:#f3e8ce; background:#231d1a; background-image:linear-gradient(125deg,#322923,#201b19 70%); border:1px solid #866c45; font:16px/1.45 Georgia,serif; padding:clamp(14px,3%,26px); color-scheme:dark; }
+#stylist-mirror * {box-sizing:border-box}
+#stylist-mirror h2 {font:normal 1.8em Georgia,serif;margin:0 0 .45em;color:#f5dda6}
+#stylist-mirror .portraits {display:grid;grid-template-columns:1fr 1fr;gap:clamp(8px,2vw,16px)}
+#stylist-mirror figure {margin:0;min-width:0}
+#stylist-mirror canvas {display:block;width:100%;height:auto;aspect-ratio:1;border:1px solid #806545;background:#201610}
+#stylist-mirror figcaption {margin:5px 0 12px;color:#e1cba2}
+#stylist-mirror .options {display:flex;align-items:end;flex-wrap:wrap;gap:10px 18px;border-top:1px solid #63513e;padding-top:13px}
+#stylist-mirror .field {display:block;color:#dfcba6;margin:0 0 5px}
+#stylist-mirror .carousel,#stylist-mirror .dyes {display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+#stylist-mirror button,#stylist-mirror select {font:inherit;color:#f4e6ca;background:#342920;border:1px solid #826744;border-radius:3px;padding:6px 9px;min-height:35px;cursor:pointer}
+#stylist-mirror button:hover:not(:disabled),#stylist-mirror select:hover {border-color:#ddc88d}
+#stylist-mirror button[aria-pressed=true] {background:#665035;border-color:#efcf91}
+#stylist-mirror button:disabled {opacity:.47;cursor:default}
+#stylist-mirror button:focus-visible,#stylist-mirror select:focus-visible,#stylist-mirror input:focus-visible,#stylist-mirror summary:focus-visible {outline:2px solid #efcf91;outline-offset:2px}
+#stylist-mirror .chip {display:inline-block;width:.78em;height:.78em;border-radius:50%;border:1px solid #b69e78;margin-right:.3em}
+#stylist-mirror details {margin-top:15px;color:#e1cba2}
+#stylist-mirror summary {cursor:pointer;width:fit-content}
+#stylist-mirror .fit {margin-top:8px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+#stylist-mirror .fit label {display:grid;grid-template-columns:1fr auto;column-gap:8px}
+#stylist-mirror .fit input {width:125px;grid-column:1/-1;accent-color:#d3ac68}
+#stylist-mirror .status:empty {display:none}
+@media(max-width:520px){#stylist-mirror .portraits {gap:8px} #stylist-mirror button,#stylist-mirror select {min-height:44px} }
+</style>
+<h2>The stylist’s mirror</h2>
+<div class="portraits">
+<figure><canvas data-layer width="256" height="256" role="img" aria-label="Portrait with swappable hair"></canvas><figcaption>Swappable hair layer</figcaption></figure>
+<figure><canvas data-reference width="256" height="256" role="img" aria-label="Painted reference portrait"></canvas><figcaption data-caption>Full painting</figcaption></figure>
+</div>
+<div class="options"><div><label class="field" for="mirror-style">Hairstyle</label><div class="carousel">
+<button type="button" data-step="-1" aria-label="Previous hairstyle">‹</button><select id="mirror-style"></select><button type="button" data-step="1" aria-label="Next hairstyle">›</button>
+</div></div>
+<div><span class="field" id="mirror-dye">Hair colour</span><div class="dyes" role="group" aria-labelledby="mirror-dye"></div></div></div>
+<details><summary>Adjust this cut’s fit</summary><div class="fit"></div></details>
+<p class="status" role="status"></p>
+<script src="hair-material.js"></script>
+<script src="studio.js"></script>
+</main></body></html>

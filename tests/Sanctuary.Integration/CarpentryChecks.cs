@@ -9,6 +9,7 @@ using Server.Items;
 using Server.Logging;
 using Server.Mobiles;
 using Server.Multis;
+using Server.Targeting;
 
 namespace Sanctuary.Integration;
 
@@ -143,6 +144,18 @@ public static class CarpentryChecks
         var keg = new SanctuaryPotionKeg(); keg.MoveToWorld(new Point3D(point.X + 1, point.Y, point.Z), p.Map); keg.IsLockedDown = true; keg.Movable = false;
         Require(keg.CanUse(p) && !keg.CanUse(stranger), "House keg permission wrong"); saved.Add(Snapshot(keg));
         saved.Add(Snapshot(addon));
+
+        var miniature = new ContestMiniHouseDeed();
+        p.Backpack.DropItem(miniature);
+        miniature.OnDoubleClick(p);
+        p.Target.Invoke(p, new StaticTarget(new Point3D(point.X - 2, point.Y - 2, point.Z), 0x519));
+        var placed = house.Addons.OfType<ContestMiniHouse>().Single();
+        Require(miniature.Deleted && placed.Components.Count == 4 && placed.Type == MiniHouseType.MalasMountainPass,
+            "Miniature placement lost its design or failed to consume the deed");
+        var replacement = placed.Deed;
+        Require(replacement is ContestMiniHouseDeed { Type: MiniHouseType.MalasMountainPass }, "Wrong miniature on redeeding");
+        replacement.Delete();
+        saved.Add(Snapshot(placed));
     }
     private static void Reload()
     {

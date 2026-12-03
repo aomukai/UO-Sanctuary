@@ -127,7 +127,7 @@ public static class EquipmentCraftingChecks
                     && state.BaseCode == row.BaseCode && state.Roll.ItemLevel == EquipmentCrafting.ItemLevel(row.Tier)
                     && state.Roll.Rarity == GearRarity.Normal && state.Roll.Affixes.Length == 0
                     && state.NativeSockets == (GearDetails.Socketable(output) ? (int)expected : 0) && state.TinkerSockets == 0
-                    && state.DurabilityPercent == (output is SanctuaryQuiver ? 0 : 10)
+                    && state.DurabilityPercent == (output is SanctuaryQuiver or PotionTabard ? 0 : 10)
                     && output.Origin == ItemOrigin.Crafted && output.Name.StartsWith(row.Tier.ToString()) && tool.UsesRemaining == 49,
                     "Tier/quality/origin/sockets/charges wrong: " + row.Id);
                 Require(inputs.All(i => i.Amount == 5) && GearDetails.Read(output) is { Creator: { Length: > 0 } } native
@@ -203,7 +203,7 @@ public static class EquipmentCraftingChecks
     }
     private static void ExpandedMaterials(List<Saved> saved)
     {
-        foreach (string type in new[] { "Boots", "ThighBoots", "LeatherGloves", "Bow", "WoodlandChest", "Nunchaku", "BoneHarvester", "PotionPlatedBelt", "Tekagi" })
+        foreach (string type in new[] { "Boots", "ThighBoots", "LeatherGloves", "Bow", "WoodlandChest", "Nunchaku", "BoneHarvester", "PotionPlatedBelt", "HeavyPotionBodySash", "Tekagi" })
         {
             var row = Row(type, GearTier.Elite); var player = Player("Expanded" + type, row); var tool = Put(player, Tool(row.Skill));
             var inputs = new List<Item>();
@@ -216,7 +216,7 @@ public static class EquipmentCraftingChecks
             }
             Require(CraftTransactions.Complete(Ticket(player, tool, row, inputs[0]), new Roll()), "Expanded material rejected: " + type);
             var item = player.Backpack.Items.Single(i => i.GetType().Name == type); var state = ClassGear.State(item);
-            Require(state.MaterialRolls.Length == (inputs[0] is BarbedLeather ? 2 : inputs[0] is OakBoard ? 1 : 0)
+            Require(state.MaterialRolls.Length == (item is PotionTabard ? 0 : inputs[0] is BarbedLeather ? 2 : inputs[0] is OakBoard ? 1 : 0)
                 && GearDetails.Read(item).Resource == EquipmentCrafting.Resource(inputs[0]), "Expanded coloured identity lost: " + type);
             if (item is PotionTabard)
             { Require(state.SocketCount == 0 && PotionBeltCatalog.Belt(item).Rows == 4, "Potion tabard lost row count or gained sockets"); }

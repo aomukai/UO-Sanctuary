@@ -88,7 +88,7 @@ public static class TinkeringSockets
     private static bool Ready(PlayerMobile player, TinkerTools tool) => ToolValid(player, tool)
         && ClassProfessions.Active(player, SkillName.Tinkering) && player.CanBeginAction<CraftSystem>()
         && player.NextSkillTime - Core.TickCount <= 0;
-    private static bool Eligible(PlayerMobile player, Item item) => item is
+    internal static bool Eligible(PlayerMobile player, Item item) => item is
         { Deleted: false, Movable: true, Amount: 1, Insured: false, Nontransferable: false }
         && item.Origin is ItemOrigin.Drop or ItemOrigin.Crafted && item.IsChildOf(player.Backpack)
         && item.IsStandardLoot() && item.BlessedFor == null && !item.IsLockedDown && !item.IsSecure

@@ -1,0 +1,23 @@
+--- a/Projects/Server/Mobiles/Mobile.cs
++++ b/Projects/Server/Mobiles/Mobile.cs
+@@ -583,6 +583,9 @@
+ 
+     public long LastMoveTime { get; set; }
+ 
++    // Distinguishes a timed paralysis from a later application after damage or a cure.
++    public uint ParalysisSequence { get; private set; }
++
+     [CommandProperty(AccessLevel.GameMaster)]
+     public virtual bool Paralyzed
+     {
+@@ -592,6 +595,10 @@
+             if (m_Paralyzed != value)
+             {
+                 m_Paralyzed = value;
++                if (value)
++                {
++                    ++ParalysisSequence;
++                }
+                 Delta(MobileDelta.Flags);
+ 
+                 SendLocalizedMessage(m_Paralyzed ? 502381 : 502382);

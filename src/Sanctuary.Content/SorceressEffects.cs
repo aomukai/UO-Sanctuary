@@ -170,7 +170,7 @@ public static class SorceressEffects
         if(physical<=0||ranged){return;}
         if(frozenArmor&&Hostile(attacker,defender,out var owner)&&Armor(owner) is{Ability:CombatAbility.FrozenArmor})
         {ColdArmors.PhysicalMelee(attacker,defender,(int)Math.Min((long)physical*256,int.MaxValue),ranged);return;}
-        if(defender is NecromancerMinion{ControlMaster:PlayerMobile master} mage&&MagePetBuffs.Armor(mage) is{} innate
+        if(defender is BaseCreature{ControlMaster:PlayerMobile master} mage&&MagePetBuffs.Armor(mage) is{} innate
             &&attacker is{Alive:true,Deleted:false}&&attacker.Map==mage.Map&&ClassCombat.IsHostile(master,attacker))
         {FreezeStates.Apply(mage,attacker,innate.FreezeFrames,Core.TickCount);}
     }

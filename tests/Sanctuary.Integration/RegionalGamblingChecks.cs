@@ -164,8 +164,48 @@ public static class RegionalGamblingChecks
         pack.DropItem(new TokunoFinger { Amount = offer.Price + 2 });
         int beforeFingerBuy = Gold();
         Require(Buy(offer, BountyPayment.Trophies) == GambleResult.Purchased
-            && pack.GetAmount(typeof(TokunoFinger)) == 2 && Gold() == beforeFingerBuy && shop.TurnIns(player) == 50,
-            "Tokuno trophy payment debited the wrong currency or changed turn-in credit");
+            && pack.GetAmount(typeof(TokunoFinger)) == 2 && Gold() == beforeFingerBuy && shop.TurnIns(player) == 50 + offer.Price,
+            "Tokuno trophy payment debited the wrong currency or missed lifetime credit");
+
+        WithDialogueConnection(player, () =>
+        {
+            Pay(99 - (int)shop.TurnIns(player) - 2); // The two unspent fingers are already in the pack.
+            Require(shop.TurnIns(player) == 99 && Page(player).Replies.All(r => r.Text != "A letter for Fujimoto"),
+                "The introduction opened early");
+            Pay(1);
+            Require(shop.TurnIns(player) == 100 && Page(player).Line.Contains("earned my trust"), "Missing invitation at 100");
+            Choose("A letter for Fujimoto");
+            shigemori.BeginConversation(player);
+            Choose("A letter for Fujimoto");
+            Require(player.Backpack.GetAmount(typeof(ShigemoriLetter)) == 1, "Missing or duplicated introduction");
+        });
+        var host = World.Mobiles.Values.OfType<Fujimoto>().Single(f => !f.Recruited && f.Map == Map.Tokuno);
+        Require(host.Location == ZentoCourt.House && host.Weapon is NoDachi, "Missing Fujimoto or his two-handed sword at the house");
+        player.MoveToWorld(host.Location, host.Map);
+        WithDialogueConnection(player, () =>
+        {
+            host.BeginConversation(player);
+            Require(Page(player).Replies.Single().Text == "Give Shigemori's letter", "Letter missing from house dialogue");
+            var session = (IDictionary)Field(typeof(ScriptedDialogue), "_sessions").GetValue(null);
+            foreach (string reply in new[] { "Give Shigemori's letter", "What happened?", "And now?", "Travel with me" })
+            {
+                var current = session[player.Serial];
+                uint token = (uint)current.GetType().GetProperty("Token").GetValue(current);
+                byte choice = checked((byte)Array.FindIndex(Page(player).Replies, r => r.Text == reply));
+                ScriptedDialogue.ReplyTo(player, token, choice);
+            }
+            var ally = MercenaryCare.ActiveStoryCompanion(player) as Fujimoto;
+            var entries = ClassCreation.Profiles.DiscoveryOrder(player.Serial);
+            Require(entries.Contains((byte)StoryJournal.CompanionEntry.Letter) && entries.Contains((byte)StoryJournal.CompanionEntry.RoninJoined), "Fujimoto's journal missed his letter or oath");
+            Require(ally is { IsInvulnerable: false, ControlOrder: OrderType.Guard, Weapon: NoDachi } && ally.ControlMaster == player
+                && !host.VisibleTo(player) && ShigemoriLetter.CarriedBy(player) == null, "Fujimoto failed to join or retained the letter");
+        });
+        player.MoveToWorld(shigemori.Location, shigemori.Map);
+        WithDialogueConnection(player, () =>
+        {
+            shigemori.BeginConversation(player);
+            Require(Page(player).Replies.All(r => r.Text != "A letter for Fujimoto"), "Shigemori repeated a completed introduction");
+        });
 
         void Pay(int count)
         {
@@ -251,9 +291,12 @@ public static class RegionalGamblingChecks
         player.MoveToWorld(_point, Map.Trammel);
         Require(RegionalGambling.Cove.TurnIns(player) == 50 && RegionalGambling.Destard.TurnIns(player) == 50
             && RegionalGambling.Cove.Unlocked(player) && RegionalGambling.Destard.Unlocked(player)
-            && RegionalGambling.Tokuno.TurnIns(player) == 50 && RegionalGambling.Tokuno.Unlocked(player),
+            && RegionalGambling.Tokuno.TurnIns(player) == 100 && MercenaryCare.HasContract<Fujimoto>(player),
             "Bounty unlock lost on reload");
-        Require(player.Backpack.GetAmount(typeof(TokunoFinger)) == 2, "Tokuno fingers lost on reload");
+        var ronin = World.Mobiles.Values.OfType<Fujimoto>().Single(f => MercenaryCare.States.TryGetValue(f.Serial, out var state) && state.Owner == player.Serial);
+        Require(ronin.Weapon is NoDachi && ronin.Backpack?.FindItemByType<NoDachi>() == null && CompanionCharacterStats.Skills(ronin, 99).Length == 6,
+            "Fujimoto's sword or combat kit did not survive reload");
+        Require(player.Backpack.GetAmount(typeof(TokunoFinger)) == 0, "Consumed Tokuno fingers returned on reload");
         VerifyGear(player, File.ReadAllLines(GearManifest)
             .Select(line => World.FindItem((Serial)uint.Parse(line))).ToArray());
     }
@@ -278,7 +321,14 @@ public static class RegionalGamblingChecks
         finally { tool.Delete(); }
     }
 
-    private static ScriptedDialogue.Node Page(PlayerMobile player)
+    internal static void Answer(PlayerMobile player, byte choice)
+    {
+        var sessions = (IDictionary)Field(typeof(ScriptedDialogue), "_sessions").GetValue(null);
+        var session = sessions[player.Serial];
+        ScriptedDialogue.ReplyTo(player, (uint)session.GetType().GetProperty("Token").GetValue(session), choice);
+    }
+
+    internal static ScriptedDialogue.Node Page(PlayerMobile player)
     {
         var sessions = (IDictionary)Field(typeof(ScriptedDialogue), "_sessions").GetValue(null);
         var session = sessions[player.Serial];
@@ -287,7 +337,7 @@ public static class RegionalGamblingChecks
         return script[(byte)session.GetType().GetProperty("Node").GetValue(session)];
     }
 
-    private static void WithDialogueConnection(PlayerMobile player, Action action)
+    internal static void WithDialogueConnection(PlayerMobile player, Action action)
     {
         var state = (NetState)RuntimeHelpers.GetUninitializedObject(typeof(NetState));
         state.Mobile = player;
@@ -296,8 +346,13 @@ public static class RegionalGamblingChecks
         Field(typeof(NetState), "_running").SetValue(state, true);
         var connection = Field(typeof(Mobile), "m_NetState");
         connection.SetValue(player, state);
+        player.Map?.OnClientChange(null, state, player);
         try { action(); }
-        finally { connection.SetValue(player, null); }
+        finally
+        {
+            player.Map?.OnClientChange(state, null, player);
+            connection.SetValue(player, null);
+        }
     }
 
     private static FieldInfo Field(Type type, string name) =>

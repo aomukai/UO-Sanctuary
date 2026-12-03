@@ -9,7 +9,7 @@ BALANCE = ROOT / 'data/Sanctuary/Balance'
 
 
 class TownMarketTests(unittest.TestCase):
-    def test_every_britannian_town_has_all_services_on_each_facet(self):
+    def test_towns_have_services_in_appropriate_buildings(self):
         raw = (BALANCE / 'town-markets.json').read_bytes()
         rows = json.loads(raw)
         evidence = json.loads((ROOT / 'tools/reference/town-markets-evidence.json').read_text())
@@ -27,7 +27,8 @@ class TownMarketTests(unittest.TestCase):
             self.assertNotIn(row['role'], towns[key])
             towns[key].add(row['role'])
             self.assertTrue(row['source'].startswith('Spawns/') or
-                            (key == ('New Haven', 'Trammel') and row['source'] == 'New Haven mage tower') or
+                            (key == ('New Haven', 'Trammel') and row['source'].startswith('New Haven ')) or
+                            (key == ('Minoc', 'Trammel') and row['source'] == "The Old Miners' Supplies") or
                             (row['town'] == 'Wind' and row['source'] == 'Wind market posts') or
                             (key == ('Heartwood', 'Trammel') and row['source'] in {'Heartwood workshop', 'Heartwood market'}))
         self.assertEqual(roadside, {'Fisher': (2733, 1061, 0), 'Cook': (2745, 1066, 0)})
@@ -37,7 +38,28 @@ class TownMarketTests(unittest.TestCase):
         overrides = {('Cove', 'Trammel'): {'Jeweller'}, ('New Haven', 'Trammel'): roles | {'Scholar'},
                      ('Heartwood', 'Trammel'): {'Bowyer', 'Carpenter', 'Provisioner'}}
         for key, found in towns.items():
-            self.assertEqual(found, overrides.get(key, roles), key)
+            if key in overrides or key[1] == 'Felucca':
+                self.assertEqual(found, overrides.get(key, roles), key)
+            else:
+                self.assertTrue(found and found <= roles, key)
+        placements = json.loads((BALANCE / 'town-building-posts.json').read_text())
+        posts = {p['Id']: p for p in placements}
+        occupied = set()
+        for row in rows:
+            if row['map'] != 'Trammel':
+                continue
+            self.assertFalse(row['sharedWorkshop'], row['id'])
+            p = posts[row['id']]
+            for tile in [p['Worker'], *p['Fixtures'], p['Customer']]:
+                self.assertNotIn(tuple(tile), occupied, row['id'])
+                occupied.add(tuple(tile))
+            for x, y, z in p['Fixtures']:
+                cx, cy, cz = p['Customer']
+                self.assertEqual(z, cz)
+                self.assertEqual(max(abs(cx - x), abs(cy - y)), 1)
+        wood = posts['Trammel/New Haven/Carpenter']['Worker']
+        self.assertEqual(wood[2], 28)
+        self.assertLessEqual(max(abs(wood[0]-3443), abs(wood[1]-2641)), 6)
         self.assertIn(('Ocllo','Felucca'), towns)
         self.assertIn(('New Haven','Trammel'), towns)
         self.assertIn(('Heartwood', 'Trammel'), towns)

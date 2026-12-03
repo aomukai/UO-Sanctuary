@@ -162,6 +162,7 @@ public partial class AyilaInn : ConversationNpc
     private static string ReunionLine(BaseCreature companion) => companion switch
     {
         Iolo => "It is good to see thee again, my friend. Quite a tale thou hast brought back. Give me a moment for my crossbow, and we shall be on our way.",
+        Wolfgang { AtPeace: true } => "Shield’s by the door. I’m ready, Avatar.",
         Wolfgang => "I think I've got it. I should have taken notes, but I was listening. Just let me fetch my shield and I'm ready.",
         Nightwind => "I am glad thou hast come. My bow is close at hand.",
         Merydwen => "I leave you alone for a little while and you come back with a story like that. Right, let me get my bow.",

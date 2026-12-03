@@ -17,9 +17,7 @@ internal sealed record CreeperBodyState(uint Owner,CreeperSnapshot Snapshot,Mons
     public DiabloClass? ItemCasterClass { get; init; }
 }
 
-// Approved Sanctuary rule: vines stay vulnerable in every action mode.
-// No underground/surface immunity timeline is created. Birth stats use the
-// approved summon-time capture policy; nonzero sunder remains unsupported.
+// Birth stats and poison synergies are captured when the protected vine is summoned.
 [SerializationGenerator(0)]
 public partial class DruidCreeperBody:SkeletonGuardian,ISourceLifeMaximum
 {
@@ -63,7 +61,7 @@ public partial class DruidCreeperBody:SkeletonGuardian,ISourceLifeMaximum
     public override (int Min,int Max) SkillWeaponDamage=>(0,0);
     public DruidCreeperBody()
     {
-        Name="Poison Creeper [placeholder]";Body=0x8;BaseSoundID=-1;CantWalk=true;ControlSlots=0;
+        Name="Poison Creeper";Body=0x8;BaseSoundID=-1;CantWalk=true;ControlSlots=0;
         AIObject?.AITimer.Stop();SetHits(50);SetDamage(0,0);
     }
     public override TimeSpan BeginMelee(Mobile target)=>TimeSpan.FromSeconds(1);
@@ -137,7 +135,11 @@ public partial class DruidCreeperBody:SkeletonGuardian,ISourceLifeMaximum
         RestorePrepared(Prepared with{NextRecoveryUtc=next});AIObject?.AITimer.Stop();
     }
     [AfterDeserialization]private void AfterCreeperLoad()
-    {AIObject?.AITimer.Stop();_prepared=JsonSerializer.Deserialize<CreeperBodyState>(_saved);Validate(_prepared);if(_prepared.Controller!=null){RestorePrepared(_prepared);ControllerLoaded=true;DruidCreepers.Track(this);}}
+    {
+        if (RawName == "Poison Creeper [placeholder]")
+            Name = "Poison Creeper";
+        AIObject?.AITimer.Stop();_prepared=JsonSerializer.Deserialize<CreeperBodyState>(_saved);Validate(_prepared);if(_prepared.Controller!=null){RestorePrepared(_prepared);ControllerLoaded=true;DruidCreepers.Track(this);}
+    }
     public override void SuspendActions()
     {
         base.SuspendActions();if(Prepared is{Controller:{} c} s){RestorePrepared(s with{Controller=DruidCreeperWorld.Park(c)});}

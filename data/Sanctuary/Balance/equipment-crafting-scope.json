@@ -1264,5 +1264,23 @@
     "material": "Wood",
     "source": "Native Yumi",
     "excludedReason": null
+  },
+  {
+    "type": "LightPotionBodySash",
+    "material": "Leather",
+    "source": "Leather-backed cloth body sash; shares the potion tabard belt slot",
+    "excludedReason": null
+  },
+  {
+    "type": "ReinforcedPotionBodySash",
+    "material": "Leather",
+    "source": "Leather-backed cloth body sash; shares the potion tabard belt slot",
+    "excludedReason": null
+  },
+  {
+    "type": "HeavyPotionBodySash",
+    "material": "Leather",
+    "source": "Leather-backed cloth body sash; shares the potion tabard belt slot",
+    "excludedReason": null
   }
 ]

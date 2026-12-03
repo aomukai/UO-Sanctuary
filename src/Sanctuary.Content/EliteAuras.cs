@@ -197,12 +197,15 @@ public static class EliteAuras
                 }
                 continue;
             }
-            foreach (var target in source.Map.GetMobilesInRange<Mobile>(source.Location, radius))
+            if (source.Aura != EliteAura.Conviction && (!pulse ||
+                source.Aura is not (EliteAura.HolyFire or EliteAura.HolyFreeze or EliteAura.HolyShock)))
+                continue;
+
+            foreach (var target in SkillCombat.NearbySnapshot<Mobile>(source.Map, source.Location, radius))
             {
                 if (!EliteCombat.Enemy(source, target, radius)) { continue; }
-                if (source.Aura == EliteAura.Conviction) { Refresh(target); }
-                if (!pulse || source.Aura is not (EliteAura.HolyFire or EliteAura.HolyFreeze or EliteAura.HolyShock)
-                    || Level(target, source.Aura, true) != level || !HighestEmitter(source, target, source.Aura, level)) { continue; }
+                if (source.Aura == EliteAura.Conviction) { Refresh(target); continue; }
+                if (Level(target, source.Aura, true) != level || !HighestEmitter(source, target, source.Aura, level)) { continue; }
                 int amount = ElementDamage(source.Aura, level, Random.Shared);
                 EliteCombat.Damage(source, target, fire: source.Aura == EliteAura.HolyFire ? amount : 0,
                     cold: source.Aura == EliteAura.HolyFreeze ? amount : 0, lightning: source.Aura == EliteAura.HolyShock ? amount : 0, kind: SkillDamageKind.Periodic);

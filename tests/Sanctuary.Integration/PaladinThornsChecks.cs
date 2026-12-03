@@ -66,7 +66,7 @@ public static class PaladinThornsChecks
             ((BaseWeapon)enemy.Weapon).OnSwing(enemy,pet);
             Require(Life(enemy)==before-4*256 && pet.Hits==hp,"Actual native missed swing lost attempt damage");
             ClassCombatHooks.ClassHitCheck=(_,_)=>true;int prepared=0,calls=0;
-            ClassCombatHooks.PreparedWeaponDamage=(a,d,p,r)=>{prepared=p;calls++;oldPrepared?.Invoke(a,d,p,r);};
+            ClassCombatHooks.PreparedWeaponDamage=(a,d,p,r)=>{prepared=p;calls++;return oldPrepared?.Invoke(a,d,p,r);};
             before=Life(enemy);((BaseWeapon)enemy.Weapon).OnSwing(enemy,pet);
             Require(calls==1 && prepared>0 && Life(enemy)==before-1024-(long)prepared*250/100,
                 $"Actual native hit/attempt duplicated or returned life loss: calls{calls}, prepared{prepared}, return{before-Life(enemy)}");

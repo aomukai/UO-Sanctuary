@@ -33,7 +33,9 @@ def exercise(window, click, profile, marker_dir):
     def profile_values():
         return json.loads((profile / "profile.json").read_text())
 
-    assert "9" in desktop(), "Expected the initial character sheet"
+    initial = desktop()
+    assert "9" in initial, "Expected the initial character sheet"
+    assert {"7", "15"} <= initial, "The saved macro and spell buttons did not reopen"
     key("c")
     assert "9" not in desktop(), "C did not close the initial character sheet"
     for shortcut, gump in (("b", "2"), ("c", "9")):
@@ -161,6 +163,7 @@ def exercise(window, click, profile, marker_dir):
 
     values = profile_values()
     assert values["tooltip_display_zoom"] == 125, "Saving Options lost a live setting inherited from an older profile"
+    assert values["fast_spells_assign"] is True, "Saving Options disabled spell quick assignment"
     assert values["world_map_show_marker_icons"] is False, "Reopening the map reset marker icon visibility"
     assert "counter_bar_cell_size" not in values and "smooth_movements" not in values
     assert 48 <= values["sound_volume"] <= 52, values["sound_volume"]
@@ -176,6 +179,17 @@ def exercise(window, click, profile, marker_dir):
     assert "2" in desktop(), "The new backpack shortcut did not open it"
     key("i")
     assert "2" not in desktop(), "The new backpack shortcut did not close it"
+    subprocess.run(["xdotool", "keydown", "ctrl", "keydown", "alt"], check=True)
+    try:
+        click(50, 135)  # Quick-assign the restored Clumsy spell button.
+    finally:
+        subprocess.run(["xdotool", "keyup", "alt", "keyup", "ctrl"], check=True)
+    click(width // 2 - 60, 208)  # Create Macro Button in the spell shortcut window.
+    desktop()
+    buttons = ET.parse(profile / "gumps.xml").findall("./gump[@type='7']")
+    assert {node.get("name") for node in buttons} >= {"Clumsy", "Save test desktop"}
+    subprocess.run(["xdotool", "mousemove", "--window", window, str(width // 2), "157", "click", "3"], check=True)
+    time.sleep(0.3)
     key("Escape")
     prompt_area = (width // 2 - 55, height // 2 - 30, 110, 60)
     before_logout = capture(area=prompt_area).tobytes()

@@ -30,7 +30,8 @@ def exercise(window, click, capture):
     capture('processing-tool.png')
 
     def target():
-        click(130, 357)
+        click(65, 308)  # Workshop actions.
+        click(269, 108)
         command('target')  # Native material hand-in after the actual tool-button reply.
         time.sleep(.3)
 

@@ -89,6 +89,37 @@ public static class OakWorldChecks
         }
         finally{End(p);}
     }
+    private static void BlockedFollow()
+    {
+        var owner=Fresh();
+        var at=TimedEffects.Now.AddDays(2);
+        var origin=new Point3D(owner.X+14,owner.Y,owner.Z);
+        var spirit=DruidOakWorld.Create(owner,origin,at,735);
+        PetOwnerRoutes.Moved(owner,at.AddMilliseconds(50));
+        int wallArt=Enumerable.Range(1,0x200).First(id=>TileData.ItemTable[id].Impassable&&TileData.ItemTable[id].CalcHeight>=16);
+        var walls=new System.Collections.Generic.List<Static>();
+        try
+        {
+            for(int dx=-1;dx<=1;dx++)
+            for(int dy=-1;dy<=1;dy++)
+            {
+                if(dx==0&&dy==0) continue;
+                var wall=new Static(wallArt);
+                wall.MoveToWorld(new(origin.X+dx,origin.Y+dy,origin.Z),owner.Map);
+                walls.Add(wall);
+            }
+            Through(spirit,40);
+            Require(spirit.Location==origin&&spirit.Prepared.Controller is {Fault:null,Thinks:>0},"Blocked follow stranded or displaced Oak Sage");
+            foreach(var wall in walls) wall.Delete();
+            Through(spirit,150);
+            Require(spirit.X<origin.X&&spirit.Prepared.Controller.Fault==null,"Oak Sage failed to follow after a path opened");
+        }
+        finally
+        {
+            foreach(var wall in walls) wall.Delete();
+            End(owner);
+        }
+    }
     private static void Lifecycle()
     {
         var p=Fresh();var facets=SummonDifficulties.Facets();var at=TimedEffects.Now.AddDays(2);var body=DruidOakWorld.Create(p,new(p.X+2,p.Y,p.Z),at,737);
@@ -110,7 +141,7 @@ public static class OakWorldChecks
     }
     private static void Check()
     {
-        Movement();WarpAndEscape();Lifecycle();
+        Movement();WarpAndEscape();Lifecycle();BlockedFollow();
         var p=Fresh();var body=DruidOakWorld.Create(p,new(p.X+14,p.Y,p.Z),TimedEffects.Now.AddDays(2),738);Through(body,80);SkillHealth.SetBalance256(body,6407);PersistentMinions.Suspend(p);
         File.WriteAllText(Manifest,JsonSerializer.Serialize(new Saved(p.Serial.Value,body.Serial.Value,body.Prepared,SkillHealth.Balance256(body),p.Map.MapID,p.Location)));
         Log.Information("Oak world: source-pet follow, size-aware free-position warp, chance-gated escape, frozen/offline RNG suppression, wardrobe/facet/owner-death and legacy body-only decode pass; first-think timing and geometry remain labelled adapters");

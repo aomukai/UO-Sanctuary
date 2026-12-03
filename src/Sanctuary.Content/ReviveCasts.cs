@@ -11,7 +11,7 @@ namespace Sanctuary;
 internal static class ReviveCasts
 {
     internal static bool RegularMonster(BaseCreature actor)
-        => actor is not (BaseVendor or BaseHire or BaseChampion or Harrower or DemonKnight or ConversationNpc or IClassCompanion
+        => actor is not (BaseVendor or BaseHire or BaseChampion or Harrower or DemonKnight or ConversationNpc or IClassCompanion or YewVampire or NightwindVampire
             or GraveyardUndead{Raised:true} or EncounterCreature{Grade:EncounterGrade.Champion or EncounterGrade.SuperUnique})
             &&!actor.IsParagon&&CreatureProfiles.For(actor).Traits.Boss!=true&&PaladinConversion.SourceRule(actor)?.Boss!=true;
 

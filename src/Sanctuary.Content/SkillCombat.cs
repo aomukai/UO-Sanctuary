@@ -11,12 +11,15 @@ public readonly record struct SkillHitResult(int LifeLost, int Physical, int Lif
 
 public static class SkillCombat
 {
-    // Native map ranges expose a live enumerator rather than IEnumerable.
-    // Damage/death may remove actors from that range during an area callback.
-    internal static List<T> NearbySnapshot<T>(Map map,Point3D center,int radius) where T:Mobile
+    // Damage and death callbacks can remove actors from the native map enumerator.
+    internal static List<T> NearbySnapshot<T>(Map map, Point3D center, int radius) where T : Mobile
     {
-        var targets=new List<T>();foreach(var target in map.GetMobilesInRange<T>(center,radius)){targets.Add(target);}return targets;
+        var targets = new List<T>();
+        foreach (var target in map.GetMobilesInRange<T>(center, radius))
+            targets.Add(target);
+        return targets;
     }
+
     public static int HolyImpact(PlayerMobile source,Mobile target,int enhanced256,bool bypassResistance)
     {
         if(target is not {Alive:true,Deleted:false} || ClassCombat.Friendly(source,target)){return 0;}
@@ -280,10 +283,11 @@ public static class SkillCombat
         double physical = parts.Physical, total = parts.Total;
         int before = target.Hits;
         source.DoHarmful(target, true);
-        if(weapon){PreparedWeaponEvents.BeforeReturn(source,target,NamedElements.To256(physical),ranged,ward:ward);}
+        var afterDamage = weapon ? PreparedWeaponEvents.BeforeReturn(source,target,NamedElements.To256(physical),ranged,ward:ward) : null;
         if(weapon&&damage.Cold>0&&sourceColdFrames>0){ColdStates.Apply(source,target,sourceColdFrames,Core.TickCount);}
         if(sourceFreezeFrames>0){FreezeStates.Apply(source,target,sourceFreezeFrames,Core.TickCount);}
         if (total > 0) { SkillHealth.TypedDamage(source,target,NamedElements.To256(total),DirectDamageParts.From(parts)); }
+        afterDamage?.Invoke();
         int loss = Math.Max(0, before - target.Hits);
         if (recover && target is BaseCreature creature) { CreatureHitRecovery.Apply(creature, source, loss, weapon); }
         if (weapon) { NecromancerEffects.WeaponHit(source, target, Math.Min(loss, (int)physical), ranged,lifeTap:false,ironMaiden:false,frozenArmor:false); }

@@ -1,0 +1,83 @@
+--- a/Projects/UOContent/Misc/RaceDefinitions.cs
++++ b/Projects/UOContent/Misc/RaceDefinitions.cs
+@@ -23,6 +23,16 @@
+             Race.AllRaces.Add(race);
+         }
+ 
++        private static bool ValidateHumanOrElfHair(bool female, int itemID) => itemID switch
++        {
++            0 => true,
++            0x2046 or 0x2FCC or 0x2FD0 => female,
++            0x2048 or 0x2FBF or 0x2FCD => !female,
++            >= 0x203B and <= 0x203D or >= 0x2044 and <= 0x204A => true,
++            >= 0x2FBF and <= 0x2FC2 or >= 0x2FCC and <= 0x2FD1 => true,
++            _ => false
++        };
++
+         private class Human : Race
+         {
+             public Human(int raceID, int raceIndex)
+@@ -30,30 +40,7 @@
+             {
+             }
+ 
+-            public override bool ValidateHair(bool female, int itemID)
+-            {
+-                if (itemID == 0)
+-                {
+-                    return true;
+-                }
+-
+-                if (female && itemID == 0x2048 || !female && itemID == 0x2046)
+-                {
+-                    return false; // Buns & Receding Hair
+-                }
+-
+-                if (itemID is >= 0x203B and <= 0x203D)
+-                {
+-                    return true;
+-                }
+-
+-                if (itemID is >= 0x2044 and <= 0x204A)
+-                {
+-                    return true;
+-                }
+-
+-                return false;
+-            }
++            public override bool ValidateHair(bool female, int itemID) => ValidateHumanOrElfHair(female, itemID);
+ 
+             public override int RandomHair(bool female) // Random hair doesn't include baldness
+             {
+@@ -159,30 +146,7 @@
+             {
+             }
+ 
+-            public override bool ValidateHair(bool female, int itemID)
+-            {
+-                if (itemID == 0)
+-                {
+-                    return true;
+-                }
+-
+-                if (female && itemID is 0x2FCD or 0x2FBF || !female && itemID is 0x2FCC or 0x2FD0)
+-                {
+-                    return false;
+-                }
+-
+-                if (itemID is >= 0x2FBF and <= 0x2FC2)
+-                {
+-                    return true;
+-                }
+-
+-                if (itemID is >= 0x2FCC and <= 0x2FD1)
+-                {
+-                    return true;
+-                }
+-
+-                return false;
+-            }
++            public override bool ValidateHair(bool female, int itemID) => ValidateHumanOrElfHair(female, itemID);
+ 
+             public override int RandomHair(bool female) // Random hair doesn't include baldness
+             {

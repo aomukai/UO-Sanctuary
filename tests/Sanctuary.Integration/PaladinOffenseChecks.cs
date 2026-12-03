@@ -15,7 +15,7 @@ public static class PaladinOffenseChecks
     private static readonly ILogger _log=LogFactory.GetLogger(typeof(PaladinOffenseChecks));
     private sealed record Saved(uint[] Owners,uint Ally,uint Pet,uint Enemy,Point3D Origin,PaladinAuraSave State);
     private static string Manifest=>Path.Join(Core.BaseDirectory,"paladin-offense-checks.json");
-    public static void Configure(){Register("paladin-offense-check",Check);Register("paladin-offense-reload-check",Reload);}
+    public static void Configure(){Register("celeste-fanaticism-check",CelesteAura);Register("paladin-offense-check",Check);Register("paladin-offense-reload-check",Reload);}
     private static void Register(string name,Action action)=>ConsoleInputHandler.RegisterCommand(name,"Concentration damage/recovery and Fanaticism SIAS/AR/caster bonuses",
         _=>Core.LoopContext.Post(()=>{try{action();_log.Information("{Name}: passed",name);}catch(Exception e){_log.Error(e,"{Name}: failed",name);}}));
     private static void Require(bool value,string why){if(!value){throw new InvalidOperationException(why);}}
@@ -27,6 +27,45 @@ public static class PaladinOffenseChecks
         var actor=new GraveyardSkeleton{Frozen=true,CantWalk=true,NoKillAwards=true};actor.MoveToWorld(new(owner.X+dx,owner.Y,owner.Z),owner.Map);actor.AIObject.AITimer.Stop();
         actor.SetHits(20000);actor.Hits=actor.HitsMax;actor.SetResistance(ResistanceType.Physical,0);actor.SetResistance(ResistanceType.Fire,0);return actor;
     }
+    private static void CelesteAura()
+    {
+        const CombatAbility aura = CombatAbility.Fanaticism;
+        var owner = ClassSkillChecks.Player(DiabloClass.Druid);
+        var celeste = new Celeste { Recruited = true, ControlSlots = 0 };
+        var enemy = Enemy(owner, 2);
+        try
+        {
+            Require(celeste.SetControlMaster(owner) && MercenaryCare.Register(owner, celeste, 99), "Celeste recruitment");
+            celeste.MoveToWorld(new(owner.X + 1, owner.Y, owner.Z), owner.Map);
+            celeste.OnThink();
+            Require(PaladinAuras.Effect(celeste, aura) == null, "Celeste projected an aura before recovering her kit");
+            int fire = celeste.FireResistance, physical = celeste.PhysicalResistance;
+            celeste.GearRecovered = true;
+            var kit = CompanionCharacterStats.Skills(celeste, 99);
+            int natural = kit.Single(skill => skill.Ability == CombatAbility.NaturalResistance).First;
+            Require(kit.Length == 6 && natural > 0 && celeste.FireResistance == Math.Min(CompanionStatProtocol.ResistanceCap, fire + natural)
+                && celeste.PhysicalResistance == physical, "Natural Resistance did not match Celeste's combat sheet");
+            var weapon = new Mace();
+            celeste.AddItem(weapon);
+            int rating = ClassStats.AttackRating(celeste);
+            int factor = CompanionBuild.WeaponDamage(celeste, weapon, 99).Factor;
+            ActionTiming Zeal() => CompanionBuild.Timing(celeste, DiabloClass.Paladin, CombatAbility.Zeal, weapon);
+            var before = Zeal();
+            celeste.OnThink();
+            var self = PaladinAuras.Effect(celeste, aura);
+            var ally = PaladinAuras.Effect(owner, aura);
+            Require(self is { Rank: 20, Percent: 35, AttackPercent: 135, DamagePercent: 373 }
+                && ally is { DamagePercent: 186 } && ally.Source == celeste.Serial.Value
+                && PaladinAuras.Effect(enemy, aura) == null && PaladinConviction.Effect(enemy) == null, "Fanaticism recipients and strength");
+            Require(CompanionBuild.WeaponDamage(celeste, weapon, 99).Factor == factor + self.DamagePercent
+                && ClassStats.AttackRating(celeste) > rating && Zeal().Frames < before.Frames, "Fanaticism did not improve Celeste's weapon attacks");
+            var skill = CompanionCharacterStats.Skills(celeste, 99).Single(x => x.Ability == aura);
+            Require(skill.First == self.Percent && skill.Second == self.AttackPercent && skill.Third == self.DamagePercent,
+                "Companion sheet disagrees with the live aura");
+        }
+        finally { enemy.Delete(); celeste.Delete(); owner.Delete(); }
+    }
+
     private static void Lifecycle()
     {
         var actor=ClassSkillChecks.Player(DiabloClass.Paladin);actor.AddItem(new Backpack());Select(actor,CombatAbility.Concentration);actor.Kill();actor.Resurrect();

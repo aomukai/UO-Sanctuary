@@ -342,10 +342,23 @@ def exercise_services(window, click, command):
     command("gate-ui-setup")
     time.sleep(0.6)
     client_capture(window, "moongate-britannia.png")
+    click(172, 295)  # Browse Tokuno before Diablo. The island rows have no travel action.
+    client_capture(window, "moongate-tokuno-locked.png")
+    click(350, 198)
+    click(450, 428)
+    click(170, 195)  # Return to Britannia.
     click(350, 220)  # Select Britain by its full row.
     click(450, 428)
     command("gate-ui-arrived")
     client_capture(window, "britain-arrival.png")
+    command("gate-ui-defeat-diablo")
+    click(172, 295)
+    client_capture(window, "moongate-tokuno-open.png")
+    for island, y in ((1063412, 198), (1063413, 220), (1063414, 248)):
+        click(350, y)
+        click(450, 428)
+        command(f"gate-ui-island-{island}")
+    click(145, 428)  # Cancel at Homare-Jima.
 
 
 def exercise_succubus(window, command):

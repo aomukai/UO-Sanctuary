@@ -1,0 +1,183 @@
+--- a/src/ClassicUO.Client/Game/UI/Controls/MacroControl.cs
++++ b/src/ClassicUO.Client/Game/UI/Controls/MacroControl.cs
+@@ -3,7 +3,6 @@
+ using System;
+ using System.Linq;
+ using ClassicUO.Game.Managers;
+-using ClassicUO.Game.Scenes;
+ using ClassicUO.Game.UI.Gumps;
+ using ClassicUO.Input;
+ using ClassicUO.Assets;
+@@ -23,13 +22,11 @@
+ 
+         private enum buttonsOption
+         {
+-            AddBtn,
+-            RemoveBtn,
+-            CreateNewMacro,
++            CreateNewMacro = 2,
+             OpenMacroOptions
+         }
+ 
+-        public MacroControl(Gumps.Gump gump, string name, bool isFastAssign = false)
++        public MacroControl(Gumps.Gump gump, string name)
+         {
+             CanMove = true;
+             _gump = gump;
+@@ -55,62 +52,26 @@
+                 ) { ButtonParameter = (int)buttonsOption.CreateNewMacro, IsSelectable = false }
+             );
+ 
+-            if(!isFastAssign)
+-            {
+-                Add
++            Add
++            (
++                new NiceButton
+                 (
+-                    new NiceButton
+-                    (
+-                        0,
+-                        _hotkeyBox.Height + 30,
+-                        50,
+-                        25,
+-                        ButtonAction.Activate,
+-                        ResGumps.Add
+-                    )
+-                    { ButtonParameter = (int)buttonsOption.AddBtn, IsSelectable = false }
+-                );
+-
+-                Add
+-                (
+-                    new NiceButton
+-                    (
+-                        52,
+-                        _hotkeyBox.Height + 30,
+-                        50,
+-                        25,
+-                        ButtonAction.Activate,
+-                        ResGumps.Remove,
+-                        0,
+-                        TEXT_ALIGN_TYPE.TS_LEFT
+-                    )
+-                    { ButtonParameter = (int)buttonsOption.RemoveBtn, IsSelectable = false }
+-                );
+-            } else {
+-                Add
+-                (
+-                    new NiceButton
+-                    (
+-                        0,
+-                        _hotkeyBox.Height + 30,
+-                        170,
+-                        25,
+-                        ButtonAction.Activate,
+-                        ResGumps.OpenMacroSettings
+-                    )
+-                    { ButtonParameter = (int)buttonsOption.OpenMacroOptions, IsSelectable = false }
+-                );
+-            }
+-
+-            var scrollAreaH = isFastAssign ? 80 : 280;
+-            var scrollAreaW = isFastAssign ? 230 : 280;
++                    0,
++                    _hotkeyBox.Height + 30,
++                    170,
++                    25,
++                    ButtonAction.Activate,
++                    ResGumps.OpenMacroSettings
++                )
++                { ButtonParameter = (int)buttonsOption.OpenMacroOptions, IsSelectable = false }
++            );
+ 
+             ScrollArea area = new ScrollArea
+             (
+                 10,
+                 _hotkeyBox.Bounds.Bottom + 80,
+-                scrollAreaW,
+-                scrollAreaH,
++                230,
++                80,
+                 true
+             );
+ 
+@@ -131,55 +92,6 @@
+ 
+ 
+         public Macro Macro { get; }
+-
+-        private void AddEmptyMacro()
+-        {
+-            MacroObject ob = (MacroObject) Macro.Items;
+-
+-            if (ob.Code == MacroType.None)
+-            {
+-                return;
+-            }
+-
+-            while (ob.Next != null)
+-            {
+-                MacroObject next = (MacroObject) ob.Next;
+-
+-                if (next.Code == MacroType.None)
+-                {
+-                    return;
+-                }
+-
+-                ob = next;
+-            }
+-
+-            MacroObject obj = Macro.Create(MacroType.None);
+-
+-            Macro.PushToBack(obj);
+-
+-            _databox.Add(new MacroEntry(this, obj, _allHotkeysNames));
+-            _databox.WantUpdateSize = true;
+-            _databox.ReArrangeChildren();
+-        }
+-
+-        private void RemoveLastCommand()
+-        {
+-            if (_databox.Children.Count != 0)
+-            {
+-                LinkedObject last = Macro.GetLast();
+-
+-                Macro.Remove(last);
+-
+-                _databox.Children[_databox.Children.Count - 1].Dispose();
+-
+-                SetupMacroUI();
+-            }
+-
+-            if (_databox.Children.Count == 0)
+-            {
+-                AddEmptyMacro();
+-            }
+-        }
+ 
+         private void SetupMacroUI()
+         {
+@@ -337,12 +249,6 @@
+         {
+             switch (buttonID)
+             {
+-                case (int)buttonsOption.AddBtn:
+-                    AddEmptyMacro();
+-                    break;
+-                case (int)buttonsOption.RemoveBtn:
+-                    RemoveLastCommand();
+-                    break;
+                 case (int)buttonsOption.CreateNewMacro:
+                     UIManager.Gumps.OfType<MacroButtonGump>().FirstOrDefault(s => s._macro == Macro)?.Dispose();
+ 
+--- a/src/ClassicUO.Client/Game/UI/Gumps/MacroGump.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/MacroGump.cs
+@@ -32,7 +32,7 @@
+ 
+             Add
+             (
+-                new MacroControl(this, name, true)
++                new MacroControl(this, name)
+                 {
+                     X = macroGumpBackground.X + 20,
+                     Y = macroGumpBackground.Y + 20,

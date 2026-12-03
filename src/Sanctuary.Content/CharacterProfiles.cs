@@ -24,7 +24,7 @@ internal enum MerchantVisits : byte
 
 public sealed class CharacterProfiles : GenericPersistence
 {
-    private const int SaveVersion = 18;
+    private const int SaveVersion = 20;
 
     private sealed class History(CharacterProfile profile)
     {
@@ -37,6 +37,7 @@ public sealed class CharacterProfiles : GenericPersistence
         internal DiabloClass Active = active;
         internal byte Face;
         internal ushort AppearanceTemplate;
+        internal bool StyledHair;
         internal bool ArrivalBriefed;
         internal bool MetIolo;
         internal bool NewHavenGateUnlocked;
@@ -341,6 +342,14 @@ public sealed class CharacterProfiles : GenericPersistence
             var companion = MercenaryCare.SyncOwner(player);
             if (companion is Celeste celeste)
                 celeste.RecordLevelsTogether(level - profile.Level);
+            else if (companion is Nightwind ranger && NightwindStory.Present(player) == ranger)
+                ranger.LevelsTogether = Math.Min(3, ranger.LevelsTogether + level - profile.Level);
+            else if (companion is Wolfgang wolf && WolfgangQuest.Travelling(player, wolf))
+                wolf.LevelsTogether = Math.Min(3, wolf.LevelsTogether + level - profile.Level);
+            else if (companion is Fujimoto ronin && ronin.TravellingWith(player))
+                ronin.LevelsTogether = Math.Min(3, ronin.LevelsTogether + level - profile.Level);
+            else if (companion is RedMoon fox && fox.TravellingWith(player))
+                fox.LevelsTogether = Math.Min(3, fox.LevelsTogether + level - profile.Level);
             else if (companion is GrindHrodisson grind)
                 grind.RecordLevelsTogether(player, level - profile.Level);
             else if (companion is Merydwen and not Nightwind)
@@ -356,6 +365,11 @@ public sealed class CharacterProfiles : GenericPersistence
     public byte Face(Serial serial) => _characters.TryGetValue(serial, out var character) ? character.Face : (byte)0;
     public ushort AppearanceTemplate(Serial serial) =>
         _characters.TryGetValue(serial, out var character) ? character.AppearanceTemplate : (ushort)0;
+    internal bool HasStyledHair(Serial serial) =>
+        _characters.TryGetValue(serial, out var character) && character.StyledHair;
+
+    internal void RecordHaircut(Serial serial) => _characters[serial].StyledHair = true;
+
     internal bool NeedsArrival(Serial serial) => _characters.TryGetValue(serial, out var character) && !character.ArrivalBriefed;
     internal void Briefed(Serial serial)
     {
@@ -384,6 +398,15 @@ public sealed class CharacterProfiles : GenericPersistence
     internal IReadOnlyList<byte> DiscoveryOrder(Serial serial) =>
         _characters.TryGetValue(serial, out var character) && character.DiscoveryOrder != null
             ? character.DiscoveryOrder : Array.Empty<byte>();
+
+    internal bool Discover(Serial serial, StoryJournal.CompanionEntry entry)
+    {
+        if (!_characters.TryGetValue(serial, out var character)) return false;
+        var order = character.DiscoveryOrder ??= [];
+        if (order.Contains((byte)entry)) return false;
+        order.Add((byte)entry);
+        return true;
+    }
 
     internal bool Discover(Serial serial, StoryDiscoveries discoveries)
     {
@@ -662,6 +685,7 @@ public sealed class CharacterProfiles : GenericPersistence
             writer.Write(character.Face);
             writer.Write(character.ArrivalBriefed);
             writer.Write(character.AppearanceTemplate);
+            writer.Write(character.StyledHair);
             writer.Write(character.MetIolo);
             writer.Write(character.IoloCompanion.Value);
             writer.Write(character.NewHavenGateUnlocked);
@@ -724,7 +748,8 @@ public sealed class CharacterProfiles : GenericPersistence
                 character = new(active)
                 {
                     Face = face, ArrivalBriefed = version < 5 || reader.ReadBool(),
-                    AppearanceTemplate = version >= 6 ? reader.ReadUShort() : (ushort)0
+                    AppearanceTemplate = version >= 6 ? reader.ReadUShort() : (ushort)0,
+                    StyledHair = version >= 19 && reader.ReadBool()
                 };
                 if (character.AppearanceTemplate != 0 && !AppearanceTemplates.TryGet(character.AppearanceTemplate, out _))
                     throw new InvalidDataException("Invalid saved appearance template.");
@@ -774,15 +799,15 @@ public sealed class CharacterProfiles : GenericPersistence
                 if (version >= 17)
                 {
                     int size = reader.ReadByte();
-                    ulong recorded = 0;
-                    if (size > 64)
+                    var recorded = new bool[version >= 20 ? StoryJournal.DiscoveryCount : 64];
+                    if (size > recorded.Length)
                         throw new InvalidDataException("Invalid story discovery count.");
                     for (int j = 0; j < size; j++)
                     {
                         byte bit = reader.ReadByte();
-                        if (bit >= 64 || (recorded & (1UL << bit)) != 0)
+                        if (bit >= recorded.Length || recorded[bit])
                             throw new InvalidDataException("Invalid story discovery order.");
-                        recorded |= 1UL << bit;
+                        recorded[bit] = true;
                         (character.DiscoveryOrder ??= []).Add(bit);
                     }
                 }

@@ -1,0 +1,167 @@
+diff --git a/src/ClassicUO.Client/Game/ClassCombatClient.cs b/src/ClassicUO.Client/Game/ClassCombatClient.cs
+--- a/src/ClassicUO.Client/Game/ClassCombatClient.cs
++++ b/src/ClassicUO.Client/Game/ClassCombatClient.cs
+@@ -43,6 +43,8 @@
+     private readonly record struct DoorRoute(Item Door, int X, int Y, int Z, Direction Direction,
+         Microsoft.Xna.Framework.Point Aim, bool DoubleClick = false);
+     private static DoorRoute? _doorRoute;
++    private static Item _approachItem;
++    private static int _approachMap, _approachDistance;
+     private static DoorRoute? _pendingDoorClick;
+     private static uint _doorClickAt;
+     public static bool GroundGesture => _groundGesture;
+@@ -126,6 +128,7 @@
+         Enabled = _queried = _pursuing = _rightHeld = _wasDead = false;
+         _heldUnit = 0;
+         _groundHeld = _groundGesture = false;
++        _approachItem = null;
+         _doorRoute = null;
+         _pendingDoorClick = null;
+         _groundWasHold = _groundCancelled = false;
+@@ -262,6 +265,7 @@
+         }
+         UpdateGroundHold(world);
+         UpdateDoorRoute(world);
++        UpdateApproach(world);
+         if (Keyboard.Shift)
+         {
+             world.Player.Pathfinder.StopAutoWalk();
+@@ -384,6 +388,7 @@
+     }
+     private static void StopMovement(World world)
+     {
++        _approachItem = null;
+         _doorRoute = null;
+         _pendingDoorClick = null;
+         world.Player.Pathfinder.StopAutoWalk();
+@@ -705,6 +710,55 @@
+         player.Pathfinder.WalkTo(x, y, z, 0, responsive: true, forceWalk: oneTile);
+     }
+ 
++    public static bool CanApproach(World world, Item item)
++    {
++        if (!Enabled || !item.OnGround || item.IsDestroyed || item.Distance > CombatProtocol.ApproachRange
++            || DoorThreshold(item, out _, out _, out _) >= 0)
++            return false;
++        return world.OPL.TryGetNameAndData(item.Serial, out _, out string properties)
++            && properties?.Contains(CombatProtocol.ApproachHint, StringComparison.OrdinalIgnoreCase) == true;
++    }
++
++    public static void Approach(World world, Item item)
++    {
++        Stop(world);
++        _approachMap = world.MapIndex;
++        _approachDistance = IsSolenHole(item) ? 4 : item.Graphic is 0x1775 or 0x1776 ? 3 : 1;
++        bool routed = false;
++        if (world.OPL.TryGetNameAndData(item.Serial, out _, out string properties) && properties != null)
++            foreach (var side in CombatProtocol.WorkSides)
++                if (properties.Contains($"{CombatProtocol.ApproachHint} ({side.Label})", StringComparison.OrdinalIgnoreCase))
++                {
++                    routed = world.Player.Pathfinder.WalkTo(item.X + side.X, item.Y + side.Y, item.Z, 0, responsive: true);
++                    break;
++                }
++        if (routed || world.Player.Pathfinder.WalkTo(item.X, item.Y, item.Z, _approachDistance, responsive: true))
++        {
++            _approachItem = item;
++            UpdateApproach(world);
++        }
++    }
++
++    private static void UpdateApproach(World world)
++    {
++        if (_approachItem is not { } item) return;
++        var player = world.Player;
++        if (item.IsDestroyed || !item.OnGround || _approachMap != world.MapIndex || player.IsDead
++            || world.TargetManager.IsTargeting || Keyboard.Shift || item.Distance > CombatProtocol.ApproachRange)
++        {
++            StopMovement(world);
++            return;
++        }
++        if (player.Steps.Count != 0 || player.Walker.StepsCount != 0 || player.Pathfinder.AutoWalking) return;
++        if (item.Distance <= _approachDistance && Math.Abs(player.Z - item.Z) < 16)
++        {
++            StopMovement(world);
++            GameActions.DoubleClick(world, item.Serial);
++        }
++        else
++            _approachItem = null;
++    }
++
+     private static int DoorThreshold(object selected, out int x, out int y, out int z)
+     {
+         x = y = z = 0;
+@@ -722,12 +776,12 @@
+     {
+         int px = world.Player.X, py = world.Player.Y;
+         int facing = DoorThreshold(selected, out int x, out int y, out int z);
+-        if (facing >= 0 && selected is Item aimed && Math.Abs(world.Player.Z - z) < 16)
++        if (facing >= 0 && selected is Item aimed && Math.Max(Math.Abs(x - px), Math.Abs(y - py)) <= CombatProtocol.ApproachRange)
+         {
+-            if (facing < 4 && py != y)
+-                return new(aimed, x, y - Math.Sign(y - py), z, py < y ? Direction.South : Direction.North, Mouse.Position);
+-            if (facing >= 4 && px != x)
+-                return new(aimed, x - Math.Sign(x - px), y, z, px < x ? Direction.East : Direction.West, Mouse.Position);
++            if (facing < 4)
++                return new(aimed, x, y + (py <= y ? -1 : 1), z, py <= y ? Direction.South : Direction.North, Mouse.Position);
++            if (facing >= 4)
++                return new(aimed, x + (px <= x ? -1 : 1), y, z, px <= x ? Direction.East : Direction.West, Mouse.Position);
+         }
+ 
+         // Aiming straight through a nearby doorway also works when a wall hides its graphic.
+@@ -775,7 +829,7 @@
+     private static bool StartDoorRoute(World world, DoorRoute route)
+     {
+         var player = world.Player;
+-        if ((player.X != route.X || player.Y != route.Y) && !player.Pathfinder.WalkTo(route.X, route.Y, route.Z, 0, responsive: true))
++        if ((player.X != route.X || player.Y != route.Y || Math.Abs(player.Z - route.Z) >= 16) && !player.Pathfinder.WalkTo(route.X, route.Y, route.Z, 0, responsive: true))
+             return false;
+ 
+         _doorRoute = route;
+diff --git a/src/ClassicUO.Client/Game/Pathfinder.cs b/src/ClassicUO.Client/Game/Pathfinder.cs
+--- a/src/ClassicUO.Client/Game/Pathfinder.cs
++++ b/src/ClassicUO.Client/Game/Pathfinder.cs
+@@ -717,6 +717,7 @@
+                                 node.Parent = parent;
+ 
+                                 if (MathHelper.GetDistance(_endPoint, p) <= _pathfindDistance
++                                    && (!_responsive || Math.Abs(z - _destinationZ) < 16)
+                                     && (!ClassCombatClient.Enabled || !ClassCombatClient.Occupied(_world, x, y, z)))
+                                 {
+                                     _goalFound = true;
+diff --git a/src/ClassicUO.Client/Game/Scenes/GameSceneInputHandler.cs b/src/ClassicUO.Client/Game/Scenes/GameSceneInputHandler.cs
+--- a/src/ClassicUO.Client/Game/Scenes/GameSceneInputHandler.cs
++++ b/src/ClassicUO.Client/Game/Scenes/GameSceneInputHandler.cs
+@@ -489,6 +489,8 @@
+                 ClassCombatClient.Stop(_world);
+                 if (target is Mobile)
+                     AvatarDialogueClient.Interact(target.Serial);
++                else if (target is Item fixture && ClassCombatClient.CanApproach(_world, fixture))
++                    ClassCombatClient.Approach(_world, fixture);
+                 else
+                     GameActions.DoubleClick(_world, target.Serial);
+                 return true;
+@@ -839,6 +841,8 @@
+                 || Client.Game.UO.GameCursor.ItemHold.Enabled)
+                 return null;
+ 
++            if (SelectedObject.Object is Item fixture && ClassCombatClient.CanApproach(_world, fixture))
++                return fixture;
+             if (SelectedObject.Object is Mobile npc
+                 && (npc.NotorietyFlag == NotorietyFlag.Invulnerable || AvatarDialogueClient.IsOwnCompanion(_world, npc))
+                 && AvatarDialogueClient.CanInteract(_world, npc))
+@@ -875,6 +879,15 @@
+             if (TryForceMove())
+                 return true;
+ 
++            if (DirectInteractionTarget() is Item fixture && ClassCombatClient.CanApproach(_world, fixture))
++            {
++                SelectedObject.LastLeftDownObject = null;
++                _world.DelayedObjectClickManager.Clear();
++                StopFollowing();
++                ClassCombatClient.Approach(_world, fixture);
++                return true;
++            }
++
+             if (SelectedObject.Object is Item { ItemData.IsDoor: true } door && ClassCombatClient.DoubleClickDoor(_world, door))
+             {
+                 _isMouseLeftDown = _isSelectionActive = false;

@@ -111,7 +111,12 @@ public partial class DestardEncounter : EncounterCreature
 
         bool began = Role == DestardRole.EnslavedDrake ? BeginInferno(target) : base.BeginFirebolt(target);
         if (began)
-            _nextSpell = Core.TickCount + (Role is DestardRole.LesserDaemon or DestardRole.Archdaemon ? 3200 : 5200);
+            _nextSpell = Core.TickCount + (Role switch
+            {
+                DestardRole.Archdaemon => 6500,
+                DestardRole.LesserDaemon => 3200,
+                _ => 5200
+            });
         return began;
     }
 
@@ -146,7 +151,7 @@ public partial class DestardEncounter : EncounterCreature
                 NecromancerCurseCasts.CastEncounterCurse(this, target, ability);
                 break;
             case CombatAbility.FireWall or CombatAbility.Meteor or CombatAbility.Blizzard or CombatAbility.Hydra:
-                int generation = _spellGeneration;
+                int generation = ability == CombatAbility.Hydra ? ++_spellGeneration : _spellGeneration;
                 DestardSpells.Cast(this, target.Location, ability, () => generation == _spellGeneration);
                 break;
             case CombatAbility.None:

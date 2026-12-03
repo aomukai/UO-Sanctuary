@@ -192,7 +192,8 @@ public static class RecognitionChecks
             for (int i = 0; i < 20; i++) { profiles.TrySpendStat(p, CharacterStat.Dexterity); }
             Require(p.EquipItem(weapon), "Could not equip stat-dependent respec weapon");
             var pet = new SkeletonGuardian(); pet.Initialize(p, 1, 0); pet.SetControlMaster(p); pet.MoveToWorld(p.Location, p.Map);
-            p.Backpack.DropItem(new Gold(6000)); p.BankBox.DropItem(new Gold(10000));
+            p.Backpack.DropItem(new Gold(6000));
+            Require(Banker.Deposit(p, 10000), "Could not fund the respec fixture");
             var profile = Profile(p); var stats = profiles.Stats(p.Serial); int points = profiles.AvailablePoints(p.Serial);
             p.Hits = 20; p.Mana = 10; p.Stam = 20;
             p.Backpack.MaxItems = p.Backpack.TotalItems;
@@ -209,19 +210,19 @@ public static class RecognitionChecks
             Require(Profile(p) == profile && profiles.Stats(p.Serial) == default && profiles.AvailableStatPoints(p.Serial) == 395
                 && profiles.AvailablePoints(p.Serial) == 79 && profiles.GetRank(p.Serial, "necromancer.raiseskeleton") == 0,
                 "Respec changed class/level/XP or refunded the wrong points");
-            Require(p.Backpack.GetAmount(typeof(Gold)) == 1000 && p.BankBox.GetAmount(typeof(Gold)) == 10000
+            Require(p.Backpack.GetAmount(typeof(Gold)) == 1000 && Banker.GetBalance(p) == 10000
                 && p.Hits == 20 && p.Mana == 10 && p.Stam == 20 && pet.Deleted && !weapon.Deleted && weapon.Parent == p.Backpack,
-                "Respec charged incorrectly, refilled pools, lost gear or retained summons");
+                $"Respec left backpack/bank gold {p.Backpack.GetAmount(typeof(Gold))}/{Banker.GetBalance(p)}, "
+                + $"HP/mana/stamina {p.Hits}/{p.Mana}/{p.Stam}, summon deleted {pet.Deleted}, "
+                + $"weapon deleted {weapon.Deleted}, weapon parent {weapon.Parent}");
             Require(trade.SequenceEqual(TradeSkills.Crafting.ToArray().Select(s => p.Skills[(SkillName)s].BaseFixedPoint)), "Respec reset crafting skills");
             Require(!ClassRespec.Commit(p, wardrobe, profile, stats, points) && p.Backpack.GetAmount(typeof(Gold)) == 1000, "Replayed respec charged twice");
             Require(profiles.TrySpendStat(p, CharacterStat.Strength), "Refunded point could not be spent");
             stats = profiles.Stats(p.Serial); points = profiles.AvailablePoints(p.Serial);
-            Require(ClassRespec.Commit(p, wardrobe, profile, stats, points) && p.BankBox.GetAmount(typeof(Gold)) == 5000
+            Require(ClassRespec.Commit(p, wardrobe, profile, stats, points) && Banker.GetBalance(p) == 5000
                 && p.Backpack.GetAmount(typeof(Gold)) == 1000, "Bank-funded reset did not charge exactly once");
             profiles.TrySpendStat(p, CharacterStat.Strength);
-            var bankGold = new System.Collections.Generic.List<Item>();
-            foreach (var item in p.BankBox.FindItemsByType(typeof(Gold), true)) { bankGold.Add(item); }
-            foreach (var item in bankGold) { item.Delete(); }
+            Require(Banker.Withdraw(p, 5000) && Banker.GetBalance(p) == 0, "Could not empty the respec fixture's bank");
             stats = profiles.Stats(p.Serial);
             Require(!ClassRespec.Commit(p, wardrobe, profile, stats, points) && profiles.Stats(p.Serial) == stats, "Insufficient gold reset points");
             p.Backpack.DropItem(new Gold(5000));

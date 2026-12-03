@@ -119,7 +119,7 @@ public static class CreeperLearnedChecks
     private static void Live(NetState network)
     {
         var p=Fresh();FixtureNetwork.Authenticate(network,p,"creeper-learned-");var target=new GraveyardZombie{CantWalk=true,Frozen=true,NoKillAwards=true};target.SetHits(10000);target.MoveToWorld(new(p.X+4,p.Y,p.Z),p.Map);target.AIObject.AITimer.Stop();target.SetResistance(ResistanceType.Poison,0);TimedEffects.PreventHealing(target,TimedEffects.Now);
-        int life=SkillHealth.Balance256(target),mana=NecromancerEffects.ManaBalance256(p);long deadline=Core.TickCount+12000;bool hurt=false;
+        int life=SkillHealth.Balance256(target),mana=NecromancerEffects.ManaBalance256(p);long deadline=Core.TickCount+12000;bool checkedProtection=false;
         void Finish(){target.Delete();End(p);}
         void Poll()
         {
@@ -129,10 +129,10 @@ public static class CreeperLearnedChecks
                 if(b!=null)
                 {
                     Require(b.Prepared.Controller.Fault==null,"Natural Creeper controller fault: "+b.Prepared.Controller.Fault);
-                    if(!hurt){int hp=SkillHealth.Balance256(b);Require(SkillHealth.Damage(target,b,256)>0&&SkillHealth.Balance256(b)<hp,"Active Creeper invulnerable");hurt=true;}
+                    if(!checkedProtection){int hp=SkillHealth.Balance256(b);Require(!b.CanTarget&&!target.CanBeHarmful(b,false)&&SkillHealth.Damage(target,b,256)==0&&SkillHealth.Balance256(b)==hp,"Active creeper was targetable or took damage");checkedProtection=true;}
                     if(PoisonStates.Active(target,TimedEffects.Now)&&SkillHealth.Balance256(target)<life)
                     {
-                        var ground=DruidCreeperGround.Get(b.Prepared.Controller.LastFieldId);Require(hurt&&ground?.PoisonContext.Profile==DruidCreeperPoison.SnapshotProfile&&b.Prepared.Controller.SkillEvents>0&&NecromancerEffects.ManaBalance256(p)==mana-8*256,"Natural public cast/AI/field context/payment");
+                        var ground=DruidCreeperGround.Get(b.Prepared.Controller.LastFieldId);Require(checkedProtection&&ground?.PoisonContext.Profile==DruidCreeperPoison.SnapshotProfile&&b.Prepared.Controller.SkillEvents>0&&NecromancerEffects.ManaBalance256(p)==mana-8*256,"Natural public cast/AI/field context/payment");
                         Finish();Log.Information("creeper-learned-live-result: passed");return;
                     }
                 }

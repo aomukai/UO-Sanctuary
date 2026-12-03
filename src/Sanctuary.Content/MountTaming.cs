@@ -16,7 +16,7 @@ internal static class MountTaming
 
     internal static double RequiredSkill(BaseCreature creature) => creature switch
     {
-        Nightmare => 100,
+        Nightmare or PolarBear => 100,
         Kirin or Unicorn => 105,
         LesserHiryu => 110,
         Hiryu or CuSidhe => 115,
@@ -26,7 +26,7 @@ internal static class MountTaming
 
     internal static bool Supported(BaseCreature creature) => creature is Horse or RidableLlama or DesertOstard or ForestOstard
         or Ridgeback or SwampDragon or Beetle or FireBeetle or FrenziedOstard or Nightmare or Kirin or Unicorn
-        or LesserHiryu or Hiryu or CuSidhe or FireSteed;
+        or LesserHiryu or Hiryu or CuSidhe or FireSteed or PolarBear;
 
     internal static bool CanUse(Mobile mobile)
     {
@@ -41,6 +41,11 @@ internal static class MountTaming
     {
         if (!CanUse(mobile))
             return false;
+        if (creature is PolarBear && mobile.Skills.AnimalTaming.Base < RequiredSkill(creature))
+        {
+            mobile.SendMessage("You need 100 Animal Taming to tame a polar bear.");
+            return false;
+        }
         if (creature is BaseMount && !Supported(creature))
         {
             mobile.SendMessage("This creature cannot be tamed as a mount.");
@@ -51,7 +56,7 @@ internal static class MountTaming
             owner.SendMessage("Stable or list your active mount before taming another.");
             return false;
         }
-        if (BeastFeeding.NeedsMeat(creature, mobile) && !BeastFeeding.Calm(mobile, creature))
+        if (BeastFeeding.NeedsMeat(creature) && !BeastFeeding.Calm(mobile, creature))
         {
             mobile.SendMessage("You cannot approach this beast safely without the feeding technique and raw meat.");
             return false;

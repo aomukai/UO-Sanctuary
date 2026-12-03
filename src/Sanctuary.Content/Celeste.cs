@@ -91,6 +91,12 @@ public partial class Celeste : ConversationNpc, IClassCompanion
     }
 
     [AfterDeserialization]
+    private void RestoreHair() => Timer.StartTimer(TimeSpan.Zero, () =>
+    {
+        if (!Deleted && !HasPaidStyle)
+            ApplyHair();
+    });
+
     private void ApplyHair()
     {
         if (HairItemID != Hair.Long)
@@ -283,7 +289,7 @@ public partial class Celeste : ConversationNpc, IClassCompanion
         return base.EquipItem(item);
     }
 
-    public override int GetResistance(ResistanceType type) => CompanionBuild.Resistance(this, type, base.GetResistance(type));
+    public override int GetResistance(ResistanceType type) => CompanionBuild.Resistance(this, type, base.GetResistance(type), naturalResistance: GearRecovered);
 
     public override void OnAfterResurrect()
     {

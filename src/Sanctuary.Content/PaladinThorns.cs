@@ -37,7 +37,7 @@ public static class PaladinThorns
         return PlayerMeleeReturn.Attempt(attacker,defender,ShiverArmor.Attempt(attacker,defender,ranged,thorns));
     }
     private static bool Eligible(Mobile attacker,Mobile defender)=>attacker is{Alive:true,Deleted:false,Blessed:false}
-        && defender is{Deleted:false} && attacker!=defender && attacker.Map==defender.Map && attacker.Map is not null
+        && defender is{Deleted:false,Blessed:false} && attacker!=defender && attacker.Map==defender.Map && attacker.Map is not null
         && attacker.Map!=Map.Internal && !ClassCombat.Friendly(attacker,defender);
     public static void Prepared(Mobile attacker,Mobile defender,int physical256,bool ranged,int? clippedPhysical256=null)
     {

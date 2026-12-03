@@ -22,7 +22,8 @@ def exercise(window, click, capture):
         raise AssertionError('No response for ' + name)
     def salvage():
         time.sleep(.25)
-        click(130, 400)
+        click(65, 308)  # Workshop actions.
+        click(269, 128)
     click(538, 101)
     command('setup')
     time.sleep(.4)

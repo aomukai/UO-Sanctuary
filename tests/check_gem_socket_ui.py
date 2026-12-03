@@ -25,13 +25,15 @@ def exercise(window, click, capture):
     command('setup')
     time.sleep(.6)
     capture('t24-t25-tinker-menu.png')
-    click(130, 350)
+    click(65, 308)  # Workshop actions.
+    click(269, 128)
     command('gem-target')
     time.sleep(.6)
     capture('t24-t25-gem-confirm.png')
     click(365, 315)
     command('gem-cancelled')
-    click(130, 350)
+    click(65, 308)  # Workshop actions.
+    click(269, 128)
     command('gem-target')
     click(102, 315)
     time.sleep(5)

@@ -1,0 +1,51 @@
+--- a/Projects/UOContent/Mobiles/PlayerMobile.cs
++++ b/Projects/UOContent/Mobiles/PlayerMobile.cs
+@@ -4134,15 +4134,7 @@
+             return base.ApplyNameSuffix(suffix);
+         }
+ 
+-        public override TimeSpan GetLogoutDelay()
+-        {
+-            if (Young || BedrollLogout || TestCenter.Enabled)
+-            {
+-                return TimeSpan.Zero;
+-            }
+-
+-            return base.GetLogoutDelay();
+-        }
++        public override TimeSpan GetLogoutDelay() => TimeSpan.Zero;
+ 
+         public bool CheckYoungProtection(Mobile from)
+         {
+--- a/Projects/Server/Mobiles/Mobile.cs
++++ b/Projects/Server/Mobiles/Mobile.cs
+@@ -1282,9 +1282,6 @@
+             {
+                 OnDisconnected();
+                 EventSink.InvokeDisconnected(this);
+-
+-                // Disconnected, start the logout timer
+-                Timer.StartTimer(GetLogoutDelay(), Logout, out _logoutTimerToken);
+             }
+             else
+             {
+@@ -1324,6 +1321,19 @@
+ 
+             DropHolding();
+             OnNetStateChanged();
++
++            if (m_NetState == null)
++            {
++                var delay = GetLogoutDelay();
++                if (delay <= TimeSpan.Zero)
++                {
++                    Logout();
++                }
++                else
++                {
++                    Timer.StartTimer(delay, Logout, out _logoutTimerToken);
++                }
++            }
+         }
+     }
+ 

@@ -16,8 +16,7 @@ internal sealed record RecyclerBodyState(uint Owner,RecyclerSnapshot Snapshot,Mo
     public RecyclerWorldState Controller{get;init;}
 }
 
-// Saved life/ownership backend. Approved vines remain vulnerable in every
-// action mode, with visible silent placeholders and no exposure timeline.
+// Saved life and ownership for Carrion Vine and Solar Creeper.
 [SerializationGenerator(0)]
 public partial class DruidRecyclerBody:SkeletonGuardian,ISourceLifeMaximum
 {
@@ -59,7 +58,7 @@ public partial class DruidRecyclerBody:SkeletonGuardian,ISourceLifeMaximum
         :new(1,95,0,92,0,0,1000,400,0,0,0,0,0);
     public override (int Min,int Max) SkillWeaponDamage=>(0,0);
     public DruidRecyclerBody()
-    {Name="Recycler Vine [placeholder]";Body=0x8;BaseSoundID=-1;CantWalk=true;ControlSlots=0;AIObject?.AITimer.Stop();SetHits(95);SetDamage(0,0);}
+    {Name="Recycler Vine";Body=0x8;BaseSoundID=-1;CantWalk=true;ControlSlots=0;AIObject?.AITimer.Stop();SetHits(95);SetDamage(0,0);}
     public override TimeSpan BeginMelee(Mobile target)=>TimeSpan.FromSeconds(1);
     public override void OnThink(){AIObject?.AITimer.Stop();Combatant=null;FocusMob=null;Warmode=false;}
     internal static void Validate(RecyclerBodyState state)
@@ -87,7 +86,7 @@ public partial class DruidRecyclerBody:SkeletonGuardian,ISourceLifeMaximum
         var body=new DruidRecyclerBody();
         try
         {
-            body.RestorePrepared(state);body.Name=ability==CombatAbility.CarrionVine?"Carrion Vine [placeholder]":"Solar Creeper [placeholder]";
+            body.RestorePrepared(state);body.Name=SkillMechanics.For(ability).Name;
             body.Initialize(owner,snapshot.Birth.Rank,0);body.SetResistances();
             if(!body.SetControlMaster(owner)){throw new InvalidOperationException("Recycler control master refused");}
             BattleCommand.Track(body);PersistentMinions.Profiles.Track(body);body.MoveToWorld(point,owner.Map);
@@ -116,7 +115,12 @@ public partial class DruidRecyclerBody:SkeletonGuardian,ISourceLifeMaximum
         RestorePrepared(Prepared with{NextRecoveryUtc=next});AIObject?.AITimer.Stop();
     }
     [AfterDeserialization]private void AfterRecyclerLoad()
-    {AIObject?.AITimer.Stop();_prepared=JsonSerializer.Deserialize<RecyclerBodyState>(_saved);Validate(_prepared);_loaded=true;ControllerLoaded=_prepared.Controller!=null;DruidRecyclerBodies.Track(this);}
+    {
+        AIObject?.AITimer.Stop();_prepared=JsonSerializer.Deserialize<RecyclerBodyState>(_saved);Validate(_prepared);
+        if (RawName is "Recycler Vine [placeholder]" or "Carrion Vine [placeholder]" or "Solar Creeper [placeholder]")
+            Name = SkillMechanics.For(VineAbility).Name;
+        _loaded=true;ControllerLoaded=_prepared.Controller!=null;DruidRecyclerBodies.Track(this);
+    }
     public override void SuspendActions()
     {base.SuspendActions();if(Prepared is{Controller:{} c} s){RestorePrepared(s with{Controller=DruidRecyclerWorld.Park(c)});}}
     public override void OnAfterDelete(){DruidRecyclerBodies.Forget(this);base.OnAfterDelete();}

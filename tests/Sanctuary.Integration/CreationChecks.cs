@@ -27,6 +27,8 @@ public static class CreationChecks
     {
         Register("creation-check", Create);
         Register("creation-reload-check", Reload);
+        Register("portrait-hair-check", () => CheckSharedPortraitHair(reload: false));
+        Register("portrait-hair-reload-check", () => CheckSharedPortraitHair(reload: true));
         Register("creation-starter-check", () => CheckStarters(false));
         Register("creation-starter-reload", () => CheckStarters(true));
         Register("creation-ui-check", CheckUi);
@@ -93,6 +95,34 @@ public static class CreationChecks
                 && race.ClipHairHue(look.HairHue) == look.HairHue, $"Unsupported hair or horns for portrait {id}");
             Require(look.Beard == 0 || race.ValidateFacialHair(look.Female, look.Beard)
                 && race.ClipHairHue(look.BeardHue) == look.BeardHue, $"Unsupported facial appearance for portrait {id}");
+        }
+    }
+
+    private static void CheckSharedPortraitHair(bool reload)
+    {
+        CheckAppearanceCatalogue();
+        // One portrait per body, exercising both directions through native character creation.
+        foreach (var (id, hair) in new (ushort, int)[] { (21, Hair.Knob), (81, Hair.BunElf), (123, Hair.Long), (180, Hair.Shor) })
+        {
+            Require(AppearanceTemplates.TryGet(id, out var look) && look.Hair == hair, $"Incorrect hair for portrait {id}");
+            string accountName = $"portrait-hair-{id}";
+            var race = Race.Races[look.Race - 1];
+            if (!reload)
+            {
+                var account = new Account(accountName, Guid.NewGuid().ToString("N"));
+                var setup = Args(PortraitProtocol.EncodeCreation(DiabloClass.Amazon, 0), account);
+                var args = new CharacterCreatedEventArgs(setup.State, account, setup.Name, look.Female,
+                    look.Skin, setup.Stats, setup.City, setup.Skills, setup.ShirtHue, setup.PantsHue,
+                    look.Hair, look.HairHue, look.Beard, look.BeardHue, setup.RequestedProfession, race)
+                    { AppearanceTemplateId = id };
+                CharacterCreation.CharacterCreatedEvent(args);
+                Require(!args.Rejected && args.Mobile != null, $"Creation rejected portrait {id}");
+            }
+            var player = Accounts.GetAccount(accountName)?[0];
+            Require(player != null && player.Race == race && player.Female == look.Female
+                && player.HairItemID == hair && player.HairHue == look.HairHue
+                && ClassCreation.Profiles.AppearanceTemplate(player.Serial) == id,
+                $"Shared hair or portrait identity was lost for portrait {id}");
         }
     }
 
@@ -204,6 +234,7 @@ public static class CreationChecks
 
     private static void Create()
     {
+        CheckSharedPortraitHair(reload: false);
         FoundationChecks.Check();
         OriginChecks.Check();
         GearChecks.Check();
@@ -244,6 +275,7 @@ public static class CreationChecks
 
     private static void Reload()
     {
+        CheckSharedPortraitHair(reload: true);
         OriginChecks.Reload();
         GearChecks.Reload();
         var serials = JsonSerializer.Deserialize<uint[]>(File.ReadAllText(Manifest));

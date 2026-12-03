@@ -1,0 +1,39 @@
+--- a/src/ClassicUO.Client/Game/Scenes/GameScene.cs
++++ b/src/ClassicUO.Client/Game/Scenes/GameScene.cs
+@@ -361,6 +361,15 @@
+             }
+         }
+ 
++        internal static void QuitToDesktop()
++        {
++            // The launcher uses this exit status to apply the active session's quit behavior.
++            if (CUOEnviroment.LauncherLogin)
++                Environment.ExitCode = 76;
++
++            Client.Game.Exit();
++        }
++
+         public void RequestQuitGame()
+         {
+             UIManager.Add(
+--- a/src/ClassicUO.Client/Game/UI/Gumps/PaperdollGump.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/PaperdollGump.cs
+@@ -168,6 +168,8 @@
+             AddSheetButton(124, 332, 88, "Buffs", Buttons.Buffs);
+ 
+             Add(new SanctuaryCharacterStats(World) { Width = SheetWidth, Height = 356 });
++            AddSheetButton(432, 332, 77, "Log Out", Buttons.LogOut);
++            Add(new SanctuarySheetButton(517, 332, 73, "Quit", GameScene.QuitToDesktop));
+             Add(new Line(22, 358, 568, 1, 0xFF35516D) { AcceptMouseInput = false });
+             AddSheetButton(22, 369, 69, "Backpack", Buttons.Backpack).SetTooltip("Open your backpack or drop an item here.");
+             AddSheetButton(96, 369, 53, "Class", Buttons.Skills);
+--- a/src/ClassicUO.Client/Game/UI/Gumps/Login/CharacterSelectionGump.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/Login/CharacterSelectionGump.cs
+@@ -157,6 +157,7 @@
+                 1
+             );
+ 
++            Add(new SanctuarySheetButton(337, 350 + yBonus, 65, "Quit", GameScene.QuitToDesktop), 1);
+             AcceptKeyboardInput = true;
+             ChangePage(1);
+         }

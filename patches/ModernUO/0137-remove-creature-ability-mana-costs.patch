@@ -1,0 +1,133 @@
+--- a/Projects/UOContent/Spells/Base/Spell.cs
++++ b/Projects/UOContent/Spells/Base/Spell.cs
+@@ -647,6 +647,11 @@
+ 
+         public virtual int ScaleMana(int mana)
+         {
++            if (Caster is BaseCreature)
++            {
++                return 0;
++            }
++
+             var scalar = 1.0;
+ 
+             if (!MindRotSpell.GetMindRotScalar(Caster, ref scalar))
+--- a/Projects/UOContent/Spells/Base/SpecialMove.cs
++++ b/Projects/UOContent/Spells/Base/SpecialMove.cs
+@@ -2,6 +2,7 @@
+ using System.Collections.Generic;
+ using Server.Engines.ConPVP;
+ using Server.Items;
++using Server.Mobiles;
+ using Server.Spells.Bushido;
+ using Server.Spells.Necromancy;
+ using Server.Spells.Ninjitsu;
+@@ -74,6 +75,11 @@
+ 
+         public virtual int ScaleMana(Mobile m, int mana)
+         {
++            if (m is BaseCreature)
++            {
++                return 0;
++            }
++
+             var scalar = 1.0;
+ 
+             if (!MindRotSpell.GetMindRotScalar(m, ref scalar))
+--- a/Projects/UOContent/Items/Weapons/Abilities/WeaponAbility.cs
++++ b/Projects/UOContent/Items/Weapons/Abilities/WeaponAbility.cs
+@@ -177,6 +177,11 @@
+ 
+     public virtual int CalculateMana(Mobile from)
+     {
++        if (from is BaseCreature)
++        {
++            return 0;
++        }
++
+         var mana = BaseMana;
+ 
+         var skillTotal =
+--- a/Projects/UOContent/Mobiles/AI/MageAI.cs
++++ b/Projects/UOContent/Mobiles/AI/MageAI.cs
+@@ -91,12 +91,6 @@
+             Action = ActionType.Combat;
+             _nextCastTime = Core.TickCount;
+         }
+-        else if (SmartAI && Mobile.Mana < Mobile.ManaMax && !Mobile.Meditating)
+-        {
+-            DebugSay("I am going to meditate");
+-
+-            Mobile.UseSkill(SkillName.Meditation);
+-        }
+         else
+         {
+             DebugSay("I am wandering");
+@@ -488,31 +482,15 @@
+                         }
+                     default: // Set up a combo
+                         {
+-                            if (Mobile.Mana is > 15 and < 40)
++                            if (Utility.RandomBool() && !c.Paralyzed && !c.Frozen && !c.Poisoned)
+                             {
+-                                if (c.Paralyzed && !c.Poisoned && !Mobile.Meditating)
+-                                {
+-                                    DebugSay("I am going to meditate");
+-
+-                                    Mobile.UseSkill(SkillName.Meditation);
+-                                }
+-                                else if (!c.Poisoned)
+-                                {
+-                                    spell = new ParalyzeSpell(Mobile);
+-                                }
++                                _combo = 0;
++                                spell = new ParalyzeSpell(Mobile);
+                             }
+-                            else if (Mobile.Mana > 60)
++                            else
+                             {
+-                                if (Utility.RandomBool() && !c.Paralyzed && !c.Frozen && !c.Poisoned)
+-                                {
+-                                    _combo = 0;
+-                                    spell = new ParalyzeSpell(Mobile);
+-                                }
+-                                else
+-                                {
+-                                    _combo = 1;
+-                                    spell = new ExplosionSpell(Mobile);
+-                                }
++                                _combo = 1;
++                                spell = new ExplosionSpell(Mobile);
+                             }
+ 
+                             break;
+--- a/Projects/UOContent/Mobiles/Monsters/SE/Kappa.cs
++++ b/Projects/UOContent/Mobiles/Monsters/SE/Kappa.cs
+@@ -112,10 +112,6 @@
+                 {
+                     SpillAcid(target, amt);
+                     from.SendLocalizedMessage(1070820); // The creature spills a pool of acidic slime!
+-                    if (Mana > 14)
+-                    {
+-                        Mana -= 15;
+-                    }
+                 }
+             }
+ 
+--- a/Projects/UOContent/Mobiles/Monsters/SE/DeathWatchBeetle.cs
++++ b/Projects/UOContent/Mobiles/Monsters/SE/DeathWatchBeetle.cs
+@@ -96,13 +96,12 @@
+ 
+         public override void AlterMeleeDamageTo(Mobile to, ref int damage)
+         {
+-            if (Utility.RandomBool() && Mana > 14 && to != null)
++            if (Utility.RandomBool() && to != null)
+             {
+                 damage += damage / 2;
+                 to.SendLocalizedMessage(1060091); // You take extra damage from the crushing attack!
+                 to.PlaySound(0x1E1);
+                 to.FixedParticles(0x377A, 1, 32, 0x26da, 0, 0, 0);
+-                Mana -= 15;
+             }
+         }
+ 

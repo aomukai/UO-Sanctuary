@@ -25,7 +25,8 @@ def exercise(window, click, capture):
         raise AssertionError('No response for ' + name)
     def target():
         time.sleep(1)
-        click(130, 298)
+        click(65, 308)  # Workshop actions.
+        click(269, 108)
         command('target')
         time.sleep(1)
     click(538, 101)

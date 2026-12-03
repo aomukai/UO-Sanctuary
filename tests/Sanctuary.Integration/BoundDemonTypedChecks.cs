@@ -38,7 +38,7 @@ public static class BoundDemonTypedChecks
     {
         int before=SkillHealth.Balance256(target),calls=0;int? observed=null;int observedPhysical=-1;
         var previous=ClassCombatHooks.PreparedWeaponDamage;var recovered=ClassCombatHooks.CreatureDamaged;int recoveries=0;
-        ClassCombatHooks.PreparedWeaponDamage=(from,to,p,r)=>{if(from==body&&to==target){calls++;observedPhysical=p;Require(r==ranged,"Native ranged context changed");}previous?.Invoke(from,to,p,r);};
+        ClassCombatHooks.PreparedWeaponDamage=(from,to,p,r)=>{if(from==body&&to==target){calls++;observedPhysical=p;Require(r==ranged,"Native ranged context changed");}return previous?.Invoke(from,to,p,r);};
         ClassCombatHooks.CreatureDamaged=(to,from,amount,w)=>{if(from==body&&to==target){recoveries++;Require(w==weapon,"Native recovery weapon context changed");}recovered?.Invoke(to,from,amount,w);};
         try
         {

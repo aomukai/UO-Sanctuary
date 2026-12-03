@@ -22,8 +22,66 @@ public static class MerydwenQuestChecks
     private static readonly ILogger Log = LogFactory.GetLogger(typeof(MerydwenQuestChecks));
     private delegate void StatRequest(NetState network, SpanReader reader);
 
-    public static void Configure() => ConsoleInputHandler.RegisterCommand(Result, "Exercise Merydwen's personal quest",
-        _ => Core.LoopContext.Post(() => FixtureNetwork.Connected(Result, Check)));
+    public static void Configure()
+    {
+        ConsoleInputHandler.RegisterCommand(Result, "Exercise Merydwen's personal quest",
+            _ => Core.LoopContext.Post(() => FixtureNetwork.Connected(Result, Check)));
+        ConsoleInputHandler.RegisterCommand("rainsong-check", "Follow Rainsong’s letter to Nightwind",
+            _ => Core.LoopContext.Post(() => FixtureNetwork.Connected("rainsong-check", CheckRainsong)));
+    }
+
+    private static void CheckRainsong(NetState network)
+    {
+        var player = GearDropChecks.Player();
+        var observer = new PlayerMobile { Race = Race.Elf, Player = true };
+        var account = FixtureNetwork.Authenticate(network, player, "rainsong-");
+        var profiles = ClassCreation.Profiles;
+        var topic = StoryJournal.Contents.Single(t => t.Id == StoryJournal.Rainsong);
+        StoryJournal.Chapter Chapter() => StoryJournal.Read(topic, profiles.Discoveries(player.Serial),
+            profiles.DiscoveryOrder(player.Serial), default, default, DateTimeOffset.UtcNow);
+        try
+        {
+            var mayor = World.Mobiles.Values.OfType<MayorOfYew>().Single();
+            var cleric = World.Mobiles.Values.OfType<EmpathAbbeyCleric>().Single();
+            var ranger = World.Mobiles.Values.OfType<Nightwind>().Single(n => !n.Recruited);
+            Require(Chapter().Entries.Count == 0 && Race.Elf.ValidateHair(true, ranger.HairItemID)
+                && ranger.HairItemID == Hair.Long && ranger.HairHue == 0x45A, "Unexpected initial journal or Nightwind appearance");
+            player.Backpack.DropItem(new YewKeepsake(player, YewKeepsakeKind.Letter));
+            player.Backpack.DropItem(new YewKeepsake(player, YewKeepsakeKind.Ring));
+            Require(Chapter().Entries.Count == 1, "Taking the letter did not start the journal");
+            Open(player, null, mayor); Reply(player, 0);
+            Require(Chapter().NextStep.Contains("Empath Abbey"), "Missing abbey lead");
+            Open(player, null, cleric); Reply(player, 0);
+            Require(Chapter().NextStep.Contains("recommendation"), "Missing recommendation");
+            Open(player, null, mayor); Reply(player, 0);
+            Require(Chapter().NextStep.Contains("Nightwind"), "Missing lead to Heartwood");
+            Open(player, null, ranger); Reply(player, 0);
+            Require(Chapter() is { Status: StoryJournal.Status.Completed, Entries.Count: 5 }, "Returning the ring did not finish the story");
+            Reply(player, 1); Reply(player, 0); // Travel Together, Accept
+            Require(MercenaryCare.ActiveStoryCompanion(player) is Nightwind companion
+                && companion.HairItemID == Hair.Long && companion.HairHue == 0x45A,
+                "Recruitment did not give the player a long-haired Nightwind");
+            Require(!player.CanSee(ranger) && !ranger.CanTalkTo(player), "The owner can still see or talk to the Heartwood ranger");
+            Require(BritainStory.MobileVisible(observer, ranger), "Recruitment hid the Heartwood ranger from another visitor");
+            var flags = StoryDiscoveries.RainsongLetter | StoryDiscoveries.RainsongAbbey | StoryDiscoveries.RainsongFamily
+                | StoryDiscoveries.RainsongPassage | StoryDiscoveries.RainsongRing;
+            profiles.ForgetDiscovery(player.Serial, flags);
+            YewStory.RestoreJournal(player);
+            Require((profiles.Discoveries(player.Serial) & flags) == flags, "Saved Yew progress did not restore the journal");
+        }
+        finally
+        {
+            MercenaryCare.ActiveStoryCompanion(player)?.Delete();
+            observer.Delete();
+            network.Mobile = null;
+            player.NetState = null;
+            account[0] = null;
+            network.Account = null;
+            account.Delete();
+            player.Delete();
+        }
+        Log.Information("rainsong-check: passed");
+    }
 
     private static void Check(NetState network)
     {

@@ -57,7 +57,19 @@ public static class Housing
         if (!ClassProfessions.Enabled) { return; }
         foreach (var hall in TownRecognition.Halls)
         {
-            if (World.FindMobile(Profiles.Architect(hall.Id)) is Architect { Deleted: false }) { continue; }
+            var saved = World.FindMobile(Profiles.Architect(hall.Id)) as Architect;
+            if (hall.Map == "Trammel" && TownBuildings.At("Hall/" + hall.Town) is { } post)
+            {
+                var resident = saved ?? new Architect();
+                var at = post.Fixture(1);
+                if (resident.Map != Map.Trammel || resident.Location != at) resident.MoveToWorld(at, Map.Trammel);
+                resident.CantWalk = true;
+                resident.Home = at;
+                resident.RangeHome = 0;
+                Profiles.Architect(hall.Id, resident.Serial);
+                continue;
+            }
+            if (saved != null) continue;
             var office = TownRecognition.Registrar(hall.Id);
             if (office?.Deleted != false) { continue; }
             Point3D? floor = null;

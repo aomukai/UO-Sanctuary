@@ -15,7 +15,7 @@ from PIL import ImageChops, ImageGrab
 ROOT = Path(os.environ.get("SANCTUARY_TEST_RUNTIME_ROOT", Path(__file__).resolve().parents[1]))
 
 
-def check(port, combat=False):
+def check(port, combat=False, choose_look=None, in_world=None):
     logs = Path(os.environ.get("SANCTUARY_TEST_LOG_DIR", ROOT / ".local/logs"))
     logfile = logs / "creation-ui-client.log"
     with tempfile.TemporaryDirectory(prefix="sanctuary-creation-ui-", dir="/dev/shm") as temp:
@@ -54,8 +54,11 @@ def check(port, combat=False):
                 legacy = folder / "Profiles" / "default.json"
             preferences = json.loads(legacy.read_text()) if legacy.exists() else {}
             preferences.update(tooltip_display_zoom=125, counter_bar_cell_size=63, smooth_movements=False,
-                               world_map_show_marker_icons=False)
+                               world_map_show_marker_icons=False, fast_spells_assign=True)
             legacy.write_text(json.dumps(preferences))
+            (profile / "gumps.xml").write_text(
+                '<gumps><gump type="15" x="42" y="124" serial="0" id="1"/>'
+                '<gump type="7" x="80" y="180" serial="1000" name="Save test desktop"/></gumps>')
             marker_dir = folder / "Data" / "Client"
             marker_dir.mkdir(parents=True, exist_ok=True)
             (marker_dir / "userMarkers.usr").write_text("12,24,0,Home,,blue,7\n10,20,0,Old camp,,blue,2\n")
@@ -119,6 +122,8 @@ def check(port, combat=False):
                 exercise(window, click, capture, character, wait_for)
                 return
 
+            if choose_look:
+                choose_look(click)
             capture("creation-appearance.png")
             if os.environ.get("SANCTUARY_TEST_CREATION_RESIZE_UI") == "1":
                 from check_portrait_dialogue_ui import exercise_resize
@@ -154,6 +159,9 @@ def check(port, combat=False):
                 return
             click(130, 419)  # Dismiss the private New Haven arrival greeting.
             capture("creation-world.png")
+            if in_world:
+                in_world(click, capture)
+                return
             if os.environ.get("SANCTUARY_TEST_IOLO_UI") == "1":
                 from check_iolo_ui import exercise
                 exercise(window, click, profile)

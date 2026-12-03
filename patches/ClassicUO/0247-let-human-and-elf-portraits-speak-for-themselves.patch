@@ -1,0 +1,40 @@
+--- a/src/ClassicUO.Client/Game/UI/Gumps/CharCreation/CreateCharAppearanceGump.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/CharCreation/CreateCharAppearanceGump.cs
+@@ -91,7 +91,8 @@
+                 Add(new Line(x + 2, y + 2, 57, 56, 0xFF151A21) { AcceptMouseInput = false });
+                 Add(new SanctuaryPortrait(() => look, x + 2, y + 2, 57, 56));
+                 var tile = Add(new HitBox(x, y, 61, 60, alpha: 0));
+-                tile.SetTooltip(Description(look));
++                if (_race == RaceType.GARGOYLE)
++                    tile.SetTooltip(HornDescription(look));
+                 tile.MouseUp += (_, args) =>
+                 {
+                     if (args.Button != MouseButtonType.Left || !tile.MouseIsOver || _selection[Group] == index)
+@@ -108,22 +109,23 @@
+             Add(new Line(406, 98, 186, 186, 0xFF567B98) { AcceptMouseInput = false });
+             Add(new Line(408, 100, 182, 182, 0xFF151A21) { AcceptMouseInput = false });
+             Add(new SanctuaryPortrait(() => Appearance, 408, 100, 182, 182));
+-            Text(Description(Appearance), 408, 294, 182);
++            if (_race == RaceType.GARGOYLE)
++                Text(HornDescription(Appearance), 408, 294, 182);
+             Button(53, 407, 85, "Back", () => _owner.StepBack());
+             Button(486, 407, 106, "Continue", _owner.ShowName, true);
+         }
+ 
+-        private static string Description(PortraitLook look)
++        private static string HornDescription(PortraitLook look)
+         {
+             var hair = CharacterCreationValues.GetHairComboContent(look.Female, look.Race);
+             string title = look.Hair == 0
+-                ? look.Race == RaceType.GARGOYLE ? "Hornless" : "Bald"
++                ? "Hornless"
+                 : StyleName(hair, look.Hair);
+             if (look.Beard == 0)
+                 return title;
+             var facial = CharacterCreationValues.GetFacialHairComboContent(look.Race);
+             string facialStyle = StyleName(facial, look.Beard);
+-            return title + "\n" + (look.Race == RaceType.GARGOYLE ? "Facial horns · " : "") + facialStyle;
++            return title + "\nFacial horns · " + facialStyle;
+         }
+ 
+         private static string StyleName(CharacterCreationValues.ComboContent options, ushort graphic)

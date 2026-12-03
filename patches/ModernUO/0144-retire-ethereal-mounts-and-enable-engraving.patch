@@ -1,0 +1,859 @@
+diff --git a/Distribution/Data/categorization.json b/Distribution/Data/categorization.json
+index f940027..681a6ff 100644
+--- a/Distribution/Data/categorization.json
++++ b/Distribution/Data/categorization.json
+@@ -1130,24 +1130,6 @@
+       { "type": "WhiteHangingLantern" }
+     ]
+   },
+-  {
+-    "category": "Items.Magical.Ethereal Mounts",
+-    "objects": [
+-      { "type": "ChargerOfTheFallen" },
+-      { "type": "EtherealBeetle" },
+-      { "type": "EtherealCuSidhe" },
+-      { "type": "EtherealHiryu" },
+-      { "type": "EtherealHorse" },
+-      { "type": "EtherealKirin" },
+-      { "type": "EtherealLlama" },
+-      { "type": "EtherealOstard" },
+-      { "type": "EtherealReptalon" },
+-      { "type": "EtherealRidgeback" },
+-      { "type": "EtherealSwampDragon" },
+-      { "type": "EtherealUnicorn" },
+-      { "type": "RideablePolarBear" }
+-    ]
+-  },
+   {
+     "category": "Items.Magical.Potions.Agility",
+     "objects": [
+diff --git a/Projects/UOContent/Engines/ConPVP/DuelContext.cs b/Projects/UOContent/Engines/ConPVP/DuelContext.cs
+index 2a62259..02bfea7 100644
+--- a/Projects/UOContent/Engines/ConPVP/DuelContext.cs
++++ b/Projects/UOContent/Engines/ConPVP/DuelContext.cs
+@@ -479,7 +479,7 @@ public partial class DuelContext
+             title = "Items";
+             option = "Orange Petals";
+         }
+-        else if (item is EtherealMount || item.Layer == Layer.Mount)
++        else if (item.Layer == Layer.Mount)
+         {
+             title = "Items";
+             option = "Mounts";
+diff --git a/Projects/UOContent/Engines/Treasures of Tokuno/BasePigmentsOfTokuno.cs b/Projects/UOContent/Engines/Treasures of Tokuno/BasePigmentsOfTokuno.cs
+index 803a88a..acb0ff6 100644
+--- a/Projects/UOContent/Engines/Treasures of Tokuno/BasePigmentsOfTokuno.cs	
++++ b/Projects/UOContent/Engines/Treasures of Tokuno/BasePigmentsOfTokuno.cs	
+@@ -55,7 +55,6 @@ public abstract partial class BasePigmentsOfTokuno : Item, IUsesRemaining
+ 
+     private static readonly Type[] m_DyableHeritageItems =
+     {
+-        typeof(ChargerOfTheFallen),
+         typeof(SamuraiHelm),
+         typeof(HolySword),
+         typeof(LeggingsOfEmbers),
+diff --git a/Projects/UOContent/Items/Misc/Bola.cs b/Projects/UOContent/Items/Misc/Bola.cs
+index a2943c1..2bcad9a 100644
+--- a/Projects/UOContent/Items/Misc/Bola.cs
++++ b/Projects/UOContent/Items/Misc/Bola.cs
+@@ -46,8 +46,6 @@ public partial class Bola : Item
+         }
+         else
+         {
+-            EtherealMount.StopMounting(from);
+-
+             from.Target = new BolaTarget(this);
+             from.LocalOverheadMessage(MessageType.Emote, 0x3B2, 1049632); // * You begin to swing the bola...*
+             // ~1_NAME~ begins to menacingly swing a bola...
+@@ -186,8 +184,6 @@ public partial class Bola : Item
+             }
+             else if (from.BeginAction<Bola>())
+             {
+-                EtherealMount.StopMounting(from);
+-
+                 from.DoHarmful(to);
+ 
+                 m_Bola.Consume();
+diff --git a/Projects/UOContent/Items/Misc/Teleporter.cs b/Projects/UOContent/Items/Misc/Teleporter.cs
+index 7fa1ec5..d9ab589 100644
+--- a/Projects/UOContent/Items/Misc/Teleporter.cs
++++ b/Projects/UOContent/Items/Misc/Teleporter.cs
+@@ -857,12 +857,12 @@ public partial class ConditionTeleporter : Teleporter
+     }
+ 
+     [CommandProperty(AccessLevel.GameMaster)]
+-    public bool DenyPackEthereals
++    public bool DenyPackedCreatures
+     {
+-        get => GetFlag(ConditionFlag.DenyPackEthereals);
++        get => GetFlag(ConditionFlag.DenyPackedCreatures);
+         set
+         {
+-            SetFlag(ConditionFlag.DenyPackEthereals, value);
++            SetFlag(ConditionFlag.DenyPackedCreatures, value);
+             InvalidateProperties();
+         }
+     }
+@@ -912,10 +912,10 @@ public partial class ConditionTeleporter : Teleporter
+                 return false;
+             }
+ 
+-            if (GetFlag(ConditionFlag.DenyPackEthereals) &&
+-                pack.FindItemByType(new[] { typeof(EtherealMount), typeof(BaseImprisonedMobile) }) != null)
++            if (GetFlag(ConditionFlag.DenyPackedCreatures) &&
++                pack.FindItemByType<BaseImprisonedMobile>() != null)
+             {
+-                m.SendMessage("You must empty your backpack of ethereal mounts before proceeding.");
++                m.SendMessage("You must empty your backpack of imprisoned creatures before proceeding.");
+                 return false;
+             }
+         }
+@@ -983,9 +983,9 @@ public partial class ConditionTeleporter : Teleporter
+             props.Append("<BR>Deny Pack Contents");
+         }
+ 
+-        if (GetFlag(ConditionFlag.DenyPackEthereals))
++        if (GetFlag(ConditionFlag.DenyPackedCreatures))
+         {
+-            props.Append("<BR>Deny Pack Ethereals");
++            props.Append("<BR>Deny Packed Creatures");
+         }
+ 
+         if (GetFlag(ConditionFlag.DenyHolding))
+@@ -1050,7 +1050,7 @@ public partial class ConditionTeleporter : Teleporter
+         DenyEquipment = 0x010,
+         DenyTransformed = 0x020,
+         StaffOnly = 0x040,
+-        DenyPackEthereals = 0x080,
++        DenyPackedCreatures = 0x080,
+         DeadOnly = 0x100
+     }
+ }
+diff --git a/Projects/UOContent/Items/Special/Veteran Rewards/WeaponEngravingTool.cs b/Projects/UOContent/Items/Special/Veteran Rewards/WeaponEngravingTool.cs
+index 4a73888..cd787e3 100644
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/WeaponEngravingTool.cs	
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/WeaponEngravingTool.cs	
+@@ -31,8 +31,19 @@ public partial class WeaponEngravingTool : Item, IUsesRemaining
+         set { }
+     }
+ 
++    private bool CarriedBy(Mobile from) => !Deleted && from is { Alive: true, Backpack: not null } && IsChildOf(from.Backpack);
++
++    private bool CanEngrave(Mobile from, BaseWeapon weapon) =>
++        CarriedBy(from) && _usesRemaining > 0 && weapon is { Deleted: false } && weapon.IsChildOf(from.Backpack);
++
+     public override void OnDoubleClick(Mobile from)
+     {
++        if (!CarriedBy(from))
++        {
++            from.SendLocalizedMessage(1042001); // That must be in your pack for you to use it.
++            return;
++        }
++
+         if (_usesRemaining > 0)
+         {
+             from.SendLocalizedMessage(1072357); // Select an object to engrave.
+@@ -77,7 +88,8 @@ public partial class WeaponEngravingTool : Item, IUsesRemaining
+ 
+     public virtual void Recharge(Mobile from, Mobile guildmaster)
+     {
+-        if (from.Backpack == null)
++        if (!CarriedBy(from) || _usesRemaining > 0 || guildmaster != null &&
++            (guildmaster.Deleted || guildmaster.Map != from.Map || !from.InRange(guildmaster, 3)))
+         {
+             return;
+         }
+@@ -86,12 +98,7 @@ public partial class WeaponEngravingTool : Item, IUsesRemaining
+ 
+         if (guildmaster != null)
+         {
+-            if (_usesRemaining > 0)
+-            {
+-                // I can only help with this if you are carrying an engraving tool that needs repair.s
+-                guildmaster.Say(1076164);
+-            }
+-            else if (diamond != null && Banker.Withdraw(from, 100000))
++            if (diamond != null && Banker.Withdraw(from, 100000))
+             {
+                 diamond.Consume();
+                 UsesRemaining = 10;
+@@ -156,7 +163,7 @@ public partial class WeaponEngravingTool : Item, IUsesRemaining
+                 return;
+             }
+ 
+-            if (targeted is BaseWeapon item)
++            if (targeted is BaseWeapon item && _tool.CanEngrave(from, item))
+             {
+                 WeaponEngravingToolGump.DisplayTo(from, _tool, item);
+             }
+@@ -212,7 +219,7 @@ public partial class WeaponEngravingTool : Item, IUsesRemaining
+ 
+         public override void OnResponse(NetState state, in RelayInfo info)
+         {
+-            if (_tool?.Deleted != false || _target?.Deleted != false)
++            if (!_tool.CanEngrave(state.Mobile, _target))
+             {
+                 return;
+             }
+diff --git a/Projects/UOContent/Migrations/Server.Mobiles.EtherealMount.v6.json b/Projects/UOContent/Migrations/Server.Mobiles.EtherealMount.v6.json
+new file mode 100644
+index 0000000..1ddef20
+--- /dev/null
++++ b/Projects/UOContent/Migrations/Server.Mobiles.EtherealMount.v6.json
+@@ -0,0 +1,4 @@
++{
++  "version": 6,
++  "type": "Server.Mobiles.EtherealMount"
++}
+\ No newline at end of file
+diff --git a/Projects/UOContent/Misc/StaminaSystem.cs b/Projects/UOContent/Misc/StaminaSystem.cs
+index 2c5517a..d0dcfef 100644
+--- a/Projects/UOContent/Misc/StaminaSystem.cs
++++ b/Projects/UOContent/Misc/StaminaSystem.cs
+@@ -137,7 +137,7 @@ public static class StaminaSystem
+ 
+     private static bool IsEthereal(IHasSteps m, out PlayerMobile pm)
+     {
+-        if (m is not EtherealMount and not VirtualMountItem)
++        if (m is not VirtualMountItem)
+         {
+             pm = null;
+             return false;
+diff --git a/Projects/UOContent/Mobiles/Animals/Mounts/Ethereals.cs b/Projects/UOContent/Mobiles/Animals/Mounts/Ethereals.cs
+index 33c8990..88a1266 100644
+--- a/Projects/UOContent/Mobiles/Animals/Mounts/Ethereals.cs
++++ b/Projects/UOContent/Mobiles/Animals/Mounts/Ethereals.cs
+@@ -1,552 +1,62 @@
+ using ModernUO.Serialization;
+-using System;
+-using System.Runtime.CompilerServices;
+-using Server.Multis;
+-using Server.Spells;
+ 
+-namespace Server.Mobiles
+-{
+-    [SerializationGenerator(5, false)]
+-    public partial class EtherealMount : Item, IMount, IMountItem
+-    {
+-        [SerializableField(0)]
+-        [SaveFlag(nameof(ShouldSerializeIsDonationItem))]
+-        [SerializedCommandProperty(AccessLevel.GameMaster, AccessLevel.Administrator)]
+-        public bool _isDonationItem;
+-
+-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+-        public bool ShouldSerializeIsDonationItem() => _isDonationItem;
+-
+-        [Constructible]
+-        public EtherealMount(int itemID, int mountID) : base(itemID)
+-        {
+-            _mountedID = mountID;
+-            _regularID = itemID;
+-            _rider = null;
+-
+-            Layer = Layer.Invalid;
+-
+-            LootType = LootType.Blessed;
+-        }
+-
+-        public override double DefaultWeight => 1.0;
+-
+-        [SerializableField(1, fieldChanged: nameof(OnMountedIDChanged))]
+-        [SerializedCommandProperty(AccessLevel.GameMaster)]
+-        private int _mountedID;
+-
+-        private void OnMountedIDChanged(int oldValue, int newValue)
+-        {
+-            if (_rider != null)
+-            {
+-                ItemID = newValue;
+-            }
+-        }
+-
+-        [SerializableField(2, fieldChanged: nameof(OnRegularIDChanged))]
+-        [SerializedCommandProperty(AccessLevel.GameMaster)]
+-        private int _regularID;
+-
+-        private void OnRegularIDChanged(int oldValue, int newValue)
+-        {
+-            if (_rider == null)
+-            {
+-                ItemID = newValue;
+-            }
+-        }
+-
+-        public override bool DisplayLootType => false;
+-
+-        public virtual int FollowerSlots => 1;
+-
+-        public virtual int EtherealHue => 0x4001;
+-
+-        [SerializableProperty(3)]
+-        [SaveFlag(nameof(ShouldSerializeRider))]
+-        [CommandProperty(AccessLevel.GameMaster)]
+-        public Mobile Rider
+-        {
+-            get => _rider;
+-            set
+-            {
+-                if (value != _rider)
+-                {
+-                    if (value == null)
+-                    {
+-                        Internalize();
+-                        UnmountMe();
+-
+-                        RemoveFollowers();
+-                        _rider = null;
+-                    }
+-                    else
+-                    {
+-                        if (_rider != null)
+-                        {
+-                            Dismount(_rider);
+-                        }
+-
+-                        Dismount(value);
+-
+-                        RemoveFollowers();
+-                        _rider = value;
+-                        AddFollowers();
+-
+-                        MountMe();
+-                    }
+-
+-                    this.MarkDirty();
+-                }
+-            }
+-        }
+-
+-        private bool ShouldSerializeRider() => _rider != null;
+-
+-        [SerializableField(4, allowFieldChange: nameof(AllowStepsChange))]
+-        [SerializedCommandProperty(AccessLevel.GameMaster)]
+-        [SaveFlag(nameof(ShouldSerializeSteps), nameof(DefaultSteps))]
+-        private int _steps;
+-
+-        private bool AllowStepsChange(ref int value)
+-        {
+-            value = Math.Clamp(value, 0, StepsMax);
+-            return true;
+-        }
+-
+-        private int DefaultSteps() => StepsMax;
+-
+-        private bool ShouldSerializeSteps() => _steps != StepsMax;
+-
+-        public virtual int StepsMax => 3840; // Should be same as horse
+-
+-        public virtual int StepsGainedPerIdleTime => 1;
+-        public virtual TimeSpan IdleTimePerStepsGain => TimeSpan.FromSeconds(1);
+-
+-        public void OnRiderDamaged(int amount, Mobile from, bool willKill)
+-        {
+-        }
+-
+-        public IMount Mount => this;
+-
+-        public override void GetProperties(IPropertyList list)
+-        {
+-            base.GetProperties(list);
+-
+-            if (_isDonationItem)
+-            {
+-                list.Add("Donation Ethereal");
+-            }
+-
+-        }
+-
+-        public void RemoveFollowers()
+-        {
+-            if (_rider != null)
+-            {
+-                _rider.Followers -= Math.Min(_rider.Followers, FollowerSlots);
+-            }
+-        }
+-
+-        public void AddFollowers()
+-        {
+-            if (_rider != null)
+-            {
+-                _rider.Followers += FollowerSlots;
+-            }
+-        }
+-
+-        public virtual bool Validate(Mobile from)
+-        {
+-            if (Parent == null)
+-            {
+-                from.SayTo(from, 1010095); // This must be on your person to use.
+-                return false;
+-            }
+-
+-            if (!BaseMount.CheckMountAllowed(from))
+-            {
+-                return false;
+-            }
+-
+-            if (from.Mounted)
+-            {
+-                from.SendLocalizedMessage(1005583); // Please dismount first.
+-                return false;
+-            }
+-
+-            if (from.IsBodyMod && !from.Body.IsHuman)
+-            {
+-                from.SendLocalizedMessage(1061628); // You can't do that while polymorphed.
+-                return false;
+-            }
+-
+-            if (from.HasTrade)
+-            {
+-                from.SendLocalizedMessage(1042317, "", 0x41); // You may not ride at this time
+-                return false;
+-            }
+-
+-            if (from.Followers + FollowerSlots > from.FollowersMax)
+-            {
+-                from.SendLocalizedMessage(1049679); // You have too many followers to summon your mount.
+-                return false;
+-            }
+-
+-            return DesignContext.Check(from);
+-        }
+-
+-        public override void OnDoubleClick(Mobile from)
+-        {
+-            if (Validate(from))
+-            {
+-                new EtherealSpell(this, from).Cast();
+-            }
+-        }
+-
+-        public override void OnSingleClick(Mobile from)
+-        {
+-            base.OnSingleClick(from);
+-
+-            if (_isDonationItem)
+-            {
+-                LabelTo(from, "Donation Ethereal");
+-            }
+-        }
+-
+-        private void Deserialize(IGenericReader reader, int version)
+-        {
+-            _isDonationItem = reader.ReadBool();
+-            reader.ReadBool(); // Retired item flag.
+-            _mountedID = reader.ReadInt();
+-            _regularID = reader.ReadInt();
+-            _rider = reader.ReadEntity<Mobile>();
+-
+-            _steps = StepsMax;
+-        }
+-
+-        [AfterDeserialization]
+-        private void AfterDeserialize()
+-        {
+-            AddFollowers();
+-        }
+-
+-        public override DeathMoveResult OnParentDeath(Mobile parent)
+-        {
+-            Rider = null; // get off, move to pack
+-
+-            return DeathMoveResult.RemainEquipped;
+-        }
+-
+-        public static void Dismount(Mobile m)
+-        {
+-            var mount = m.Mount;
+-
+-            if (mount != null)
+-            {
+-                mount.Rider = null;
+-            }
+-        }
+-
+-        public void UnmountMe()
+-        {
+-            var bp = _rider.Backpack;
+-
+-            ItemID = _regularID;
+-            Layer = Layer.Invalid;
+-            Movable = true;
+-
+-            if (Hue == EtherealHue)
+-            {
+-                Hue = 0;
+-            }
+-
+-            if (bp != null)
+-            {
+-                bp.DropItem(this);
+-            }
+-            else
+-            {
+-                var loc = _rider.Location;
+-                var map = _rider.Map;
+-
+-                if (map == null || map == Map.Internal)
+-                {
+-                    loc = _rider.LogoutLocation;
+-                    map = _rider.LogoutMap;
+-                }
+-
+-                MoveToWorld(loc, map);
+-            }
+-        }
+-
+-        public void MountMe()
+-        {
+-            ItemID = _mountedID;
+-            Layer = Layer.Mount;
+-            Movable = false;
+-
+-            if (Hue == 0)
+-            {
+-                Hue = EtherealHue;
+-            }
+-
+-            ProcessDelta();
+-            _rider.ProcessDelta();
+-            _rider.EquipItem(this);
+-            _rider.ProcessDelta();
+-            ProcessDelta();
+-        }
++namespace Server.Mobiles;
+ 
+-        public static void StopMounting(Mobile mob)
+-        {
+-            (mob.Spell as EtherealSpell)?.Stop();
+-        }
+-
+-        private class EtherealSpell : Spell
+-        {
+-            private static readonly SpellInfo m_Info = new("Ethereal Mount", "", 230);
+-
+-            private readonly EtherealMount m_Mount;
+-            private readonly Mobile m_Rider;
+-
+-            private bool m_Stop;
+-
+-            public EtherealSpell(EtherealMount mount, Mobile rider)
+-                : base(rider, null, m_Info)
+-            {
+-                m_Rider = rider;
+-                m_Mount = mount;
+-            }
+-
+-            public override bool ClearHandsOnCast => false;
+-            public override bool RevealOnCast => false;
+-
+-            public override double CastDelayFastScalar => 0;
+-
+-            public override TimeSpan CastDelayBase => TimeSpan.FromSeconds(Core.AOS ? 3.0 : 2.0);
+-
+-            public override TimeSpan GetCastRecovery() => TimeSpan.Zero;
+-
+-            public override int GetMana() => 0;
+-
+-            public override bool ConsumeReagents() => true;
+-
+-            public override bool CheckFizzle() => true;
+-
+-            public void Stop()
+-            {
+-                m_Stop = true;
+-                Disturb(DisturbType.Hurt, false);
+-            }
+-
+-            public override bool CheckDisturb(DisturbType type, bool checkFirst, bool resistable) =>
+-                type != DisturbType.EquipRequest && type != DisturbType.UseRequest;
+-
+-            public override void DoHurtFizzle()
+-            {
+-                if (!m_Stop)
+-                {
+-                    base.DoHurtFizzle();
+-                }
+-            }
+-
+-            public override void DoFizzle()
+-            {
+-                if (!m_Stop)
+-                {
+-                    base.DoFizzle();
+-                }
+-            }
+-
+-            public override void OnDisturb(DisturbType type, bool message)
+-            {
+-                if (message && !m_Stop)
+-                {
+-                    Caster.SendLocalizedMessage(
+-                        1049455
+-                    ); // You have been disrupted while attempting to summon your ethereal mount!
+-                }
+-
+-                // m_Mount.UnmountMe();
+-            }
+-
+-            public override void OnCast()
+-            {
+-                if (!m_Mount.Deleted && m_Mount.Rider == null && m_Mount.Validate(m_Rider))
+-                {
+-                    m_Mount.Rider = m_Rider;
+-                }
+-
+-                FinishSequence();
+-            }
+-        }
+-
+-        private void MigrateFrom(V4Content content)
+-        {
+-            _isDonationItem = content.IsDonationItem;
+-            _mountedID = content.MountedID;
+-            _regularID = content.RegularID;
+-            _rider = content.Rider;
+-            _steps = content.Steps ?? StepsMax;
+-        }
+-    }
+-
+-    [SerializationGenerator(0, false)]
+-    public partial class EtherealHorse : EtherealMount
+-    {
+-        [Constructible]
+-        public EtherealHorse()
+-            : base(0x20DD, 0x3EAA)
+-        {
+-        }
+-
+-        public override int LabelNumber => 1041298; // Ethereal Horse Statuette
+-    }
+-
+-    [SerializationGenerator(0, false)]
+-    public partial class EtherealLlama : EtherealMount
+-    {
+-        [Constructible]
+-        public EtherealLlama()
+-            : base(0x20F6, 0x3EAB)
+-        {
+-        }
+-
+-        public override int LabelNumber => 1041300; // Ethereal Llama Statuette
+-    }
+-
+-    [SerializationGenerator(0, false)]
+-    public partial class EtherealOstard : EtherealMount
+-    {
+-        [Constructible]
+-        public EtherealOstard()
+-            : base(0x2135, 0x3EAC)
+-        {
+-        }
+-
+-        public override int LabelNumber => 1041299; // Ethereal Ostard Statuette
+-    }
+-
+-    [SerializationGenerator(0, false)]
+-    public partial class EtherealRidgeback : EtherealMount
+-    {
+-        [Constructible]
+-        public EtherealRidgeback()
+-            : base(0x2615, 0x3E9A)
+-        {
+-        }
+-
+-        public override int LabelNumber => 1049747; // Ethereal Ridgeback Statuette
+-    }
+-
+-    [SerializationGenerator(0, false)]
+-    public partial class EtherealUnicorn : EtherealMount
+-    {
+-        [Constructible]
+-        public EtherealUnicorn()
+-            : base(0x25CE, 0x3E9B)
+-        {
+-        }
+-
+-        public override int LabelNumber => 1049745; // Ethereal Unicorn Statuette
+-    }
++// These types read statuettes from existing saves, including ones equipped on the mount layer.
++[SerializationGenerator(6, false)]
++public partial class EtherealMount : Item
++{
++    private void MigrateFrom(V5Content content) { }
++    private void MigrateFrom(V4Content content) { }
+ 
+-    [SerializationGenerator(0, false)]
+-    public partial class EtherealBeetle : EtherealMount
++    private void Deserialize(IGenericReader reader, int version)
+     {
+-        [Constructible]
+-        public EtherealBeetle()
+-            : base(0x260F, 0x3E97)
+-        {
+-        }
+-
+-        public override int LabelNumber => 1049748; // Ethereal Beetle Statuette
++        reader.ReadBool();
++        reader.ReadBool();
++        reader.ReadInt();
++        reader.ReadInt();
++        reader.ReadEntity<Mobile>();
+     }
+ 
+-    [SerializationGenerator(0, false)]
+-    public partial class EtherealKirin : EtherealMount
+-    {
+-        [Constructible]
+-        public EtherealKirin()
+-            : base(0x25A0, 0x3E9C)
+-        {
+-        }
+-
+-        public override int LabelNumber => 1049746; // Ethereal Ki-Rin Statuette
+-    }
++    [AfterDeserialization]
++    private void Retire() => Delete();
++}
+ 
+-    [SerializationGenerator(0, false)]
+-    public partial class EtherealSwampDragon : EtherealMount
+-    {
+-        [Constructible]
+-        public EtherealSwampDragon()
+-            : base(0x2619, 0x3E98)
+-        {
+-        }
++[SerializationGenerator(0, false)]
++public partial class EtherealHorse : EtherealMount { }
+ 
+-        public override int LabelNumber => 1049749; // Ethereal Swamp Dragon Statuette
+-    }
++[SerializationGenerator(0, false)]
++public partial class EtherealLlama : EtherealMount { }
+ 
+-    [SerializationGenerator(0)]
+-    public partial class RideablePolarBear : EtherealMount
+-    {
+-        [Constructible]
+-        public RideablePolarBear()
+-            : base(0x20E1, 0x3EC5)
+-        {
+-        }
++[SerializationGenerator(0, false)]
++public partial class EtherealOstard : EtherealMount { }
+ 
+-        public override int LabelNumber => 1076159; // Rideable Polar Bear
+-        public override int EtherealHue => 0;
+-    }
++[SerializationGenerator(0, false)]
++public partial class EtherealRidgeback : EtherealMount { }
+ 
+-    [SerializationGenerator(0)]
+-    public partial class EtherealCuSidhe : EtherealMount
+-    {
+-        [Constructible]
+-        public EtherealCuSidhe()
+-            : base(0x2D96, 0x3E91)
+-        {
+-        }
++[SerializationGenerator(0, false)]
++public partial class EtherealUnicorn : EtherealMount { }
+ 
+-        public override int LabelNumber => 1080386; // Ethereal Cu Sidhe Statuette
+-    }
++[SerializationGenerator(0, false)]
++public partial class EtherealBeetle : EtherealMount { }
+ 
+-    [SerializationGenerator(0)]
+-    public partial class EtherealHiryu : EtherealMount
+-    {
+-        [Constructible]
+-        public EtherealHiryu()
+-            : base(0x276A, 0x3E94)
+-        {
+-        }
++[SerializationGenerator(0, false)]
++public partial class EtherealKirin : EtherealMount { }
+ 
+-        public override int LabelNumber => 1113813; // Ethereal Hiryu Statuette
+-    }
++[SerializationGenerator(0, false)]
++public partial class EtherealSwampDragon : EtherealMount { }
+ 
+-    [SerializationGenerator(0)]
+-    public partial class EtherealReptalon : EtherealMount
+-    {
+-        [Constructible]
+-        public EtherealReptalon()
+-            : base(0x2d95, 0x3e90)
+-        {
+-        }
++[SerializationGenerator(0)]
++public partial class RideablePolarBear : EtherealMount { }
+ 
+-        public override int LabelNumber => 1113812; // Ethereal Reptalon Statuette
+-    }
++[SerializationGenerator(0)]
++public partial class EtherealCuSidhe : EtherealMount { }
+ 
+-    [SerializationGenerator(0, false)]
+-    public partial class ChargerOfTheFallen : EtherealMount
+-    {
+-        [Constructible]
+-        public ChargerOfTheFallen()
+-            : base(0x2D9C, 0x3E92)
+-        {
+-        }
++[SerializationGenerator(0)]
++public partial class EtherealHiryu : EtherealMount { }
+ 
+-        public override int LabelNumber => 1074816; // Charger of the Fallen Statuette
++[SerializationGenerator(0)]
++public partial class EtherealReptalon : EtherealMount { }
+ 
+-        public override int EtherealHue => 0;
+-    }
+-}
++[SerializationGenerator(0, false)]
++public partial class ChargerOfTheFallen : EtherealMount { }
+diff --git a/Projects/UOContent/Mobiles/PlayerMobile.cs b/Projects/UOContent/Mobiles/PlayerMobile.cs
+index 03226b5..5dc240e 100644
+--- a/Projects/UOContent/Mobiles/PlayerMobile.cs
++++ b/Projects/UOContent/Mobiles/PlayerMobile.cs
+@@ -1061,7 +1061,7 @@ namespace Server.Mobiles
+                 }
+ 
+                 var autoStabledCount = pm.AutoStabled?.Count ?? 0;
+-                if (pm.Mounted && pm.Mount is not EtherealMount)
++                if (pm.Mounted)
+                 {
+                     autoStabledCount++;
+                 }
+diff --git a/Projects/UOContent/Special Systems/Engines/TestCenter.cs b/Projects/UOContent/Special Systems/Engines/TestCenter.cs
+index e710557..152e1e3 100644
+--- a/Projects/UOContent/Special Systems/Engines/TestCenter.cs	
++++ b/Projects/UOContent/Special Systems/Engines/TestCenter.cs	
+@@ -386,21 +386,6 @@ namespace Server.Misc
+             PlaceItemIn(bank, 78, 169, cont);
+             // End bag of spell casting stuff
+ 
+-            // Begin bag of ethereals
+-            cont = new Backpack { Hue = 0x490, Name = "Bag Of Ethy's!" };
+-
+-            PlaceItemIn(cont, 45, 66, new EtherealHorse());
+-            PlaceItemIn(cont, 69, 82, new EtherealOstard());
+-            PlaceItemIn(cont, 93, 99, new EtherealLlama());
+-            PlaceItemIn(cont, 117, 115, new EtherealKirin());
+-            PlaceItemIn(cont, 45, 132, new EtherealUnicorn());
+-            PlaceItemIn(cont, 69, 66, new EtherealRidgeback());
+-            PlaceItemIn(cont, 93, 82, new EtherealSwampDragon());
+-            PlaceItemIn(cont, 117, 99, new EtherealBeetle());
+-
+-            PlaceItemIn(bank, 38, 124, cont);
+-            // End bag of ethereals
+-
+             // Begin first bag of artifacts
+             cont = new Backpack { Hue = 0x48F, Name = "Bag of Artifacts" };
+ 

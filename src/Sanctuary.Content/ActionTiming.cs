@@ -93,7 +93,8 @@ public static class CombatTiming
         return weapon!=null && ClassGear.Base(weapon) is{OneOrTwoHanded:true} && !WeaponHands.TwoHanded(weapon)?animation switch
         {WeaponAnimation.Slash2H=>WeaponAnimation.Slash1H,WeaponAnimation.Bash2H=>WeaponAnimation.Bash1H,WeaponAnimation.Pierce2H=>WeaponAnimation.Pierce1H,_=>animation}:animation;
     }
-    internal static int SkillAttackRate(Mobile owner)=>PaladinOffense.AttackRate(owner)+AssassinBuffs.AttackRate(owner)+HexPurge.AttackRate(owner)+BarbarianFrenzyEffects.AttackRate(owner);
+    internal static int SkillAttackRate(Mobile owner)=>PaladinOffense.AttackRate(owner)+AssassinBuffs.AttackRate(owner)+HexPurge.AttackRate(owner)+BarbarianFrenzyEffects.AttackRate(owner)
+        + (owner is Fujimoto ronin ? ronin.ExecutionAttackRate : 0);
     public static int Ias(PlayerMobile from) => Math.Clamp(AosAttributes.GetValue(from, AosAttribute.WeaponSpeed), 0, 10000);
     public static int Fcr(PlayerMobile from) => Math.Clamp(AosAttributes.GetValue(from, AosAttribute.CastSpeed), 0, 10000);
     public static ActionTiming For(PlayerMobile from, CombatAbility ability, BaseWeapon weapon = null)

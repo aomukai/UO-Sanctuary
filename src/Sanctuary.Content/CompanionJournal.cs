@@ -18,6 +18,36 @@ internal static class CompanionJournal
         _ => StoryDiscoveries.None
     };
 
+    internal static void Record(PlayerMobile player, StoryJournal.CompanionEntry entry)
+    {
+        if (!ClassCreation.Profiles.Discover(player.Serial, entry)) return;
+        player.SendMessage("A new entry has been added to thy journal.");
+        ScriptedDialogue.SendJournalOrder(player);
+    }
+
+    internal static void RestoreIntroductions(PlayerMobile player)
+    {
+        var profiles = ClassCreation.Profiles;
+        void Add(StoryJournal.CompanionEntry e) => profiles.Discover(player.Serial, e);
+        if (ShigemoriLetter.CarriedBy(player) != null) Add(StoryJournal.CompanionEntry.Letter);
+        foreach (var (serial, contract) in MercenaryCare.States)
+        {
+            if (contract.Owner != player.Serial) continue;
+            switch (World.FindMobile(serial))
+            {
+                case Fujimoto:
+                    Add(StoryJournal.CompanionEntry.Letter);
+                    Add(StoryJournal.CompanionEntry.RoninJoined);
+                    break;
+                case RedMoon fox:
+                    Add(StoryJournal.CompanionEntry.MetRedMoon);
+                    Add(StoryJournal.CompanionEntry.NinjaJoined);
+                    if (fox.RevealedToOwner) Add(StoryJournal.CompanionEntry.FoxRevealed);
+                    break;
+            }
+        }
+    }
+
     internal static void RestoreMeetings(PlayerMobile player)
     {
         var profiles = ClassCreation.Profiles;

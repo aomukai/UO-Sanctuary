@@ -28,7 +28,6 @@ def exercise(window, click, capture):
     command('setup')
     command('filter-setup')
     time.sleep(.4)
-    click(130, 182)
     time.sleep(.4)
     click(323, 409)
     click(323, 429)

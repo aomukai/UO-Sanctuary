@@ -13,6 +13,7 @@ public static class NamedCombat
         : attacker.Weapon is BaseRanged || attacker is BaseCreature creature && CreatureProfiles.For(creature).Attack1.Missile != null;
     public static int DefenseFor(Mobile attacker, Mobile target, int defense,bool? ranged=null)
     {
+        if (RedMoon.Exposed(target)) return 0;
         if (target is PlayerMobile defender)
         { defense += ClassGear.Bonus(defender, (ranged??Ranged(attacker)) ? "ac-miss" : "ac-hth"); }
         else if(target is BaseCreature creature)

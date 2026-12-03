@@ -161,11 +161,12 @@ public static class EquipmentEconomy
         && item.IsStandardLoot() && item.BlessedFor == null && item.IsAccessibleTo(player) && item.VerifyMove(player)
         && !item.IsLockedDown && !item.IsSecure
         && ClassGear.Converted(item) && ClassGear.State(item) is not { Starter: true };
-    public static EssenceQuote Quote(PlayerMobile player, Item item, EssenceAction action, BaseTool salvageTool = null) =>
-        BuildQuote(player, item, action, salvageTool, true);
-    private static EssenceQuote BuildQuote(PlayerMobile player, Item item, EssenceAction action, BaseTool salvageTool, bool track)
+    public static EssenceQuote Quote(PlayerMobile player, Item item, EssenceAction action, BaseTool salvageTool = null, ImbuingRecipe recipe = null) =>
+        BuildQuote(player, item, action, salvageTool, true, recipe);
+    private static EssenceQuote BuildQuote(PlayerMobile player, Item item, EssenceAction action, BaseTool salvageTool, bool track, ImbuingRecipe recipe)
     {
-        if (!Enum.IsDefined(action) || !Eligible(player, item))
+        if (!Enum.IsDefined(action) || !Eligible(player, item)
+            || recipe != null && (action != EssenceAction.Imbue || Array.IndexOf(ImbuingRecipes.All, recipe) < 0 || !recipe.Accepts(item)))
         {
             return null;
         }
@@ -201,6 +202,7 @@ public static class EquipmentEconomy
             action == EssenceAction.Salvage ? 0 : TieredImbuing.Cost(item).Essence,
             action == EssenceAction.Salvage ? 0 : TieredImbuing.Cost(item).Gold)
         {
+            Recipe = recipe, GemGrade = recipe == null ? default : ImbuingRecipes.Grade(item),
             Tool = sourceTool?.Serial ?? ladle?.Serial ?? Serial.Zero, Connection = player.NetState,
             ToolParent = (sourceTool ?? ladle)?.Parent, ToolUses = (sourceTool ?? ladle)?.UsesRemaining ?? 0,
             Snapshot = new EquipmentSalvage.Snapshot(item),
@@ -238,7 +240,7 @@ public static class EquipmentEconomy
             || !ReferenceEquals(quotedTool.Parent, quote.ToolParent) || quotedTool.UsesRemaining != quote.ToolUses) { return false; }
         if (quote.Action == EssenceAction.Imbue && (player.Skills.Imbuing.BaseFixedPoint != quote.ImbuingSkill
             || !ReferenceEquals(ClassProfessions.Profiles.Find(player), quote.Profession))) { return false; }
-        var fresh = BuildQuote(player, item, quote.Action, World.FindItem(quote.Tool) as BaseTool, false);
+        var fresh = BuildQuote(player, item, quote.Action, World.FindItem(quote.Tool) as BaseTool, false, quote.Recipe);
         if (fresh == null || ClassProfessions.Affected(player) && quote.Action == EssenceAction.Imbue
                 && (fresh.Tool != quote.Tool || !ReferenceEquals(player.NetState, quote.Connection))
             || fresh.Essence != quote.Essence || fresh.Gold != quote.Gold || fresh.Material != quote.Material
@@ -279,13 +281,30 @@ public static class EquipmentEconomy
             result = new(essenceCount, materialCount);
             return true;
         }
+        SocketGem ingredient = null;
+        if (quote.Recipe != null)
+        {
+            if (quote.GemGrade != fresh.GemGrade) return false;
+            foreach (var gem in player.Backpack.FindItemsByType<SocketGem>(true))
+            {
+                if (gem.Family != quote.Recipe.Gem || gem.Quality != quote.GemGrade || !GemSockets.Accessible(player, gem)) continue;
+                ingredient = gem;
+                break;
+            }
+            if (ingredient == null)
+            {
+                player.SendMessage($"You need one {quote.GemGrade} {quote.Recipe.Gem} in your backpack.");
+                return false;
+            }
+        }
         var rolled = ClassGear.Profiles.PrepareImbue(item, random.Next(100) < TieredImbuing.RareChance(player)
-            ? GearRarity.Rare : GearRarity.Magic, random);
+            ? GearRarity.Rare : GearRarity.Magic, random, quote.Recipe?.Affix(quote.GemGrade));
         if (rolled == null || player.Backpack.ConsumeTotal([typeof(MagicEssence), typeof(Gold)],
                 [quote.Essence, quote.Gold]) != -1)
         {
             return false;
         }
+        ingredient?.Consume(1);
         ClassGear.Profiles.ApplyImbue(item, rolled);
         if (World.FindItem(quote.Tool) is ImbuingLadle ladle)
         {
@@ -316,6 +335,8 @@ public sealed class EssenceQuote(Serial owner, Serial item, ItemOrigin origin, G
     public int Gold { get; } = gold;
     public Serial Tool { get; init; }
     public Server.Network.NetState Connection { get; init; }
+    public ImbuingRecipe Recipe { get; init; }
+    public GemQuality GemGrade { get; init; }
     internal ProfessionState Profession { get; init; }
     internal int ImbuingSkill { get; init; }
     internal long Session { get; init; }

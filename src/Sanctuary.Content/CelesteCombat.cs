@@ -9,6 +9,7 @@ namespace Sanctuary;
 public partial class Celeste
 {
     private const double CombatPace = 0.18, ChargePace = 0.085;
+    internal const int ChargeRange = 7, ChargeDurationFrames = 35, ChargeCooldownFrames = 100;
     private TimerExecutionToken _strike;
     private DateTime _nextSmite, _nextCharge, _chargeEnds, _nextAura, _shieldRefresh;
     private Point3D _chargeTrail;
@@ -46,9 +47,9 @@ public partial class Celeste
         {
             if (now >= _nextAura)
             {
-                var conviction = CompanionBuild.Values(CombatAbility.Conviction, level);
-                _nextAura = now.AddMilliseconds(Math.Max(5, conviction.Eval("perdelay")) * ActionTiming.FrameMs);
-                PaladinConviction.Pulse(this, owner, conviction, now);
+                var aura = CompanionBuild.Values(CombatAbility.Fanaticism, level);
+                _nextAura = now.AddMilliseconds(Math.Max(5, aura.Eval("perdelay")) * ActionTiming.FrameMs);
+                PaladinAuras.PulseAlliedNpc(this, owner, aura, now);
             }
 
             if (ActiveShield != null && now >= _shieldRefresh
@@ -68,13 +69,13 @@ public partial class Celeste
         }
 
         if (_chargingTarget == null && !_strike.Running && now >= _nextCharge
-            && Combatant is Mobile target && !InRange(target, 1) && InRange(target, 7)
+            && Combatant is Mobile target && !InRange(target, 1) && InRange(target, ChargeRange)
             && Weapon is BaseBashing weapon && !ClassGear.Broken(weapon) && CanFight(owner, target))
         {
             _chargingTarget = target;
             _chargeTrail = Location;
-            _chargeEnds = now.AddSeconds(1.4);
-            _nextCharge = now.AddSeconds(4);
+            _chargeEnds = now.AddMilliseconds(ChargeDurationFrames * ActionTiming.FrameMs);
+            _nextCharge = now.AddMilliseconds(ChargeCooldownFrames * ActionTiming.FrameMs);
             ActiveMoveSpeed = ChargePace;
             PaladinMeleeVisuals.Swing(this, CombatAbility.Charge);
         }
@@ -136,7 +137,7 @@ public partial class Celeste
             var map = target.Map;
             var parts = SkillCombat.MitigatePrepared(this, target, new(StrikeDamage(ability, values, weapon, smite, level), 0, 0, 0, 0));
             var settled = DirectDamageParts.From(parts);
-            SkillHealth.TypedDamage(this, target, checked((int)settled.Total), settled);
+            CompanionBuild.MeleeHit(this, target, ability == CombatAbility.Smite ? null : weapon, settled);
             if (ability != CombatAbility.BasicAttack)
                 PaladinMeleeVisuals.Land(this, point, map, ability);
             if (target is BaseCreature { Alive: true } creature)
@@ -170,7 +171,7 @@ public partial class Celeste
         {
             var holy = HolyShields.SmiteBonus(CompanionBuild.Values(CombatAbility.HolyShield, level).Rank);
             int bonus = ClassStats.WeaponStatPercent(Str + CompanionBuild.Bonus(this, "str"), Dex + CompanionBuild.Bonus(this, "dex"),
-                smite.StrengthBonus, smite.DexterityBonus) + CompanionBuild.Bonus(this, "dmg%") + (int)values.Eval("calc1");
+                smite.StrengthBonus, smite.DexterityBonus) + CompanionBuild.Bonus(this, "dmg%") + CombatAuras.DamagePercent(this) + (int)values.Eval("calc1");
             var (min, max) = PaladinSmite.Endpoints256(smite.MinDamage * 256 + holy.Min256, smite.MaxDamage * 256 + holy.Max256,
                 bonus, CompanionBuild.Bonus(this, "normal-damage"));
             return (min + Utility.Random(Math.Max(1, max - min))) / 256.0;

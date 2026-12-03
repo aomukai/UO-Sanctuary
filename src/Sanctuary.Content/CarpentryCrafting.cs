@@ -46,6 +46,8 @@ public static class CarpentryCrafting
     private static readonly Dictionary<Serial, long> _sessions = new();
     private static readonly Dictionary<CraftItem, CarpentryRequest> _starting = new();
     private static readonly Dictionary<Serial, CarpentryRequest> _quotes = new();
+    private static readonly HashSet<Type> _furniture = new();
+    internal static bool IsFurniture(Type type) => _furniture.Contains(type);
     private static long _session;
     public static void Load()
     {
@@ -57,6 +59,7 @@ public static class CarpentryCrafting
                 || typeof(BaseTool).IsAssignableFrom(type) || r.Skill is < 0 or > 115 || Array.IndexOf(Categories, r.Category) < 0
                 || r.Name is not { Length: > 0 and <= 45 } || r.Ingredients is not { Length: >= 1 and <= 4 })
             { throw new InvalidDataException("Invalid Carpentry recipe."); }
+            if (r.Category is "Seating" or "Tables" or "Storage") _furniture.Add(type);
             var inputs = new HashSet<Type>();
             foreach (var i in r.Ingredients)
             {

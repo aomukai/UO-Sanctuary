@@ -82,6 +82,7 @@ public static class PetUiChecks
         Register("pets", () =>
         {
             Require(_player.NetState.GetGumps().Has<PetStatsGump>(), "Pets button did not open summon statistics");
+            CheckClassRoster();
             _player.CloseGump<PetStatsGump>();
         });
         Register("reset", () =>
@@ -133,6 +134,44 @@ public static class PetUiChecks
             _near?.Delete();
         });
     }
+    internal static void CheckClassRoster()
+    {
+        var druid = ClassSkillChecks.Player(DiabloClass.Druid);
+        var necromancer = ClassSkillChecks.Player();
+        var guardian = new SkeletonGuardian();
+        var spirit = new DruidOakBody();
+        var wolf = new DruidSpiritWolfBody();
+        try
+        {
+            string Inspect(PlayerMobile owner) => string.Join("\n", ClassNameChecks.GumpStrings(new PetStatsGump(owner)));
+            void Attach(BaseCreature pet, PlayerMobile owner)
+            {
+                pet.MoveToWorld(owner.Location, owner.Map);
+                Require(pet.SetControlMaster(owner), "Could not attach the roster fixture");
+            }
+            Attach(guardian, druid);
+            PersistentMinions.Park(guardian);
+            string empty = Inspect(druid);
+            Require(empty.Contains("no pets summoned") && !empty.Contains("skeleton", StringComparison.OrdinalIgnoreCase),
+                "The Druid empty roster showed a stored Necromancer pet or instructions");
+            Attach(spirit, druid);
+            Attach(wolf, druid);
+            string pets = Inspect(druid);
+            Require(pets.Contains("Oak Sage") && pets.Contains("Spirit Wolf") && !pets.Contains("Raise rank")
+                && !pets.Contains("skeleton", StringComparison.OrdinalIgnoreCase), "Druid pets lost their identity");
+            PersistentMinions.Park(wolf);
+            Require(Inspect(druid).Contains("Waiting to return"), "A parked current-class pet was lost");
+            Attach(guardian, necromancer);
+            string army = Inspect(necromancer);
+            Require(army.Contains("Skeletons 1/") && army.Contains("Raise rank") && !army.Contains("Oak Sage"),
+                "The Necromancer roster lost its guardian or included another owner's pets");
+        }
+        finally
+        {
+            wolf.Delete(); spirit.Delete(); guardian.Delete(); necromancer.Delete(); druid.Delete();
+        }
+    }
+
     private static Corpse MakeCorpse(int dx)
     {
         var monster = new GraveyardSkeleton { Frozen = true, NoKillAwards = true };

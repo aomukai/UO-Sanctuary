@@ -86,24 +86,31 @@ public static partial class FireGround
     {
         var point = new Point3D(meteor.X, meteor.Y, meteor.Z);
         var map = caster.Map;
-        caster.PlaySound(SpellEffectSounds.MeteorRelease);
-        Effects.SendLocationEffect(point, map, SpellEffectGraphics.MeteorWarning, SpellEffectGraphics.MeteorWarningDuration);
-        var delay = meteor.ImpactUtc.AddMilliseconds(-SpellEffectGraphics.MeteorFallMilliseconds) - TimedEffects.Now;
-        if (delay <= TimeSpan.Zero) { return; }
-
-        Timer.StartTimer(delay, () =>
+        ShowMeteorWarning(caster, point, meteor.ImpactUtc - TimedEffects.Now, () =>
         {
             if (!_meteors.TryGetValue(meteor.Id, out var pending) || !ReferenceEquals(pending, meteor)
-                || caster.Map != map || TimedEffects.Now >= pending.ImpactUtc) { return; }
-            bool active = meteor.NpcCaster == 0
+                || caster.Map != map || TimedEffects.Now >= pending.ImpactUtc) { return false; }
+            return meteor.NpcCaster == 0
                 ? (meteor.DeathFacet.HasValue ? caster.Alive==false && caster.NetState is { Running:true }
                     : Owner(meteor.Owner,meteor.ItemClass)?.NetState is { Running: true })
                 : NpcSource(meteor.NpcCaster, meteor.Owner, meteor.Map, null) == caster;
-            if (active) { Effects.PlaySound(point, map, SpellEffectSounds.MeteorDescent); }
         });
     }
 
-    private static void PresentMeteorImpact(Point3D center, Map map)
+    internal static void ShowMeteorWarning(Mobile caster, Point3D point, TimeSpan untilImpact, Func<bool> active)
+    {
+        var map = caster.Map;
+        caster.PlaySound(SpellEffectSounds.MeteorRelease);
+        Effects.SendLocationEffect(point, map, SpellEffectGraphics.MeteorWarning, SpellEffectGraphics.MeteorWarningDuration);
+        var delay = untilImpact - TimeSpan.FromMilliseconds(SpellEffectGraphics.MeteorFallMilliseconds);
+        if (delay <= TimeSpan.Zero) { return; }
+        Timer.StartTimer(delay, () =>
+        {
+            if (active()) { Effects.PlaySound(point, map, SpellEffectSounds.MeteorDescent); }
+        });
+    }
+
+    internal static void PresentMeteorImpact(Point3D center, Map map)
     {
         Effects.SendLocationEffect(center, map, SpellEffectGraphics.MeteorImpact, SpellEffectGraphics.MeteorImpactDuration);
         Effects.PlaySound(center, map, SpellEffectSounds.MeteorImpact);

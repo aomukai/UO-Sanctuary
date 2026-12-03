@@ -77,7 +77,7 @@ def build():
     for source in ['src/Sanctuary.Content/ProfessionPractice.cs', 'src/Sanctuary.Content/ProfessionProgression.cs',
                    'src/Sanctuary.Content/EquipmentCrafting.cs', 'src/Sanctuary.Content/ProfessionPowerScrolls.cs']:
         sources[source] = hashlib.sha256((ROOT / source).read_bytes()).hexdigest()
-    return {'schemaVersion': 1, 'skills': SKILLS + GATHERING, 'training': [0, 30], 'craftPractice': [30, 70],
+    return {'schemaVersion': 1, 'skills': SKILLS + GATHERING, 'training': [0, 30], 'craftPractice': [0, 70],
             'caps': [100, 105, 110, 115, 120], 'productionTenthChecks': 5000, 'routes': routes,
             'productionDetails': DETAILS, 'inputHashes': sources}
 
@@ -86,8 +86,8 @@ def render(data):
     lines = ['# Profession progression: 0–120', '',
              'T47 covers all ten crafts and all three gathering skills. Training does not grant120 automatically: '
              'the existing ordered Power Scroll caps100→105→110→115→120 remain. Skill locks and independent saved progress remain enforced.', '',
-             'All thirteen skills have paid NPC training0–30. The ten crafts also have optional resource-consuming no-output practice30–70; '
-             'production can be used instead where a usable recipe is available. Gathering uses real extraction throughout, without practice.', '',
+             'Trainers can teach these skills to 30.0. All ten crafts offer practice from 0.0 to 70.0. Practice consumes materials. '
+             'Production also grants skill where a usable recipe is available. Gathering uses real extraction throughout, without practice.', '',
              'Every trained tenth70.0–119.9 is covered by an implemented production recipe (5,000 coverage checks). '
              'A range is a native gain window, not guaranteed skill per attempt. Costs, failures, active craft, public stations and learned recipe requirements still apply. '
              'The native fixture separately checks production gain hooks, Cartography boundaries, gathering above100 and save/reload.', '',
@@ -111,7 +111,7 @@ def render(data):
               'remain in the linked specifications: this pass adds no mastery bonuses. Equipment production retains100+ durability/socket quality; '
               '120-gated equipment, rejuvenation, imbuing and key recipes retain their individual learning requirements.', '',
               '## Ten-point production examples', '',
-              'At 0, 10, 20 use the already available paid trainer; at 30, 40, 50, 60 use optional resource-consuming practice or ordinary production. '
+              'Below 30.0, a trainer or practice can teach the craft. Practice and ordinary production are available through 69.9. '
               'Practice deliberately produces no item. The table supplies real productive examples for every later ten-point band; '
               'the JSON includes all recipes and verifies every tenth 70.0–119.9, including overlapping alternatives.', '',
               '| Profession | Trained band starts at | Representative usable output | Learning gate |', '| --- | --- | --- | --- |']

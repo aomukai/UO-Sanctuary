@@ -63,21 +63,39 @@ internal static class DestardSpells
                 break;
             case CombatAbility.Hydra:
                 var heads = FireLine(caster, aim, 1);
-                Pulses(Active, 7, 650, () =>
+                if (heads.Count == 0)
+                    break;
+                int nextHead = 0;
+                int remaining = 4;
+                var interval = TimeSpan.FromMilliseconds(900);
+                void FireHead()
                 {
+                    if (!Active())
+                        return;
                     foreach (var head in heads)
-                    {
                         Effects.SendLocationEffect(head, map, SpellEffectGraphics.HydraHeadRight, 14);
+
+                    // The heads share one shot per pulse, including when they all see the same enemy.
+                    for (int i = 0; i < heads.Count; i++)
+                    {
+                        var head = heads[nextHead];
+                        nextHead = (nextHead + 1) % heads.Count;
                         Mobile victim = null;
                         foreach (var enemy in map.GetMobilesInRange<Mobile>(head, 5))
                             if (EliteCombat.Enemy(caster, enemy, 18) && EncounterProfiles.ClearSight(map, head, enemy.Location)
                                 && (victim == null || enemy.GetDistanceToSqrt(head) < victim.GetDistanceToSqrt(head)))
                                 victim = enemy;
 
-                        if (victim != null)
-                            EliteBolts.CastFrom(caster, head, victim, CombatAbility.Hydra);
+                        if (victim == null)
+                            continue;
+                        EliteBolts.CastFrom(caster, head, victim, CombatAbility.Hydra);
+                        break;
                     }
-                });
+                    // Arm the next shot after the timer wheel finishes catching up this frame.
+                    if (--remaining > 0)
+                        Core.LoopContext.Post(() => Timer.DelayCall(interval, FireHead));
+                }
+                Timer.DelayCall(interval, FireHead);
                 break;
         }
     }
@@ -119,11 +137,13 @@ internal static class DestardSpells
         }, out _);
     }
 
-    private static void DamageAt(DestardEncounter caster, Point3D center, int radius, bool cold, double scale)
+    internal static void DamageAt(DestardEncounter caster, Point3D center, int radius, bool cold, double scale)
     {
-        foreach (var victim in caster.Map.GetMobilesInRange<Mobile>(center, radius))
+        var map = caster.Map;
+        foreach (var victim in SkillCombat.NearbySnapshot<Mobile>(map, center, radius))
         {
-            if (!EliteCombat.Enemy(caster, victim, 18) || Math.Abs(victim.Z - center.Z) >= 16
+            if (victim.Map != map || !victim.InRange(center, radius) || !EliteCombat.Enemy(caster, victim, 18)
+                || Math.Abs(victim.Z - center.Z) >= 16
                 || !EncounterProfiles.ClearSight(caster.Map, center, victim.Location))
                 continue;
 

@@ -2578,10 +2578,10 @@
     "town": "Britain",
     "map": "Trammel",
     "role": "Imbuer",
-    "x": 1485,
-    "y": 1550,
-    "z": 30,
-    "source": "Spawns/shared/trammel/Vendors.json#29a793dc-b980-4c98-a362-f90f50121b3b",
+    "x": 1498,
+    "y": 1659,
+    "z": 27,
+    "source": "Spawns/shared/trammel/Vendors.json#31da09ce-311f-409b-9c68-34b8058df581",
     "sharedWorkshop": false
   },
   {
@@ -2589,21 +2589,10 @@
     "town": "Britain",
     "map": "Trammel",
     "role": "Miner",
-    "x": 1349,
-    "y": 1778,
-    "z": 15,
-    "source": "Spawns/shared/trammel/Vendors.json#9ca7daed-db6e-487c-a7b0-ea5448dd368c",
-    "sharedWorkshop": false
-  },
-  {
-    "id": "Trammel/Britain/Lumberjack",
-    "town": "Britain",
-    "map": "Trammel",
-    "role": "Lumberjack",
-    "x": 1430,
-    "y": 1597,
-    "z": 20,
-    "source": "Spawns/shared/trammel/Vendors.json#a301e23d-1bfd-46ef-a2fc-dd4ca9756255",
+    "x": 1418,
+    "y": 1547,
+    "z": 30,
+    "source": "Spawns/shared/trammel/Vendors.json#d3a3af04-33a1-478f-856d-210fdbb5a9ce",
     "sharedWorkshop": false
   },
   {
@@ -2649,17 +2638,6 @@
     "z": 0,
     "source": "Spawns/shared/trammel/Vendors.json#4eec52f5-a2ee-41fe-b83d-e4ef31e59cc4",
     "sharedWorkshop": false
-  },
-  {
-    "id": "Trammel/Jhelom/Bowyer",
-    "town": "Jhelom",
-    "map": "Trammel",
-    "role": "Bowyer",
-    "x": 1437,
-    "y": 3750,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#23f532bd-b465-4865-9e87-1acb1f975bb7",
-    "sharedWorkshop": true
   },
   {
     "id": "Trammel/Jhelom/Carpenter",
@@ -2728,36 +2706,14 @@
     "sharedWorkshop": false
   },
   {
-    "id": "Trammel/Jhelom/Imbuer",
-    "town": "Jhelom",
-    "map": "Trammel",
-    "role": "Imbuer",
-    "x": 1425,
-    "y": 3981,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#3d9b805c-a0d7-4a4d-82a9-49227a879550",
-    "sharedWorkshop": false
-  },
-  {
     "id": "Trammel/Jhelom/Miner",
     "town": "Jhelom",
     "map": "Trammel",
     "role": "Miner",
-    "x": 1395,
-    "y": 3705,
+    "x": 1419,
+    "y": 3859,
     "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#2a605fd6-6428-4bd5-9571-ddd030de003c",
-    "sharedWorkshop": false
-  },
-  {
-    "id": "Trammel/Jhelom/Lumberjack",
-    "town": "Jhelom",
-    "map": "Trammel",
-    "role": "Lumberjack",
-    "x": 1435,
-    "y": 3820,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#942aa3c4-39fc-4c2c-83cd-31336753d2e8",
+    "source": "Spawns/shared/trammel/Vendors.json#4b4c90a7-f7e7-41a8-a4f1-0e37591c1cd9",
     "sharedWorkshop": false
   },
   {
@@ -2794,28 +2750,6 @@
     "sharedWorkshop": false
   },
   {
-    "id": "Trammel/Minoc/Tailor",
-    "town": "Minoc",
-    "map": "Trammel",
-    "role": "Tailor",
-    "x": 2471,
-    "y": 564,
-    "z": 5,
-    "source": "Spawns/shared/trammel/Vendors.json#0bd547bd-7fe4-4869-bb5c-17a297013e44",
-    "sharedWorkshop": true
-  },
-  {
-    "id": "Trammel/Minoc/Bowyer",
-    "town": "Minoc",
-    "map": "Trammel",
-    "role": "Bowyer",
-    "x": 2471,
-    "y": 564,
-    "z": 5,
-    "source": "Spawns/shared/trammel/Vendors.json#0bd547bd-7fe4-4869-bb5c-17a297013e44",
-    "sharedWorkshop": true
-  },
-  {
     "id": "Trammel/Minoc/Carpenter",
     "town": "Minoc",
     "map": "Trammel",
@@ -2825,17 +2759,6 @@
     "z": 15,
     "source": "Spawns/shared/trammel/Vendors.json#e2bd9c74-593e-453e-9ae1-d8bd4fa67993",
     "sharedWorkshop": false
-  },
-  {
-    "id": "Trammel/Minoc/Alchemist",
-    "town": "Minoc",
-    "map": "Trammel",
-    "role": "Alchemist",
-    "x": 2471,
-    "y": 564,
-    "z": 5,
-    "source": "Spawns/shared/trammel/Vendors.json#0bd547bd-7fe4-4869-bb5c-17a297013e44",
-    "sharedWorkshop": true
   },
   {
     "id": "Trammel/Minoc/Cook",
@@ -2849,28 +2772,6 @@
     "sharedWorkshop": false
   },
   {
-    "id": "Trammel/Minoc/Cartographer",
-    "town": "Minoc",
-    "map": "Trammel",
-    "role": "Cartographer",
-    "x": 2471,
-    "y": 564,
-    "z": 5,
-    "source": "Spawns/shared/trammel/Vendors.json#0bd547bd-7fe4-4869-bb5c-17a297013e44",
-    "sharedWorkshop": true
-  },
-  {
-    "id": "Trammel/Minoc/Scribe",
-    "town": "Minoc",
-    "map": "Trammel",
-    "role": "Scribe",
-    "x": 2471,
-    "y": 564,
-    "z": 5,
-    "source": "Spawns/shared/trammel/Vendors.json#0bd547bd-7fe4-4869-bb5c-17a297013e44",
-    "sharedWorkshop": true
-  },
-  {
     "id": "Trammel/Minoc/Tinker",
     "town": "Minoc",
     "map": "Trammel",
@@ -2882,58 +2783,25 @@
     "sharedWorkshop": false
   },
   {
-    "id": "Trammel/Minoc/Imbuer",
-    "town": "Minoc",
-    "map": "Trammel",
-    "role": "Imbuer",
-    "x": 2471,
-    "y": 564,
-    "z": 5,
-    "source": "Spawns/shared/trammel/Vendors.json#0bd547bd-7fe4-4869-bb5c-17a297013e44",
-    "sharedWorkshop": true
-  },
-  {
     "id": "Trammel/Minoc/Miner",
     "town": "Minoc",
     "map": "Trammel",
     "role": "Miner",
-    "x": 2471,
-    "y": 564,
-    "z": 5,
-    "source": "Spawns/shared/trammel/Vendors.json#0bd547bd-7fe4-4869-bb5c-17a297013e44",
-    "sharedWorkshop": false
-  },
-  {
-    "id": "Trammel/Minoc/Lumberjack",
-    "town": "Minoc",
-    "map": "Trammel",
-    "role": "Lumberjack",
-    "x": 2513,
-    "y": 477,
+    "x": 2454,
+    "y": 429,
     "z": 15,
-    "source": "Spawns/shared/trammel/Vendors.json#e2bd9c74-593e-453e-9ae1-d8bd4fa67993",
+    "source": "The Old Miners' Supplies",
     "sharedWorkshop": false
-  },
-  {
-    "id": "Trammel/Minoc/Fisher",
-    "town": "Minoc",
-    "map": "Trammel",
-    "role": "Fisher",
-    "x": 2471,
-    "y": 564,
-    "z": 5,
-    "source": "Spawns/shared/trammel/Vendors.json#0bd547bd-7fe4-4869-bb5c-17a297013e44",
-    "sharedWorkshop": true
   },
   {
     "id": "Trammel/Minoc/Jeweller",
     "town": "Minoc",
     "map": "Trammel",
     "role": "Jeweller",
-    "x": 2461,
-    "y": 457,
-    "z": 15,
-    "source": "Spawns/shared/trammel/Vendors.json#0f1fe615-63ac-460b-93e6-11eead781649",
+    "x": 2526,
+    "y": 546,
+    "z": 0,
+    "source": "Spawns/shared/trammel/Vendors.json#52358248-3191-4dee-9e78-ea64d8370189",
     "sharedWorkshop": false
   },
   {
@@ -2963,33 +2831,32 @@
     "town": "New Haven",
     "map": "Trammel",
     "role": "Bowyer",
-    "x": 3469,
-    "y": 2536,
-    "z": 41,
-    "source": "Spawns/post-uoml/trammel/Vendors.json#051c3bf5-86d1-4f51-925d-13ccab2021d4",
-    "sharedWorkshop": true
+    "x": 3530,
+    "y": 2544,
+    "z": 20,
+    "source": "New Haven training yard",
+    "sharedWorkshop": false
   },
   {
     "id": "Trammel/New Haven/Carpenter",
     "town": "New Haven",
     "map": "Trammel",
     "role": "Carpenter",
-    "x": 3469,
-    "y": 2536,
-    "z": 41,
-    "source": "Spawns/post-uoml/trammel/Vendors.json#051c3bf5-86d1-4f51-925d-13ccab2021d4",
-    "sharedWorkshop": true
+    "x": 3440,
+    "y": 2636,
+    "z": 28,
+    "source": "New Haven southern woodworking shop",
+    "sharedWorkshop": false
   },
   {
     "id": "Trammel/New Haven/Alchemist",
     "town": "New Haven",
     "map": "Trammel",
     "role": "Alchemist",
-    "x": 3482,
-    "y": 2492,
-    "z": 52,
-    "source": "New Haven mage tower",
-    "relocate": true,
+    "x": 3463,
+    "y": 2565,
+    "z": 35,
+    "source": "New Haven apothecary",
     "sharedWorkshop": false
   },
   {
@@ -2997,10 +2864,10 @@
     "town": "New Haven",
     "map": "Trammel",
     "role": "Cook",
-    "x": 3497,
-    "y": 2518,
-    "z": 27,
-    "source": "Spawns/post-uoml/trammel/Vendors.json#c18cb625-4b4e-495c-81f3-181e6d33f446",
+    "x": 3464,
+    "y": 2576,
+    "z": 35,
+    "source": "New Haven kitchen",
     "sharedWorkshop": false
   },
   {
@@ -3008,22 +2875,21 @@
     "town": "New Haven",
     "map": "Trammel",
     "role": "Cartographer",
-    "x": 3469,
-    "y": 2536,
-    "z": 41,
-    "source": "Spawns/post-uoml/trammel/Vendors.json#051c3bf5-86d1-4f51-925d-13ccab2021d4",
-    "sharedWorkshop": true
+    "x": 3468,
+    "y": 2526,
+    "z": 48,
+    "source": "New Haven writing room",
+    "sharedWorkshop": false
   },
   {
     "id": "Trammel/New Haven/Scribe",
     "town": "New Haven",
     "map": "Trammel",
     "role": "Scribe",
-    "x": 3487,
+    "x": 3477,
     "y": 2494,
-    "z": 52,
+    "z": 71,
     "source": "New Haven mage tower",
-    "relocate": true,
     "sharedWorkshop": false
   },
   {
@@ -3031,8 +2897,8 @@
     "town": "New Haven",
     "map": "Trammel",
     "role": "Scholar",
-    "x": 3485,
-    "y": 2493,
+    "x": 3475,
+    "y": 2499,
     "z": 52,
     "source": "New Haven mage tower",
     "sharedWorkshop": false
@@ -3053,10 +2919,10 @@
     "town": "New Haven",
     "map": "Trammel",
     "role": "Imbuer",
-    "x": 3461,
-    "y": 2566,
-    "z": 37,
-    "source": "Spawns/post-uoml/trammel/Vendors.json#dcd02218-4bb6-4737-a09d-1c1eb19ed14c",
+    "x": 3484,
+    "y": 2494,
+    "z": 52,
+    "source": "New Haven mage tower",
     "sharedWorkshop": false
   },
   {
@@ -3066,8 +2932,8 @@
     "role": "Miner",
     "x": 3526,
     "y": 2536,
-    "z": 22,
-    "source": "Spawns/post-uoml/trammel/Vendors.json#94b1a002-db27-4710-b1b8-a959bb6de05e",
+    "z": 20,
+    "source": "New Haven ironworks",
     "sharedWorkshop": false
   },
   {
@@ -3075,11 +2941,11 @@
     "town": "New Haven",
     "map": "Trammel",
     "role": "Lumberjack",
-    "x": 3469,
-    "y": 2536,
-    "z": 41,
-    "source": "Spawns/post-uoml/trammel/Vendors.json#051c3bf5-86d1-4f51-925d-13ccab2021d4",
-    "sharedWorkshop": true
+    "x": 3444,
+    "y": 2633,
+    "z": 28,
+    "source": "New Haven southern log store",
+    "sharedWorkshop": false
   },
   {
     "id": "Trammel/New Haven/Fisher",
@@ -3124,28 +2990,6 @@
     "z": 15,
     "source": "Spawns/shared/trammel/Vendors.json#f0019dbf-e6d5-44a4-8da4-16dbc44da350",
     "sharedWorkshop": false
-  },
-  {
-    "id": "Trammel/Trinsic/Bowyer",
-    "town": "Trinsic",
-    "map": "Trammel",
-    "role": "Bowyer",
-    "x": 1846,
-    "y": 2715,
-    "z": 10,
-    "source": "Spawns/shared/trammel/Vendors.json#0746c0d5-0f6e-4d52-951f-f0e3b39bd19e",
-    "sharedWorkshop": true
-  },
-  {
-    "id": "Trammel/Trinsic/Carpenter",
-    "town": "Trinsic",
-    "map": "Trammel",
-    "role": "Carpenter",
-    "x": 1846,
-    "y": 2715,
-    "z": 10,
-    "source": "Spawns/shared/trammel/Vendors.json#0746c0d5-0f6e-4d52-951f-f0e3b39bd19e",
-    "sharedWorkshop": true
   },
   {
     "id": "Trammel/Trinsic/Alchemist",
@@ -3201,39 +3045,6 @@
     "z": 0,
     "source": "Spawns/shared/trammel/Vendors.json#f722fc04-87d9-4293-a80b-77140c00250a",
     "sharedWorkshop": false
-  },
-  {
-    "id": "Trammel/Trinsic/Imbuer",
-    "town": "Trinsic",
-    "map": "Trammel",
-    "role": "Imbuer",
-    "x": 1846,
-    "y": 2715,
-    "z": 10,
-    "source": "Spawns/shared/trammel/Vendors.json#0746c0d5-0f6e-4d52-951f-f0e3b39bd19e",
-    "sharedWorkshop": false
-  },
-  {
-    "id": "Trammel/Trinsic/Miner",
-    "town": "Trinsic",
-    "map": "Trammel",
-    "role": "Miner",
-    "x": 1935,
-    "y": 2766,
-    "z": 10,
-    "source": "Spawns/shared/trammel/Vendors.json#523e5f93-afd6-466e-bb27-db94c6bf7e0a",
-    "sharedWorkshop": false
-  },
-  {
-    "id": "Trammel/Trinsic/Lumberjack",
-    "town": "Trinsic",
-    "map": "Trammel",
-    "role": "Lumberjack",
-    "x": 1846,
-    "y": 2715,
-    "z": 10,
-    "source": "Spawns/shared/trammel/Vendors.json#0746c0d5-0f6e-4d52-951f-f0e3b39bd19e",
-    "sharedWorkshop": true
   },
   {
     "id": "Trammel/Trinsic/Fisher",
@@ -3339,10 +3150,10 @@
     "town": "Vesper",
     "map": "Trammel",
     "role": "Scribe",
-    "x": 2918,
-    "y": 672,
+    "x": 2890,
+    "y": 651,
     "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#741b669a-ffda-4fcf-8617-207ce5be1530",
+    "source": "Spawns/shared/trammel/Vendors.json#eff84dda-bd01-479c-a669-ca56d9fffe3d",
     "sharedWorkshop": false
   },
   {
@@ -3361,32 +3172,10 @@
     "town": "Vesper",
     "map": "Trammel",
     "role": "Imbuer",
-    "x": 2918,
-    "y": 672,
+    "x": 2992,
+    "y": 844,
     "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#741b669a-ffda-4fcf-8617-207ce5be1530",
-    "sharedWorkshop": false
-  },
-  {
-    "id": "Trammel/Vesper/Miner",
-    "town": "Vesper",
-    "map": "Trammel",
-    "role": "Miner",
-    "x": 2954,
-    "y": 705,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#00a20674-f2f7-4d32-8f99-17333e610528",
-    "sharedWorkshop": true
-  },
-  {
-    "id": "Trammel/Vesper/Lumberjack",
-    "town": "Vesper",
-    "map": "Trammel",
-    "role": "Lumberjack",
-    "x": 2917,
-    "y": 798,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#33818055-2577-4e1c-ad37-a47f989f925f",
+    "source": "Spawns/shared/trammel/Vendors.json#d6232f09-ad45-49a6-ba0b-b4244c844d3b",
     "sharedWorkshop": false
   },
   {
@@ -3412,28 +3201,6 @@
     "sharedWorkshop": false
   },
   {
-    "id": "Trammel/Yew/Smith",
-    "town": "Yew",
-    "map": "Trammel",
-    "role": "Smith",
-    "x": 610,
-    "y": 810,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#0468f726-d595-41a6-94a2-e073f3b30caf",
-    "sharedWorkshop": true
-  },
-  {
-    "id": "Trammel/Yew/Tailor",
-    "town": "Yew",
-    "map": "Trammel",
-    "role": "Tailor",
-    "x": 610,
-    "y": 810,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#0468f726-d595-41a6-94a2-e073f3b30caf",
-    "sharedWorkshop": true
-  },
-  {
     "id": "Trammel/Yew/Bowyer",
     "town": "Yew",
     "map": "Trammel",
@@ -3454,17 +3221,6 @@
     "z": 0,
     "source": "Spawns/shared/trammel/Vendors.json#78237184-1c64-4e47-962b-f8ec0ee4a823",
     "sharedWorkshop": false
-  },
-  {
-    "id": "Trammel/Yew/Alchemist",
-    "town": "Yew",
-    "map": "Trammel",
-    "role": "Alchemist",
-    "x": 610,
-    "y": 810,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#0468f726-d595-41a6-94a2-e073f3b30caf",
-    "sharedWorkshop": true
   },
   {
     "id": "Trammel/Yew/Cook",
@@ -3489,70 +3245,15 @@
     "sharedWorkshop": false
   },
   {
-    "id": "Trammel/Yew/Scribe",
-    "town": "Yew",
-    "map": "Trammel",
-    "role": "Scribe",
-    "x": 610,
-    "y": 810,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#0468f726-d595-41a6-94a2-e073f3b30caf",
-    "sharedWorkshop": true
-  },
-  {
-    "id": "Trammel/Yew/Tinker",
-    "town": "Yew",
-    "map": "Trammel",
-    "role": "Tinker",
-    "x": 610,
-    "y": 810,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#0468f726-d595-41a6-94a2-e073f3b30caf",
-    "sharedWorkshop": true
-  },
-  {
-    "id": "Trammel/Yew/Imbuer",
-    "town": "Yew",
-    "map": "Trammel",
-    "role": "Imbuer",
-    "x": 610,
-    "y": 810,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#0468f726-d595-41a6-94a2-e073f3b30caf",
-    "sharedWorkshop": true
-  },
-  {
-    "id": "Trammel/Yew/Miner",
-    "town": "Yew",
-    "map": "Trammel",
-    "role": "Miner",
-    "x": 610,
-    "y": 810,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#0468f726-d595-41a6-94a2-e073f3b30caf",
-    "sharedWorkshop": true
-  },
-  {
     "id": "Trammel/Yew/Lumberjack",
     "town": "Yew",
     "map": "Trammel",
     "role": "Lumberjack",
-    "x": 564,
-    "y": 1011,
+    "x": 570,
+    "y": 969,
     "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#78237184-1c64-4e47-962b-f8ec0ee4a823",
+    "source": "Spawns/shared/trammel/Vendors.json#9bded978-79fc-4f1e-9360-de487896a391",
     "sharedWorkshop": false
-  },
-  {
-    "id": "Trammel/Yew/Fisher",
-    "town": "Yew",
-    "map": "Trammel",
-    "role": "Fisher",
-    "x": 610,
-    "y": 810,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#0468f726-d595-41a6-94a2-e073f3b30caf",
-    "sharedWorkshop": true
   },
   {
     "id": "Trammel/Yew/Jeweller",
@@ -3767,17 +3468,6 @@
     "sharedWorkshop": false
   },
   {
-    "id": "Trammel/Serpent's Hold/Carpenter",
-    "town": "Serpent's Hold",
-    "map": "Trammel",
-    "role": "Carpenter",
-    "x": 2967,
-    "y": 3408,
-    "z": 15,
-    "source": "Spawns/shared/trammel/Vendors.json#01e0ae79-27ae-46b3-b4da-484ddf53f534",
-    "sharedWorkshop": true
-  },
-  {
     "id": "Trammel/Serpent's Hold/Alchemist",
     "town": "Serpent's Hold",
     "map": "Trammel",
@@ -3798,17 +3488,6 @@
     "z": 15,
     "source": "Spawns/shared/trammel/Vendors.json#a20fa086-8694-465b-a8bc-0988b5017b61",
     "sharedWorkshop": false
-  },
-  {
-    "id": "Trammel/Serpent's Hold/Cartographer",
-    "town": "Serpent's Hold",
-    "map": "Trammel",
-    "role": "Cartographer",
-    "x": 2967,
-    "y": 3408,
-    "z": 15,
-    "source": "Spawns/shared/trammel/Vendors.json#01e0ae79-27ae-46b3-b4da-484ddf53f534",
-    "sharedWorkshop": true
   },
   {
     "id": "Trammel/Serpent's Hold/Scribe",
@@ -3833,39 +3512,6 @@
     "sharedWorkshop": false
   },
   {
-    "id": "Trammel/Serpent's Hold/Imbuer",
-    "town": "Serpent's Hold",
-    "map": "Trammel",
-    "role": "Imbuer",
-    "x": 3013,
-    "y": 3353,
-    "z": 15,
-    "source": "Spawns/shared/trammel/Vendors.json#8e9d01be-2213-4fa8-b1f6-e6e82ed4983c",
-    "sharedWorkshop": false
-  },
-  {
-    "id": "Trammel/Serpent's Hold/Miner",
-    "town": "Serpent's Hold",
-    "map": "Trammel",
-    "role": "Miner",
-    "x": 3007,
-    "y": 3408,
-    "z": 15,
-    "source": "Spawns/shared/trammel/Vendors.json#6ce9596e-45b3-4eaa-be62-885d94134085",
-    "sharedWorkshop": false
-  },
-  {
-    "id": "Trammel/Serpent's Hold/Lumberjack",
-    "town": "Serpent's Hold",
-    "map": "Trammel",
-    "role": "Lumberjack",
-    "x": 3051,
-    "y": 3367,
-    "z": 15,
-    "source": "Spawns/shared/trammel/Vendors.json#49dd6a0d-15dc-4eff-9f1a-9f8af38fe15e",
-    "sharedWorkshop": false
-  },
-  {
     "id": "Trammel/Serpent's Hold/Fisher",
     "town": "Serpent's Hold",
     "map": "Trammel",
@@ -3881,10 +3527,10 @@
     "town": "Serpent's Hold",
     "map": "Trammel",
     "role": "Jeweller",
-    "x": 2940,
-    "y": 3500,
-    "z": 10,
-    "source": "Spawns/shared/trammel/Vendors.json#5d4c103e-b3cc-44c6-81a5-a0ec9472d14f",
+    "x": 3008,
+    "y": 3389,
+    "z": 15,
+    "source": "Spawns/shared/trammel/Vendors.json#94f8f998-08d7-453a-8dc0-669e4e8ed554",
     "sharedWorkshop": false
   },
   {
@@ -3969,54 +3615,10 @@
     "town": "Skara Brae",
     "map": "Trammel",
     "role": "Scribe",
-    "x": 659,
-    "y": 2141,
+    "x": 602,
+    "y": 2180,
     "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#57ed6a02-61ea-4190-bdb9-ea72f43675a6",
-    "sharedWorkshop": false
-  },
-  {
-    "id": "Trammel/Skara Brae/Tinker",
-    "town": "Skara Brae",
-    "map": "Trammel",
-    "role": "Tinker",
-    "x": 586,
-    "y": 2170,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#12775f86-e464-4ae0-bd2d-e986f9a6452b",
-    "sharedWorkshop": true
-  },
-  {
-    "id": "Trammel/Skara Brae/Imbuer",
-    "town": "Skara Brae",
-    "map": "Trammel",
-    "role": "Imbuer",
-    "x": 659,
-    "y": 2141,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#57ed6a02-61ea-4190-bdb9-ea72f43675a6",
-    "sharedWorkshop": false
-  },
-  {
-    "id": "Trammel/Skara Brae/Miner",
-    "town": "Skara Brae",
-    "map": "Trammel",
-    "role": "Miner",
-    "x": 630,
-    "y": 2194,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#4ffe4319-70b0-48c5-bb98-c3bf957662f0",
-    "sharedWorkshop": false
-  },
-  {
-    "id": "Trammel/Skara Brae/Lumberjack",
-    "town": "Skara Brae",
-    "map": "Trammel",
-    "role": "Lumberjack",
-    "x": 627,
-    "y": 2163,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#dd5f20aa-6865-4e9c-91dc-1ab598efedc4",
+    "source": "Spawns/shared/trammel/Vendors.json#b61ff7bc-b168-475d-9b08-b36ac604db8e",
     "sharedWorkshop": false
   },
   {
@@ -4075,28 +3677,6 @@
     "sharedWorkshop": false
   },
   {
-    "id": "Trammel/Nujel'm/Carpenter",
-    "town": "Nujel'm",
-    "map": "Trammel",
-    "role": "Carpenter",
-    "x": 3554,
-    "y": 1202,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#09169e10-d045-41c3-9c74-7bca043adb3c",
-    "sharedWorkshop": true
-  },
-  {
-    "id": "Trammel/Nujel'm/Alchemist",
-    "town": "Nujel'm",
-    "map": "Trammel",
-    "role": "Alchemist",
-    "x": 3554,
-    "y": 1202,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#09169e10-d045-41c3-9c74-7bca043adb3c",
-    "sharedWorkshop": true
-  },
-  {
     "id": "Trammel/Nujel'm/Cook",
     "town": "Nujel'm",
     "map": "Trammel",
@@ -4119,70 +3699,15 @@
     "sharedWorkshop": false
   },
   {
-    "id": "Trammel/Nujel'm/Scribe",
-    "town": "Nujel'm",
-    "map": "Trammel",
-    "role": "Scribe",
-    "x": 3554,
-    "y": 1202,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#09169e10-d045-41c3-9c74-7bca043adb3c",
-    "sharedWorkshop": true
-  },
-  {
-    "id": "Trammel/Nujel'm/Tinker",
-    "town": "Nujel'm",
-    "map": "Trammel",
-    "role": "Tinker",
-    "x": 3554,
-    "y": 1202,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#09169e10-d045-41c3-9c74-7bca043adb3c",
-    "sharedWorkshop": true
-  },
-  {
-    "id": "Trammel/Nujel'm/Imbuer",
-    "town": "Nujel'm",
-    "map": "Trammel",
-    "role": "Imbuer",
-    "x": 3554,
-    "y": 1202,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#09169e10-d045-41c3-9c74-7bca043adb3c",
-    "sharedWorkshop": true
-  },
-  {
     "id": "Trammel/Nujel'm/Miner",
     "town": "Nujel'm",
     "map": "Trammel",
     "role": "Miner",
-    "x": 3554,
-    "y": 1202,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#09169e10-d045-41c3-9c74-7bca043adb3c",
-    "sharedWorkshop": false
-  },
-  {
-    "id": "Trammel/Nujel'm/Lumberjack",
-    "town": "Nujel'm",
-    "map": "Trammel",
-    "role": "Lumberjack",
     "x": 3546,
-    "y": 1194,
+    "y": 1185,
     "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#aa5b770c-5cf3-4c34-bf04-b569d2997239",
+    "source": "Spawns/shared/trammel/Vendors.json#36841b9f-477e-49d9-88a3-d66da91aaef4",
     "sharedWorkshop": false
-  },
-  {
-    "id": "Trammel/Nujel'm/Fisher",
-    "town": "Nujel'm",
-    "map": "Trammel",
-    "role": "Fisher",
-    "x": 3554,
-    "y": 1202,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#09169e10-d045-41c3-9c74-7bca043adb3c",
-    "sharedWorkshop": true
   },
   {
     "id": "Trammel/Nujel'm/Jeweller",
@@ -4218,17 +3743,6 @@
     "sharedWorkshop": false
   },
   {
-    "id": "Trammel/Moonglow/Bowyer",
-    "town": "Moonglow",
-    "map": "Trammel",
-    "role": "Bowyer",
-    "x": 4392,
-    "y": 1117,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#049e60c9-d17c-4dd7-b41f-72a029d03e08",
-    "sharedWorkshop": true
-  },
-  {
     "id": "Trammel/Moonglow/Carpenter",
     "town": "Moonglow",
     "map": "Trammel",
@@ -4262,17 +3776,6 @@
     "sharedWorkshop": false
   },
   {
-    "id": "Trammel/Moonglow/Cartographer",
-    "town": "Moonglow",
-    "map": "Trammel",
-    "role": "Cartographer",
-    "x": 4392,
-    "y": 1117,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#049e60c9-d17c-4dd7-b41f-72a029d03e08",
-    "sharedWorkshop": true
-  },
-  {
     "id": "Trammel/Moonglow/Scribe",
     "town": "Moonglow",
     "map": "Trammel",
@@ -4284,47 +3787,14 @@
     "sharedWorkshop": false
   },
   {
-    "id": "Trammel/Moonglow/Tinker",
-    "town": "Moonglow",
-    "map": "Trammel",
-    "role": "Tinker",
-    "x": 4392,
-    "y": 1117,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#049e60c9-d17c-4dd7-b41f-72a029d03e08",
-    "sharedWorkshop": true
-  },
-  {
     "id": "Trammel/Moonglow/Imbuer",
     "town": "Moonglow",
     "map": "Trammel",
     "role": "Imbuer",
-    "x": 4416,
-    "y": 1133,
+    "x": 4409,
+    "y": 1111,
     "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#43174d70-989d-4a19-a02b-e39ffab8619c",
-    "sharedWorkshop": false
-  },
-  {
-    "id": "Trammel/Moonglow/Miner",
-    "town": "Moonglow",
-    "map": "Trammel",
-    "role": "Miner",
-    "x": 4392,
-    "y": 1117,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#049e60c9-d17c-4dd7-b41f-72a029d03e08",
-    "sharedWorkshop": true
-  },
-  {
-    "id": "Trammel/Moonglow/Lumberjack",
-    "town": "Moonglow",
-    "map": "Trammel",
-    "role": "Lumberjack",
-    "x": 4416,
-    "y": 1085,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#46e1f663-0c59-4a2d-8f66-00f2a0d5195e",
+    "source": "Spawns/shared/trammel/Vendors.json#94408e1a-950c-424f-8d22-e75005e1b85e",
     "sharedWorkshop": false
   },
   {
@@ -4350,17 +3820,6 @@
     "sharedWorkshop": false
   },
   {
-    "id": "Trammel/Magincia/Smith",
-    "town": "Magincia",
-    "map": "Trammel",
-    "role": "Smith",
-    "x": 3683,
-    "y": 2171,
-    "z": 20,
-    "source": "Spawns/shared/trammel/Vendors.json#0402be0f-a2d2-4116-8c36-c7af2c230447",
-    "sharedWorkshop": true
-  },
-  {
     "id": "Trammel/Magincia/Tailor",
     "town": "Magincia",
     "map": "Trammel",
@@ -4370,28 +3829,6 @@
     "z": 20,
     "source": "Spawns/shared/trammel/Vendors.json#8d1a1d0f-e8be-4947-90c6-e9611a3c86d7",
     "sharedWorkshop": false
-  },
-  {
-    "id": "Trammel/Magincia/Bowyer",
-    "town": "Magincia",
-    "map": "Trammel",
-    "role": "Bowyer",
-    "x": 3683,
-    "y": 2171,
-    "z": 20,
-    "source": "Spawns/shared/trammel/Vendors.json#0402be0f-a2d2-4116-8c36-c7af2c230447",
-    "sharedWorkshop": true
-  },
-  {
-    "id": "Trammel/Magincia/Carpenter",
-    "town": "Magincia",
-    "map": "Trammel",
-    "role": "Carpenter",
-    "x": 3683,
-    "y": 2171,
-    "z": 20,
-    "source": "Spawns/shared/trammel/Vendors.json#0402be0f-a2d2-4116-8c36-c7af2c230447",
-    "sharedWorkshop": true
   },
   {
     "id": "Trammel/Magincia/Alchemist",
@@ -4427,17 +3864,6 @@
     "sharedWorkshop": false
   },
   {
-    "id": "Trammel/Magincia/Scribe",
-    "town": "Magincia",
-    "map": "Trammel",
-    "role": "Scribe",
-    "x": 3699,
-    "y": 2218,
-    "z": 20,
-    "source": "Spawns/shared/trammel/Vendors.json#db27e125-6f28-4335-a94d-ec1a349a9aba",
-    "sharedWorkshop": false
-  },
-  {
     "id": "Trammel/Magincia/Tinker",
     "town": "Magincia",
     "map": "Trammel",
@@ -4447,39 +3873,6 @@
     "z": 20,
     "source": "Spawns/shared/trammel/Vendors.json#1f649d8d-7a53-46a1-bdab-64f309d4e6c7",
     "sharedWorkshop": false
-  },
-  {
-    "id": "Trammel/Magincia/Imbuer",
-    "town": "Magincia",
-    "map": "Trammel",
-    "role": "Imbuer",
-    "x": 3699,
-    "y": 2218,
-    "z": 20,
-    "source": "Spawns/shared/trammel/Vendors.json#db27e125-6f28-4335-a94d-ec1a349a9aba",
-    "sharedWorkshop": false
-  },
-  {
-    "id": "Trammel/Magincia/Miner",
-    "town": "Magincia",
-    "map": "Trammel",
-    "role": "Miner",
-    "x": 3683,
-    "y": 2171,
-    "z": 20,
-    "source": "Spawns/shared/trammel/Vendors.json#0402be0f-a2d2-4116-8c36-c7af2c230447",
-    "sharedWorkshop": true
-  },
-  {
-    "id": "Trammel/Magincia/Lumberjack",
-    "town": "Magincia",
-    "map": "Trammel",
-    "role": "Lumberjack",
-    "x": 3683,
-    "y": 2171,
-    "z": 20,
-    "source": "Spawns/shared/trammel/Vendors.json#0402be0f-a2d2-4116-8c36-c7af2c230447",
-    "sharedWorkshop": true
   },
   {
     "id": "Trammel/Magincia/Fisher",
@@ -4515,28 +3908,6 @@
     "sharedWorkshop": false
   },
   {
-    "id": "Trammel/Buccaneer's Den/Tailor",
-    "town": "Buccaneer's Den",
-    "map": "Trammel",
-    "role": "Tailor",
-    "x": 2709,
-    "y": 2130,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#0537535f-e69b-4c83-8eaa-09b27fd71a85",
-    "sharedWorkshop": true
-  },
-  {
-    "id": "Trammel/Buccaneer's Den/Bowyer",
-    "town": "Buccaneer's Den",
-    "map": "Trammel",
-    "role": "Bowyer",
-    "x": 2709,
-    "y": 2130,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#0537535f-e69b-4c83-8eaa-09b27fd71a85",
-    "sharedWorkshop": true
-  },
-  {
     "id": "Trammel/Buccaneer's Den/Carpenter",
     "town": "Buccaneer's Den",
     "map": "Trammel",
@@ -4548,17 +3919,6 @@
     "sharedWorkshop": false
   },
   {
-    "id": "Trammel/Buccaneer's Den/Alchemist",
-    "town": "Buccaneer's Den",
-    "map": "Trammel",
-    "role": "Alchemist",
-    "x": 2709,
-    "y": 2130,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#0537535f-e69b-4c83-8eaa-09b27fd71a85",
-    "sharedWorkshop": true
-  },
-  {
     "id": "Trammel/Buccaneer's Den/Cook",
     "town": "Buccaneer's Den",
     "map": "Trammel",
@@ -4567,72 +3927,6 @@
     "y": 2238,
     "z": 2,
     "source": "Spawns/shared/trammel/Vendors.json#f723423b-7c27-48c1-b662-335797e6dff2",
-    "sharedWorkshop": false
-  },
-  {
-    "id": "Trammel/Buccaneer's Den/Cartographer",
-    "town": "Buccaneer's Den",
-    "map": "Trammel",
-    "role": "Cartographer",
-    "x": 2709,
-    "y": 2130,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#0537535f-e69b-4c83-8eaa-09b27fd71a85",
-    "sharedWorkshop": true
-  },
-  {
-    "id": "Trammel/Buccaneer's Den/Scribe",
-    "town": "Buccaneer's Den",
-    "map": "Trammel",
-    "role": "Scribe",
-    "x": 2709,
-    "y": 2130,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#0537535f-e69b-4c83-8eaa-09b27fd71a85",
-    "sharedWorkshop": true
-  },
-  {
-    "id": "Trammel/Buccaneer's Den/Tinker",
-    "town": "Buccaneer's Den",
-    "map": "Trammel",
-    "role": "Tinker",
-    "x": 2709,
-    "y": 2130,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#0537535f-e69b-4c83-8eaa-09b27fd71a85",
-    "sharedWorkshop": true
-  },
-  {
-    "id": "Trammel/Buccaneer's Den/Imbuer",
-    "town": "Buccaneer's Den",
-    "map": "Trammel",
-    "role": "Imbuer",
-    "x": 2709,
-    "y": 2130,
-    "z": 0,
-    "source": "Spawns/shared/trammel/Vendors.json#0537535f-e69b-4c83-8eaa-09b27fd71a85",
-    "sharedWorkshop": true
-  },
-  {
-    "id": "Trammel/Buccaneer's Den/Miner",
-    "town": "Buccaneer's Den",
-    "map": "Trammel",
-    "role": "Miner",
-    "x": 2634,
-    "y": 2083,
-    "z": 10,
-    "source": "Spawns/shared/trammel/Vendors.json#134c9621-c59d-47ef-9afc-b47e1d99e0bd",
-    "sharedWorkshop": false
-  },
-  {
-    "id": "Trammel/Buccaneer's Den/Lumberjack",
-    "town": "Buccaneer's Den",
-    "map": "Trammel",
-    "role": "Lumberjack",
-    "x": 2627,
-    "y": 2100,
-    "z": 10,
-    "source": "Spawns/shared/trammel/Vendors.json#4bc9a4dd-1844-483d-997d-e73e53279198",
     "sharedWorkshop": false
   },
   {
@@ -4680,28 +3974,6 @@
     "sharedWorkshop": false
   },
   {
-    "id": "Trammel/Delucia/Bowyer",
-    "town": "Delucia",
-    "map": "Trammel",
-    "role": "Bowyer",
-    "x": 5297,
-    "y": 4007,
-    "z": 40,
-    "source": "Spawns/shared/trammel/Vendors.json#01d45bd9-1b11-4740-a5fb-d03ab174b5ab",
-    "sharedWorkshop": true
-  },
-  {
-    "id": "Trammel/Delucia/Carpenter",
-    "town": "Delucia",
-    "map": "Trammel",
-    "role": "Carpenter",
-    "x": 5297,
-    "y": 4007,
-    "z": 40,
-    "source": "Spawns/shared/trammel/Vendors.json#01d45bd9-1b11-4740-a5fb-d03ab174b5ab",
-    "sharedWorkshop": true
-  },
-  {
     "id": "Trammel/Delucia/Alchemist",
     "town": "Delucia",
     "map": "Trammel",
@@ -4722,83 +3994,6 @@
     "z": 37,
     "source": "Spawns/shared/trammel/Vendors.json#e32d662c-a5e3-4549-b2ff-4ec7a76d6961",
     "sharedWorkshop": false
-  },
-  {
-    "id": "Trammel/Delucia/Cartographer",
-    "town": "Delucia",
-    "map": "Trammel",
-    "role": "Cartographer",
-    "x": 5297,
-    "y": 4007,
-    "z": 40,
-    "source": "Spawns/shared/trammel/Vendors.json#01d45bd9-1b11-4740-a5fb-d03ab174b5ab",
-    "sharedWorkshop": true
-  },
-  {
-    "id": "Trammel/Delucia/Scribe",
-    "town": "Delucia",
-    "map": "Trammel",
-    "role": "Scribe",
-    "x": 5296,
-    "y": 3978,
-    "z": 37,
-    "source": "Spawns/shared/trammel/Vendors.json#39f529fe-2424-4e3f-9dc3-13a0e1f979f1",
-    "sharedWorkshop": false
-  },
-  {
-    "id": "Trammel/Delucia/Tinker",
-    "town": "Delucia",
-    "map": "Trammel",
-    "role": "Tinker",
-    "x": 5297,
-    "y": 4007,
-    "z": 40,
-    "source": "Spawns/shared/trammel/Vendors.json#01d45bd9-1b11-4740-a5fb-d03ab174b5ab",
-    "sharedWorkshop": true
-  },
-  {
-    "id": "Trammel/Delucia/Imbuer",
-    "town": "Delucia",
-    "map": "Trammel",
-    "role": "Imbuer",
-    "x": 5296,
-    "y": 3978,
-    "z": 37,
-    "source": "Spawns/shared/trammel/Vendors.json#39f529fe-2424-4e3f-9dc3-13a0e1f979f1",
-    "sharedWorkshop": false
-  },
-  {
-    "id": "Trammel/Delucia/Miner",
-    "town": "Delucia",
-    "map": "Trammel",
-    "role": "Miner",
-    "x": 5225,
-    "y": 4000,
-    "z": 38,
-    "source": "Spawns/shared/trammel/Vendors.json#fb0032c9-6652-41c4-b15b-8a3f64aa3968",
-    "sharedWorkshop": false
-  },
-  {
-    "id": "Trammel/Delucia/Lumberjack",
-    "town": "Delucia",
-    "map": "Trammel",
-    "role": "Lumberjack",
-    "x": 5297,
-    "y": 4007,
-    "z": 40,
-    "source": "Spawns/shared/trammel/Vendors.json#01d45bd9-1b11-4740-a5fb-d03ab174b5ab",
-    "sharedWorkshop": true
-  },
-  {
-    "id": "Trammel/Delucia/Fisher",
-    "town": "Delucia",
-    "map": "Trammel",
-    "role": "Fisher",
-    "x": 5297,
-    "y": 4007,
-    "z": 40,
-    "source": "Spawns/shared/trammel/Vendors.json#01d45bd9-1b11-4740-a5fb-d03ab174b5ab",
-    "sharedWorkshop": true
   },
   {
     "id": "Trammel/Delucia/Jeweller",
@@ -4832,17 +4027,6 @@
     "z": 16,
     "source": "Spawns/shared/trammel/Vendors.json#2d331fdc-c640-4e30-9d51-d8b28977ac69",
     "sharedWorkshop": false
-  },
-  {
-    "id": "Trammel/Papua/Bowyer",
-    "town": "Papua",
-    "map": "Trammel",
-    "role": "Bowyer",
-    "x": 5752,
-    "y": 3272,
-    "z": 16,
-    "source": "Spawns/shared/trammel/Vendors.json#2d331fdc-c640-4e30-9d51-d8b28977ac69",
-    "sharedWorkshop": true
   },
   {
     "id": "Trammel/Papua/Carpenter",
@@ -4889,17 +4073,6 @@
     "sharedWorkshop": false
   },
   {
-    "id": "Trammel/Papua/Scribe",
-    "town": "Papua",
-    "map": "Trammel",
-    "role": "Scribe",
-    "x": 5731,
-    "y": 3192,
-    "z": 9,
-    "source": "Spawns/shared/trammel/Vendors.json#463cd51f-8053-4bdb-9b1f-1ec4d7fb1813",
-    "sharedWorkshop": false
-  },
-  {
     "id": "Trammel/Papua/Tinker",
     "town": "Papua",
     "map": "Trammel",
@@ -4915,32 +4088,10 @@
     "town": "Papua",
     "map": "Trammel",
     "role": "Imbuer",
-    "x": 5731,
-    "y": 3192,
-    "z": 9,
-    "source": "Spawns/shared/trammel/Vendors.json#463cd51f-8053-4bdb-9b1f-1ec4d7fb1813",
-    "sharedWorkshop": false
-  },
-  {
-    "id": "Trammel/Papua/Miner",
-    "town": "Papua",
-    "map": "Trammel",
-    "role": "Miner",
-    "x": 5752,
-    "y": 3272,
-    "z": 16,
-    "source": "Spawns/shared/trammel/Vendors.json#2d331fdc-c640-4e30-9d51-d8b28977ac69",
-    "sharedWorkshop": true
-  },
-  {
-    "id": "Trammel/Papua/Lumberjack",
-    "town": "Papua",
-    "map": "Trammel",
-    "role": "Lumberjack",
-    "x": 5691,
-    "y": 3209,
-    "z": 11,
-    "source": "Spawns/shared/trammel/Vendors.json#b65a0806-7fee-4836-9e8e-e56e2d9d5f09",
+    "x": 5714,
+    "y": 3202,
+    "z": 12,
+    "source": "Spawns/shared/trammel/Vendors.json#ad2a2a35-d46f-4b26-b787-236d6e956cd5",
     "sharedWorkshop": false
   },
   {

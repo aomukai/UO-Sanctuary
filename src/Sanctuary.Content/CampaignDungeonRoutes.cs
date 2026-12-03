@@ -59,6 +59,25 @@ internal static class CampaignDungeonRoutes
             var from = TownMarkets.Floor(map, source, [], false);
             // Leave room for the named encounter at the stock court landing.
             var to = TownMarkets.Floor(map, dungeon == "Wrong" && dest == _wrongMage ? _wrongMageApproach : dest, [], false);
+            // These five rows reset the stock Hythloth hallway to its east end.
+            if (!route.Back && dest == new Point3D(5970, 147, 22)
+                && source is { X: 5926 or 5933 or 5944 or 5955 or 5963, Y: >= 144 and <= 150, Z: 22 })
+            {
+                RemoveLegacySurfaceRoute(map, source, dest);
+                if (from != source || to != dest)
+                    RemoveLegacySurfaceRoute(map, from, to);
+                continue;
+            }
+            if (dungeon == "Hythloth" && IsAlternateHythlothLane(source, dest))
+            {
+                // The alternate stock row snaps onto the primary stairs. One lane
+                // resolves to the primary route itself and must keep its saved item.
+                if (from != new Point3D(5919, to.Y + 24, 22) || to.X != 6083 || to.Z != -20)
+                    RemoveLegacySurfaceRoute(map, from, to);
+                continue;
+            }
+            if (dungeon == "Destard" && TryPlaceDestardStairs(map, from, to))
+                continue;
             bool fromEntrance = IsObscuredSurfaceEntrance(source, dest);
             bool toEntrance = IsObscuredSurfaceEntrance(dest, source);
             if (fromEntrance || toEntrance)
@@ -84,9 +103,34 @@ internal static class CampaignDungeonRoutes
         }
     }
 
+    // Both stock thresholds hug the end wall. Use the open middle tread and put
+    // arrivals one tread beyond the return trigger, in the direction of the room.
+    private static bool TryPlaceDestardStairs(Map map, Point3D from, Point3D to)
+    {
+        bool descending = from.Y == 797 && from.X is >= 5142 and <= 5145 && from.Z == 22
+            && to == new Point3D(from.X - 13, 908, -23);
+        bool ascending = from.Y == 909 && from.X is >= 5129 and <= 5132 && from.Z == -28
+            && to == new Point3D(from.X + 13, 798, 17);
+        if (!descending && !ascending) return false;
+        var tread = descending ? new Point3D(from.X, 799, 12)
+            : new Point3D(from.X, 907, from.X == 5129 ? -15 : -18);
+        var landing = descending ? new Point3D(to.X, 906, -13) : new Point3D(to.X, 800, 7);
+        RemoveLegacySurfaceRoute(map, from, to);
+        Place(map, tread, landing, "Destard");
+        return true;
+    }
+
+    internal static bool WalkableDestardStair(Point3D p) =>
+        p.Y == 799 && p.X is >= 5142 and <= 5145 && p.Z == 12
+        || p.Y == 907 && p.X is >= 5129 and <= 5132 && p.Z == (p.X == 5129 ? -15 : -18);
+
     private static bool IsShameSurfaceRoute(Point3D outside, Point3D inside) =>
         inside.X is >= 5394 and <= 5396 && inside.Y == 127
         && (outside.X is >= 512 and <= 514 && outside.Y is 1559 or 1560 || outside == ShameSurfaceLanding);
+
+    private static bool IsAlternateHythlothLane(Point3D source, Point3D dest) =>
+        source is { X: 5920, Y: >= 168 and <= 170, Z: 16 } && dest == new Point3D(6083, source.Y - 24, -20)
+        || source is { X: 6083, Y: >= 144 and <= 146, Z: -20 } && dest == new Point3D(5920, source.Y + 24, 22);
 
     private static bool IsStockHythlothSurfaceRoute(Point3D outside, Point3D inside) =>
         outside.Y == 3813 && outside.X is >= 4721 and <= 4723 && inside.Y == 16 && inside.X is >= 5904 and <= 5906;
@@ -284,7 +328,8 @@ public partial class CampaignDungeonStair : Teleporter
     }
 
     public override bool OnMoveOver(Mobile mobile) =>
-        ItemID != BlackMoongateArt || mobile is not PlayerMobile || Math.Abs(mobile.Z - Z) >= 16
+        (ItemID != BlackMoongateArt && !(Map == Map.Trammel && CampaignDungeonRoutes.WalkableDestardStair(Location)))
+        || mobile is not PlayerMobile || Math.Abs(mobile.Z - Z) >= 16
         || base.OnMoveOver(mobile);
 
     public override void OnDoubleClick(Mobile from)

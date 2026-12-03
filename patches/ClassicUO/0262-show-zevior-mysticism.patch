@@ -1,0 +1,73 @@
+diff --git a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryCharacterStats.cs b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryCharacterStats.cs
+--- a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryCharacterStats.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryCharacterStats.cs
+@@ -210,8 +210,15 @@
+                 continue;
+ 
+             var skill = skills[i];
+-            name.Text = SkillName(skill.Ability);
+-            bool fixedMove = skill.Ability is NinjaSkillRows.Smoke or NinjaSkillRows.Jump or NinjaSkillRows.Backstab or NinjaSkillRows.Mirror
++            name.Text = skill.Ability == MysticSkillRows.Mysticism ? (CompanionMysticismSpell)skill.First switch
++            {
++                CompanionMysticismSpell.NetherBolt => "Nether Bolt",
++                CompanionMysticismSpell.Bombard => "Bombard",
++                CompanionMysticismSpell.CleansingWinds => "Cleansing Winds",
++                CompanionMysticismSpell.HailStorm => "Hail Storm",
++                _ => "Mysticism"
++            } : SkillName(skill.Ability);
++            bool fixedMove = skill.Ability is MysticSkillRows.Mysticism or NinjaSkillRows.Smoke or NinjaSkillRows.Jump or NinjaSkillRows.Backstab or NinjaSkillRows.Mirror
+                 or RoninSkillRows.Counter or RoninSkillRows.Confidence or RoninSkillRows.Momentum or RoninSkillRows.Execution;
+             rank.Text = fixedMove ? "" : skill.Rank > 0 ? $"Rank {skill.Rank}" : $"Level {skill.First}";
+             rank.X = CompanionAttributesX + 158 - rank.Width;
+@@ -222,6 +229,8 @@
+ 
+     private static string SkillName(CombatAbility ability) => ability switch
+     {
++        CombatAbility.FrozenArmor => "Frozen Armour",
++        CombatAbility.ThunderStorm => "Thunder Storm",
+         NinjaSkillRows.Smoke => "Smoke Bomb",
+         NinjaSkillRows.Jump => "Shadow Jump",
+         NinjaSkillRows.Backstab => "Backstab",
+@@ -254,6 +263,16 @@
+ 
+     private static string SkillDetails(CompanionSkillStat skill) => skill.Ability switch
+     {
++        MysticSkillRows.Mysticism => (CompanionMysticismSpell)skill.First switch
++        {
++            CompanionMysticismSpell.NetherBolt => $"A bolt of chaos dealing {skill.Second} base damage of a randomly chosen element.",
++            CompanionMysticismSpell.Bombard => $"A stone impact deals {skill.Second} base physical damage and briefly immobilizes the target.",
++            CompanionMysticismSpell.CleansingWinds => $"Cleanses and restores up to {skill.Second} base life to nearby allies around the patient.",
++            CompanionMysticismSpell.HailStorm => $"Hail deals {skill.Second} base cold damage to each enemy within two tiles of the target.",
++            _ => ""
++        },
++        CombatAbility.FrozenArmor => $"Always active. Grants +{skill.First}% defense and freezes a melee attacker that deals physical damage.",
++        CombatAbility.ThunderStorm => $"Lightning periodically strikes a nearby foe for {skill.First}–{skill.Second} base damage and stuns it for one second.",
+         NinjaSkillRows.Smoke => "Vanishes within seven tiles to ambush. Below half life, drinks a potion if available and reappears beside the Avatar to throw shuriken until recovered.",
+         NinjaSkillRows.Jump => "From concealment, jumps to a clear spot beside her opponent.",
+         NinjaSkillRows.Backstab => "A landed ambush strips the enemy of defense for three seconds. Allies can use the opening.",
+diff --git a/src/ClassicUO.Client/Game/AvatarDialogueClient.cs b/src/ClassicUO.Client/Game/AvatarDialogueClient.cs
+--- a/src/ClassicUO.Client/Game/AvatarDialogueClient.cs
++++ b/src/ClassicUO.Client/Game/AvatarDialogueClient.cs
+@@ -129,18 +129,18 @@
+             }
+             return;
+         }
+-        if (kind == PortraitProtocol.JournalOrder && reader.Remaining is >= 1 and <= 65)
++        if (kind == PortraitProtocol.JournalOrder && reader.Remaining is >= 1 and <= StoryJournal.DiscoveryCount + 1)
+         {
+             var stage = (GrindStage)reader.ReadUInt8();
+             var order = new byte[reader.Remaining];
+-            ulong seen = 0;
++            var seen = new bool[StoryJournal.DiscoveryCount];
+             for (int i = 0; i < order.Length; i++)
+             {
+                 byte bit = reader.ReadUInt8();
+-                if (bit >= 64 || (seen & (1UL << bit)) != 0)
++                if (bit >= seen.Length || seen[bit])
+                     return;
+                 order[i] = bit;
+-                seen |= 1UL << bit;
++                seen[bit] = true;
+             }
+             if (Enum.IsDefined(stage))
+             {

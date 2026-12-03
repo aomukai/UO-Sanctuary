@@ -10,7 +10,7 @@ namespace Sanctuary;
 
 public enum GearWeight { None, Light, Medium, Heavy }
 public enum GearRarity { Normal = 0, Magic = 1, Rare = 2, Set = 3, Unique = 4 }
-public enum GearSlot { Cosmetic, Weapon, Shield, Head, Body, Hands, Feet, Belt, Ring, Amulet, Quiver }
+public enum GearSlot { Cosmetic, Weapon, Shield, Head, Body, Hands, Feet, Belt, Ring, Amulet, Quiver, Arms, Legs, Gorget, Earrings }
 public sealed record GearDefinition(string Type, string Category, string AffixType, GearWeight Weight,
     string Tier, bool NormalDrop, int? MaxSockets, string Source, string ExcludedReason,
     GearSlot Slot, string BaseCode, bool AllowsAffixes);
@@ -32,6 +32,11 @@ public static class EquipmentBalance
     public static bool TryGet(Item item, out GearDefinition gear) => _gear.TryGetValue(item.GetType().Name, out gear);
     public static bool TryGet(Type type, out GearDefinition gear) => _gear.TryGetValue(type.Name, out gear);
     public static NormalBase Base(string code) => _bases[code];
+    internal static string WearableTier(string reference, GearTier tier) => tier switch
+    {
+        GearTier.Normal => reference, GearTier.Exceptional => _sourceFamilies[reference].Exceptional,
+        _ => _sourceFamilies[reference].Elite
+    };
     internal static void AddNamedAppearances()
     {
         _gear[nameof(NamedThrowingKnife)] = new(nameof(NamedThrowingKnife), "Throwing", "tkni", GearWeight.None,
@@ -163,6 +168,7 @@ public static class EquipmentBalance
             }
             _gear.Add(gear.Type, gear);
         }
+        WearableSlots.Register(_gear, _types, _bases, _sourceFamilies);
         GrimoireEquipment.Register(_types,_bases,_gear);
         QuiverEquipment.Register(_types, _bases, _gear);
         ValidateType("grim",new HashSet<string>());

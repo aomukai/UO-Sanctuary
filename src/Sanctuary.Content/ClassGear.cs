@@ -20,14 +20,16 @@ public static class ClassGear
         "ac/lvl", "att%/lvl", "att-demon", "att-undead", "att/lvl", "block2", "cold-len", "cold-max", "cold-min",
         "dmg-cold", "dmg-demon", "dmg-fire", "dmg-ltng", "dmg-pois", "dmg-to-mana", "dmg-undead", "dmg/lvl", "ease",
         "fire-max", "fire-min", "half-freeze", "howl", "hp/lvl", "ignore-ac", "indestruct", "knock", "lifesteal", "light",
-        "ltng-max", "ltng-min", "mana-kill", "mana/lvl", "manasteal", "noheal", "red-dmg", "red-mag", "regen", "regen-stam",
+        "ltng-max", "ltng-min", "mana-kill", "mana/lvl", "manasteal", "noheal", "red-dmg", "red-mag", "regen", "regen-mana", "regen-stam",
         "rep-dur", "rep-quant", "res-pois-len", "stack", "stamdrain", "thorns"
     };
     public static bool Implemented(AffixDefinition affix)
     {
         foreach (var mod in affix.Modifiers)
         {
-            if (!_implemented.Contains(mod.Code) || !OrdinaryAffixProperties.ValidMode(mod))
+            bool wearable = affix.Id.StartsWith("Wearable:", StringComparison.Ordinal)
+                && mod.Code is "return-hit" or "gethit-skill" or "ama" or "sor" or "nec" or "pal" or "bar" or "dru" or "ass" or "war" or "skilltab";
+            if ((!wearable && !_implemented.Contains(mod.Code)) || !OrdinaryAffixProperties.ValidMode(mod))
             {
                 return false;
             }
@@ -36,10 +38,10 @@ public static class ClassGear
     }
     public static bool Converted(Item item) => item != null && (item is not WarlockGrimoire||GrimoireEquipment.Ready(item)) && EquipmentBalance.TryGet(item, out var definition)
         && definition.Category != "Unarmed";
-    public static GearDefinition Definition(Item item) => GrimoireEquipment.Definition(item)??NamedGear.Definition(item, State(item))
+    public static GearDefinition Definition(Item item) => item == null ? null : GrimoireEquipment.Definition(item) ?? NamedGear.Definition(item, State(item))
         ?? (EquipmentBalance.TryGet(item, out var definition) ? definition : null);
     public static bool CosmeticClothing(Item item) => Definition(item) is { Category: "Clothing" } definition
-        && State(item)?.NamedItemId == null && definition.Slot != GearSlot.Belt
+        && State(item)?.NamedItemId == null && definition.Slot is not (GearSlot.Belt or GearSlot.Legs or GearSlot.Arms)
         && EquipmentCrafting.PhysicalMaterial(item.GetType()) != GearMaterial.Leather;
     public static bool Broken(Item item) => item switch
     {
@@ -50,11 +52,11 @@ public static class ClassGear
         _ => false
     };
     public static bool KeepBroken(Item item) => Converted(item) && item.RootParent is PlayerMobile player && ClassCombat.Enabled(player);
-    public static GearState State(Item item) => Profiles?.Find(item.Serial);
+    public static GearState State(Item item) => item == null ? null : Profiles?.Find(item.Serial);
     public static NormalBase Base(Item item)
     {
         var definition = Definition(item);
-        return (State(item)?.BaseCode ?? definition?.BaseCode) is { } code ? EquipmentBalance.Base(code) : null;
+        return (State(item)?.BaseCode ?? definition?.BaseCode) is { } code ? WearableSlots.Basis(item, EquipmentBalance.Base(code)) : null;
     }
     internal static NormalBase CombatBase(Item item) => GargoyleBows.Stats(item, Base(item));
 
@@ -75,7 +77,7 @@ public static class ClassGear
             return GearSlot.Cosmetic;
         }
         // Body armour cannot acquire a second stat slot through a UO-only layer.
-        if (item is BaseArmor && item is not BaseShield && item.Layer is Layer.Arms or Layer.Neck or Layer.Pants or Layer.InnerLegs or Layer.OuterLegs)
+        if (definition.Slot == GearSlot.Body && item is BaseArmor && item is not BaseShield && item.Layer is Layer.Arms or Layer.Neck or Layer.Pants or Layer.InnerLegs or Layer.OuterLegs)
         {
             return GearSlot.Cosmetic;
         }
@@ -88,6 +90,7 @@ public static class ClassGear
         {
             return false;
         }
+        if (slot == GearSlot.Legs) return WearableSlots.ActiveLegs(player, item);
         if(WeaponHands.Member(player,item)){return true;}
         if (slot == GearSlot.Shield)
         {
@@ -440,6 +443,8 @@ public static class ClassGear
                 _ => null
             };
             list.Add(color == null ? name : $"<basefont color=#{color}>{name}</basefont>");
+            if (item is BaseWeapon { EngravedText: { Length: > 0 } engraving })
+                list.Add(1062613, engraving);
         }
 
         if (!IgnoreAppearanceRestrictions(item))
@@ -525,6 +530,8 @@ public static class ClassGear
         {
             foreach (var affix in roll.Affixes)
             {
+                if (affix.Definition.Id.StartsWith("Imbuing:", StringComparison.Ordinal))
+                    list.Add($"{affix.Definition.Name} imbuement");
                 foreach (var modifier in affix.Modifiers)
                 {
                     if (modifier.Code is "rep-quant" or "stack")

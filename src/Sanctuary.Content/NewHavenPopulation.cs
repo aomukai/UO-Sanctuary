@@ -65,14 +65,24 @@ public static class NewHavenPopulation
         [new(PMList.Trammel.Number, PMList.Trammel.SelNumber, Map.Trammel, PMList.Trammel.Entries, "Britannia")];
     private static PMList[] _unlockedWorlds;
     private static PMList[] UnlockedWorlds => _unlockedWorlds ??=
-        [PublicWorlds[0], PMList.Ilshenar, PMList.Malas, PMList.Tokuno, PMList.TerMur];
+        [
+            PublicWorlds[0],
+            new(0, 0, Map.Trammel, [new(new Point3D(5730, 3208, -4), 1011057),
+                new(new Point3D(5228, 3978, 37), 1011058)], "Lost Lands"),
+            Named(PMList.Ilshenar, "Ilshenar"), Named(PMList.Malas, "Malas"),
+            Named(PMList.Tokuno, "Tokuno"), Named(PMList.TerMurEodon, "Ter Mur")
+        ];
+
+    private static PMList Named(PMList list, string name) =>
+        new(list.Number, list.SelNumber, list.Map, list.Entries, name);
 
     public static void Configure()
     {
         EventSink.ServerStarted += Install;
         ClassMapHooks.LocationChanged += RecordMineVisit;
         ClassMapHooks.PublicGateAllowed = CanUseGate;
-        ClassMapHooks.PublicGateWorlds = from => from is PlayerMobile player && BritanniaCampaign.Complete(player)
+        ClassMapHooks.PublicGateCatalogue = () => UnlockedWorlds;
+        ClassMapHooks.PublicGateWorlds = from => from is PlayerMobile player && BritanniaCampaign.Has(player, CampaignProgress.Diablo)
             ? UnlockedWorlds : PublicWorlds;
         ClassMapHooks.PublicGateTraveled = (gate, mobile) =>
         {
@@ -199,7 +209,7 @@ public static class NewHavenPopulation
             || from is not PlayerMobile { AccessLevel: AccessLevel.Player } player
             || !ClassCreation.Profiles.TryGet(player.Serial, out _)
             || ClassCreation.Profiles.NewHavenGateUnlocked(player.Serial)
-            || BritanniaCampaign.Complete(player))
+            || BritanniaCampaign.Has(player, CampaignProgress.Diablo))
             return true;
 
         player.SendMessage("You’re not sure it’s wise to leave yet. Perhaps you should speak with Iolo at the inn.");
@@ -229,18 +239,21 @@ public static class NewHavenPopulation
     private static void InstallPublicGates()
     {
         // The native destination menu assumes each listed gate has a reciprocal gate at its destination.
-        foreach (var list in PublicWorlds)
+        foreach (var list in UnlockedWorlds)
         {
             foreach (var entry in list.Entries)
             {
-                bool exists = false;
+                PublicMoongate existing = null;
                 foreach (var gate in list.Map.GetItemsInRange<PublicMoongate>(entry.Location, 0))
                 {
-                    exists = true;
-                    break;
+                    existing = gate;
+                    if (gate.Location == entry.Location)
+                        break;
                 }
-                if (!exists)
+                if (existing == null)
                     new PublicMoongate { Hue = entry.Number == 1060642 ? 0x497 : 0 }.MoveToWorld(entry.Location, list.Map);
+                else if (existing.Location != entry.Location)
+                    existing.MoveToWorld(entry.Location, list.Map);
             }
         }
     }

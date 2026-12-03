@@ -9,17 +9,17 @@ namespace Sanctuary;
 internal static class CompanionCharacterStats
 {
     private static readonly CombatAbility[] _iolo = [CombatAbility.MagicArrow, CombatAbility.ColdArrow, CombatAbility.GuidedArrow];
-    private static readonly CombatAbility[] _wolfgang = [CombatAbility.IronSkin, CombatAbility.Shout, CombatAbility.SwordMastery, CombatAbility.HolyShield];
-    private static readonly CombatAbility[] _celeste = [CombatAbility.HolyShield, CombatAbility.Charge, CombatAbility.Smite, CombatAbility.Conviction, CombatAbility.Zeal];
+    private static readonly CombatAbility[] _wolfgang = [CombatAbility.IronSkin, CombatAbility.Shout, CombatAbility.SwordMastery, CombatAbility.HolyShield, CombatAbility.Stun, CombatAbility.Concentrate];
+    private static readonly CombatAbility[] _celeste = [CombatAbility.HolyShield, CombatAbility.Charge, CombatAbility.Smite, CombatAbility.Fanaticism, CombatAbility.Zeal, CombatAbility.NaturalResistance];
     private static readonly CombatAbility[] _grind = [CombatAbility.Frenzy, CombatAbility.LeapAttack, CombatAbility.Stun,
         CombatAbility.NaturalResistance, CombatAbility.IncreasedSpeed, CombatAbility.BattleOrders];
     private static readonly CombatAbility[] _merydwen = [CombatAbility.GuidedArrow, CombatAbility.InnerSight, CombatAbility.Strafe, CombatAbility.Dodge, CombatAbility.Avoid, CombatAbility.Evade];
-    private static readonly CombatAbility[] _nightwind = [CombatAbility.GuidedArrow, CombatAbility.MultipleShot, CombatAbility.Dodge, CombatAbility.Avoid, CombatAbility.Evade];
+    private static readonly CombatAbility[] _nightwind = [CombatAbility.GuidedArrow, CombatAbility.MultipleShot, CombatAbility.Dodge, CombatAbility.Avoid, CombatAbility.Evade, CombatAbility.CriticalStrike];
 
     internal static int[] Snapshot(BaseCreature companion, IClassCompanion build, int level)
     {
         var weapon = companion.Weapon as BaseWeapon;
-        var mastery = companion is Wolfgang ? Wolfgang.SwordMastery(weapon, level) : null;
+        var mastery = companion is Wolfgang ? Wolfgang.SwordMastery(weapon, level) : companion is RedMoon ? RedMoon.Mastery(weapon, level) : null;
         var (minimum, maximum, factor) = weapon is null or Fists || ClassGear.Broken(weapon)
             ? (0, 0, 0)
             : CompanionBuild.WeaponDamage(companion, weapon, level, (int)(mastery?.Eval("passivecalc2") ?? 0));
@@ -30,9 +30,9 @@ internal static class CompanionCharacterStats
             level, companion.Str + CompanionBuild.Bonus(companion, "str"), companion.Dex + CompanionBuild.Bonus(companion, "dex"),
             companion.Hits, companion.HitsMax, minimum * factor / 100, maximum * factor / 100,
             ClassStats.AttackRating(companion, attack), ClassStats.Defense(companion),
-            CompanionBuild.AttackSpeedBonus(companion), CompanionBuild.Recovery(companion, build.CombatClass),
+            CompanionBuild.AttackSpeedBonus(companion) + (companion is Fujimoto samurai ? samurai.ExecutionAttackRate : 0), CompanionBuild.Recovery(companion, build.CombatClass),
             companion.FireResistance, companion.ColdResistance, companion.PoisonResistance, companion.EnergyResistance,
-            companion switch { Wolfgang wolfgang => wolfgang.BlockChance, Celeste celeste => celeste.BlockChance, _ => 0 },
+            companion switch { Fujimoto ronin => ronin.ParryChance, RedMoon fox => fox.BlockChance, Wolfgang wolfgang => wolfgang.BlockChance, Celeste celeste => celeste.BlockChance, _ => 0 },
             companion is Merydwen ? AmazonAvoidance.CompanionChance(CombatAbility.Dodge, level) : 0,
             companion is Merydwen ? AmazonAvoidance.CompanionChance(CombatAbility.Avoid, level) : 0,
             companion is Merydwen ? AmazonAvoidance.CompanionChance(CombatAbility.Evade, level) : 0
@@ -41,6 +41,12 @@ internal static class CompanionCharacterStats
 
     internal static CompanionSkillStat[] Skills(BaseCreature companion, int level)
     {
+        if (companion is Zevior) return Zevior.SkillRows(level);
+        if (companion is RedMoon)
+            return [new(NinjaSkillRows.Smoke, 1), new(NinjaSkillRows.Jump, 1), new(NinjaSkillRows.Backstab, 1), new(NinjaSkillRows.Mirror, 1),
+                SkillStat(CombatAbility.ClawMastery, CompanionBuild.Values(CombatAbility.ClawMastery, level), level),
+                SkillStat(CombatAbility.WeaponBlock, CompanionBuild.Values(CombatAbility.WeaponBlock, level), level)];
+        if (companion is Fujimoto) return Fujimoto.SkillRows(level);
         var abilities = companion switch
         {
             Iolo => _iolo,
@@ -72,14 +78,16 @@ internal static class CompanionCharacterStats
         return ability switch
         {
             CombatAbility.IronSkin => new(ability, rank, Eval("passivecalc1")),
-            CombatAbility.NaturalResistance or CombatAbility.IncreasedSpeed => new(ability, rank, Eval("passivecalc1")),
+            CombatAbility.Concentrate => new(ability, rank, Eval("aurastatcalc1"), (int)values.Formula("toht"), Eval("calc1")),
+            CombatAbility.Stun => new(ability, rank, values.DurationFrames * ActionTiming.FrameMs),
+            CombatAbility.WeaponBlock or CombatAbility.CriticalStrike or CombatAbility.NaturalResistance or CombatAbility.IncreasedSpeed => new(ability, rank, Eval("passivecalc1")),
             CombatAbility.BattleOrders => new(ability, rank, Eval("aurastatcalc1")),
             CombatAbility.Shout => new(ability, rank, Eval("aurastatcalc1"), Duration()),
-            CombatAbility.SwordMastery => new(ability, rank, Eval("passivecalc1"), Eval("passivecalc2"), Eval("passivecalc3")),
+            CombatAbility.ClawMastery or CombatAbility.SwordMastery => new(ability, rank, Eval("passivecalc1"), Eval("passivecalc2"), Eval("passivecalc3")),
             CombatAbility.HolyShield => new(ability, rank, HolyShields.DefensePercent(values), HolyShields.BlockBonus(values)),
             CombatAbility.Charge => new(ability, rank, (int)values.Formula("toht"), Eval("calc1")),
             CombatAbility.Smite => new(ability, rank, Eval("calc1"), Eval("calc2") * ActionTiming.FrameMs),
-            CombatAbility.Conviction => new(ability, rank, Eval("aurastatcalc1"), Eval("aurastatcalc2")),
+            CombatAbility.Fanaticism => new(ability, rank, Eval("aurastatcalc1"), Eval("aurastatcalc2"), Eval("passivecalc1")),
             CombatAbility.Zeal => new(ability, rank, Eval("calc1"), (int)values.Formula("toht"), Eval("calc2")),
             CombatAbility.GuidedArrow => new(ability, rank, Eval("calc1")),
             CombatAbility.InnerSight => new(ability, rank, -Eval("aurastatcalc1"), Duration()),

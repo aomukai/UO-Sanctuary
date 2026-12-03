@@ -44,6 +44,66 @@ public partial class Shigemori : ConversationNpc
     internal override ushort Portrait => (ushort)NpcPortrait.Shigemori;
     internal override IReadOnlyList<ScriptedDialogue.Node> Script => _script;
 
+    internal const int TrustCount = 100;
+    private const string Introduction = "You've earned my trust. My friend Fujimoto served the old daimyo. Since his master's murder he has lived alone on Isamu-Jima. I'd like to introduce you.";
+    private static readonly ScriptedDialogue.Reply[] _trusted =
+    [
+        .. _exchange, new("A letter for Fujimoto", 0, (player, speaker) => ((Shigemori)speaker).GiveLetter(player))
+    ];
+
+    private static bool CanIntroduce(PlayerMobile player) => RegionalGambling.Tokuno.TurnIns(player) >= TrustCount
+        && !MercenaryCare.HasContract<Fujimoto>(player);
+
+    internal override void BeginConversation(PlayerMobile player)
+    {
+        if (KnowsOfImpostor(player))
+            ScriptedDialogue.Show(player, this, [new("Shigemori turns the cup in his hands. “I hear you’ve been to the Citadel, old friend. Sit down.”",
+                [new("Ask about the night of the murders", 0, (p,s) => ((Shigemori)s).DiscussMurders(p)), .. _exchange])]);
+        else if (CanIntroduce(player))
+            ScriptedDialogue.Show(player, this, [new(Introduction, _trusted)]);
+        else
+            base.BeginConversation(player);
+    }
+
+    private bool KnowsOfImpostor(PlayerMobile p) => Fujimoto.Knows(p, StoryJournal.CompanionEntry.FalseDaimyo)
+        && ZentoSuccession.Present(p) is { } ally && InRange(ally, 8) && InLOS(ally);
+
+    private void DiscussMurders(PlayerMobile p)
+    {
+        if (!KnowsOfImpostor(p) || !ScriptedDialogue.CanTalk(p, this)) return;
+        ScriptedDialogue.Show(p, this,
+        [
+            new("“We buried your lord that morning. You remember the bell. Do you remember hearing it again before the smoke had cleared? And again? The master of the bushido dojo died the same night. The ronin moved into his school before his pupils had collected his ashes.”", [new("Let Fujimoto speak.", 1)]),
+            new("“I heard it ringing. I thought they were still tolling for my lord. All these years I never asked who else had died.”", [new("Who would know what happened?", 2, (reader, speaker) => ((Shigemori)speaker).TellOfRunner(reader))], new("Fujimoto", ZentoSuccession.Present(p).CurrentPortrait))
+        ], canReply: (reader, _) => KnowsOfImpostor(reader) && ScriptedDialogue.CanTalk(reader, this));
+    }
+
+    private void TellOfRunner(PlayerMobile p)
+    {
+        if (!KnowsOfImpostor(p) || !ScriptedDialogue.CanTalk(p, this)) return;
+        ScriptedDialogue.Show(p, this, [new("“Ask the people who had to carry the orders. A Folded Fan runner came through here before dawn with mud to her knees. If anybody knows which deaths belong together, look among the ninja at the Fan Dancer Dojo.”", [])]);
+        CompanionJournal.Record(p, StoryJournal.CompanionEntry.ShigemoriWitness);
+    }
+
+    private void GiveLetter(PlayerMobile player)
+    {
+        if (!ScriptedDialogue.CanTalk(player, this) || !CanIntroduce(player) || player.Backpack == null)
+            return;
+        if (ShigemoriLetter.CarriedBy(player) == null)
+        {
+            var letter = new ShigemoriLetter(player);
+            if (!player.Backpack.TryDropItem(player, letter, true))
+            {
+                letter.Delete();
+                player.SendMessage("Make room in your backpack for Shigemori's letter.");
+                return;
+            }
+        }
+        CompanionJournal.Record(player, StoryJournal.CompanionEntry.Letter);
+        ScriptedDialogue.Show(player, this,
+            [new("Take my letter to his house on Isamu-Jima, at 917, 635. He'll know the seal.", _exchange)]);
+    }
+
     private void Pay(PlayerMobile player)
     {
         if (!ScriptedDialogue.CanTalk(player, this) || player.Backpack == null)
@@ -59,8 +119,9 @@ public partial class Shigemori : ConversationNpc
         string invitation = redemption.NewlyUnlocked
             ? " You have earned a wager at my table. I will take gold or fingers."
             : "";
+        if (CanIntroduce(player)) invitation += " " + Introduction;
         ScriptedDialogue.Show(player, this,
-            [new($"Here is your {redemption.Gold:N0} gold. You have brought me {tally} in all.{invitation}", _exchange)]);
+            [new($"Here is your {redemption.Gold:N0} gold. You have brought me {tally} in all.{invitation}", CanIntroduce(player) ? _trusted : _exchange)]);
     }
 }
 

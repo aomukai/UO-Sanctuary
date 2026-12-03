@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace Sanctuary;
 
@@ -25,10 +26,10 @@ public static class AffixBalance
     public static IReadOnlyList<AffixDefinition> All => _affixes;
     public static void Load()
     {
-        _affixes = BalanceCatalog.Read<AffixDefinition>("affixes");
+        _affixes = [.. BalanceCatalog.Read<AffixDefinition>("affixes"), .. WearableSlots.Affixes()];
         _byId.Clear();
         var ids = new HashSet<string>();
-        foreach (var affix in _affixes)
+        foreach (var affix in _affixes.Concat(ImbuingRecipes.Load()))
         {
             _byId.Add(affix.Id, affix);
             if (!ids.Add(affix.Id) || string.IsNullOrWhiteSpace(affix.Name) || !Enum.IsDefined(affix.Kind)
@@ -108,16 +109,20 @@ public static class AffixBalance
     // Pure roll results, independent of UO's native magical properties or quality enums.
     // The caller must persist these IDs and values before implementing their effects.
     public static GearRoll Roll(NormalBase basis, int itemLevel, GearRarity rarity, Random random,
-        Func<AffixDefinition, bool> filter = null)
-        => Roll(basis.Type, itemLevel, basis.QualityLevel, basis.MagicLevel, basis.RequiredLevel, rarity, random, filter);
+        Func<AffixDefinition, bool> filter = null, AffixDefinition guaranteed = null)
+        => Roll(basis.Type, itemLevel, basis.QualityLevel, basis.MagicLevel, basis.RequiredLevel, rarity, random, filter, guaranteed);
     public static GearRoll Roll(string itemType, int itemLevel, int qualityLevel, int magicLevel,
-        int requiredLevel, GearRarity rarity, Random random, Func<AffixDefinition, bool> filter = null)
+        int requiredLevel, GearRarity rarity, Random random, Func<AffixDefinition, bool> filter = null, AffixDefinition guaranteed = null)
     {
         if (rarity is not (GearRarity.Normal or GearRarity.Magic or GearRarity.Rare)
             || !EquipmentBalance.Types.TryGetValue(itemType, out var type))
         {
             throw new ArgumentOutOfRangeException(nameof(rarity));
         }
+        bool CanRoll(AffixDefinition affix, int level) =>
+            Eligible(affix, itemType, level, rarity) && (filter == null || filter(affix))
+            && !(itemType is "ring" or "amul" && affix.Modifiers.Any(m => m.Code.StartsWith("res-", StringComparison.Ordinal)));
+
         int level = Level(itemLevel, qualityLevel, magicLevel);
         if (rarity == GearRarity.Normal)
         {
@@ -133,6 +138,14 @@ public static class AffixBalance
         bool exhaustedPrefixes = false, exhaustedSuffixes = false;
         int magicChoice = rarity == GearRarity.Magic ? random.Next(4) : 0;
         int count = rarity == GearRarity.Magic ? magicChoice == 0 ? 2 : 1 : _rareCounts[random.Next(8)];
+        var reserved = guaranteed?.Modifiers.Select(m => m.Code).ToHashSet();
+        if (guaranteed != null)
+        {
+            if (!CanRoll(guaranteed, level))
+                throw new InvalidOperationException("Ineligible guaranteed Imbuing affix.");
+            Add(guaranteed);
+            magicChoice = guaranteed.Kind == AffixKind.Prefix ? 2 : 1;
+        }
         while (chosen.Count < count && !(exhaustedPrefixes && exhaustedSuffixes))
         {
             AffixKind kind;
@@ -154,8 +167,7 @@ public static class AffixBalance
             int total = 0;
             foreach (var affix in _affixes)
             {
-                if (affix.Kind == kind && !groups.Contains(affix.Group) && Eligible(affix, itemType, level, rarity)
-                    && (filter == null || filter(affix)))
+                if (affix.Kind == kind && !groups.Contains(affix.Group) && CanRoll(affix, level) && (reserved == null || !affix.Modifiers.Any(m => reserved.Contains(m.Code))))
                 {
                     options.Add(affix);
                     total += Weight(affix, magicLevel);
@@ -190,6 +202,16 @@ public static class AffixBalance
                     break;
                 }
             }
+            Add(selected);
+        }
+        if (chosen.Count == 0)
+        {
+            throw new InvalidOperationException("No legal affix exists for this type, rarity and level.");
+        }
+        return new(rarity, itemLevel, level, requiredLevel, chosen.ToArray());
+
+        void Add(AffixDefinition selected)
+        {
             groups.Add(selected.Group);
             var modifiers = new RolledModifier[selected.Modifiers.Length];
             for (int i = 0; i < modifiers.Length; i++)
@@ -200,7 +222,7 @@ public static class AffixBalance
             }
             chosen.Add(new(selected, modifiers));
             requiredLevel = Math.Max(requiredLevel, selected.RequiredLevel);
-            if (kind == AffixKind.Prefix)
+            if (selected.Kind == AffixKind.Prefix)
             {
                 exhaustedPrefixes = ++prefixes >= (rarity == GearRarity.Magic ? 1 : 3);
             }
@@ -209,11 +231,6 @@ public static class AffixBalance
                 exhaustedSuffixes = ++suffixes >= (rarity == GearRarity.Magic ? 1 : 3);
             }
         }
-        if (chosen.Count == 0)
-        {
-            throw new InvalidOperationException("No legal affix exists for this type, rarity and level.");
-        }
-        return new(rarity, itemLevel, level, requiredLevel, chosen.ToArray());
     }
     private static int Weight(AffixDefinition affix, int magicLevel) => affix.Frequency * (magicLevel > 0 ? affix.Level : 1);
 }

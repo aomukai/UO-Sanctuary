@@ -20,7 +20,7 @@
     30
   ],
   "craftPractice": [
-    30,
+    0,
     70
   ],
   "caps": [
@@ -2987,6 +2987,13 @@
         "rareUnlock": false
       },
       {
+        "name": "Commodity deed box",
+        "minimum": 80,
+        "maximum": 130,
+        "source": "carpentry",
+        "rareUnlock": false
+      },
+      {
         "name": "Small Bed South deed",
         "minimum": 94.7,
         "maximum": 144.7,
@@ -3032,6 +3039,55 @@
         "name": "Ballot Box deed",
         "minimum": 47.3,
         "maximum": 97.3,
+        "source": "carpentry",
+        "rareUnlock": false
+      },
+      {
+        "name": "Banner deed",
+        "minimum": 40,
+        "maximum": 90,
+        "source": "carpentry",
+        "rareUnlock": false
+      },
+      {
+        "name": "Wall banner deed",
+        "minimum": 55,
+        "maximum": 105,
+        "source": "carpentry",
+        "rareUnlock": false
+      },
+      {
+        "name": "Decorative wall shield deed",
+        "minimum": 60,
+        "maximum": 110,
+        "source": "carpentry",
+        "rareUnlock": false
+      },
+      {
+        "name": "Brazier deed",
+        "minimum": 65,
+        "maximum": 115,
+        "source": "carpentry",
+        "rareUnlock": false
+      },
+      {
+        "name": "Hanging skeleton deed",
+        "minimum": 70,
+        "maximum": 120,
+        "source": "carpentry",
+        "rareUnlock": false
+      },
+      {
+        "name": "Malas Mountain Pass miniature deed",
+        "minimum": 75,
+        "maximum": 125,
+        "source": "carpentry",
+        "rareUnlock": false
+      },
+      {
+        "name": "Minotaur statue deed",
+        "minimum": 90,
+        "maximum": 140,
         "source": "carpentry",
         "rareUnlock": false
       },
@@ -5165,6 +5221,69 @@
         "maximum": 144,
         "source": "equipment-recipes",
         "rareUnlock": false
+      },
+      {
+        "name": "Light Potion Body Sash (Normal)",
+        "minimum": 0,
+        "maximum": 25,
+        "source": "equipment-recipes",
+        "rareUnlock": false
+      },
+      {
+        "name": "Light Potion Body Sash (Exceptional)",
+        "minimum": 80,
+        "maximum": 105,
+        "source": "equipment-recipes",
+        "rareUnlock": false
+      },
+      {
+        "name": "Light Potion Body Sash (Elite)",
+        "minimum": 110,
+        "maximum": 135,
+        "source": "equipment-recipes",
+        "rareUnlock": false
+      },
+      {
+        "name": "Reinforced Potion Body Sash (Normal)",
+        "minimum": 30,
+        "maximum": 55,
+        "source": "equipment-recipes",
+        "rareUnlock": false
+      },
+      {
+        "name": "Reinforced Potion Body Sash (Exceptional)",
+        "minimum": 92,
+        "maximum": 117,
+        "source": "equipment-recipes",
+        "rareUnlock": false
+      },
+      {
+        "name": "Reinforced Potion Body Sash (Elite)",
+        "minimum": 114,
+        "maximum": 139,
+        "source": "equipment-recipes",
+        "rareUnlock": false
+      },
+      {
+        "name": "Heavy Potion Body Sash (Normal)",
+        "minimum": 70,
+        "maximum": 95,
+        "source": "equipment-recipes",
+        "rareUnlock": false
+      },
+      {
+        "name": "Heavy Potion Body Sash (Exceptional)",
+        "minimum": 107,
+        "maximum": 132,
+        "source": "equipment-recipes",
+        "rareUnlock": false
+      },
+      {
+        "name": "Heavy Potion Body Sash (Elite)",
+        "minimum": 119,
+        "maximum": 144,
+        "source": "equipment-recipes",
+        "rareUnlock": false
       }
     ],
     "Tinkering": [
@@ -5303,8 +5422,8 @@
     ]
   },
   "inputHashes": {
-    "data/Sanctuary/Balance/equipment-recipes.json": "9fd7507d4282f4e8a88ba7fb1435efbe58ad5050b417d0253cdf7c3917f6d2fc",
-    "data/Sanctuary/Balance/carpentry.json": "d87ad679575aafaaada4773a6acde2ee1c99aa71fd19cd19872451b94547a18d",
+    "data/Sanctuary/Balance/equipment-recipes.json": "ab9886ed5e3468647e69a6a5146335c970bc9227260f14306f53b8e58f64ca5f",
+    "data/Sanctuary/Balance/carpentry.json": "2645ae32f438a6ccf7172bc1f4ae68795371b2839eba96409d12a36632c0ef19",
     "data/Sanctuary/Balance/cooking-meals.json": "111293e84995c8b1b2cb862ca6ab04d8461a69cf3e700a345b58989ed99418f1",
     "data/Sanctuary/Balance/inscription-utilities.json": "b582330f29557a74f0e991150abf182ac2f6c2e208ae8b65652c213617affd67",
     "data/Sanctuary/Balance/alchemy-restoratives.json": "15d82f3a3c74aa7c6df41aaa1a6fe288c99364fbd77d6e1bc913880559790319",
@@ -5313,9 +5432,9 @@
     "data/Sanctuary/Balance/jewellery-grades.json": "941828b133ef89e4c6a1f61460f5bdfd064a08fd09f653527c4cfe2b898f4025",
     "data/Sanctuary/Balance/imbuing-tiers.json": "0bb3fb6968e86c86b0bfae4abebcde9dadd89b594aa7706f8c7ba32d1cf118ce",
     "data/Sanctuary/Balance/treasure-hunts.json": "aafcfdc4124e0f49e4062515469d4fada1d8fac4662697ed753220778e9795e1",
-    "src/Sanctuary.Content/ProfessionPractice.cs": "848296ca84e0e5f26e08d4f86d4b513a79b6620d7f0826acde59e7d37a7ffd04",
+    "src/Sanctuary.Content/ProfessionPractice.cs": "472fa8a24ffc82a4c1b1bd5704e77eae1e4ee8b9b0a980c3eceb610d59a0f1b3",
     "src/Sanctuary.Content/ProfessionProgression.cs": "8e6f559e2532e3eb6b25fd642eec0e409f0f209b32e935bd0663163f95e0c9b9",
-    "src/Sanctuary.Content/EquipmentCrafting.cs": "c34a18f93765d013e10ed5bf19a4e6ad4c1d485a52dbe40cf980e6df1d202287",
-    "src/Sanctuary.Content/ProfessionPowerScrolls.cs": "4e4f337ecdc798bc0feafd51783a8e35187a3c475690343ebe6525ffac1808d9"
+    "src/Sanctuary.Content/EquipmentCrafting.cs": "0b3ea16e2afe6c95c20f51e7402a08a4bd18003655deaaa5f16d71b6eb1c09a8",
+    "src/Sanctuary.Content/ProfessionPowerScrolls.cs": "78bb867437dc1402e4b7a7b93e3792abcf4cfeab4a50a0b53684607f486c1f40"
   }
 }

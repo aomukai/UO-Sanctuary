@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from tools.companion_live import CHARACTERS, configured_model, handle, scope_file, tested_model as verification_record
+from tools.companion_live import available_notes, story_checkpoints, CHARACTERS, configured_model, handle, scope_file, tested_model as verification_record
 from tools.companion_practice import Model, OpenRouter, PracticeError
 from tools.launcher_config import LauncherConfig, read_json, write_private_json
 
@@ -78,6 +78,16 @@ class LiveConversationTests(unittest.TestCase):
         self.assertEqual(state["revision"], 1)
         self.assertEqual(len(state["notes"]), 1)
         self.assertEqual(state["sessions"][-1]["status"], "failed")
+
+    def test_memory_follows_the_actual_branch_after_loading_a_save(self):
+        earlier = "Story checkpoints: discovery-64"
+        ending = earlier + " discovery-65"
+        other_branch = earlier + " discovery-66"
+        state = {"notes": [{"id": "first", "text": "Before the choice.", "tier": 1},
+                           {"id": "last", "text": "After the choice.", "tier": 1,
+                            "checkpoints": story_checkpoints(ending)}]}
+        for facts, expected in [(earlier, ["first"]), (other_branch, ["first"]), (ending, ["first", "last"])]:
+            self.assertEqual([n["id"] for n in available_notes(state, 1, story_checkpoints(facts))], expected)
 
     def test_routine_conversation_does_not_change_memory(self):
         report = {"schema_version": 1, "memorable": False, "discussion_summary": "They greeted each other.",

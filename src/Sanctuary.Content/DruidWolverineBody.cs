@@ -14,7 +14,6 @@ public partial class DruidWolverineBody:DruidOakBody
     internal override void StopAura()=>DruidWolverineAuras.Stop(this);
     public DruidWolverineBody()
     {
-        Name="Heart of Wolverine [placeholder]";Hue=0x21;SetHits(136);
-        // Silent UO wisp/red hue is an identified placeholder, not X3 art.
+        SetHits(136);
     }
 }

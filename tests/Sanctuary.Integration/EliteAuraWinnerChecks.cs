@@ -57,6 +57,11 @@ public static class EliteAuraWinnerChecks
                     // leave the target undamaged, despite the forced pulse.
                     low.MoveToWorld(new(low.X,low.Y,t.Z+16),low.Map);high.MoveToWorld(new(high.X,high.Y,t.Z+16),high.Map);
                     Require(EliteAuras.Level(t,aura,true)==0,"Excluded-floor aura exposed a rank");Pulse(null,"Excluded-floor aura delivered damage");
+
+                    high.MoveToWorld(new(high.X, high.Y, t.Z), high.Map);
+                    t.BeforeDamage = (_, _) => low.Internalize();
+                    EliteAuras.Tick(Core.TickCount + 100000 + ordinal++ * 10000);
+                    Require(low.Map == Map.Internal, "The aura did not finish a pulse that removed a nearby creature");
                 }
                 finally{strongest?.Delete();high.Delete();low.Delete();t.Delete();}
             }

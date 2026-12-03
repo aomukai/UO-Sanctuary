@@ -32,7 +32,7 @@ public static partial class Gambling
                 || row.GambleCost < 0 || row.Stack < 1 || !_costs.TryAdd(row.Code, row))
             { throw new InvalidDataException("Invalid gambling source cost."); }
         }
-        foreach (var group in EquipmentBalance.All.Where(g => g.AllowsAffixes && g.BaseCode != null
+        foreach (var group in EquipmentBalance.All.Where(g => g.AllowsAffixes && !WearableSlots.Extended(g.Slot) && g.BaseCode != null
             && (g.NormalDrop || g.Slot == GearSlot.Belt && g.ExcludedReason == null)).GroupBy(g => g.BaseCode))
         {
             var variants = new List<GambleVariant>();

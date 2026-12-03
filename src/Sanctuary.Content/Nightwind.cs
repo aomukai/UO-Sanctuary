@@ -5,10 +5,11 @@ using ModernUO.Serialization;
 using Server;
 using Server.Items;
 using Server.Mobiles;
+using Server.Network;
 
 namespace Sanctuary;
 
-[SerializationGenerator(0)]
+[SerializationGenerator(1)]
 public partial class Nightwind : Merydwen
 {
     private static readonly string[] _scoutBarks =
@@ -17,6 +18,24 @@ public partial class Nightwind : Merydwen
         "Hold. A scout is moving ahead.",
         "Wait. That scout must not reach the fort."
     ];
+    [SerializableField(0)] private int _levelsTogether;
+    [SerializableField(1)] private DateTime _levelCapSinceUtc;
+    [SerializableField(2)] private NightwindVampire _coffinFoe;
+    [SerializableField(3)] private VaelFarewell _father;
+    [SerializableField(4)] private string _lastTown;
+    [SerializableField(5)] private Point3D _gateApproach;
+    [SerializableField(6)] private Map _gateMap;
+    internal Point3D LastOutdoorStep;
+    internal Map LastOutdoorMap;
+    private void Deserialize(IGenericReader reader, int version) { } // Version zero had no ranger-specific fields.
+    internal long NextStoryCheck;
+    internal StoryJournal.CompanionEntry Prompted;
+    public override void OnDelete()
+    {
+        CoffinFoe?.Delete();
+        Father?.Delete();
+        base.OnDelete();
+    }
     private long _nextScoutShot;
 
     [Constructible]
@@ -27,11 +46,23 @@ public partial class Nightwind : Merydwen
         Race = Race.Elf;
         Body = 0x25E;
         Hue = 0x83EA;
-        HairItemID = 0x2FC3;
-        HairHue = 0x0455;
+        SetRangerHair();
         FindItemOnLayer(Layer.Helm)?.Delete();
         AddItem(new Cloak(0x0591));
     }
+
+    private void SetRangerHair()
+    {
+        HairItemID = Hair.Long;
+        HairHue = StylistCatalogue.NightwindHairHue;
+    }
+
+    [AfterDeserialization]
+    private void RestoreRangerHair() => Timer.StartTimer(TimeSpan.Zero, () =>
+    {
+        if (!Deleted && !HasPaidStyle && (HairItemID is 0 or 0x2FC3 || HairItemID == Hair.LongFeather && HairHue == 0x1BD))
+            SetRangerHair();
+    });
 
     internal override ushort Portrait => (ushort)NpcPortrait.Nightwind;
     internal override IReadOnlyList<ScriptedDialogue.Node> Script => Recruited ? _travelling : _heartwood;
@@ -51,11 +82,10 @@ public partial class Nightwind : Merydwen
             })])
     ];
 
-    internal override bool CanTalkTo(PlayerMobile owner) => Recruited ? base.CanTalkTo(owner)
-        : YewStory.HasHeartwoodAccess(owner);
 
     internal override void BeginConversation(PlayerMobile owner)
     {
+        if (Recruited && NightwindStory.TalkToRanger(owner, this)) return;
         if (Recruited)
         {
             if (YewStory.Has(owner, YewProgress.Taming))
@@ -148,6 +178,7 @@ public partial class Nightwind : Merydwen
             companion.Delete();
             return;
         }
+        owner.NetState?.SendRemoveEntity(Serial);
         ScriptedDialogue.SendStoryState(owner);
         ScriptedDialogue.Show(owner, companion, _travelling);
     }
@@ -155,6 +186,7 @@ public partial class Nightwind : Merydwen
     public override void OnThink()
     {
         base.OnThink();
+        if (Recruited) NightwindStory.Observe(this);
         if (Recruited && !IsDeadPet && Weapon is BaseRanged bow && Combatant == null && Core.TickCount >= _nextScoutShot
             && ArcherOwner(bow) is { } owner)
             CheckForScout(owner, bow);

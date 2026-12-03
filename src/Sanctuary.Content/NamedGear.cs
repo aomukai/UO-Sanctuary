@@ -56,7 +56,7 @@ public static class NamedGear
                 if (available.Length == 0)
                 {
                     available = EquipmentBalance.All.Where(g => g.AffixType != null
-                        && Family(g.AffixType) == Family(basis.ItemType) && g.Slot != GearSlot.Cosmetic)
+                        && !WearableSlots.Extended(g.Slot) && Family(g.AffixType) == Family(basis.ItemType) && g.Slot != GearSlot.Cosmetic)
                         .Select(g => g.Type).Where(Appearance).Order(StringComparer.Ordinal).ToArray();
                 }
             }
@@ -497,6 +497,7 @@ public static class NamedGear
     }
     internal static string PropertyText(NamedProperty property, NamedPropertyRoll value, int level,int? itemLevel=null)
     {
+        if (property.Code == "return-hit") return $"Attacker takes {value.Value} physical damage when you are struck";
         if(NamedPropertyRuntime.ProcArguments(property))
         {
             int rank=ItemSkillPropertyWriter.ProcRank(property,value,itemLevel

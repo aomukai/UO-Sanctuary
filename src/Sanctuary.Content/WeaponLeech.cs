@@ -33,6 +33,11 @@ public static class WeaponLeech
         if(mana>0){remaining-=mana;if(remaining<256){remaining=0;}}
         return new(healedLife,healedMana,(int)remaining);
     }
+    internal static int DifficultyDivisor(BaseCreature target) => MonsterVariants.Difficulty(target) switch
+    {
+        MonsterDifficulty.Nightmare => 2, MonsterDifficulty.Hell => 3, _ => 1
+    };
+
     internal static PlayerWeaponDrain Capture(PlayerMobile owner,PlayerWeaponDrain skill=default)
     {
         int Percent(string code,long extra)=>(int)Math.Clamp((long)ClassGear.Bonus(owner,code)+CombatPotions.Bonus(owner,"stealing")+extra,0,int.MaxValue);
@@ -45,7 +50,7 @@ public static class WeaponLeech
     {
         if(saved.LifePercent==0 && saved.ManaPercent==0 || owner is not{Alive:true,Deleted:false} || target is not{Alive:true,Deleted:false}){return;}
         // Sanctuary's existing per-creature difficulty projection is shared with GemCombat.
-        int divisor=MonsterVariants.Difficulty(target) switch{MonsterDifficulty.Nightmare=>2,MonsterDifficulty.Hell=>3,_=>1};
+        int divisor=DifficultyDivisor(target);
         int manaBefore=NecromancerEffects.ManaBalance256(target);
         var result=Calculate(physical256,SkillHealth.Balance256(target),manaBefore,saved.LifePercent,saved.ManaPercent,GemCombat.Drain(target),divisor,divisor);
         int recoveredLife = SkillHealth.Heal(owner,result.Life256);

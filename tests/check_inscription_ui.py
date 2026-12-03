@@ -28,10 +28,10 @@ def exercise(window, click, capture):
     def key(k):
         subprocess.run(['xdotool','key','--window',window,k],check=True);time.sleep(.3)
 
-    click(335,367);command('setup');click(130,182)
+    click(335,367);command('setup')
     capture('t34-inscription-book.png')
     click(529,128);command('quoted');capture('t34-tome-confirm.png')
-    click(65,455);command('cancelled');click(130,182);click(269,128)
+    click(65,455);command('cancelled');click(269,128)
     time.sleep(4);capture('t34-after-craft.png');click(65,448);command('crafted');capture('t34-tome-inventory.png');time.sleep(1.2)
     mouse(126,138);capture('t34-tome-target.png');command('target');key('Escape');command('cancel-target');time.sleep(1.2)
     mouse(126,138);capture('t34-tome-target.png');command('target');click(176,145);command('identified')

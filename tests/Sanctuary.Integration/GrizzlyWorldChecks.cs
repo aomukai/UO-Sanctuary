@@ -92,6 +92,61 @@ public static class GrizzlyWorldChecks
         }
         finally{target.Delete();End(p);}
     }
+    private static void Frontline()
+    {
+        var owner=Fresh();
+        var at=TimedEffects.Now.AddHours(1);
+        var bear=DruidGrizzlyWorld.Create(owner,new(owner.X+1,owner.Y,owner.Z),at,1);
+        var wolf=DruidSpiritWolfWorld.Create(owner,new(owner.X+2,owner.Y,owner.Z),at,2);
+        var target=Target(owner,8);
+        try
+        {
+            Through(bear,25);
+            var rush=bear.Prepared.Controller;
+            Require(rush.Mode==15 && rush.Target==target.Serial.Value && rush.NextRushFrame==125,
+                "Grizzly failed to start its seven-tile rush");
+            target.Location=new(target.X,target.Y+1,target.Z);
+            Through(bear,26);
+            Require(bear.Prepared.Controller.Motion.FinalTarget==PetOwnerRoutes.Cell(target),"Rush lost a moving enemy");
+            while(bear.Prepared.Controller.Mode is not (4 or 14) && bear.Prepared.Controller.Frame<60)
+                Through(bear,bear.Prepared.Controller.Frame+1);
+            Require(bear.Prepared.Controller.Mode is 4 or 14 && bear.GetDistanceToSqrt(target)<wolf.GetDistanceToSqrt(target),
+                "Bear did not pass its packmate and enter melee within the rush window");
+            target.NextReacquireTime=Core.TickCount;
+            Require(target.AIObject.AcquireFocusMob(14,FightMode.Closest,false,false,true) && target.FocusMob==bear,
+                "Enemy did not acquire the frontline Grizzly");
+            Through(bear,bear.Prepared.Controller.Frame+12);
+            Require(bear.Prepared.Controller.StrikeRequests>0,"Rush did not lead into a bear attack");
+            target.Location=new(owner.X+1,owner.Y+3,owner.Z);
+            Through(bear,99);
+            Require(bear.Prepared.Controller.NextRushFrame==rush.NextRushFrame,"Repeated rush during cooldown");
+        }
+        finally{SourceKnockbacks.Clear(target);target.Delete();End(owner);}
+    }
+
+    private static void RushInterrupt()
+    {
+        var owner=Fresh();
+        var at=TimedEffects.Now.AddHours(1);
+        var bear=DruidGrizzlyWorld.Create(owner,new(owner.X+1,owner.Y,owner.Z),at,3);
+        var target=Target(owner,10);
+        try
+        {
+            Through(bear,25);
+            Require(bear.Prepared.Controller is { Mode:2, NextRushFrame:0 },"Rush began beyond seven tiles");
+            while(bear.Prepared.Controller.Mode!=15 && bear.Prepared.Controller.Frame<60)
+                Through(bear,bear.Prepared.Controller.Frame+1);
+            var rush=bear.Prepared.Controller;
+            Require(rush.Mode==15 && bear.InRange(target,7),"Walking bear failed to rush on entering range");
+            target.Hidden=true;
+            var point=bear.Location;
+            Through(bear,rush.Frame+5);
+            Require(bear.Location==point && bear.Prepared.Controller is { Mode:1, StrikeRequests:0 },
+                "Bear continued rushing an enemy it could no longer see");
+        }
+        finally{target.Delete();End(owner);}
+    }
+
     private static void Cancellation()
     {
         foreach(int control in new[]{0,1,2})
@@ -153,7 +208,7 @@ public static class GrizzlyWorldChecks
     private static void Check()
     {
         Require(DruidCombat.Implemented(CombatAbility.SummonGrizzly),"Learned Grizzly route missing");
-        Combat();Cancellation();DeferredBlock();MovementAndRank();Stage();
+        Combat();Frontline();RushInterrupt();Cancellation();DeferredBlock();MovementAndRank();Stage();
         Log.Information("Grizzly world:AI112shared movement,A1physical,cached BearSmite callback10/end19,real knockback/zero stun,entry mitigation/RNG,range/offline/interruption cancellation,deferred block and distinct owner/NPC/Battle Command ranks pass; learned casting and full modern event/geometry acceptance remain pending");
     }
     private static void Reload()

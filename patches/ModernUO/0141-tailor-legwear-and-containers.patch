@@ -1,0 +1,26 @@
+--- a/Projects/UOContent/Engines/Craft/DefTailoring.cs
++++ b/Projects/UOContent/Engines/Craft/DefTailoring.cs
+@@ -202,6 +202,23 @@
+             SetNeededExpansion(index, Expansion.SE);
+         }
+ 
++        AddCraft(typeof(Pouch), "Containers", "Pouch", 0.0, 25.0, typeof(Leather), 1044462, 2, 1044463);
++        AddCraft(typeof(Bag), "Containers", "Bag", 10.0, 35.0, typeof(Leather), 1044462, 4, 1044463);
++        AddCraft(typeof(Backpack), "Containers", "Backpack", 20.0, 45.0, typeof(Leather), 1044462, 6, 1044463);
++
++        if (Core.ML)
++        {
++            AddCraft(typeof(ElvenPants), 1015279, "Elven Pants", 80.0, 105.0, typeof(Cloth), 1044286, 12, 1044287);
++            AddCraft(typeof(LeafLegs), 1015293, "Leaf Leggings", 80.0, 105.0, typeof(Leather), 1044462, 15, 1044463);
++            AddCraft(typeof(LeafTonlet), 1015293, "Leaf Tonlet", 80.0, 105.0, typeof(Leather), 1044462, 12, 1044463);
++            AddCraft(typeof(HidePants), 1015300, "Hide Pants", 80.0, 105.0, typeof(Leather), 1044462, 15, 1044463);
++        }
++        if (Core.SA)
++        {
++            AddCraft(typeof(GargishClothLegsType1), 1015279, "Gargish Cloth Leggings (Type 1)", 91.2, 116.2, typeof(Cloth), 1044286, 10, 1044287);
++            AddCraft(typeof(GargishClothLegsType2), 1015279, "Gargish Cloth Leggings (Type 2)", 91.2, 116.2, typeof(Cloth), 1044286, 10, 1044287);
++        }
++
+         AddCraft(typeof(BodySash), 1015283, 1025441, 4.1, 29.1, typeof(Cloth), 1044286, 4, 1044287);
+         AddCraft(typeof(HalfApron), 1015283, 1025435, 20.7, 45.7, typeof(Cloth), 1044286, 6, 1044287);
+         AddCraft(typeof(FullApron), 1015283, 1025437, 29.0, 54.0, typeof(Cloth), 1044286, 10, 1044287);

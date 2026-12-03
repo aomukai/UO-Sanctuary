@@ -1,0 +1,114 @@
+diff --git a/src/ClassicUO.Client/Game/Scenes/GameScene.cs b/src/ClassicUO.Client/Game/Scenes/GameScene.cs
+--- a/src/ClassicUO.Client/Game/Scenes/GameScene.cs
++++ b/src/ClassicUO.Client/Game/Scenes/GameScene.cs
+@@ -1226,6 +1226,7 @@
+ 
+             _world.WorldTextManager.ProcessWorldText(true);
+             _world.WorldTextManager.Draw(batcher, Camera.Bounds.X, Camera.Bounds.Y, 0);
++            DrawPassageMarkers(batcher);
+         }
+ 
+         public void DrawSelection(UltimaBatcher2D batcher, float layerDepth)
+diff --git a/src/ClassicUO.Client/Game/Scenes/GameSceneInputHandler.cs b/src/ClassicUO.Client/Game/Scenes/GameSceneInputHandler.cs
+--- a/src/ClassicUO.Client/Game/Scenes/GameSceneInputHandler.cs
++++ b/src/ClassicUO.Client/Game/Scenes/GameSceneInputHandler.cs
+@@ -841,6 +841,11 @@
+                 || Client.Game.UO.GameCursor.ItemHold.Enabled)
+                 return null;
+ 
++            if (PassageAtMouse() is { } passage)
++            {
++                SelectedObject.Object = passage;
++                return passage;
++            }
+             if (SelectedObject.Object is Item fixture && ClassCombatClient.CanApproach(_world, fixture))
+                 return fixture;
+             if (SelectedObject.Object is Mobile npc
+diff --git a/src/ClassicUO.Client/Game/Scenes/GameScenePassages.cs b/src/ClassicUO.Client/Game/Scenes/GameScenePassages.cs
+new file mode 100644
+--- /dev/null
++++ b/src/ClassicUO.Client/Game/Scenes/GameScenePassages.cs
+@@ -0,0 +1,83 @@
++// SPDX-License-Identifier: BSD-2-Clause
++using System;
++using System.Collections.Generic;
++using ClassicUO.Game.GameObjects;
++using ClassicUO.Game.Managers;
++using ClassicUO.Input;
++using ClassicUO.Renderer;
++using Microsoft.Xna.Framework;
++using Sanctuary;
++
++namespace ClassicUO.Game.Scenes;
++
++internal partial class GameScene
++{
++    private const int MarkerWidth = 28, MarkerHeight = 20;
++    private readonly List<Item> _nearbyPassages = new();
++    private readonly List<(Item Item, Rectangle Bounds)> _passageMarkers = new();
++    private uint _nextPassageScan;
++    private int _passageMap = -1;
++
++    private bool PassageInReach(Item item) => item.OnGround && !item.IsDestroyed
++        && item.Distance <= CombatProtocol.ApproachRange && Math.Abs(item.Z - _world.Player.Z) < 20;
++
++    private Item PassageAtMouse()
++    {
++        if (!UIManager.IsMouseOverWorld || Keyboard.Ctrl || Keyboard.Shift || Keyboard.Alt
++            || _world.TargetManager.IsTargeting || UIManager.IsDragging || _world.CustomHouseManager != null
++            || Client.Game.UO.GameCursor.ItemHold.Enabled || _world.Player.IsDead || _world.MapIndex != _passageMap)
++            return null;
++        for (int i = _passageMarkers.Count - 1; i >= 0; i--)
++        {
++            var marker = _passageMarkers[i];
++            if (marker.Bounds.Contains(Mouse.Position) && PassageInReach(marker.Item))
++                return marker.Item;
++        }
++        return null;
++    }
++
++    private void DrawPassageMarkers(UltimaBatcher2D batcher)
++    {
++        _passageMarkers.Clear();
++        if (!ClassCombatClient.Enabled || _world.Player == null || _world.Player.IsDead)
++            return;
++        if (_passageMap != _world.MapIndex || unchecked((int)(Time.Ticks - _nextPassageScan)) >= 0)
++        {
++            _passageMap = _world.MapIndex;
++            _nextPassageScan = Time.Ticks + 200;
++            _nearbyPassages.Clear();
++            foreach (var item in _world.Items.Values)
++                if (PassageInReach(item) && _world.OPL.TryGetNameAndData(item.Serial, out _, out var text)
++                    && text?.Contains(CombatProtocol.PassageHint, StringComparison.OrdinalIgnoreCase) == true)
++                    _nearbyPassages.Add(item);
++            _nearbyPassages.Sort((a, b) => a.Serial.CompareTo(b.Serial));
++        }
++
++        var rim = SolidColorTextureCache.GetTexture(new Color(179, 149, 89));
++        var baseColor = SolidColorTextureCache.GetTexture(new Color(35, 31, 28));
++        var steps = SolidColorTextureCache.GetTexture(new Color(252, 224, 159));
++        foreach (var item in _nearbyPassages)
++        {
++            if (!PassageInReach(item))
++                continue;
++            // Project the tile even if a foreground wall culled the item's sprite.
++            var origin = Camera.WorldToScreen(new Point((item.X - item.Y) * 22 - _offset.X,
++                (item.X + item.Y) * 22 - item.Z * 4 - _offset.Y), true);
++            var rect = new Rectangle(origin.X - MarkerWidth / 2, origin.Y - 12, MarkerWidth, MarkerHeight);
++            if (!Camera.Bounds.Contains(rect))
++                continue;
++            _passageMarkers.Add((item, rect));
++            batcher.Draw(rim, rect, Vector3.Zero, 0);
++            batcher.Draw(baseColor, new Rectangle(rect.X + 1, rect.Y + 1, rect.Width - 2, rect.Height - 2), Vector3.Zero, 0);
++            for (int i = 0; i < 3; i++)
++            {
++                int x = rect.X + 5 + 6 * i, y = rect.Y + 13 - 4 * i;
++                batcher.Draw(steps, new Rectangle(x, y, 6, 2), Vector3.Zero, 0);
++                if (i < 2)
++                    batcher.Draw(steps, new Rectangle(x + 5, y - 4, 2, 5), Vector3.Zero, 0);
++            }
++        }
++        if (PassageAtMouse() is { } passage)
++            SelectedObject.Object = passage;
++    }
++}

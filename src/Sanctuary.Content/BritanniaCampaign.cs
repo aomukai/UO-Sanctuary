@@ -177,6 +177,8 @@ public static class BritanniaCampaign
         });
         CampaignActors.ClearSummons(player);
         player.SendMessage($"You have defeated {boss}.");
+        if (victory == CampaignProgress.Diablo)
+            player.SendMessage("The public moongates now offer passage to the Lost Lands, Ilshenar, Malas, Tokuno and Ter Mur.");
         RefreshVisibility(player, wasEmpty, britishWasIll);
     }
 
@@ -199,6 +201,10 @@ public static class BritanniaCampaign
             return tutor.Recipient == viewer.Serial;
         if (mobile is CampaignMessenger messenger)
             return messenger.Recipient == viewer.Serial;
+        if (mobile is CampaignRefugee { Kind: RefugeeKind.Wolfgang } && WolfgangQuest.Left(viewer)) return false;
+        if (mobile is VaelFarewell) return true;
+        if (mobile is JuliaTheTinker or BessWren && WolfgangQuest.Stage(viewer) is StoryJournal.CompanionEntry.BessReturns or StoryJournal.CompanionEntry.ValveEscape)
+            return true;
         if (mobile is ICampaignRefugee)
             return TownsEmpty(viewer);
         if (mobile is Iolo { Recruited: false } && mobile.Map == Map.Trammel

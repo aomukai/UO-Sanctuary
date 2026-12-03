@@ -2,15 +2,19 @@
 using System;
 using System.Collections.Generic;
 using Server;
+using Server.Mobiles;
 
 namespace Sanctuary;
 
 // Missiles follow their launch vector. Moving targets, allies, walls and corners do not become homing hits.
 public static class EliteBolts
 {
+    private sealed record BankFireball(NpcUoAbility Ability, int Damage, long? ReviveOrder);
+
     private sealed class Bolt
     {
-        internal EncounterCreature Source;
+        internal BaseCreature Source;
+        internal BankFireball Bank;
         internal Map Map;
         internal Point3D Origin, Previous;
         internal double Dx, Dy, Distance, DistancePerFrame;
@@ -24,7 +28,7 @@ public static class EliteBolts
     private static readonly List<Bolt> _snapshot = new();
     internal static int ActiveCount => _active.Count;
     internal readonly record struct View(int Frame,double Distance,double DistancePerFrame,SlowMissilePayload Slow);
-    internal static View[] Inspect(EncounterCreature source)
+    internal static View[] Inspect(BaseCreature source)
     {
         var result=new List<View>();foreach(var bolt in _active)
         {if(bolt.Source==source){result.Add(new(bolt.Step,bolt.Distance,bolt.DistancePerFrame,bolt.Slow));}}
@@ -56,7 +60,7 @@ public static class EliteBolts
     }
     internal static void CastFrom(EncounterCreature source, Point3D origin, Mobile target, CombatAbility ability)
     {
-        double angle = Math.Atan2(target.Y - origin.Y, target.X - origin.X);
+        double? angle = target.X == origin.X && target.Y == origin.Y ? null : Math.Atan2(target.Y - origin.Y, target.X - origin.X);
         Launch(source, angle, ability, [], originOverride: origin);
     }
 
@@ -89,7 +93,7 @@ public static class EliteBolts
         CombatAbility.MiasmaBolt => SorceressVisuals.DirectionalFrame(SpellEffectGraphics.MiasmaBoltFlight, dx, dy, phase),
         _ => 0xF42
     };
-    private static int ShotGraphic(EncounterCreature source, CombatAbility ability, double dx, double dy, int phase) =>
+    private static int ShotGraphic(BaseCreature source, CombatAbility ability, double dx, double dy, int phase) =>
         source is MausoleumDemon { IsBodyguard: true } guard
             ? guard.BoltGraphic : source is DeceitEncounter { BoltGraphic: { } graphic } ? graphic
             : ability == CombatAbility.None && source is HythlothEncounter { Role: HythlothRole.RoyalArbalest } or WrongEncounter { Role: WrongRole.Manhunter }
@@ -109,14 +113,35 @@ public static class EliteBolts
         CombatAbility.MiasmaBolt => "miasmabolt",
         _ => "arrow"
     };
-    private static void Launch(EncounterCreature source, double angle, CombatAbility ability, HashSet<Serial> hit, int chargedDamage = 0,
+    private static void Launch(EncounterCreature source, double? angle, CombatAbility ability, HashSet<Serial> hit, int chargedDamage = 0,
         Point3D? originOverride = null, FrozenKind? orbKind = null)
     {
         if (_active.Count >= 4096 || (chargedDamage == 0 ? !EliteCombat.CanAct(source) : source.Deleted || !source.Alive)
             || source.Map == null || source.Map == Map.Internal) { return; }
-        double dx = Math.Cos(angle), dy = Math.Sin(angle);
+        double dx = angle.HasValue ? Math.Cos(angle.Value) : 0, dy = angle.HasValue ? Math.Sin(angle.Value) : 0;
         var origin = originOverride ?? source.Location;
-        int range = orbKind switch { FrozenKind.Orb => 6, FrozenKind.Bolt => 4, FrozenKind.Nova => 5, _ => 18 };
+        int range = !angle.HasValue ? 1 : orbKind switch { FrozenKind.Orb => 6, FrozenKind.Bolt => 4, FrozenKind.Nova => 5, _ => 18 };
+        StartFlight(new Bolt { Source = source, Ability = ability, Hit = hit, ChargedDamage = chargedDamage, OrbKind = orbKind },
+            origin, dx, dy, range, originOverride.HasValue);
+    }
+
+    internal static void CastBankFireball(BaseCreature source, Point3D aim, NpcUoAbility ability, int damage)
+    {
+        if (_active.Count >= 4096)
+            return;
+        int dx = aim.X - source.X, dy = aim.Y - source.Y;
+        int steps = Math.Max(1, (int)Math.Ceiling(Math.Sqrt(dx * dx + dy * dy)));
+        var bank = new BankFireball(ability, damage, ReviveNativeActivation.State(source)?.Order);
+        source.PlaySound(ability.Sound);
+        StartFlight(new Bolt { Source = source, Ability = CombatAbility.Fireball, Bank = bank },
+            source.Location, (double)dx / steps, (double)dy / steps, steps, false);
+    }
+
+    private static void StartFlight(Bolt bolt, Point3D origin, double dx, double dy, int range, bool fromLocation)
+    {
+        var source = bolt.Source;
+        var ability = bolt.Ability;
+        var orbKind = bolt.OrbKind;
         var endpoint = new Point3D(origin.X + (int)Math.Round(dx * range), origin.Y + (int)Math.Round(dy * range), origin.Z);
         // Existing native encounter bolts use one tile per source frame. Keep
         // that baseline adapter, but apply the compiled factory's integer slow
@@ -128,18 +153,22 @@ public static class EliteBolts
         if (orbKind == null && slow.VelocityPercent == 100)
         {
             var destination = new Entity(Serial.Zero, endpoint, source.Map);
-            int graphic = ShotGraphic(source, ability, dx, dy, 0);
-            if (originOverride.HasValue)
+            int graphic = bolt.Bank?.Ability.Graphic ?? ShotGraphic(source, ability, dx, dy, 0);
+            if (fromLocation)
                 Effects.SendMovingEffect(new Entity(Serial.Zero, origin, source.Map), destination, graphic, 10, 0, false, false);
             else
                 source.MovingEffect(destination, graphic, 10, 0, false, false);
         }
         int normal=SlowMissilePayload.VelocityFp8(0,0,0,20,256,false,100);
         int velocity=SlowMissilePayload.VelocityFp8(0,0,0,20,256,true,slow.VelocityPercent);
-        _active.Add(new Bolt { Source = source, Map = source.Map, Origin = origin, Previous = origin,
-            Dx = dx, Dy = dy, DistancePerFrame=(orbKind == FrozenKind.Orb ? 0.25 : 1) * velocity/normal, Slow=slow,
-            Steps = orbKind == FrozenKind.Orb ? 24 : range, Ability = ability, ChargedDamage = chargedDamage, Hit = hit,
-            OrbKind = orbKind });
+        bolt.Map = source.Map;
+        bolt.Origin = bolt.Previous = origin;
+        bolt.Dx = dx;
+        bolt.Dy = dy;
+        bolt.DistancePerFrame = (orbKind == FrozenKind.Orb ? 0.25 : 1) * velocity / normal;
+        bolt.Slow = slow;
+        bolt.Steps = orbKind == FrozenKind.Orb ? 24 : range;
+        _active.Add(bolt);
     }
     internal static void Cancel(EncounterCreature source)
     {
@@ -155,12 +184,13 @@ public static class EliteBolts
         foreach (var bolt in _snapshot)
         {
             var source = bolt.Source;
-            if (source is not { Deleted: false, Alive: true } || source.Map != bolt.Map || ++bolt.Step > bolt.Steps)
+            if (source is not { Deleted: false, Alive: true } || source.Map != bolt.Map || ++bolt.Step > bolt.Steps
+                || bolt.Bank is { } bank && !NpcUoCombat.FireballSource(source, bank.ReviveOrder))
             { Remove(bolt); continue; }
             bolt.Distance+=bolt.DistancePerFrame;
             var point = new Point3D(bolt.Origin.X + (int)Math.Round(bolt.Dx * bolt.Distance),
                 bolt.Origin.Y + (int)Math.Round(bolt.Dy * bolt.Distance), bolt.Origin.Z);
-            if (!EncounterProfiles.ClearSight(bolt.Map, bolt.Previous, point)) { Remove(bolt); continue; }
+            if (!EncounterProfiles.ClearSight(bolt.Map, bolt.Previous, point) || bolt.Bank != null && LobProjectiles.Barrier(bolt.Map, point)) { Remove(bolt); continue; }
             bolt.Previous = point;
             if (bolt.OrbKind == FrozenKind.Orb)
             {
@@ -177,15 +207,26 @@ public static class EliteBolts
             // Identified position marker for slowed native bolts, rather than
             // the ordinary client effect's unchanged travel speed. Final art pending.
             if(bolt.OrbKind == null && bolt.Slow.VelocityPercent!=100 && bolt.Step%2==0)
-            {Effects.SendLocationEffect(point,bolt.Map,ShotGraphic(source, bolt.Ability, bolt.Dx, bolt.Dy, bolt.Step / 2),2);}
+            {Effects.SendLocationEffect(point,bolt.Map,bolt.Bank?.Ability.Graphic ?? ShotGraphic(source, bolt.Ability, bolt.Dx, bolt.Dy, bolt.Step / 2),2);}
             Mobile victim = null;
             foreach (var mobile in bolt.Map.GetMobilesInRange<Mobile>(point, 0))
             {
                 if (bolt.Ability == CombatAbility.BoneSpear && bolt.Hit.Contains(mobile.Serial))
                     continue;
-                if (EliteCombat.Enemy(source, mobile, 18) && (victim == null || mobile.Serial.Value < victim.Serial.Value)) { victim = mobile; }
+                bool enemy = bolt.Bank is { } spell
+                    ? NpcUoCombat.Enemy(source, mobile, spell.Ability.Range + 2) && Math.Abs(mobile.Z - point.Z) < 16
+                    : EliteCombat.Enemy((EncounterCreature)source, mobile, 18);
+                if (enemy && (victim == null || mobile.Serial.Value < victim.Serial.Value))
+                    victim = mobile;
             }
             if (victim == null) { continue; }
+            if (bolt.Bank is { } impact)
+            {
+                Remove(bolt);
+                FireballVisual(victim);
+                NpcUoCombat.FireballImpact(source, victim, impact.Ability, bolt.Slow.Damage256(impact.Damage * 256) / 256);
+                continue;
+            }
             if (bolt.Hit.Add(victim.Serial))
                 Hit(bolt, victim);
             if (bolt.Ability != CombatAbility.BoneSpear)
@@ -196,7 +237,7 @@ public static class EliteBolts
 
     private static void AdvanceFrozenOrb(Bolt bolt, Point3D point)
     {
-        var source = bolt.Source;
+        var source = (EncounterCreature)bolt.Source;
         if (bolt.Step == bolt.Steps)
         {
             Effects.SendLocationEffect(point, bolt.Map, SpellEffectGraphics.FrozenOrbBurst, SpellEffectGraphics.ColdFrames);
@@ -217,7 +258,7 @@ public static class EliteBolts
 
     private static void Hit(Bolt bolt, Mobile victim)
     {
-        var source = bolt.Source;
+        var source = (EncounterCreature)bolt.Source;
         var ability = bolt.Ability;
         if (ability == CombatAbility.None
             ? ClassStats.CheckHit(source, victim, 0, projectile: true) != true
@@ -236,6 +277,14 @@ public static class EliteBolts
             EliteCombat.Damage(source, victim, lightning: bolt.Slow.Damage256(bolt.ChargedDamage * 256) / 256.0);
             return;
         }
+        if (ability == CombatAbility.Hydra)
+        {
+            // A summoned head uses the species base roll even if its caster is a paragon.
+            int fire256 = Utility.RandomMinMax(source.Basis.MinDamage, source.Basis.MaxDamage) * 256 / 3;
+            victim.FixedEffect(SpellEffectGraphics.HydraBoltContact, 10, SpellEffectGraphics.HydraPoseFrames);
+            EliteCombat.Damage(source, victim, fire: bolt.Slow.Damage256(fire256) / 256.0);
+            return;
+        }
         int damage256 = source.RollSpellDamage256();
         double amount = bolt.Slow.Damage256(damage256) / 256.0;
         switch (ability)
@@ -243,10 +292,6 @@ public static class EliteBolts
             case CombatAbility.PoisonJavelin:
                 victim.FixedEffect(SpellEffectGraphics.PoisonAfflicted, 10, SpellEffectGraphics.PoisonFrames);
                 GearEffects.ApplyPoison(source, victim, amount, Core.TickCount, 2400);
-                break;
-            case CombatAbility.Hydra:
-                victim.FixedEffect(SpellEffectGraphics.HydraBoltContact, 10, SpellEffectGraphics.HydraPoseFrames);
-                EliteCombat.Damage(source, victim, fire: bolt.Slow.Damage256(damage256 / 2) / 256.0);
                 break;
             case CombatAbility.Fireball:
                 FireballImpact(source, victim, amount);
@@ -316,11 +361,13 @@ public static class EliteBolts
         }, out pulse);
     }
 
+    private static void FireballVisual(Mobile victim) => Effects.SendLocationEffect(victim.Location, victim.Map, 0x36BD, 8, 10, 0x489);
+
     private static void FireballImpact(EncounterCreature source, Mobile victim, double damage)
     {
         var center = victim.Location;
         var map = victim.Map;
-        Effects.SendLocationEffect(center, map, 0x36BD, 8, 10, 0x489);
+        FireballVisual(victim);
         EliteCombat.Damage(source, victim, fire: damage);
         // A lethal splash hit can remove a mobile from the sector being scanned.
         foreach (var target in SkillCombat.NearbySnapshot<Mobile>(map, center, 2))

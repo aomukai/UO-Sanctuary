@@ -82,8 +82,8 @@ public static class PsychicWardCastChecks
     {
         var enemy=new ShockWaveTarget{Frozen=true,CantWalk=true,NoKillAwards=true};enemy.MoveToWorld(new(p.X+1,p.Y,p.Z),p.Map);enemy.AIObject.AITimer.Stop();p.Watch=enemy;
         var contextual=ClassCombatHooks.PreparedWeaponDamageContext;var ordinary=ClassCombatHooks.PreparedWeaponDamage;int contexts=0,legacy=0;bool beforeHp=false;int hp=0;
-        ClassCombatHooks.PreparedWeaponDamageContext=(a,b,physical,ranged,ctx)=>{if(b==p){contexts++;Require(SkillHealth.Balance256(p)==hp,"Ward native callback after HP");}contextual(a,b,physical,ranged,ctx);if(b==p){beforeHp=CombatStuns.Remaining(enemy)>0&&SkillHealth.Balance256(p)==hp;}};
-        ClassCombatHooks.PreparedWeaponDamage=(a,b,physical,ranged)=>{if(b==p){legacy++;}ordinary(a,b,physical,ranged);};int cases=0;
+        ClassCombatHooks.PreparedWeaponDamageContext=(a,b,physical,ranged,ctx)=>{if(b==p){contexts++;Require(SkillHealth.Balance256(p)==hp,"Ward native callback after HP");}var afterDamage=contextual(a,b,physical,ranged,ctx);if(b==p){beforeHp=CombatStuns.Remaining(enemy)>0&&SkillHealth.Balance256(p)==hp;}return afterDamage;};
+        ClassCombatHooks.PreparedWeaponDamage=(a,b,physical,ranged)=>{if(b==p){legacy++;}return ordinary(a,b,physical,ranged);};int cases=0;
         try
         {
             // Pool and expected loss are FP256. Damage is the actual native AOS input.

@@ -24,6 +24,8 @@ public static class GraveyardProfiles
                 ?null:undead.BeginMelee(target)
                 : attacker is SkeletonGuardian pet ? pet.BeginMelee(target)
                 : attacker is Celeste { Recruited: true } celeste ? celeste.BeginMelee(target)
+                : attacker is RedMoon { Recruited: true } fox ? fox.BeginMelee(target)
+                : attacker is Fujimoto { Recruited: true } ronin ? ronin.BeginMelee(target)
                 : attacker is Wolfgang { Recruited: true } wolfgang ? wolfgang.BeginMelee(target)
                 : attacker is GrindHrodisson { Recruited: true } grind ? grind.BeginMelee(target) : null;
     }
@@ -87,8 +89,6 @@ public abstract partial class GraveyardUndead : BaseCreature
         SetResistance(ResistanceType.Cold, profile.Cold);
         SetResistance(ResistanceType.Poison, profile.Poison);
         SetResistance(ResistanceType.Energy, profile.Lightning);
-        Fame = profile.Level * 100;
-        Karma = -Fame;
         RangeFight = Caster ? 10 : 1;
         _nextRaise = Core.TickCount + 3000;
     }

@@ -13,7 +13,54 @@ public static class StoryJournal
     public const string Return = "britannia-return", Despise = "despise-sapling", Cove = "cove-siege",
         Gnaw = "gnaw", Celeste = "celeste", Maze = "hedge-maze", Investigation = "royal-investigation",
         Destard = "destard-court", Merydwen = "merydwen", Grind = "grind", Wolfgang = "wolfgang",
-        Nightwind = "nightwind";
+        Nightwind = "nightwind", Rainsong = "rainsong", Zevior = "zevior", Fujimoto = "fujimoto", RedMoon = "red-moon";
+
+    // First 64 journal IDs are the bit positions in StoryDiscoveries. Later entries use the saved discovery order.
+    public enum CompanionEntry : byte { Letter = 64, RoninJoined, MetRedMoon, NinjaJoined, FoxRevealed, MetZevior, FoxConfided, FoldedFanPact, BloodChallenge, IncubusHeart, RetainerRecognised, FalseDaimyo, ShigemoriWitness, SisterUndercover, SisterReturned, ZentoAudience, MissingValve, GuildPromise, SewerDirections, ValveBuyer, ValveTaken, ValveEscape, BessReturns, ValveRestored, BessApprentice, WolfgangLeft, VaelChamber, CoffinAsh, CoffinThread, CoffinAwake, VampireFallen, GreenEyes, LakeshireLead, SisterNamed, LethielNote, VaelReturned, VaelTruth, LastRequest, LastLight, VaelAtRest }
+    public const int DiscoveryCount = (int)CompanionEntry.VaelAtRest + 1;
+    private static readonly (CompanionEntry Id, string Topic, string Title, string Body)[] CompanionEntries =
+    [
+        (CompanionEntry.Letter, Fujimoto, "A Letter from Shigemori", "Shigemori gave me a letter for an old friend. Fujimoto lives in exile on Isamu-Jima. His house is at 917, 635."),
+        (CompanionEntry.RoninJoined, Fujimoto, "A Promise to His Lord", "Fujimoto recognised the seal. His dying daimyo made him promise to live, and he kept his word. He's taken up his no-dachi to find who paid for the killing. We're travelling together."),
+        (CompanionEntry.MetRedMoon, RedMoon, "A Bell on Homare-Jima", "I surprised a woman searching a dead Iron Reed ronin. She caught a little brass bell in her palm before it could ring."),
+        (CompanionEntry.NinjaJoined, RedMoon, "The Folded Fan", "Red Moon recognised the mark on the bell. The Folded Fan once warned foxes away from their snares. Now their bells turn up in bait animals. She's headed to the Fan Dancer Dojo to learn what changed, and she's letting me come along."),
+        (CompanionEntry.FoxRevealed, RedMoon, "A Fox in the Fight", "I saw Red Moon change shape in the middle of a fight. For a moment there was a bake kitsune where she'd been standing. Then she slipped back into human shape."),
+        (CompanionEntry.MetZevior, Zevior, "A Leaf of Copper", "I met a gargoyle with a hurt wing near the wyrm den in Ice Dungeon. The leaf he held to the light was a page from a book."),
+        (CompanionEntry.FoxConfided, RedMoon, "Spying on the Spies", "Red Moon told me she is a kitsune. The Iron Reed once protected the dens on Isamu-Jima. The Folded Fan warned foxes away from their traps. Both clans turned on the creatures of the island in the same spring. We’ll look for answers in the Fan Dancer Dojo."),
+        (CompanionEntry.FoldedFanPact, RedMoon, "The Counterseal", "Inside the Last Lantern’s brass bell we found a pact signed by the Folded Fan. Its other signatory was Vareth, an incubus who holds court in the Blood dungeon of Ilshenar. Red Moon copied his seal."),
+        (CompanionEntry.BloodChallenge, RedMoon, "A Name for the Fox", "Vareth recognised Red Moon on sight. He remembered the bells on Isamu-Jima and knew what the ninja had done with them."),
+        (CompanionEntry.IncubusHeart, RedMoon, "Something to Take Home", "Red Moon took Vareth’s heart. Killing him won’t undo what the Folded Fan did, but she can bring the island’s creatures his seal and teach them what to watch for."),
+        (CompanionEntry.RetainerRecognised, Fujimoto, "The Bodyguard on the Road", "Fujimoto recognised one of the ronin we killed. The man had guarded the Iron Reed daimyo’s door for years. What took him so far from his post? Fujimoto wants to visit the Citadel and speak to his master."),
+        (CompanionEntry.FalseDaimyo, Fujimoto, "An Empty Seat", "At the Citadel, the Iron Reed daimyo drew his sword on us. Wounded, he shed his shape and rose again as a daemon. Fujimoto says we killed an impostor. What became of the true daimyo is still unknown."),
+        (CompanionEntry.ShigemoriWitness, Fujimoto, "The Other Funerals", "Shigemori remembered more funerals on the morning after the assassination. The master of the bushido dojo was among the dead. Ronin hold his school now. Shigemori thinks the Folded Fan would know who gave the orders."),
+        (CompanionEntry.SisterUndercover, Fujimoto, "Under the Folded Fan", "The lookout lowered her blade when she recognised Fujimoto. She was Sayaka, Harunobu’s elder sister. She traced her father’s murder to the Last Lantern. We agreed to face the fan dancer while Sayaka made her way out."),
+        (CompanionEntry.SisterReturned, Fujimoto, "An Open Screen", "Fujimoto and I defeated the Last Lantern. Someone watching from the gallery slipped away. Fujimoto wants to return to Zento."),
+        (CompanionEntry.ZentoAudience, Fujimoto, "Two Cushions", "Sayaka holds Zento’s seal now. Harunobu sits beside her and is glad to have his sister home. She asked us to stay and tell them the whole story."),
+        (CompanionEntry.MissingValve, Wolfgang, "The Dry Pump", "Julia’s deep-well pump could give every court in Britain free clean water. Someone lifted its brass valve plate from her bench."),
+        (CompanionEntry.GuildPromise, Wolfgang, "My Word to Wolfgang", "Wolfgang told me about Bess Wren, the girl he loved before Geoffrey took him in. I promised to keep the guards out of it."),
+        (CompanionEntry.SewerDirections, Wolfgang, "Under Britain", "Wolfgang remembers where the guild gathers, in the northwestern arm of the sewers."),
+        (CompanionEntry.ValveBuyer, Wolfgang, "A Customer in Trinsic", "Bess took the plate on commission. Merrick Vale lives at the northern end of Trinsic. We gave Bess our word that we would take it back quietly."),
+        (CompanionEntry.ValveTaken, Wolfgang, "Out the Window", "Wolfgang slipped through a window in plain clothes. He came back clutching Julia’s plate, with the household close behind him."),
+        (CompanionEntry.ValveEscape, Wolfgang, "Clear of the House", "We shook off pursuit in Trinsic. Wolfgang has the plate. Julia or Bess can see it home."),
+        (CompanionEntry.BessReturns, Wolfgang, "By Her Own Hand", "Bess agreed to return the plate to Julia herself. Wolfgang promised to stand beside her."),
+        (CompanionEntry.ValveRestored, Wolfgang, "The First Pail", "We told Julia who commissioned the theft. Vale sold well cordial in the poorest courts. With the public pump working he’ll lose his best customers. Wolfgang knows whom he wears the shield for."),
+        (CompanionEntry.BessApprentice, Wolfgang, "Room at the Bench", "Bess returned the valve herself. Julia offered to keep the watch out of it if Bess would consider an apprenticeship. Wolfgang stayed to help draw the first pail."),
+        (CompanionEntry.WolfgangLeft, Wolfgang, "A Promise Refused", "I refused to spare Bess from prosecution. Wolfgang handed back his orders and left my company for good."),
+        (CompanionEntry.VaelChamber, Nightwind, "The Way Back", "Nightwind asked to see the chamber where I fought her father. She wants to examine the three stone coffins herself."),
+        (CompanionEntry.CoffinAsh, Nightwind, "Dust on the Lid", "The western coffin held old ash. Nightwind found no sign of a recent burial."),
+        (CompanionEntry.CoffinThread, Nightwind, "A Thread in the Hinge", "Inside the southern coffin Nightwind found a torn shroud. A black thread caught on the hinge led her to look at the northeastern coffin."),
+        (CompanionEntry.CoffinAwake, Nightwind, "The Third Coffin", "An elven woman with black hair rose from the third coffin."),
+        (CompanionEntry.VampireFallen, Nightwind, "The Woman in the Shroud", "We defeated the vampire in the burial chamber. Nightwind knelt to examine her."),
+        (CompanionEntry.GreenEyes, Nightwind, "Green Eyes", "Nightwind made certain the stranger could never rise. We left Vael whole after his death. Nightwind believes her father may have risen again. The stranger was no one she knew from Heartwood."),
+        (CompanionEntry.LakeshireLead, Nightwind, "Another Elven Town", "In Lakeshire, Nightwind wondered if someone might remember the stranger’s black hair and green eyes."),
+        (CompanionEntry.SisterNamed, Nightwind, "A Name After Fifty Years", "Thaelion remembered Lethiel, missing for more than fifty years. He sent us north to the tree village, where her brother still lives."),
+        (CompanionEntry.LethielNote, Nightwind, "What She Left Behind", "Eranil told us his sister Lethiel left a note saying she had gone with the love of her life. Nightwind wondered if that was Vael. Why, then, did he keep Rainsong’s ring and letter?"),
+        (CompanionEntry.VaelReturned, Nightwind, "A Familiar Voice", "Vael appeared in town and recognised both Nightwind and the Avatar who slew him."),
+        (CompanionEntry.VaelTruth, Nightwind, "Whose Spell It Was", "Vael said Lethiel had enthralled and bitten him while he explored the ruins. He never knew the lover in her note. He could not leave her, even when Rainsong needed him."),
+        (CompanionEntry.LastRequest, Nightwind, "Outside the Walls", "Vael asked his daughter for a final death. Nightwind agreed to go beyond the town with him."),
+        (CompanionEntry.LastLight, Nightwind, "The Last Light", "We found a quiet place outside town. Nightwind asked us to stay beside her."),
+        (CompanionEntry.VaelAtRest, Nightwind, "The Nick in the Ring", "Nightwind granted her father’s last request. He can rest now. She carries his ring and the memory of his hand around hers.")
+    ];
 
     internal const StoryDiscoveries CelesteMilestones = StoryDiscoveries.CelesteDrake | StoryDiscoveries.CelesteWaiting
         | StoryDiscoveries.CelesteAbandoned | StoryDiscoveries.CelesteRescued | StoryDiscoveries.CelestePast
@@ -30,7 +77,7 @@ public static class StoryJournal
         new(Return, "The Return to Britannia"), new(Investigation, "The Royal Investigation"),
         new(Despise, "The Sapling of Despise"), new(Cove, "The Siege of Cove"), new(Maze, "The Hedge Maze"),
         new(Destard, "The Court of Destard"), new(Gnaw, "Gnaw"), new(Celeste, "Celeste"),
-        new(Merydwen, "Merydwen"), new(Grind, "Grind"), new(Wolfgang, "Wolfgang"), new(Nightwind, "Nightwind")
+        new(Merydwen, "Merydwen"), new(Grind, "Grind"), new(Wolfgang, "Wolfgang"), new(Rainsong, "Rainsong’s Letter"), new(Nightwind, "Nightwind"), new(Zevior, "Zevior"), new(Fujimoto, "Fujimoto"), new(RedMoon, "Red Moon")
     ]);
 
     private static readonly (string Topic, StoryDiscoveries Flag, string Title, string Body)[] _discoveries =
@@ -76,8 +123,24 @@ public static class StoryJournal
             "Celeste's father captained the paladins of Trinsic. Her fellow paladins thought he gave her advantages. She set out to prove she had earned her place through patience and discipline. She told me she had taken on more than she could handle in Covetous."),
         (Celeste, StoryDiscoveries.CelesteTrinsicReport, "A Report for Trinsic",
             "I agreed to go to Trinsic with Celeste so we can tell the paladins what we discovered."),
+        (Zevior, StoryDiscoveries.ZeviorRescued, "A Broken Wing",
+            "I found Zevior in Ice Dungeon above the wyrm tracks. He'd found a copper leaf from a lost expedition's book, but the wyrm caught his wing. He's travelling with me. He asked for his old friend Merryn. She learnt to set gargoyle wings in Ter Mur, then returned home to Britannia. He thinks she still practises as a healer."),
+        (Zevior, StoryDiscoveries.ZeviorTreated, "The Splint",
+            "Merryn set the bone and fitted her old friend with a splint. She asked me to keep an eye on him, especially around inscriptions."),
+        (Zevior, StoryDiscoveries.ZeviorDeparted, "Alone on the Ice",
+            "I refused to help Zevior out of Ice Dungeon. He tucked the copper leaf inside his coat and set off alone. He will no longer travel with me."),
         (Wolfgang, StoryDiscoveries.MetWolfgang, "Met Wolfgang",
             "I met Wolfgang at the guard tower in Britain. He's one of Captain Geoffrey's young recruits. He's still finding his feet in the guard, but he's steady behind a shield."),
+        (Rainsong, StoryDiscoveries.RainsongLetter, "A Light in the Window",
+            "Vael carried a letter from Rainsong. She wished him well on his expedition to Yew and reminded him that two people were waiting for him at home. I wondered who the other one was."),
+        (Rainsong, StoryDiscoveries.RainsongAbbey, "A Name at Empath Abbey",
+            "Aldwyn, the mayor of Yew, knew neither name. He suggested asking at Empath Abbey, where the clerics remember the old families."),
+        (Rainsong, StoryDiscoveries.RainsongFamily, "Sister Meriel’s Letter",
+            "Sister Meriel remembered Rainsong. She had kept a candle burning for Vael for years and died without learning what became of him. Meriel gave me a recommendation for the mayor so I could reach their daughter, Nightwind, in Heartwood."),
+        (Rainsong, StoryDiscoveries.RainsongPassage, "The Old Tree",
+            "Aldwyn read Sister Meriel’s recommendation and gave me leave to enter Heartwood. He pointed me toward the passage in the old tree west of his house."),
+        (Rainsong, StoryDiscoveries.RainsongRing, "Her Father’s Ring",
+            "Nightwind remembered the nick in her father’s wedding ring. As a child she used to trace it while she sat on his knee. I left the ring with her."),
         (Nightwind, StoryDiscoveries.MetNightwind, "Met Nightwind",
             "I met Nightwind in Heartwood, the elven settlement in the woods near Yew. She's a ranger and keeps watch with a bow."),
         (Maze, StoryDiscoveries.HedgeTobin, "Supper in the Maze",
@@ -127,7 +190,7 @@ public static class StoryJournal
     {
         var recorded = known;
         foreach (byte bit in order)
-            recorded |= (StoryDiscoveries)(1UL << bit);
+            if (bit < 64) recorded |= (StoryDiscoveries)(1UL << bit);
         if (topic.Id == Merydwen)
             return ReadMerydwen(topic, merydwen, now, (recorded & StoryDiscoveries.MetMerydwen) != 0);
         if (topic.Id == Grind)
@@ -138,7 +201,9 @@ public static class StoryJournal
         var entries = _discoveries.Where(entry => entry.Topic == topic.Id && (entry.Flag & recorded) != 0)
             // The meeting precedes existing entries even if it was recorded by a save upgrade.
             .Select(entry => (Entry: Discovery(entry.Flag, entry.Title, entry.Body),
-                Rank: entry.Flag == StoryDiscoveries.MetCeleste ? -2 : Rank(entry.Flag, order)))
+                Rank: entry.Flag == StoryDiscoveries.MetCeleste ? -2 : Rank((byte)BitOperations.TrailingZeroCount((ulong)entry.Flag), order)))
+            .Concat(CompanionEntries.Where(e => e.Topic == topic.Id && order.Contains((byte)e.Id))
+                .Select(e => (Entry: new Entry("discovery-" + (byte)e.Id, e.Title, e.Body), Rank: Rank((byte)e.Id, order))))
             .OrderBy(entry => entry.Rank)
             .Select(entry => entry.Entry)
             .ToArray();
@@ -165,12 +230,57 @@ public static class StoryJournal
             Cove when Has(StoryDiscoveries.CoveMessenger) => (Status.Open, "Take the messenger’s letter back to Jaana in Cove."),
             Cove when Has(StoryDiscoveries.CoveSiege) || Has(StoryDiscoveries.CoveJaana) =>
                 (Status.Open, "Look for Cove’s missing messenger at the orc fort."),
+            Zevior when Has(StoryDiscoveries.ZeviorDeparted) => (Status.Closed, ""),
+            Zevior when Has(StoryDiscoveries.ZeviorTreated) => (Status.Completed, ""),
+            Nightwind when order.Contains((byte)CompanionEntry.VaelAtRest) => (Status.Completed, ""),
+            Nightwind when order.Contains((byte)CompanionEntry.LastLight) => (Status.Open, "Stay with Nightwind through her farewell."),
+            Nightwind when order.Contains((byte)CompanionEntry.LastRequest) => (Status.Open, "Go outside town with Nightwind and Vael."),
+            Nightwind when order.Contains((byte)CompanionEntry.VaelTruth) => (Status.Open, "Hear Vael’s request with Nightwind."),
+            Nightwind when order.Contains((byte)CompanionEntry.VaelReturned) => (Status.Open, "Speak with Vael and Nightwind."),
+            Nightwind when order.Contains((byte)CompanionEntry.LethielNote) => (Status.Open, ""),
+            Nightwind when order.Contains((byte)CompanionEntry.SisterNamed) => (Status.Open, "Visit Lethiel’s brother in the tree village north of Lakeshire."),
+            Nightwind when order.Contains((byte)CompanionEntry.LakeshireLead) => (Status.Open, "Ask around Lakeshire with Nightwind."),
+            Nightwind when order.Contains((byte)CompanionEntry.GreenEyes) => (Status.Open, ""),
+            Nightwind when order.Contains((byte)CompanionEntry.VampireFallen) => (Status.Open, "Speak with Nightwind in the coffin chamber."),
+            Nightwind when order.Contains((byte)CompanionEntry.CoffinAwake) => (Status.Open, "Defeat the vampire with Nightwind."),
+            Nightwind when order.Contains((byte)CompanionEntry.CoffinThread) => (Status.Open, "Examine the northeastern coffin together."),
+            Nightwind when order.Contains((byte)CompanionEntry.CoffinAsh) => (Status.Open, "Search the southern coffin with Nightwind."),
+            Nightwind when order.Contains((byte)CompanionEntry.VaelChamber) => (Status.Open, "Return with Nightwind to Vael’s burial chamber in the ruins near Yew."),
+            Wolfgang when order.Contains((byte)CompanionEntry.WolfgangLeft) => (Status.Closed, ""),
+            Wolfgang when order.Contains((byte)CompanionEntry.BessApprentice) => (Status.Completed, ""),
+            Wolfgang when order.Contains((byte)CompanionEntry.ValveRestored) => (Status.Completed, ""),
+            Wolfgang when order.Contains((byte)CompanionEntry.BessReturns) => (Status.Open, "Accompany Bess to Julia’s bench."),
+            Wolfgang when order.Contains((byte)CompanionEntry.ValveEscape) => (Status.Open, "Return with Wolfgang to Julia in Britain or to Bess in the sewers."),
+            Wolfgang when order.Contains((byte)CompanionEntry.ValveTaken) => (Status.Open, "Get clear of the house with Wolfgang."),
+            Wolfgang when order.Contains((byte)CompanionEntry.ValveBuyer) => (Status.Open, "Approach the house near 1903, 2687 in northern Trinsic with Wolfgang."),
+            Wolfgang when order.Contains((byte)CompanionEntry.SewerDirections) => (Status.Open, "Look for Bess in the northwestern guildroom with Wolfgang."),
+            Wolfgang when order.Contains((byte)CompanionEntry.GuildPromise) => (Status.Open, "Enter the sewers beneath Britain with Wolfgang."),
+            Wolfgang when order.Contains((byte)CompanionEntry.MissingValve) => (Status.Open, "Travel with Wolfgang and talk to him about Julia’s missing valve."),
+            RedMoon when order.Contains((byte)CompanionEntry.IncubusHeart) => (Status.Completed, ""),
+            RedMoon when order.Contains((byte)CompanionEntry.BloodChallenge) => (Status.Open, "Defeat Vareth with Red Moon in Blood."),
+            RedMoon when order.Contains((byte)CompanionEntry.FoldedFanPact) => (Status.Open, "Take Red Moon to the Blood dungeon in Ilshenar."),
+            RedMoon when order.Contains((byte)CompanionEntry.FoxConfided) => (Status.Open, "Face the Last Lantern together in the Fan Dancer Dojo."),
+            RedMoon when order.Contains((byte)CompanionEntry.NinjaJoined) => (Status.Open, "Travel with Red Moon and speak to her as she comes to trust you."),
+            Fujimoto when order.Contains((byte)CompanionEntry.ZentoAudience) => (Status.Completed, ""),
+            Fujimoto when order.Contains((byte)CompanionEntry.SisterReturned) => (Status.Open, "Visit the siblings at court in Zento."),
+            Fujimoto when order.Contains((byte)CompanionEntry.SisterUndercover) => (Status.Open, "Defeat the Last Lantern with Fujimoto in the Fan Dancer Dojo."),
+            Fujimoto when order.Contains((byte)CompanionEntry.ShigemoriWitness) => (Status.Open, "Bring Fujimoto to the Fan Dancer Dojo and look for someone who knows about the assassinations."),
+            Fujimoto when order.Contains((byte)CompanionEntry.FalseDaimyo) => (Status.Open, "Bring Fujimoto back to his friend Shigemori in Zento."),
+            Fujimoto when order.Contains((byte)CompanionEntry.RetainerRecognised) => (Status.Open, "Go with Fujimoto to the audience chamber in the Citadel."),
+            Fujimoto when order.Contains((byte)CompanionEntry.Letter) && !order.Contains((byte)CompanionEntry.RoninJoined) =>
+                (Status.Open, "Bring Shigemori’s letter to Fujimoto on Isamu-Jima."),
+            Zevior when Has(StoryDiscoveries.ZeviorRescued) => (Status.Open, "Look for Merryn among the healers of Britannia. Bring Zevior with you."),
             Celeste when Has(StoryDiscoveries.CelesteAbandoned) => (Status.Closed, ""),
             Celeste when Has(StoryDiscoveries.CelesteTrinsicReport) => (Status.Open, "Go to Trinsic with Celeste to report what we found."),
             Celeste when Has(StoryDiscoveries.CelesteWaiting) => (Status.Open, "Ask Ayila in Britain to send for Celeste."),
             Celeste when Has(StoryDiscoveries.CelesteDrake) && !Has(StoryDiscoveries.CelesteRescued) =>
                 (Status.Open, "Look for Celeste’s equipment in Covetous."),
             Destard when Has(StoryDiscoveries.DestardAftermath) => (Status.Completed, ""),
+            Rainsong when Has(StoryDiscoveries.RainsongRing) => (Status.Completed, ""),
+            Rainsong when Has(StoryDiscoveries.RainsongPassage) => (Status.Open, "Take Vael’s wedding ring to Nightwind in Heartwood."),
+            Rainsong when Has(StoryDiscoveries.RainsongFamily) => (Status.Open, "Take Sister Meriel’s recommendation to the mayor of Yew."),
+            Rainsong when Has(StoryDiscoveries.RainsongAbbey) => (Status.Open, "Ask about Rainsong at Empath Abbey."),
+            Rainsong => (Status.Open, "Ask the mayor of Yew about Rainsong’s letter."),
             Gnaw => (Status.Completed, ""),
             _ => (Status.Open, "")
         };
@@ -196,9 +306,8 @@ public static class StoryJournal
         return order;
     }
 
-    private static int Rank(StoryDiscoveries flag, IReadOnlyList<byte> order)
+    private static int Rank(byte bit, IReadOnlyList<byte> order)
     {
-        byte bit = (byte)BitOperations.TrailingZeroCount((ulong)flag);
         for (int i = 0; i < order.Count; i++)
             if (order[i] == bit)
                 return i;

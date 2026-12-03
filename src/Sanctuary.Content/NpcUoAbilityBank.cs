@@ -17,13 +17,13 @@ internal enum NpcUoEffect
     Dispel, DispelField, Reveal, Teleport, Hide, Reflect, Ward, Form, Oath, Omen, Blood, Rot, Plague,
     PainSpike, CurseWeapon, Confidence, CounterAttack, Evasion, Focus, Attune, Honor, Momentum, KiAttack,
     DeathStrike, Mirror, Backstab, Surprise, ShadowJump, Bleed, Crush, ArmorPierce, DoubleStrike,
-    Dismount, Mortal, Feint, Whirlwind, Infectious, Nerve, FireWeapon
+    Dismount, Mortal, Feint, Whirlwind, Infectious, Nerve, FireWeapon, Fireball, FrenziedWhirlwind
 }
 internal enum NpcUoElement { Physical, Fire, Cold, Poison, Energy, Chaos, Direct }
 
 internal sealed record NpcUoAbility(
     string Name, NpcUoSchool School, NpcUoEffect Effect, NpcUoTarget Target,
-    int Power, int Mana, int WindupMs, int CooldownMs, int Range = 10, int Radius = 0,
+    int Power, int WindupMs, int CooldownMs, int Range = 10, int Radius = 0,
     int DurationMs = 0, NpcUoElement Element = NpcUoElement.Physical, NpcUoDelivery Delivery = NpcUoDelivery.Cast,
     int Chance = 100, int SpellId = -1, int Graphic = 0, int Sound = 0, string Variant = "");
 
@@ -41,7 +41,7 @@ internal static class NpcUoAbilityBank
             if (row == null || string.IsNullOrWhiteSpace(row.Name) || row.Name != row.Name.Trim()
                 || !Enum.IsDefined(row.School) || !Enum.IsDefined(row.Effect) || !Enum.IsDefined(row.Target)
                 || !Enum.IsDefined(row.Element) || !Enum.IsDefined(row.Delivery)
-                || row.Power is < -200 or > 500 || row.Mana is < 0 or > 100
+                || row.Power is < -200 or > 500
                 || row.WindupMs is < 0 or > 5000 || row.CooldownMs is < 1000 or > 180000
                 || row.Range is < 0 or > 14 || row.Radius is < 0 or > 8 || row.DurationMs is < 0 or > 90000
                 || row.Chance is < 1 or > 100 || row.SpellId is < -1 or >= 700

@@ -642,6 +642,19 @@ public static class BritainStoryChecks
                 exit.OnDoubleClick(player);
                 Require(player.Location == outside, $"Destard's exit did not land clear of the entrance at {outside}");
             }
+
+            for (int lane = 0; lane < 4; lane++)
+            {
+                var upper = new Point3D(5142 + lane, 800, 7);
+                var lower = new Point3D(5129 + lane, 906, -13);
+                player.MoveToWorld(upper, map);
+                player.Direction = Direction.North;
+                player.Move(Direction.North);
+                Require(player.Location == lower, $"Could not descend Destard's stairs from {upper}");
+                player.Direction = Direction.South;
+                player.Move(Direction.South);
+                Require(player.Location == upper, $"Could not climb Destard's stairs from {lower}");
+            }
         }
         finally
         {
@@ -654,11 +667,23 @@ public static class BritainStoryChecks
     private static void CheckHythlothTravel()
     {
         var map = Map.Trammel;
+        Require(!World.Items.Values.OfType<Teleporter>().Any(item => item.Map == map
+            && item.X is >= 5926 and <= 5963 && item.Y is >= 144 and <= 150
+            && item.PointDest == new Point3D(5970, 147, 22) && (item.MapDest == map || item.MapDest == null)),
+            "Hythloth's hallway still contains a reset teleporter");
         var passages = World.Items.Values.OfType<Teleporter>().Where(item => item.Map == map
             && item.Name == "a passage through Hythloth").ToArray();
         Require(passages.Count(item => item.X is >= 4720 and <= 4722 && item.Y == 3814) == 3
             && passages.Count(item => item.PointDest == CampaignDungeonRoutes.HythlothSurfaceLanding) == 3,
             "Obsolete Hythloth entrance or exit lanes were left in the world");
+        for (int lane = 0; lane < 3; lane++)
+        {
+            var upper = new Point3D(5919, 168 + lane, 22);
+            var lower = new Point3D(6083, 144 + lane, -20);
+            Require(passages.Single(p => p.Location == upper).PointDest == lower
+                && passages.Single(p => p.Location == lower).PointDest == new Point3D(5918, upper.Y, 22),
+                $"Hythloth's stairs at {upper} should have one passage per lane in each direction");
+        }
 
         var player = new PlayerMobile { Body = 0x190, Player = true };
         BaseCreature[] followers = [new Dog(), new SkeletonGuardian(), new SkeletonGuardian()];
@@ -1090,9 +1115,9 @@ public static class BritainStoryChecks
         }
     }
 
-    internal static void Walkable(PlayerMobile player, Point3D start, Rectangle2D area, Point3D target)
+    internal static void Walkable(PlayerMobile player, Point3D start, Rectangle2D area, Point3D target, Map map = null)
     {
-        var map = Map.Trammel;
+        map ??= Map.Trammel;
         var todo = new Queue<Point3D>();
         var seen = new HashSet<Point3D> { start };
         todo.Enqueue(start);

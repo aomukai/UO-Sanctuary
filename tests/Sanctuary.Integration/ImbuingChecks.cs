@@ -84,7 +84,7 @@ public static class ImbuingChecks
         }
         Rejects(p, ladle);
         var crafter = Player(SkillName.Tinkering); var tool = Put(crafter, new TinkerTools(100));
-        Require(JewelleryCrafting.Recipes.Length == 10, "Missing jewellery recipes");
+        Require(JewelleryCrafting.Recipes.Length == 3 * TieredImbuing.Jewellery.Length, "Missing jewellery recipes");
         foreach (var row in JewelleryCrafting.Recipes)
         {
             var band = JewelleryCrafting.Band(row); var input = Put(crafter, new IronIngot(band.Ingots + 5));
@@ -123,8 +123,84 @@ public static class ImbuingChecks
         int count = crafter.Backpack.Items.Count, charges = tool.UsesRemaining;
         Require(CraftTransactions.Complete(failure, new Roll(success: 1)) && crafter.Backpack.Items.Count == count
             && blank.Amount < 20 && tool.UsesRemaining == charges - 1, "Jewellery failure did not use native failure costs");
+        RecipeFamilies(saved);
         EffectConsumer(p);
         File.WriteAllText(Manifest, JsonSerializer.Serialize(saved));
+    }
+    private static void RecipeFamilies(List<Saved> saved)
+    {
+        var p = Player(SkillName.Imbuing);
+        var ladle = Put(p, new ImbuingLadle { UsesRemaining = 100 });
+        Put(p, new Gold(50000));
+        Put(p, new MagicEssence(1000));
+        var wrong = Put(p, new SocketGem("Diamond", GemQuality.Perfect));
+        int Gold() => p.Backpack.GetAmount(typeof(Gold));
+        int Essence() => p.Backpack.GetAmount(typeof(MagicEssence));
+        foreach (var recipe in ImbuingRecipes.All)
+        foreach (var grade in Enum.GetValues<GemQuality>())
+        {
+            var band = TieredImbuing.Jewellery[(int)grade];
+            var ring = Put(p, ItemOrigins.Create(ItemOrigin.Crafted, () => new GoldRing()));
+            var row = JewelleryCrafting.Recipes.Single(r => r.Type == nameof(GoldRing) && JewelleryCrafting.Band(r) == band);
+            JewelleryCrafting.Finish(ring, row, CraftQuality.Average, new Random(42));
+            EssenceQuote Select() => EquipmentEconomy.Quote(p, ring, EssenceAction.Imbue, ladle, recipe);
+            var before = ClassGear.State(ring);
+            int gold = Gold(), essence = Essence(), uses = ladle.UsesRemaining;
+            Require(!EquipmentEconomy.Commit(p, Select(), out _) && Gold() == gold && Essence() == essence
+                && ClassGear.State(ring) == before && uses == ladle.UsesRemaining, "Missing recipe gem spent resources");
+            var gem = Put(p, new SocketGem(recipe.Gem, grade, 2));
+            var quote = Select();
+            Require(quote.GemGrade == grade && EquipmentEconomy.Commit(p, quote, out _, new Roll((int)grade % 2 == 0 ? 99 : 0))
+                && !EquipmentEconomy.Commit(p, quote, out _) && gem.Amount == 1 && !wrong.Deleted
+                && Gold() == gold - band.Gold && Essence() == essence - band.Essence && uses == ladle.UsesRemaining + 1,
+                "Incorrect recipe payment, grade, tool use or replay");
+            var roll = ClassGear.State(ring).Roll;
+            var signature = recipe.Affix(grade);
+            Require(roll.Affixes.Count(a => a.Definition == signature) == 1 && roll.RequiredLevel >= band.EquipLevel
+                && roll.Affixes.Skip(1).All(a => !a.Modifiers.Any(m => signature.Modifiers.Any(g => g.Code == m.Code))),
+                "Guaranteed properties missing or duplicated by ordinary roll");
+            int attack = ClassStats.AttackRating(p), maximum = ClassStats.WeaponBaseDamage(p).Max;
+            Require(p.EquipItem(ring), "Cannot equip recipe ring");
+            if (recipe.Name == "Hit Power") Require(ClassStats.AttackRating(p) >= attack + signature.Modifiers[0].Min
+                && ClassStats.WeaponBaseDamage(p).Max >= maximum + signature.Modifiers[1].Min, "Hit Power missed weapon combat");
+            if (recipe.Name == "Blood")
+            {
+                var drain = WeaponLeech.Capture(p);
+                Require(drain.LifePercent >= signature.Modifiers[0].Min && ((int)grade < 2 || drain.ManaPercent > 0)
+                    && WeaponLeech.Calculate(100 * 256, 100 * 256, 0, drain.LifePercent, 0, 100, 1, 1).Life256 > 0, "Missing weapon leech");
+            }
+            if (recipe.Name == "Caster") Require(ClassGear.Bonus(p, "mana-regen%") > 0 && ClassGear.Bonus(p, "mana") > 0
+                && ((int)grade < 3 || AosAttributes.GetValue(p, AosAttribute.CastSpeed) >= 5), "Missing caster bonuses");
+            if (recipe.Name == "Safety") Require(ClassGear.Bonus(p, "physical-reduction") > 0 && ClassGear.Bonus(p, "magic-reduction") > 0, "Missing reductions");
+            p.Backpack.DropItem(ring);
+            saved.Add(Snapshot(ring));
+            gem.Delete();
+        }
+        var blood = ImbuingRecipes.All.Single(r => r.Name == "Blood");
+        var safety = ImbuingRecipes.All.Single(r => r.Name == "Safety");
+        var chest = Put(p, ItemOrigins.Create(ItemOrigin.Crafted, () => new LeatherChest()));
+        Require(EquipmentEconomy.Quote(p, chest, EssenceAction.Imbue, ladle, blood) == null, "Blood on an ineligible body slot");
+        foreach (var tier in Enum.GetValues<GearTier>())
+        {
+            var armour = Put(p, ItemOrigins.Create(ItemOrigin.Crafted, () => new LeatherChest()));
+            EquipmentCrafting.Finish(armour, p, EquipmentCraftingChecks.Row(nameof(LeatherChest), tier),
+                CraftResource.RegularLeather, 0, CraftQuality.Average, new Random(4));
+            var quality = (GemQuality)(2 * (int)tier);
+            var gem = Put(p, new SocketGem(safety.Gem, quality));
+            var quote = EquipmentEconomy.Quote(p, armour, EssenceAction.Imbue, ladle, safety);
+            Require(quote?.GemGrade == quality && EquipmentEconomy.Commit(p, quote, out _) && gem.Deleted
+                && ClassGear.Bonus(armour, "physical-reduction") > 0 && ClassGear.Bonus(armour, "magic-reduction") > 0,
+                "Equipment-tier Safety recipe failed");
+            saved.Add(Snapshot(armour));
+        }
+        // A customer with a matching gem and essence can still be short on the ordinary gold fee.
+        p.Backpack.ConsumeTotal(typeof(Gold), Gold());
+        var lastGem = Put(p, new SocketGem("Emerald", GemQuality.Chipped));
+        int priorEssence = Essence(), priorUses = ladle.UsesRemaining;
+        var unpaid = EquipmentEconomy.Quote(p, chest, EssenceAction.Imbue, ladle, safety);
+        Require(unpaid != null && !EquipmentEconomy.Commit(p, unpaid, out _) && !lastGem.Deleted
+            && Essence() == priorEssence && ladle.UsesRemaining == priorUses && ClassGear.State(chest) == null,
+            "Insufficient gold consumed a gem or changed the base");
     }
     private static void Rejects(PlayerMobile p, ImbuingLadle tool)
     {

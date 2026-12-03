@@ -103,7 +103,7 @@ public partial class EncounterCreature : GraveyardUndead
         ApplyIdentity(profile, baseLevel, difficulty, grade, champion, modifiers, aura, name, random);
     }
 
-    protected void ChangeForm(DungeonProfile profile, int level)
+    protected void ChangeForm(DungeonProfile profile, int level, EncounterGrade grade = EncounterGrade.Ordinary)
     {
         // Refilling Hits clears native loot credit. Carry the existing damage
         // and pet-owner credit across the change of form.
@@ -113,7 +113,7 @@ public partial class EncounterCreature : GraveyardUndead
 
         StopCombatActions();
         EliteBolts.Cancel(this);
-        ApplyIdentity(profile, level, Difficulty, EncounterGrade.Ordinary, ChampionKind.Champion,
+        ApplyIdentity(profile, level, Difficulty, grade, ChampionKind.Champion,
             [], EliteAura.None, null, Random.Shared);
         SkillHealth.Clear(this);
         LastKiller = null;
@@ -198,8 +198,12 @@ public partial class EncounterCreature : GraveyardUndead
         return base.Move(direction);
     }
 
-    private int ScaleLifeForPlayers(int life, int players) =>
-        AdjustEncounterLife(Math.Min(65000, DungeonPlayerScaling.Scale(life, players)));
+    private int ScaleLifeForPlayers(int life, int players)
+    {
+        long scaled = DungeonPlayerScaling.Scale(life, players);
+        scaled = scaled * (100 + Dungeon.LifeBonusPercent) / 100;
+        return AdjustEncounterLife((int)Math.Min(65000L, scaled));
+    }
     private int LifeBeforePlayerScaling(MonsterDifficulty difficulty) => (_rolledLife == 0 ? Basis.Life.Min : _rolledLife)
         * EncounterProfiles.LifePermille(_grade, _champion, difficulty) / 1000;
     protected virtual CreatureTraits EncounterTraits(DungeonProfile dungeon) =>
@@ -234,7 +238,8 @@ public partial class EncounterCreature : GraveyardUndead
         int[] res = EncounterProfiles.Resistances(dungeon.Resistances, _grade == EncounterGrade.Champion ? _champion : null,
             _grade == EncounterGrade.Minion ? [] : Modifiers);
         res = AdjustResistances(res);
-        int min = basis.MinDamage * (100 + damageBonus) / 100, max = basis.MaxDamage * (100 + damageBonus) / 100;
+        int damagePercent = 100 + dungeon.DamageBonusPercent + damageBonus;
+        int min = basis.MinDamage * damagePercent / 100, max = basis.MaxDamage * damagePercent / 100;
         rating = rating * (100 + ratingBonus) / 100;
         int move = EncounterMoveInterval(EncounterProfiles.MovementInterval(basis.MoveMs,moveBonus));
         int xp = DungeonPlayerScaling.Scale(BaseExperience, players);
@@ -463,12 +468,15 @@ public partial class EncounterCreature : GraveyardUndead
             _aura = EncounterProfiles.RollAura(_modifiers, basis.Level, Random.Shared);
         }
         _profile = null; EnsureProfile(); _teleportAfter = Core.TickCount;
-        // Preserve the health percentage of spawns that predate a change in regional player scaling.
+        // Preserve the health percentage when changing regional scaling or adding a species life bonus.
         int unscaledLife = LifeBeforePlayerScaling(_difficulty);
         int savedLife = HitsMaxSeed;
         int scaledLife = ScaleLifeForPlayers(unscaledLife, EncounterPlayers);
+        bool beforeLifeBonus = dungeon.LifeBonusPercent != 0 && (savedLife == unscaledLife
+            || savedLife == DungeonPlayerScaling.Scale(unscaledLife, 3)
+            || savedLife == DungeonPlayerScaling.Scale(unscaledLife, EncounterPlayers));
         bool rescale = savedLife != scaledLife
-            && (savedLife == ScaleLifeForPlayers(unscaledLife, 1) || savedLife == ScaleLifeForPlayers(unscaledLife, 3));
+            && (beforeLifeBonus || savedLife == ScaleLifeForPlayers(unscaledLife, 1) || savedLife == ScaleLifeForPlayers(unscaledLife, 3));
         int? migratedHits = rescale ? (int)((long)Hits * scaledLife / savedLife) : null;
         // Native mobile fields already contain the injured life and stat roll; do not roll or heal on load.
         CreatureProfiles.Session(this).Initialized = false; CreatureProfiles.Initialize(this,preserveLoadedLife:true);

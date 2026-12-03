@@ -90,7 +90,6 @@ internal static class DruidOakWorld
         if(target.X<=0 || target.Y<=0 || target.X>=body.Map.Width*2 || target.Y>=body.Map.Height*2){return false;}
         int type=s.PathOverride==0?13:s.PathOverride,budget=s.PathBudget==0?5:s.PathBudget,bonus=s.VelocityBonus;
         s=s with{PathOverride=0,PathBudget=0,VelocityBonus=0};
-        if(type==1){throw new NotSupportedException("Oak source AStar fallback remains unimplemented");}
         var speed=Speed(body,bonus);
         var motion=s.Motion with{PathType=type,Flags=type==13?0x100:type==15?0x800:0,Velocity=speed,MaximumVelocity=speed,
             Acceleration=0,AccelerationCounter=0,Points=[],Index=0,Distance=budget};
@@ -192,7 +191,12 @@ internal static class DruidOakWorld
             var frameAt=s.NextUtc;s=s with{Frame=checked(s.Frame+1),NextUtc=s.NextUtc.AddMilliseconds(40)};
             if(!body.Poisoned&&TimedEffects.CanRegenerateHits(body)&&!SkillHealth.Full(body)){SkillHealth.Heal(body,BattleOrders.Regeneration256(body));}
             if(body.Frozen||body.Paralyzed){s=Park(s);Store(body,s);continue;}
-            if(s.Fault==null)
+            if(s.Fault!=null)
+            {
+                // A suspended movement controller has no pending decision. Keep its aura clock running.
+                s=s with{NextThink=0};
+            }
+            else
             {
                 if(s.Mode==2)
                 {

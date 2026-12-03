@@ -11,13 +11,8 @@ public partial class GrindHrodisson
     private TimerExecutionToken _swing;
     private long _nextLeap, _nextStun, _nextOrders;
 
-    public override int GetResistance(ResistanceType type)
-    {
-        int native = base.GetResistance(type);
-        if (type != ResistanceType.Physical && MercenaryCare.CompanionLevel(this) is { } level)
-            native += (int)CompanionBuild.Values(CombatAbility.NaturalResistance, level).Eval("passivecalc1");
-        return CompanionBuild.Resistance(this, type, native);
-    }
+    public override int GetResistance(ResistanceType type) =>
+        CompanionBuild.Resistance(this, type, base.GetResistance(type), naturalResistance: true);
 
     private bool CanFight(PlayerMobile owner, Mobile target, int range) =>
         Alive && !IsDeadBondedPet && !Frozen && !Paralyzed && CombatStuns.Remaining(this) == 0
@@ -140,18 +135,18 @@ public partial class GrindHrodisson
             return;
 
         var (min, max, factor) = CompanionBuild.WeaponDamage(this, axe, level, bonus);
-        Damage(target, Utility.RandomMinMax(min, max) * factor / 100.0);
+        Damage(target, Utility.RandomMinMax(min, max) * factor / 100.0, axe);
         if (frenzy)
             BarbarianFrenzyEffects.Gain(this, values, TimedEffects.Now);
         if (values?.Ability == CombatAbility.Stun && target is BaseCreature creature)
             CombatStuns.Apply(creature, values.DurationFrames);
     }
 
-    private void Damage(Mobile target, double physical)
+    private void Damage(Mobile target, double physical, BaseAxe axe = null)
     {
         var parts = DefensiveArmors.Absorb(target, new GearDamage(physical, 0, 0, 0, 0), this);
         parts = parts with { Physical = GemCombat.Component(target, parts.Physical, target.PhysicalResistance, false) };
         var settled = DirectDamageParts.From(parts);
-        SkillHealth.TypedDamage(this, target, checked((int)settled.Total), settled);
+        CompanionBuild.MeleeHit(this, target, axe, settled);
     }
 }

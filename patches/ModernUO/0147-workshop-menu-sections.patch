@@ -1,0 +1,166 @@
+--- a/Projects/UOContent/Engines/Craft/Core/CraftGump.cs
++++ b/Projects/UOContent/Engines/Craft/Core/CraftGump.cs
+@@ -27,11 +27,16 @@
+     private readonly BaseTool _tool;
+     private readonly TextDefinition _notice;
+     private readonly Dictionary<CraftItem, bool> _recipeMatches = new();
++    private readonly CraftMenuSection[] _sections;
++    private int _section = -1;
++    private const int SectionButton = 100000;
++    private const int EntryButton = 200000;
+     private bool _filterBySkill;
+     private bool _filterByMaterials;
+ 
+     public override bool Singleton => true;
+     private bool UsesNativeEquipmentOptions => !TradeSkillHooks.Independent(_from);
++    private bool HasRecipeRows => _sections.Length == 0 || Groups.Count > 0;
+     private bool OffersRecipe(CraftItem item) => TradeSkillHooks.OffersRecipe(_from, item);
+     private List<CraftGroup> Groups =>
+         TradeSkillHooks.CatalogueGroups?.Invoke(_from, _craftSystem) ?? _craftSystem.CraftGroups;
+@@ -47,6 +52,7 @@
+         _tool = tool;
+         _page = page;
+         _notice = notice;
++        _sections = TradeSkillHooks.CatalogueSections?.Invoke(from, tool) ?? [];
+     }
+ 
+     protected override void BuildLayout(ref DynamicGumpBuilder builder)
+@@ -83,10 +89,13 @@
+         builder.AddButton(15, 402, 4017, 4019, 0);
+         builder.AddHtmlLocalized(50, 405, 150, 18, 1011441, LabelColor); // EXIT
+ 
+-        builder.AddButton(270, 402, 4005, 4007, GetButtonID(6, 2));
+-        builder.AddHtmlLocalized(305, 405, 150, 18, 1044013, LabelColor); // MAKE LAST
+-
+-        if (!UsesNativeEquipmentOptions)
++        if (HasRecipeRows)
++        {
++            builder.AddButton(270, 402, 4005, 4007, GetButtonID(6, 2));
++            builder.AddHtmlLocalized(305, 405, 150, 18, 1044013, LabelColor); // MAKE LAST
++        }
++
++        if (!UsesNativeEquipmentOptions && HasRecipeRows)
+         {
+             AddFilter(ref builder, 362, 9, "Have skill", _filterBySkill);
+             AddFilter(ref builder, 382, 10, "Have materials", _filterByMaterials);
+@@ -237,6 +246,18 @@
+         {
+             CreateResList(ref builder, true, _from);
+         }
++        else if (_section >= 0 || Groups.Count == 0 && _sections.Length > 0 && _sections[0].Entries.Length > 0)
++        {
++            if (_section < 0) _section = 0;
++            var entries = _sections[_section].Entries;
++            for (int i = 0; i < entries.Length; i++)
++            {
++                builder.AddButton(220, 60 + i * 20, 4005, 4007, EntryButton + i);
++                if (entries[i].Hint != null) builder.AddTooltip(1042971, entries[i].Hint);
++                builder.AddLabel(255, 63 + i * 20, LabelHue, entries[i].Label);
++                if (entries[i].Hint != null) builder.AddTooltip(1042971, entries[i].Hint);
++            }
++        }
+         else if (context != null)
+         {
+             var groups = Groups;
+@@ -522,18 +543,26 @@
+     {
+         var craftGroupCol = Groups;
+ 
+-        builder.AddButton(15, 60, 4005, 4007, GetButtonID(6, 3));
+-        builder.AddHtmlLocalized(50, 63, 150, 18, 1044014, LabelColor); // LAST TEN
+-
+-        var y = 80;
+-        for (var i = 0; i < craftGroupCol.Count; i++)
++        var y = 60;
++        if (HasRecipeRows)
++        {
++            builder.AddButton(15, y, 4005, 4007, GetButtonID(6, 3));
++            builder.AddHtmlLocalized(50, y + 3, 150, 18, 1044014, LabelColor); // LAST TEN
++            y += 20;
++        }
++        var visible = Enumerable.Range(0, craftGroupCol.Count)
++            .Where(i => craftGroupCol[i].CraftItems.Any(ShowsRecipe)).ToArray();
++        int rows = UsesNativeEquipmentOptions ? Math.Max(1, visible.Length) : (280 - y) / 20 - _sections.Length;
++        int selected = _craftSystem.GetContext(_from)?.LastGroupIndex ?? -1;
++        int start = Math.Max(0, Array.IndexOf(visible, selected)) / rows * rows;
++        if (start > 0)
++            builder.AddButton(146, 60, 4014, 4015, GetButtonID(0, visible[start - rows]));
++        if (start + rows < visible.Length)
++            builder.AddButton(175, 60, 4005, 4007, GetButtonID(0, visible[start + rows]));
++
++        foreach (int i in visible.Skip(start).Take(rows))
+         {
+             var craftGroup = craftGroupCol[i];
+-            if (!craftGroup.CraftItems.Any(ShowsRecipe))
+-            {
+-                continue;
+-            }
+-
+             builder.AddButton(15, y, 4005, 4007, GetButtonID(0, i));
+ 
+             if (craftGroup.NameNumber > 0)
+@@ -545,6 +574,14 @@
+                 builder.AddLabel(50, y + 3, LabelHue, craftGroup.NameString);
+             }
+ 
++            y += 20;
++        }
++        // Anchor workshop categories so filtering or paging the recipes never moves them.
++        if (HasRecipeRows) y = 280 - _sections.Length * 20;
++        for (int i = 0; i < _sections.Length; i++)
++        {
++            builder.AddButton(15, y, 4005, 4007, SectionButton + i);
++            builder.AddLabel(50, y + 3, LabelHue, _sections[i].Name);
+             y += 20;
+         }
+     }
+@@ -597,6 +634,29 @@
+         if (info.ButtonID <= 0)
+         {
+             return; // Canceled
++        }
++
++        if (info.ButtonID >= EntryButton)
++        {
++            int entry = info.ButtonID - EntryButton;
++            if (_section >= 0 && entry < _sections[_section].Entries.Length)
++                _sections[_section].Entries[entry].Select();
++            return;
++        }
++        if (info.ButtonID >= SectionButton)
++        {
++            int section = info.ButtonID - SectionButton;
++            if (section < _sections.Length)
++            {
++                if (_sections[section].Open is { } open) open();
++                else
++                {
++                    var menu = new CraftGump(_from, _craftSystem, _tool, null);
++                    menu._section = Array.FindIndex(menu._sections, candidate => candidate.Name == _sections[section].Name);
++                    _from.SendGump(menu);
++                }
++            }
++            return;
+         }
+ 
+         var buttonID = info.ButtonID - 1;
+--- a/Projects/UOContent/Engines/Craft/Core/TradeSkillHooks.cs
++++ b/Projects/UOContent/Engines/Craft/Core/TradeSkillHooks.cs
+@@ -10,6 +10,9 @@
+ 
+ public sealed record CraftMenuDetails(double MinimumSkill, double SuccessChance, bool NeedsRecipe, string PrimaryMaterial, string Note);
+ 
++public sealed record CraftMenuEntry(string Label, Action Select, string Hint = null);
++public sealed record CraftMenuSection(string Name, CraftMenuEntry[] Entries, Action Open = null);
++
+ public static class TradeSkillHooks
+ {
+     public static Func<Mobile, SkillName, Item, bool, bool> ActionAllowed { get; set; }
+@@ -19,6 +22,7 @@
+     public static Action<BaseWand, int> WandCreated { get; set; }
+     public static Func<Mobile, SkillName, Type, BaseTool, bool, bool> RecipeAllowed { get; set; }
+     public static Func<Mobile, CraftSystem, CraftItem, BaseTool, bool> RecipeSelected { get; set; }
++    public static Func<Mobile, BaseTool, CraftMenuSection[]> CatalogueSections { get; set; }
+     public static Func<Mobile, CraftItem, bool> CatalogueAllows { get; set; }
+     public static Func<Mobile, CraftSystem, List<CraftGroup>> CatalogueGroups { get; set; }
+     public static Func<Mobile, CraftSystem, CraftItem, BaseTool, Type, bool> CatalogueCraft { get; set; }

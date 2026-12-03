@@ -1,0 +1,36 @@
+[
+  {
+    "name": "Hit Power", "gem": "Sapphire", "bases": "Weapons, gloves, sleeves, rings and amulets",
+    "types": ["weap", "glov", "arms", "ring", "amul"],
+    "stats": [
+      {"code": "att", "label": "Attack Rating", "ranges": [[41,60],[61,80],[81,100],[101,120],[121,160]]},
+      {"code": "dmg-max", "label": "maximum damage", "ranges": [[1,2],[2,3],[3,4],[4,5],[5,6]]}
+    ]
+  },
+  {
+    "name": "Blood", "gem": "Ruby", "bases": "Weapons, gloves, rings and amulets",
+    "types": ["weap", "glov", "ring", "amul"],
+    "stats": [
+      {"code": "lifesteal", "label": "% life stolen per hit", "ranges": [[1,3],[2,3],[3,4],[4,5],[5,6]]},
+      {"code": "hp", "label": "life", "ranges": [[5,10],[8,15],[12,20],[16,25],[20,30]]},
+      {"code": "manasteal", "label": "% mana stolen per hit", "ranges": [[0,0],[0,0],[1,1],[1,2],[2,3]]}
+    ]
+  },
+  {
+    "name": "Caster", "gem": "Amethyst", "bases": "Staves, wands, orbs, helms, belts, rings and amulets",
+    "types": ["staf","wand","orb","helm","circ","belt","ring","amul"],
+    "stats": [
+      {"code": "mana", "label": "mana", "ranges": [[5,10],[8,15],[12,20],[16,25],[20,30]]},
+      {"code": "regen-mana", "label": "% mana regeneration", "ranges": [[4,6],[5,8],[6,10],[8,12],[10,15]]},
+      {"code": "cast1", "label": "% faster casting", "ranges": [[0,0],[0,0],[0,0],[5,5],[10,10]]}
+    ]
+  },
+  {
+    "name": "Safety", "gem": "Emerald", "bases": "Body armour, helms, shields, belts, legs, gorgets, rings and amulets",
+    "types": ["tors","helm","circ","shld","belt","legs","gorget","ring","amul"],
+    "stats": [
+      {"code": "red-dmg", "label": "physical damage reduction", "ranges": [[1,1],[1,2],[2,3],[3,4],[4,5]]},
+      {"code": "red-mag", "label": "magic damage reduction", "ranges": [[1,1],[1,1],[1,2],[2,3],[3,4]]}
+    ]
+  }
+]

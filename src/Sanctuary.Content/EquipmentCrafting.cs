@@ -33,7 +33,7 @@ public static class EquipmentCrafting
     public static void Load()
     {
         _scope.Clear(); _outputs.Clear(); _cache.Clear(); _selections.Clear(); _appearanceNames.Clear();
-        Scope = [.. BalanceCatalog.Read<EquipmentCraftScope>("equipment-crafting-scope"), QuiverEquipment.CraftScope];
+        Scope = [.. BalanceCatalog.Read<EquipmentCraftScope>("equipment-crafting-scope"), QuiverEquipment.CraftScope, .. WearableSlots.Scope];
         foreach (var scope in Scope)
         {
             var type = Resolve(scope.Type);
@@ -55,7 +55,7 @@ public static class EquipmentCrafting
         {
             if (!_scope.ContainsKey(Resolve(belt.Type))) { throw new InvalidDataException("Potion tabard has no recipe scope: " + belt.Type); }
         }
-        Recipes = [.. BalanceCatalog.Read<EquipmentRecipe>("equipment-recipes"), .. QuiverEquipment.Recipes];
+        Recipes = [.. BalanceCatalog.Read<EquipmentRecipe>("equipment-recipes"), .. QuiverEquipment.Recipes, .. WearableSlots.Recipes()];
         var ids = new HashSet<string>();
         var identities = new HashSet<(Type, GearTier)>();
         foreach (var row in Recipes)
@@ -65,7 +65,7 @@ public static class EquipmentCrafting
             EquipmentBalance.TryGet(output, out var gear);
             if (!_outputs.Contains(output) || !ids.Add(row.Id) || !identities.Add((output, row.Tier))
                 || !Enum.IsDefined(row.Tier) || basis.Tier != row.Tier.ToString()
-                || !EquipmentBalance.IsType(basis.Type, gear.AffixType)
+                || !EquipmentBalance.IsType(WearableSlots.Basis(gear, basis).Type, gear.AffixType)
                 || row.Tier == GearTier.Normal && row.BaseCode != gear.BaseCode
                 || row.Ingredients.Length is < 1 or > 4 || row.Skill != Maker(_scope[output].Material)
                 || row.Ingredients[0].Type != Primary(_scope[output].Material)
@@ -92,7 +92,7 @@ public static class EquipmentCrafting
     private static bool Ordinary(Type type, GearDefinition definition) => ManagedSlot(definition.Slot)
         && (definition.NormalDrop || definition.Slot == GearSlot.Quiver || typeof(PotionTabard).IsAssignableFrom(type));
     private static bool ManagedSlot(GearSlot slot) => slot is GearSlot.Weapon or GearSlot.Shield or GearSlot.Head
-        or GearSlot.Body or GearSlot.Hands or GearSlot.Feet or GearSlot.Belt or GearSlot.Quiver;
+        or GearSlot.Body or GearSlot.Hands or GearSlot.Feet or GearSlot.Belt or GearSlot.Quiver or GearSlot.Arms or GearSlot.Legs or GearSlot.Gorget;
     private static SkillName Maker(GearMaterial material) => material switch
     { GearMaterial.Metal => SkillName.Blacksmith, GearMaterial.Wood => SkillName.Fletching, _ => SkillName.Tailoring };
     private static string Primary(GearMaterial material) => material switch
@@ -106,6 +106,7 @@ public static class EquipmentCrafting
         TradeSkillHooks.MinimumChance = (from, system, recipe) => ClassProfessions.Affected(from) && recipe.ItemType == typeof(TreasureSkeletonKey)
             && recipe.Skills.Count == 1 && recipe.Skills[0].SkillToMake == SkillName.Tinkering && recipe.Skills[0].MinSkill == 120 ? 1.0
             : ClassProfessions.Affected(from) && recipe.ItemType == typeof(WorldChestKey) ? 0.20
+            : typeof(MaterialDyePot).IsAssignableFrom(recipe.ItemType) || recipe.ItemType == typeof(WeaponEngravingTool) ? 0.5
             : ClassProfessions.Affected(from) && recipe.ItemType == typeof(SocketGem) ? 1.0
             : ClassProfessions.Affected(from) && recipe.ItemType == typeof(SurveyMap) ? Math.Max(.01, system.GetChanceAtMin(recipe))
             : ClassProfessions.Affected(from) && (SelectedRow(recipe) ?? WorkshopRecipes.EquipmentRow(recipe))?.RequiredSkill == 120
@@ -113,6 +114,8 @@ public static class EquipmentCrafting
         TradeSkillHooks.RecipeSelected = (from, system, recipe, tool) =>
         {
             if (!ClassProfessions.Affected(from)) { return true; }
+            if (typeof(MaterialDyePot).IsAssignableFrom(recipe.ItemType) && from.Skills.Alchemy.Base < MaterialDyePot.RequiredAlchemy)
+            { from.SendMessage("You need 100 Alchemy to make a dye pot."); return false; }
             if (system.CraftItems.Contains(recipe) && !WorkshopRecipes.AllowsStock(recipe) && !ReferenceEquals(recipe, Identification.Recipe))
             { from.SendMessage("This recipe is unavailable in Sanctuary."); return false; }
             if ((CarpentryCrafting.IsOutput(recipe.ItemType) || recipe.ItemType == typeof(PotionKeg)) && !CarpentryCrafting.Bound(from, recipe))
@@ -294,8 +297,10 @@ public static class EquipmentCrafting
             case SanctuaryQuiver quiver: quiver.Resource = resource; break;
         }
         item.Hue = hue; item.Name = $"{row.Tier} {row.Name}"; item.PlayerConstructed = true;
-        var basis = EquipmentBalance.Base(row.BaseCode);
-        int level = ItemLevel(row.Tier), durability = maker.Skills[row.Skill].Base >= 100 && item is not SanctuaryQuiver ? random.Next(10, 21) : 0;
+        var basis = WearableSlots.Basis(item, EquipmentBalance.Base(row.BaseCode));
+        int level = ItemLevel(row.Tier);
+        bool masterwork = maker.Skills[row.Skill].Base >= 100;
+        int durability = masterwork && item is not (SanctuaryQuiver or PotionTabard) ? random.Next(10, 21) : 0;
         var roll = new GearRoll(GearRarity.Normal, level, AffixBalance.Level(level, basis.QualityLevel, basis.MagicLevel),
             Math.Max(EquipFloor(row.Tier), basis.RequiredLevel), []);
         var state = new GearState(row.BaseCode, random.Next(basis.MinDefense, basis.MaxDefense + 1), false, roll)
@@ -306,7 +311,7 @@ public static class EquipmentCrafting
         };
         ClassGear.Profiles.Store(item, state);
         int maximum = (int)Math.Ceiling((original.MaximumDurability ?? 0) * (100 + durability) / 100.0);
-        string name = durability > 0 ? maker.RawName : null;
+        string name = masterwork ? maker.RawName : null;
         switch (item)
         {
             case BaseWeapon weapon: weapon.MaxHitPoints = maximum; weapon.HitPoints = maximum; weapon.Crafter = name; break;
@@ -330,6 +335,7 @@ public static class EquipmentCrafting
     };
     internal static MaterialRoll[] RollMaterial(Item item, CraftResource resource, Random random)
     {
+        if (item is PotionTabard || ClassGear.Slot(item) == GearSlot.Arms) { return []; }
         bool weapon = item is BaseWeapon;
         if (resource == CraftResource.Gold) { return [new(weapon ? "gold-find" : "magic-find", random.Next(1, 3))]; }
         if (resource == CraftResource.Verite) { return [new(weapon ? "mana-per-five" : "life-per-five", 1)]; }
@@ -356,6 +362,7 @@ public static class EquipmentCrafting
         if (native.Material == GearMaterial.Metal && family != CraftResourceType.Metal
             || native.Material == GearMaterial.Wood && family != CraftResourceType.Wood
             || native.Material == GearMaterial.Leather && family != CraftResourceType.Leather) { return false; }
+        if (item is PotionTabard || ClassGear.Slot(item) == GearSlot.Arms) { return state.MaterialRolls.Length == 0; }
         bool weapon = item is BaseWeapon;
         if (resource is CraftResource.Gold or CraftResource.Verite)
         {

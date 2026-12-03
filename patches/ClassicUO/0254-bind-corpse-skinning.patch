@@ -1,0 +1,104 @@
+--- a/src/ClassicUO.Client/Game/ClassCombatClient.cs
++++ b/src/ClassicUO.Client/Game/ClassCombatClient.cs
+@@ -410,12 +410,12 @@
+     }
+     public static bool QuickCast(World world, int slot, CombatAbility ability)
+     {
+-        if (!Enabled || world.Player.IsDead || MovementOnly || Recovering || (!UIManager.IsMouseOverWorld && ability != SkillBindingProtocol.AnimalTaming)
++        if (!Enabled || world.Player.IsDead || MovementOnly || Recovering || (!UIManager.IsMouseOverWorld && !SkillBindingProtocol.IsUtility(ability))
+             || UIManager.IsDragging || world.TargetManager.IsTargeting || world.CustomHouseManager != null
+             || Client.Game.UO.GameCursor.ItemHold.Enabled
+             || ability is not (CombatAbility.CorpseExplosion or CombatAbility.PoisonExplosion or CombatAbility.FindItem) && ClassAbilities.CorpseTarget(ability) && SelectedObject.Object is not Item { IsCorpse: true }
+             || ClassAbilities.ItemTarget(ability) && SelectedObject.Object is not Item { IsCorpse: false }) { return false; }
+-        if (ability == SkillBindingProtocol.AnimalTaming)
++        if (SkillBindingProtocol.IsUtility(ability))
+         {
+             ClassSkillBindingsClient.Use(slot, ability, 0, world.Player.X, world.Player.Y, world.Player.Z);
+             return true;
+--- a/src/ClassicUO.Client/Game/ClassSkillBindingsClient.cs
++++ b/src/ClassicUO.Client/Game/ClassSkillBindingsClient.cs
+@@ -40,7 +40,7 @@
+         if (unchecked((int)(Time.Ticks - _nextPoll)) >= 0)
+         {
+             _nextPoll = Time.Ticks + SkillBindingProtocol.PollMs;
+-            Send(SkillBindingRequest.Poll, SkillBindingProtocol.SummonCountsPollFlag | SkillBindingProtocol.UtilityBindingsPollFlag,
++            Send(SkillBindingRequest.Poll, SkillBindingProtocol.SummonCountsPollFlag | SkillBindingProtocol.UtilityBindingsPollFlag | SkillBindingProtocol.SkinningPollFlag,
+                 SkillBindingProtocol.ExtendedSummonCountsCapability);
+         }
+     }
+--- a/src/ClassicUO.Client/Game/UI/Gumps/ClassSkillBarGump.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/ClassSkillBarGump.cs
+@@ -12,8 +12,16 @@
+ 
+ internal static class ClassSkillIcon
+ {
+-    internal static GumpPic Create(CombatAbility ability, int x, int y, int size, bool available = true)
+-    {
++    internal static Control Create(CombatAbility ability, int x, int y, int size, bool available = true)
++    {
++        if (ability == SkillBindingProtocol.Skinning)
++        {
++            return new StaticPic(0xEC4, 0) // Skinning knife
++            {
++                X = x, Y = y, Width = size, Height = size, Alpha = available ? 1f : 0.5f,
++                CanMove = false, AcceptMouseInput = false
++            };
++        }
+         ushort graphic = ClassSkillIcons.For(ability == SkillBindingProtocol.AnimalTaming ? CombatAbility.SummonSpiritWolf : ability);
+         if (graphic == 0)
+         {
+@@ -208,6 +216,8 @@
+         bool lowMana = available && ClassSkillBindingsClient.LowMana(slot);
+         string name = ability == CombatAbility.None ? "Unassigned" : SkillBindingProtocol.Label(ability);
+         string hint = action != null ? "Click to open bindings." : "Aim at the world and press the key. Press S to assign.";
++        if (ability == SkillBindingProtocol.Skinning)
++            hint = "Press the key, then choose a nearby corpse.";
+         if (lowMana)
+             hint = "Not enough mana.\n" + hint;
+         var cell = Add(new DockCell(x, y, _step - 2, 40, lowMana ? 0xFF28204F : available ? CellFill : 0xFF262629,
+@@ -217,8 +227,8 @@
+         var icon = ClassSkillIcon.Create(ability, (cell.Width - iconSize) / 2, 15, iconSize, available);
+         if (icon != null)
+         {
+-            if (lowMana)
+-                icon.Hue = 0x0021;
++            if (lowMana && icon is GumpPic spellIcon)
++                spellIcon.Hue = 0x0021;
+             cell.Add(icon);
+         }
+         else
+@@ -363,7 +373,7 @@
+     protected override void UpdateContents()
+     {
+         foreach (var child in Children.ToArray()) { child.Dispose(); }
+-        var skills = Enum.GetValues<CombatAbility>().Prepend(SkillBindingProtocol.AnimalTaming)
++        var skills = Enum.GetValues<CombatAbility>().Prepend(SkillBindingProtocol.Skinning).Prepend(SkillBindingProtocol.AnimalTaming)
+             .Where(a => a != CombatAbility.None && ClassSkillBindingsClient.Available(a)).Append(CombatAbility.None).ToArray();
+         int pageSize = Math.Clamp((Client.Game.ClientBounds.Height - 179) / 38, 1, 10);
+         _page = Math.Clamp(_page, 0, (skills.Length - 1) / pageSize);
+@@ -372,7 +382,7 @@
+         Y = Math.Clamp(Y, 0, Math.Max(0, Client.Game.ClientBounds.Height - height));
+         Add(new AlphaBlendControl(0.95f) { Width = 400, Height = height, AcceptMouseInput = false });
+         Add(new Label("Skills — S to close", true, 0x35) { X = 14, Y = 10, AcceptMouseInput = false });
+-        Add(new Label("Hover + F1–F12: quick cast", true, 0x481) { X = 14, Y = 36, AcceptMouseInput = false });
++        Add(new Label("Hover + F1–F12: assign shortcut", true, 0x481) { X = 14, Y = 36, AcceptMouseInput = false });
+         Add(new Label("Left / right click: bind mouse button", true, 0x481) { X = 14, Y = 57, AcceptMouseInput = false });
+         for (int i = 0; i < visible.Length; i++) { Add(new SkillRow(visible[i], 86 + i * 38)); }
+         if (_page > 0) { Add(new Button(3001, 0x15E3, 0x15E7) { X = 14, Y = height - 76, ButtonAction = ButtonAction.Activate }); }
+@@ -411,13 +421,14 @@
+             }
+             Add(new Label(ability == CombatAbility.None ? "Clear binding" : SkillBindingProtocol.Label(ability), true, 0x481)
+             { X = 41, Y = 6, AcceptMouseInput = false });
+-            SetTooltip(ability == SkillBindingProtocol.AnimalTaming ? "Hover and press F1–F12 to assign. Press that key to choose an animal." :
++            SetTooltip(ability == SkillBindingProtocol.Skinning ? "Hover and press F1–F12 to assign. Press that key and choose a corpse to skin." :
++                ability == SkillBindingProtocol.AnimalTaming ? "Hover and press F1–F12 to assign. Press that key to choose an animal." :
+                 ClassAbilities.SkeletonSummon(ability) ? "Summons beside you. Hover and press F1–F12 to assign; click to bind a mouse button." :
+                 "Hover and press F1–F12 to assign; left/right click to bind that mouse button.");
+         }
+         protected override void OnMouseUp(int x, int y, MouseButtonType button)
+         {
+-            if (Ability != SkillBindingProtocol.AnimalTaming && MouseIsOver && button is MouseButtonType.Left or MouseButtonType.Right)
++            if (!SkillBindingProtocol.IsUtility(Ability) && MouseIsOver && button is MouseButtonType.Left or MouseButtonType.Right)
+             {
+                 ClassSkillBindingsClient.Send(button == MouseButtonType.Left ? SkillBindingRequest.Left : SkillBindingRequest.Right, ability: Ability);
+                 Mouse.CancelDoubleClick = true;

@@ -1,0 +1,249 @@
+--- a/src/ClassicUO.Client/Game/GameObjects/PlayerMobile.cs
++++ b/src/ClassicUO.Client/Game/GameObjects/PlayerMobile.cs
+@@ -18,6 +18,7 @@
+     {
+         internal byte SanctuaryFace { get; set; }
+         internal ushort SanctuaryAppearanceTemplate { get; set; }
++        internal (ushort Style, ushort Hue)? SanctuaryHaircut { get; set; }
+         internal bool SanctuaryNpcInteraction { get; set; }
+         internal StoryDiscoveries SanctuaryDiscoveries { get; set; }
+         internal MerydwenJournalState MerydwenJourney { get; set; }
+--- a/src/ClassicUO.Client/Game/AvatarDialogueClient.cs
++++ b/src/ClassicUO.Client/Game/AvatarDialogueClient.cs
+@@ -189,12 +189,14 @@
+             ReadAuthoredConversation(world, ref reader);
+             return;
+         }
+-        if (kind == PortraitProtocol.AvatarFace && reader.Remaining is 1 or 3)
++        if (kind == PortraitProtocol.AvatarFace && reader.Remaining is 1 or 3 or 7)
+         {
+             byte face = reader.ReadUInt8();
+             if (face < PortraitProtocol.FaceCount)
+                 world.Player.SanctuaryFace = face;
+-            ushort template = reader.Remaining == 2 ? reader.ReadUInt16BE() : (ushort)0;
++            ushort template = reader.Remaining >= 2 ? reader.ReadUInt16BE() : (ushort)0;
++            world.Player.SanctuaryHaircut = reader.Remaining == 4
++                ? (reader.ReadUInt16BE(), reader.ReadUInt16BE()) : null;
+             world.Player.SanctuaryAppearanceTemplate = AppearanceTemplates.TryGet(template, out _) ? template : (ushort)0;
+             return;
+         }
+--- a/src/ClassicUO.Client/Game/UI/Controls/SanctuaryPortrait.cs
++++ b/src/ClassicUO.Client/Game/UI/Controls/SanctuaryPortrait.cs
+@@ -13,16 +13,17 @@
+ namespace ClassicUO.Game.UI.Controls;
+ 
+ internal readonly record struct PortraitLook(RaceType Race, bool Female, byte Face, ushort Skin,
+-    ushort Hair, ushort HairHue, ushort Beard, ushort BeardHue, ushort Template = 0)
++    ushort Hair, ushort HairHue, ushort Beard, ushort BeardHue, ushort Template = 0, bool Styled = false)
+ {
+     internal static PortraitLook From(Mobile mobile)
+     {
+         var hair = mobile.FindItemByLayer(Layer.Hair);
+         var beard = mobile.FindItemByLayer(Layer.Beard);
++        var haircut = (mobile as PlayerMobile)?.SanctuaryHaircut;
+         return new(mobile.Race, mobile.IsFemale, mobile is PlayerMobile player ? player.SanctuaryFace : (byte)0,
+-            (ushort)(mobile.Hue & 0x3FFF), hair?.Graphic ?? 0, (ushort)((hair?.Hue ?? 0) & 0x3FFF),
++            (ushort)(mobile.Hue & 0x3FFF), haircut?.Style ?? hair?.Graphic ?? 0, haircut?.Hue ?? (ushort)((hair?.Hue ?? 0) & 0x3FFF),
+             beard?.Graphic ?? 0, (ushort)((beard?.Hue ?? 0) & 0x3FFF),
+-            mobile is PlayerMobile avatar ? avatar.SanctuaryAppearanceTemplate : (ushort)0);
++            mobile is PlayerMobile avatar ? avatar.SanctuaryAppearanceTemplate : (ushort)0, haircut.HasValue);
+     }
+ 
+     internal ushort Body => Race switch
+@@ -36,6 +37,7 @@
+ internal sealed class SanctuaryPortrait : Control
+ {
+     private static FaceAtlas[] _faces;
++    private static readonly Dictionary<(ushort, int), Texture2D> StylistSheets = new();
+     private static Texture2D _wolfgangFace;
+     private static Texture2D _merydwenFace;
+     private static Texture2D _ayilaFace;
+@@ -85,6 +87,12 @@
+         var target = new Rectangle(x, y, Width, Height);
+         if (_npc is { } npc)
+         {
++            if (StylistCatalogue.TryDecodeCompanion(npc, out var companion, out int cut, out int dye))
++            {
++                if (DrawPainted(lists, companion, cut, dye, target, depth))
++                    return true;
++                npc = StylistCatalogue.BasePortrait(companion);
++            }
+             if (PortraitProtocol.IsTrainerPortrait(npc))
+             {
+                 int index = npc - PortraitProtocol.FirstTrainerPortrait;
+@@ -162,7 +170,8 @@
+         PortraitLook look = _appearance();
+         if (AppearanceTemplates.TryGet(look.Template, out var template))
+         {
+-            DrawTemplate(lists, template, target, depth);
++            if (!look.Styled || !TryDrawHaircut(lists, template, look, target, depth))
++                DrawTemplate(lists, template, target, depth);
+             return true;
+         }
+         if (_last != look)
+@@ -173,6 +182,60 @@
+             _last = look;
+         }
+         DrawFace(lists, _faceTexture, _faceTexture.Bounds, target, depth);
++        return true;
++    }
++
++    private static bool TryDrawHaircut(RenderLists lists, AppearanceTemplate template, PortraitLook look, Rectangle target, float depth)
++    {
++        if (!StylistCatalogue.Supports(template.Id) || look.Hair == template.Hair && look.HairHue == template.HairHue)
++            return false;
++
++        int cut = StylistCatalogue.CutIndex(template, look.Hair);
++        int dye = look.Hair == 0 ? 0 : StylistCatalogue.PortraitColumn(template, look.HairHue);
++        return cut >= 0 && dye >= 0 && DrawPainted(lists, template, cut, dye, target, depth);
++    }
++
++    private static bool DrawPainted(RenderLists lists, AppearanceTemplate template, int cut, int dye, Rectangle target, float depth)
++    {
++        if (!TryGetHaircutPage(template, cut, out var texture))
++            return false;
++        int firstCut = cut / StylistCatalogue.CutsPerSheet * StylistCatalogue.CutsPerSheet;
++        int rows = Math.Min(StylistCatalogue.CutsPerSheet, StylistCatalogue.GetCuts(template).Length - firstCut);
++        int width = texture.Width / StylistCatalogue.ColumnCount(template), height = texture.Height / rows;
++        var source = new Rectangle(dye * width, cut % StylistCatalogue.CutsPerSheet * height, width, height);
++        DrawFitted(lists, texture, source, target, depth);
++        return true;
++    }
++
++    internal static void ReleaseHaircuts()
++    {
++        foreach (var texture in StylistSheets.Values)
++            texture.Dispose();
++        StylistSheets.Clear();
++    }
++
++    internal static bool CanPreviewHaircut(PortraitLook look) =>
++        AppearanceTemplates.TryGet(look.Template, out var template)
++        && (look.Hair == template.Hair && look.HairHue == template.HairHue
++            || StylistCatalogue.CutIndex(template, look.Hair) is var cut && cut >= 0
++                && (look.Hair == 0 || StylistCatalogue.PortraitColumn(template, look.HairHue) >= 0)
++                && TryGetHaircutPage(template, cut, out _));
++
++    internal static bool CanPreviewCompanion(ushort portrait) =>
++        !StylistCatalogue.TryDecodeCompanion(portrait, out var template, out int cut, out _)
++            || TryGetHaircutPage(template, cut, out _);
++
++    private static bool TryGetHaircutPage(AppearanceTemplate template, int cut, out Texture2D texture)
++    {
++        int sheet = cut / StylistCatalogue.CutsPerSheet;
++        if (StylistSheets.TryGetValue((template.Id, sheet), out texture))
++            return true;
++        string file = System.IO.Path.Combine(AppContext.BaseDirectory, "Data", "Sanctuary", "Hairstyles", $"{template.Id}-{sheet}.jpg");
++        if (!System.IO.File.Exists(file))
++            return false;
++        using var stream = System.IO.File.OpenRead(file);
++        texture = Texture2D.FromStream(Client.Game.GraphicsDevice, stream);
++        StylistSheets[(template.Id, sheet)] = texture;
+         return true;
+     }
+ 
+@@ -191,6 +254,11 @@
+             (top, bottom) = (_gargoyleRows[y], _gargoyleRows[y + 1]);
+         }
+         var source = new Rectangle(left + 3, top + 3, right - left - 6, bottom - top - 6);
++        DrawFitted(lists, texture, source, target, depth);
++    }
++
++    private static void DrawFitted(RenderLists lists, Texture2D texture, Rectangle source, Rectangle target, float depth)
++    {
+         double scale = Math.Min(target.Width / (double)source.Width, target.Height / (double)source.Height);
+         int width = (int)Math.Round(source.Width * scale), height = (int)Math.Round(source.Height * scale);
+         var fitted = new Rectangle(target.X + (target.Width - width) / 2, target.Y + (target.Height - height) / 2, width, height);
+--- a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryWorkshopTheme.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryWorkshopTheme.cs
+@@ -43,6 +43,7 @@
+     private const uint Gambling = 0x5541378A;
+     private const uint RegionalGambling = 0xADA71DEC;
+ 
++    private const uint StylistMirror = 0x271E26E2;
+     private const uint Wardrobe = 0xD339183F, WardrobeGear = 0xB19A6504, Respec = 0x00CA59ED;
+     private const uint EarnedTitle = 0xA57E0E23, Recognition = 0x8B42EEA0;
+ 
+@@ -56,7 +57,7 @@
+             or ProfessionTool or Inscription or EquipmentCraft or RuneCraft or Processing or Socket or Jewellery
+             or Essence or Survey or Repair or Alchemy or GemUpgrade or GemInsertion or Meal or TreasureKey
+             or FortificationCraft or Carpentry or MountConfirmation or MountMarket or MountListingPrice or CorpseEscrow
+-            or CorpseSummon or Gambling or RegionalGambling or Wardrobe or WardrobeGear or Respec or EarnedTitle or Recognition))
++            or CorpseSummon or Gambling or RegionalGambling or Wardrobe or WardrobeGear or Respec or EarnedTitle or Recognition or StylistMirror))
+             return;
+ 
+         var children = gump.Children.ToArray();
+@@ -70,6 +71,7 @@
+         gump.X = Math.Clamp(gump.X, 0, Math.Max(0, Client.Game.ClientBounds.Width - width));
+         gump.Y = Math.Clamp(gump.Y, 0, Math.Max(0, Client.Game.ClientBounds.Height - height));
+ 
++        bool previewAvailable = true;
+         foreach (var control in children)
+         {
+             switch (control)
+@@ -84,6 +86,19 @@
+                     Replace(gump, tile, new Line(tile.X, tile.Y, tile.Width, tile.Height,
+                         tile.Width == 1 || tile.Height <= 22 ? Divider : Panel) { AcceptMouseInput = false });
+                     break;
++                case Checkbox sample when gump.ServerSerial == StylistMirror && gump.World.Player is { } player:
++                    ushort style = (ushort)(sample.LocalSerial >> 16);
++                    if (style == Sanctuary.StylistCatalogue.CompanionMarker)
++                    {
++                        ushort portrait = (ushort)sample.LocalSerial;
++                        previewAvailable = SanctuaryPortrait.CanPreviewCompanion(portrait);
++                        Replace(gump, sample, new SanctuaryPortrait(portrait, 16, 49, 174, 233));
++                        break;
++                    }
++                    var preview = PortraitLook.From(player) with { Hair = style, HairHue = (ushort)sample.LocalSerial, Styled = true };
++                    previewAvailable = SanctuaryPortrait.CanPreviewHaircut(preview);
++                    Replace(gump, sample, new SanctuaryPortrait(() => preview, 16, 49, 174, 233));
++                    break;
+                 case StaticPic item when gump.ServerSerial is Gambling or RegionalGambling && item.Width > 0 && item.Height > 0:
+                     float scale = Math.Min(1f, Math.Min(36f / item.Width, 32f / item.Height));
+                     item.Width = Math.Max(1, (int)(item.Width * scale));
+@@ -101,6 +116,14 @@
+                     html.ApplySanctuaryColors(Text);
+                     break;
+                 case Button { ButtonGraphicNormal: 4005 or 4014 or 4017 } button:
++                    if (!previewAvailable && gump.ServerSerial == StylistMirror && button.ButtonID == 1)
++                    {
++                        button.Dispose();
++                        var price = children.OfType<Label>().FirstOrDefault(item => item.X == button.X + 35 && item.Y == button.Y);
++                        if (price != null)
++                            price.Text = "Portrait unavailable";
++                        break;
++                    }
+                     StyleButton(gump, button, children, width);
+                     break;
+                 case RadioButton destination when gump.ServerSerial == Moongate && width == 475:
+--- a/src/ClassicUO.Client/ClassicUO.Client.csproj
++++ b/src/ClassicUO.Client/ClassicUO.Client.csproj
+@@ -42,6 +42,8 @@
+     <Content Include="../../../../data/Sanctuary/Localization/*.json" Link="Data/Sanctuary/Localization/%(Filename)%(Extension)"
+              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+     <Content Include="../../../../data/Sanctuary/Voice/**/*.wav" Link="Data/Sanctuary/Voice/%(RecursiveDir)%(Filename)%(Extension)"
++             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
++    <Content Include="../../../../art/player-ui/hairstyles/*.jpg" Link="Data/Sanctuary/Hairstyles/%(Filename)%(Extension)"
+              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+     <EmbeddedResource Include="../../../../art/player-ui/avatar-templates/*.png" LogicalName="Sanctuary.UI.Templates.%(Filename)%(Extension)" />
+     <Content Include="../../../../art/player-ui/dialogue-font/*.mul;../../../../art/player-ui/dialogue-font/OFL-*.txt"
+--- a/src/ClassicUO.Client/Game/Scenes/GameScene.cs
++++ b/src/ClassicUO.Client/Game/Scenes/GameScene.cs
+@@ -273,6 +273,7 @@
+             }
+ 
+             _renderLists.ReleaseChamberPainting();
++            UI.Controls.SanctuaryPortrait.ReleaseHaircuts();
+             ProfileManager.CurrentProfile.DefaultScale = Camera.Zoom;
+ 
+             Client.Game.Audio?.StopMusic();
+--- a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryCharacterStats.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryCharacterStats.cs
+@@ -99,6 +99,7 @@
+             CompanionEquipmentStyle.Sword => "Swords",
+             CompanionEquipmentStyle.MaceAndShield => "Maces and shields",
+             CompanionEquipmentStyle.DualAxes => "Axes, up to two",
++            CompanionEquipmentStyle.Staff => "Staves",
+             _ => "—"
+         });
+         Row(left, 193, "Armour", () => _companionStats?.Style switch

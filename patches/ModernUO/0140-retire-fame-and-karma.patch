@@ -1,0 +1,1132 @@
+--- a/Projects/Server/Mobiles/Mobile.cs
++++ b/Projects/Server/Mobiles/Mobile.cs
+@@ -282,7 +282,6 @@
+     private int _facialHairHue;
+     private Serial _facialHairSerial;
+ 
+-    private int m_Fame, m_Karma;
+     private bool m_Female, m_Warmode, m_Hidden, m_Blessed, m_Flying;
+     private int m_Followers, m_FollowersMax;
+     private bool m_Frozen;
+@@ -1081,43 +1080,9 @@
+         }
+     }
+ 
+-    [CommandProperty(AccessLevel.GameMaster)]
+-    public int Fame
+-    {
+-        get => m_Fame;
+-        set
+-        {
+-            var oldValue = m_Fame;
+-
+-            if (oldValue != value)
+-            {
+-                m_Fame = value;
+-
+-                if (ShowFameTitle && (m_Player || m_Body.IsHuman) && oldValue >= 10000 != value >= 10000)
+-                {
+-                    InvalidateProperties();
+-                }
+-
+-                OnFameChange(oldValue);
+-            }
+-        }
+-    }
+-
+-    [CommandProperty(AccessLevel.GameMaster)]
+-    public int Karma
+-    {
+-        get => m_Karma;
+-        set
+-        {
+-            var old = m_Karma;
+-
+-            if (old != value)
+-            {
+-                m_Karma = value;
+-                OnKarmaChange(old);
+-            }
+-        }
+-    }
++    // Stock creature definitions still assign these properties. Sanctuary has no reputation scores.
++    public int Fame { get => 0; set { } }
++    public int Karma { get => 0; set { } }
+ 
+     [CommandProperty(AccessLevel.GameMaster)]
+     public bool Blessed
+@@ -2454,8 +2419,8 @@
+         writer.Write(m_Map);
+ 
+         writer.Write(m_Blessed);
+-        writer.Write(m_Fame);
+-        writer.Write(m_Karma);
++        writer.Write(0); // Legacy fame slot.
++        writer.Write(0); // Legacy karma slot.
+         writer.Write((byte)m_AccessLevel);
+         Skills.Serialize(writer);
+ 
+@@ -3334,17 +3299,6 @@
+ 
+     public virtual void AddNameProperties(IPropertyList list)
+     {
+-        string prefix;
+-
+-        if (ShowFameTitle && (m_Player || m_Body.IsHuman) && m_Fame >= 10000)
+-        {
+-            prefix = m_Female ? "Lady " : "Lord ";
+-        }
+-        else
+-        {
+-            prefix = " ";
+-        }
+-
+         var guild = m_Guild;
+         var hasTitle = PropertyTitle && !string.IsNullOrEmpty(Title);
+         var hasGuild = guild != null && (m_Player || m_DisplayGuildTitle);
+@@ -3357,7 +3311,7 @@
+             _                   => " "
+         };
+ 
+-        list.Add(1050045, $"{prefix}\t{Name ?? " "}\t{ApplyNameSuffix(suffix)}"); // ~1_PREFIX~~2_NAME~~3_SUFFIX~
++        list.Add(1050045, $" \t{Name ?? " "}\t{ApplyNameSuffix(suffix)}"); // ~1_PREFIX~~2_NAME~~3_SUFFIX~
+ 
+         if (guild != null && (m_DisplayGuildTitle || m_Player && guild.Type != GuildType.Regular))
+         {
+@@ -6477,8 +6431,8 @@
+                     m_Mana = reader.ReadInt();
+                     m_Map = reader.ReadMap();
+                     m_Blessed = reader.ReadBool();
+-                    m_Fame = reader.ReadInt();
+-                    m_Karma = reader.ReadInt();
++                    reader.ReadInt(); // Discard legacy fame.
++                    reader.ReadInt(); // Discard legacy karma.
+                     m_AccessLevel = (AccessLevel)reader.ReadByte();
+ 
+                     Skills = new Skills(this, reader);
+@@ -8062,33 +8016,8 @@
+ 
+         var name = Name ?? "";
+ 
+-        var prefix = "";
+-
+-        if (ShowFameTitle && (m_Player || m_Body.IsHuman) && m_Fame >= 10000)
+-        {
+-            prefix = m_Female ? "Lady" : "Lord";
+-        }
+-
+         var suffix = ApplyNameSuffix(ClickTitle && !string.IsNullOrEmpty(Title) ? Title : "");
+-
+-        string val;
+-
+-        if (prefix.Length > 0 && suffix.Length > 0)
+-        {
+-            val = $"{prefix} {name} {suffix}";
+-        }
+-        else if (prefix.Length > 0)
+-        {
+-            val = $"{prefix} {name}";
+-        }
+-        else if (suffix.Length > 0)
+-        {
+-            val = $"{name} {suffix}";
+-        }
+-        else
+-        {
+-            val = name;
+-        }
++        var val = suffix.Length > 0 ? $"{name} {suffix}" : name;
+ 
+         PrivateOverheadMessage(MessageType.Label, hue, AsciiClickMessage, val, from.NetState);
+     }
+--- a/Projects/UOContent/Engines/Player Murder System/ReportMurdererGump.cs
++++ b/Projects/UOContent/Engines/Player Murder System/ReportMurdererGump.cs
+@@ -23,7 +23,6 @@
+     public static void OnPlayerDeathEvent(PlayerMobile m)
+     {
+         List<Mobile> killers = null;
+-        HashSet<Mobile> toGive = null;
+ 
+         // Guards won't take reports of the death of a thief!
+         var notInThievesGuild = m.NpcGuild != NpcGuild.ThievesGuild;
+@@ -42,30 +41,6 @@
+                 ai.CanReportMurder = false;
+             }
+ 
+-            if (ai.Attacker.Player && Core.Now - ai.LastCombatTime < TimeSpan.FromSeconds(30.0))
+-            {
+-                toGive ??= new HashSet<Mobile>();
+-                toGive.Add(ai.Attacker);
+-            }
+-        }
+-
+-        foreach (var ai in m.Aggressed)
+-        {
+-            if (ai.Defender.Player && Core.Now - ai.LastCombatTime < TimeSpan.FromSeconds(30.0))
+-            {
+-                toGive ??= new HashSet<Mobile>();
+-                toGive.Add(ai.Defender);
+-            }
+-        }
+-
+-        if (toGive?.Count > 0)
+-        {
+-            var (fameAward, _) = Titles.ComputeKillAwards(m, m.Map);
+-
+-            foreach (var g in toGive)
+-            {
+-                Titles.AwardFame(g, fameAward, false);
+-            }
+         }
+ 
+         if (notInThievesGuild && killers?.Count > 0)
+--- a/Projects/UOContent/Engines/Treasures of Tokuno/TreasuresOfTokuno.cs
++++ b/Projects/UOContent/Engines/Treasures of Tokuno/TreasuresOfTokuno.cs
+@@ -160,89 +160,7 @@
+             }
+         }
+ 
+-        private static bool CheckLocation(Mobile m)
+-        {
+-            var r = m.Region;
+-
+-            if (r.IsPartOf<HouseRegion>() || BaseBoat.FindBoatAt(m.Location, m.Map) != null)
+-            {
+-                return false;
+-            }
+-
+-            // TODO: a CanReach of something check as opposed to above?
+-            if (r.IsPartOf("Yomotsu Mines") || r.IsPartOf("Fan Dancer's Dojo"))
+-            {
+-                return true;
+-            }
+-
+-            return m.Map == Map.Tokuno;
+-        }
+-
+-        public static void HandleKill(Mobile victim, Mobile killer)
+-        {
+-            if (DropEra == TreasuresOfTokunoEra.None || killer is not PlayerMobile pm || victim is not BaseCreature bc ||
+-                !CheckLocation(bc) || !CheckLocation(pm) || !killer.InRange(victim, 18))
+-            {
+-                return;
+-            }
+-
+-            if (bc.Controlled || bc.Owners.Count > 0 || bc.Fame <= 0)
+-            {
+-                return;
+-            }
+-
+-            // 25000 for 1/100 chance, 10 hyrus
+-            // 1500, 1/1000 chance, 20 lizard men for that chance.
+-
+-            pm.ToTTotalMonsterFame += (int)(bc.Fame * (1 + Math.Sqrt(pm.Luck) / 100));
+-
+-            // This is the Exponential regression with only 2 datapoints.
+-            // A log. func would also work, but it didn't make as much sense.
+-            // This function isn't OSI exact being that I don't know OSI's func they used ;p
+-            var x = pm.ToTTotalMonsterFame;
+-
+-            // const double A = 8.63316841 * Math.Pow( 10, -4 );
+-            const double A = 0.000863316841;
+-            // const double B = 4.25531915 * Math.Pow( 10, -6 );
+-            const double B = 0.00000425531915;
+-
+-            var chance = A * Math.Pow(10, B * x);
+-
+-            if (chance <= Utility.RandomDouble())
+-            {
+-                return;
+-            }
+-
+-            Item i;
+-
+-            try
+-            {
+-                i = m_LesserArtifacts[(int)DropEra - 1].RandomElement().CreateInstance<Item>();
+-            }
+-            catch
+-            {
+-                return;
+-            }
+-
+-            // For your valor in combating the fallen beast, a special artifact has been bestowed on you.
+-            pm.SendLocalizedMessage(1062317);
+-
+-            if (!pm.PlaceInBackpack(i))
+-            {
+-                if (pm.BankBox?.TryDropItem(killer, i, false) == true)
+-                {
+-                    pm.SendLocalizedMessage(1079730); // The item has been placed into your bank box.
+-                }
+-                else
+-                {
+-                    // You find an artifact, but your backpack and bank are too full to hold it.
+-                    pm.SendLocalizedMessage(1072523);
+-                    i.MoveToWorld(pm.Location, pm.Map);
+-                }
+-            }
+-
+-            pm.ToTTotalMonsterFame = 0;
+-        }
++
+     }
+ }
+ 
+--- a/Projects/UOContent/Engines/Virtues/Sacrifice.cs
++++ b/Projects/UOContent/Engines/Virtues/Sacrifice.cs
+@@ -2,7 +2,6 @@
+ using System.Runtime.CompilerServices;
+ using Server.Gumps;
+ using Server.Mobiles;
+-using Server.Targeting;
+ 
+ namespace Server.Engines.Virtues;
+ 
+@@ -23,11 +22,7 @@
+         {
+             from.SendLocalizedMessage(1052015); // You cannot do that while hidden.
+         }
+-        else if (from.Alive)
+-        {
+-            from.Target = new InternalTarget();
+-        }
+-        else
++        else if (!from.Alive)
+         {
+             Resurrect(from);
+         }
+@@ -89,105 +84,4 @@
+     [MethodImpl(MethodImplOptions.AggressiveInlining)]
+     public static bool CanAtrophy(VirtueContext context) => context.LastSacrificeLoss + LossDelay < Core.Now;
+ 
+-    public static void Sacrifice(PlayerMobile from, object targeted)
+-    {
+-        if (!from.CheckAlive())
+-        {
+-            return;
+-        }
+-
+-        if (targeted is not Mobile targ)
+-        {
+-            return;
+-        }
+-
+-        if (!ValidateCreature(targ))
+-        {
+-            from.SendLocalizedMessage(1052014); // You cannot sacrifice your fame for that creature.
+-        }
+-        else if (targ.Hits * 100 / Math.Max(targ.HitsMax, 1) < 90)
+-        {
+-            from.SendLocalizedMessage(1052013); // You cannot sacrifice for this monster because it is too damaged.
+-        }
+-        else if (from.Hidden)
+-        {
+-            from.SendLocalizedMessage(1052015); // You cannot do that while hidden.
+-        }
+-        else if (VirtueSystem.IsHighestPath(from, VirtueName.Sacrifice))
+-        {
+-            from.SendLocalizedMessage(1052068); // You have already attained the highest path in this virtue.
+-        }
+-        else if (from.Fame < 2500)
+-        {
+-            from.SendLocalizedMessage(1052017); // You do not have enough fame to sacrifice.
+-        }
+-        else
+-        {
+-            var virtues = VirtueSystem.GetOrCreateVirtues(from);
+-            if (!CanGain(virtues))
+-            {
+-                from.SendLocalizedMessage(1052016); // You must wait approximately one day before sacrificing again.
+-            }
+-            else
+-            {
+-                var toGain = from.Fame switch
+-                {
+-                    < 5000  => 500,
+-                    < 10000 => 1000,
+-                    _       => 2000
+-                };
+-
+-                from.Fame = 0;
+-
+-                // I have seen the error of my ways!
+-                targ.PublicOverheadMessage(MessageType.Regular, 0x3B2, 1052009);
+-
+-                from.SendLocalizedMessage(1052010); // You have set the creature free.
+-
+-                Timer.StartTimer(TimeSpan.FromSeconds(1.0), targ.Delete);
+-
+-                virtues.LastSacrificeGain = Core.Now;
+-
+-                var gainedPath = false;
+-
+-                if (VirtueSystem.Award(from, VirtueName.Sacrifice, toGain, ref gainedPath))
+-                {
+-                    if (gainedPath)
+-                    {
+-                        from.SendLocalizedMessage(1052008); // You have gained a path in Sacrifice!
+-
+-                        if (virtues.AvailableResurrects < 3)
+-                        {
+-                            ++virtues.AvailableResurrects;
+-                        }
+-                    }
+-                    else
+-                    {
+-                        from.SendLocalizedMessage(1054160); // You have gained in sacrifice.
+-                    }
+-                }
+-
+-                from.SendLocalizedMessage(1052016); // You must wait approximately one day before sacrificing again.
+-            }
+-        }
+-    }
+-
+-    public static bool ValidateCreature(Mobile m) =>
+-        (m is not BaseCreature creature || !creature.Controlled && !creature.Summoned) &&
+-        m is Lich or Succubus or Daemon or EvilMage or EnslavedGargoyle or GargoyleEnforcer;
+-
+-    private class InternalTarget : Target
+-    {
+-        public InternalTarget() : base(8, false, TargetFlags.None)
+-        {
+-        }
+-
+-        protected override void OnTarget(Mobile from, object targeted)
+-        {
+-            if (from is PlayerMobile pm)
+-            {
+-                Sacrifice(pm, targeted);
+-            }
+-        }
+-    }
+ }
+--- a/Projects/UOContent/Items/Construction/Ankhs.cs
++++ b/Projects/UOContent/Items/Construction/Ankhs.cs
+@@ -16,11 +16,6 @@
+ 
+         public static void GetContextMenuEntries(Mobile from, Item item, ref PooledRefList<ContextMenuEntry> list)
+         {
+-            if (Core.UOTD && !Core.AOS && from is PlayerMobile mobile)
+-            {
+-                list.Add(new LockKarmaEntry(mobile.KarmaLocked));
+-            }
+-
+             list.Add(new ResurrectEntry(from.Alive));
+ 
+             if (Core.AOS)
+@@ -73,38 +68,6 @@
+                 if (target is Item item)
+                 {
+                     Resurrect(from, item);
+-                }
+-            }
+-        }
+-
+-        public class LockKarmaEntry : ContextMenuEntry
+-        {
+-            public LockKarmaEntry(bool karmaLocked) : base(karmaLocked ? 6197 : 6196, LockRange)
+-            {
+-            }
+-
+-            public override void OnClick(Mobile from, IEntity target)
+-            {
+-                if (from is not PlayerMobile pm || target is not Item item)
+-                {
+-                    return;
+-                }
+-
+-                if (!from.InRange(item.GetWorldLocation(), 2))
+-                {
+-                    from.SendLocalizedMessage(500446); // That is too far away.
+-                }
+-
+-                pm.KarmaLocked = !pm.KarmaLocked;
+-
+-                if (pm.KarmaLocked)
+-                {
+-                    // Your karma has been locked. Your karma can no longer be raised.
+-                    pm.SendLocalizedMessage(1060192);
+-                }
+-                else
+-                {
+-                    pm.SendLocalizedMessage(1060191); // Your karma has been unlocked. Your karma can be raised again.
+                 }
+             }
+         }
+--- a/Projects/UOContent/Items/Special/Veteran Rewards/AnkhOfSacrifice.cs
++++ b/Projects/UOContent/Items/Special/Veteran Rewards/AnkhOfSacrifice.cs
+@@ -23,11 +23,6 @@
+     {
+         base.GetContextMenuEntries(from, ref list);
+ 
+-        if (Core.UOTD && !Core.AOS && from is PlayerMobile mobile)
+-        {
+-            list.Add(new Ankhs.LockKarmaEntry(mobile.KarmaLocked));
+-        }
+-
+         list.Add(new ResurrectEntry());
+     }
+ 
+--- a/Projects/UOContent/Misc/AOS.cs
++++ b/Projects/UOContent/Misc/AOS.cs
+@@ -706,10 +706,6 @@
+                 list.Add(1060486, prop); // swing speed increase ~1_val~%
+             }
+ 
+-            if (Core.ML && (prop = IncreasedKarmaLoss) != 0)
+-            {
+-                list.Add(1075210, prop); // Increased Karma Loss ~1val~%
+-            }
+         }
+ 
+         public static int GetValue(Mobile m, AosAttribute attribute)
+--- a/Projects/UOContent/Misc/Titles.cs
++++ b/Projects/UOContent/Misc/Titles.cs
+@@ -7,12 +7,6 @@
+ {
+     public static class Titles
+     {
+-        public const int MinFame = 0;
+-        public const int MaxFame = 15000;
+-
+-        public const int MinKarma = -15000;
+-        public const int MaxKarma = 15000;
+-
+         private static readonly string[,] m_Levels =
+         {
+             { "Neophyte", "Neophyte", "Neophyte" },
+@@ -27,265 +21,10 @@
+             { "Legendary", "Kengo", "Ka-ge" }
+         };
+ 
+-        private static readonly FameEntry[] m_FameEntries =
+-        {
+-            new(
+-                1249,
+-                new[]
+-                {
+-                    new KarmaEntry(-10000, "The Outcast "),
+-                    new KarmaEntry(-5000, "The Despicable "),
+-                    new KarmaEntry(-2500, "The Scoundrel "),
+-                    new KarmaEntry(-1250, "The Unsavory "),
+-                    new KarmaEntry(-625, "The Rude "),
+-                    new KarmaEntry(624, ""),
+-                    new KarmaEntry(1249, "The Fair "),
+-                    new KarmaEntry(2499, "The Kind "),
+-                    new KarmaEntry(4999, "The Good "),
+-                    new KarmaEntry(9999, "The Honest "),
+-                    new KarmaEntry(10000, "The Trustworthy ")
+-                }
+-            ),
+-            new(
+-                2499,
+-                new[]
+-                {
+-                    new KarmaEntry(-10000, "The Wretched "),
+-                    new KarmaEntry(-5000, "The Dastardly "),
+-                    new KarmaEntry(-2500, "The Malicious "),
+-                    new KarmaEntry(-1250, "The Dishonorable "),
+-                    new KarmaEntry(-625, "The Disreputable "),
+-                    new KarmaEntry(624, "The Notable "),
+-                    new KarmaEntry(1249, "The Upstanding "),
+-                    new KarmaEntry(2499, "The Respectable "),
+-                    new KarmaEntry(4999, "The Honorable "),
+-                    new KarmaEntry(9999, "The Commendable "),
+-                    new KarmaEntry(10000, "The Estimable ")
+-                }
+-            ),
+-            new(
+-                4999,
+-                new[]
+-                {
+-                    new KarmaEntry(-10000, "The Nefarious "),
+-                    new KarmaEntry(-5000, "The Wicked "),
+-                    new KarmaEntry(-2500, "The Vile "),
+-                    new KarmaEntry(-1250, "The Ignoble "),
+-                    new KarmaEntry(-625, "The Notorious "),
+-                    new KarmaEntry(624, "The Prominent "),
+-                    new KarmaEntry(1249, "The Reputable "),
+-                    new KarmaEntry(2499, "The Proper "),
+-                    new KarmaEntry(4999, "The Admirable "),
+-                    new KarmaEntry(9999, "The Famed "),
+-                    new KarmaEntry(10000, "The Great ")
+-                }
+-            ),
+-            new(
+-                9999,
+-                new[]
+-                {
+-                    new KarmaEntry(-10000, "The Dread "),
+-                    new KarmaEntry(-5000, "The Evil "),
+-                    new KarmaEntry(-2500, "The Villainous "),
+-                    new KarmaEntry(-1250, "The Sinister "),
+-                    new KarmaEntry(-625, "The Infamous "),
+-                    new KarmaEntry(624, "The Renowned "),
+-                    new KarmaEntry(1249, "The Distinguished "),
+-                    new KarmaEntry(2499, "The Eminent "),
+-                    new KarmaEntry(4999, "The Noble "),
+-                    new KarmaEntry(9999, "The Illustrious "),
+-                    new KarmaEntry(10000, "The Glorious ")
+-                }
+-            ),
+-            new(
+-                10000,
+-                new[]
+-                {
+-                    new KarmaEntry(-10000, "The Dread "),
+-                    new KarmaEntry(-5000, "The Evil "),
+-                    new KarmaEntry(-2500, "The Dark "),
+-                    new KarmaEntry(-1250, "The Sinister "),
+-                    new KarmaEntry(-625, "The Dishonored "),
+-                    new KarmaEntry(624, ""),
+-                    new KarmaEntry(1249, "The Distinguished "),
+-                    new KarmaEntry(2499, "The Eminent "),
+-                    new KarmaEntry(4999, "The Noble "),
+-                    new KarmaEntry(9999, "The Illustrious "),
+-                    new KarmaEntry(10000, "The Glorious ")
+-                }
+-            )
+-        };
+-
+-        public static (int Fame, int Karma) ComputeKillAwards(Mobile killed, Map map)
+-        {
+-            var totalFame = killed.Fame / 100;
+-            var totalKarma = -killed.Karma / 100;
+-
+-            if (Core.LBR && map == Map.Felucca)
+-            {
+-                totalFame += totalFame / 10 * 3;
+-                totalKarma += totalKarma / 10 * 3;
+-            }
+-
+-            return (totalFame, totalKarma);
+-        }
+-
+-        public static void AwardFame(Mobile m, int offset, bool message)
+-        {
+-            if (offset > 0)
+-            {
+-                if (m.Fame >= MaxFame)
+-                {
+-                    return;
+-                }
+-
+-                offset = Math.Max(offset - m.Fame / 100, 0);
+-            }
+-            else if (offset < 0)
+-            {
+-                if (m.Fame <= MinFame)
+-                {
+-                    return;
+-                }
+-
+-                offset = Math.Min(offset - m.Fame / 100, 0);
+-            }
+-
+-            offset = (m.Fame + offset) switch
+-            {
+-                > MaxFame => MaxFame - m.Fame,
+-                < MinFame => MinFame - m.Fame,
+-                _         => offset
+-            };
+-
+-            m.Fame += offset;
+-
+-            if (message)
+-            {
+-                if (offset > 40)
+-                {
+-                    m.SendLocalizedMessage(1019054); // You have gained a lot of fame.
+-                }
+-                else if (offset > 20)
+-                {
+-                    m.SendLocalizedMessage(1019053); // You have gained a good amount of fame.
+-                }
+-                else if (offset > 10)
+-                {
+-                    m.SendLocalizedMessage(1019052); // You have gained some fame.
+-                }
+-                else if (offset > 0)
+-                {
+-                    m.SendLocalizedMessage(1019051); // You have gained a little fame.
+-                }
+-                else if (offset < -40)
+-                {
+-                    m.SendLocalizedMessage(1019058); // You have lost a lot of fame.
+-                }
+-                else if (offset < -20)
+-                {
+-                    m.SendLocalizedMessage(1019057); // You have lost a good amount of fame.
+-                }
+-                else if (offset < -10)
+-                {
+-                    m.SendLocalizedMessage(1019056); // You have lost some fame.
+-                }
+-                else if (offset < 0)
+-                {
+-                    m.SendLocalizedMessage(1019055); // You have lost a little fame.
+-                }
+-            }
+-        }
+-
+-        public static void SetKarma(Mobile m, int newKarma, bool message)
+-        {
+-            newKarma = Math.Clamp(newKarma, MinKarma, MaxKarma);
+-            var offset = newKarma - m.Karma;
+-            var wasPositiveKarma = m.Karma >= 0;
+-
+-            m.Karma = newKarma;
+-
+-            if (message)
+-            {
+-                SendKarmaMessage(m, offset);
+-            }
+-
+-            CheckKarmaLock(m, wasPositiveKarma);
+-        }
+-
+-        public static void AwardKarma(Mobile m, int offset, bool message)
+-        {
+-            var pm = m as PlayerMobile;
+-
+-            if (offset > 0)
+-            {
+-                if (Core.UOTD && !Core.AOS && pm?.KarmaLocked == true)
+-                {
+-                    return;
+-                }
+-
+-                if (m.Karma >= MaxKarma)
+-                {
+-                    return;
+-                }
+-
+-                offset = Math.Max(offset - m.Karma / 100, 0);
+-            }
+-            else if (offset < 0)
+-            {
+-                if (m.Karma <= MinKarma)
+-                {
+-                    return;
+-                }
+-
+-                offset = Math.Min(offset - m.Karma / 100, 0);
+-            }
+-
+-            offset = (m.Karma + offset) switch
+-            {
+-                > MaxKarma => MaxKarma - m.Karma,
+-                < MinKarma => MinKarma - m.Karma,
+-                _          => offset
+-            };
+-
+-            var wasPositiveKarma = m.Karma >= 0;
+-
+-            m.Karma += offset;
+-
+-            if (message)
+-            {
+-                SendKarmaMessage(m, offset);
+-            }
+-
+-            CheckKarmaLock(m, wasPositiveKarma);
+-        }
+-
+-        private static void SendKarmaMessage(Mobile m, int offset)
+-        {
+-            var message = offset switch
+-            {
+-                > 40  => 1019062, // You have gained a lot of karma.
+-                > 20  => 1019061, // You have gained a good amount of karma.
+-                > 10  => 1019060, // You have gained some karma.
+-                > 0   => 1019059, // You have gained a little karma.
+-                < -40 => 1019066, // You have lost a lot of karma.
+-                < -20 => 1019065, // You have lost a good amount of karma.
+-                < -10 => 1019064, // You have lost some karma.
+-                _     => 1019063, // You have lost a little karma.
+-            };
+-
+-            m.SendLocalizedMessage(message);
+-        }
+-
+-        private static void CheckKarmaLock(Mobile m, bool wasPositiveKarma)
+-        {
+-            if (Core.UOTD && !Core.AOS && wasPositiveKarma && m.Karma < 0 && m is PlayerMobile { KarmaLocked: false } pm)
+-            {
+-                pm.KarmaLocked = true;
+-                // Karma is locked.  A mantra spoken at a shrine will unlock it again.
+-                m.SendLocalizedMessage(1042511, "", 0x22);
+-            }
+-        }
++        // Compatibility for stock content scripts. Reputation awards have no gameplay effect.
++        public static void AwardFame(Mobile m, int offset, bool message) { }
++        public static void AwardKarma(Mobile m, int offset, bool message) { }
++        public static void SetKarma(Mobile m, int newKarma, bool message) { }
+ 
+         public static string ComputeTitle(Mobile beholder, Mobile beheld)
+         {
+@@ -295,54 +34,8 @@
+             }
+             using var title = ValueStringBuilder.Create();
+ 
+-            var fame = beheld.Fame;
+-            var karma = beheld.Karma;
+-
+-            var showSkillTitle = beheld.ShowFameTitle && (beholder == beheld || fame >= 5000);
+-
+-            if (beheld.ShowFameTitle || beholder == beheld)
+-            {
+-                for (var i = 0; i < m_FameEntries.Length; ++i)
+-                {
+-                    var fe = m_FameEntries[i];
+-
+-                    if (fame <= fe.m_Fame || i == m_FameEntries.Length - 1)
+-                    {
+-                        var karmaEntries = fe.m_Karma;
+-
+-                        for (var j = 0; j < karmaEntries.Length; ++j)
+-                        {
+-                            var ke = karmaEntries[j];
+-
+-                            if (karma <= ke.m_Karma || j == karmaEntries.Length - 1)
+-                            {
+-                                if (fame >= 10000)
+-                                {
+-                                    if (beheld.Female)
+-                                    {
+-                                        title.Append($"{ke.m_Title}Lady {beheld.Name}");
+-                                    }
+-                                    else
+-                                    {
+-                                        title.Append($"{ke.m_Title}Lord {beheld.Name}");
+-                                    }
+-                                }
+-                                else
+-                                {
+-                                    title.Append($"{ke.m_Title}{beheld.Name}");
+-                                }
+-                                break;
+-                            }
+-                        }
+-
+-                        break;
+-                    }
+-                }
+-            }
+-            else
+-            {
+-                title.Append(beheld.Name);
+-            }
++            title.Append(beheld.Name);
++            var showSkillTitle = beheld.ShowFameTitle && beholder == beheld;
+ 
+             if (beheld is PlayerMobile mobile && mobile.DisplayChampionTitle)
+             {
+@@ -445,27 +138,4 @@
+         }
+     }
+ 
+-    public class FameEntry
+-    {
+-        public int m_Fame;
+-        public KarmaEntry[] m_Karma;
+-
+-        public FameEntry(int fame, KarmaEntry[] karma)
+-        {
+-            m_Fame = fame;
+-            m_Karma = karma;
+-        }
+-    }
+-
+-    public class KarmaEntry
+-    {
+-        public int m_Karma;
+-        public string m_Title;
+-
+-        public KarmaEntry(int karma, string title)
+-        {
+-            m_Karma = karma;
+-            m_Title = title;
+-        }
+-    }
+ }
+--- a/Projects/UOContent/Mobiles/AI/BaseAI/BaseAI.cs
++++ b/Projects/UOContent/Mobiles/AI/BaseAI/BaseAI.cs
+@@ -1095,8 +1095,7 @@
+         var valid = IsHostile(m) || Mobile.GetFactionAllegiance(m) == BaseCreature.Allegiance.Enemy
+                                  || Mobile.GetEthicAllegiance(m) == BaseCreature.Allegiance.Enemy;
+ 
+-        // Valid if FightMode is Evil and the target's karma is negative
+-        return !valid && (acqType != FightMode.Evil || (bc?.GetMaster()?.Karma ?? m.Karma) >= 0);
++        return !valid;
+     }
+ 
+     private bool IsHostile(Mobile from) =>
+--- a/Projects/UOContent/Mobiles/BaseCreature.cs
++++ b/Projects/UOContent/Mobiles/BaseCreature.cs
+@@ -1781,7 +1781,7 @@
+                 return true;
+             }
+ 
+-            if (_team != c.Team || FightMode == FightMode.Evil && m.Karma < 0 || c.FightMode == FightMode.Evil && Karma < 0)
++            if (_team != c.Team)
+             {
+                 return true;
+             }
+@@ -3641,16 +3641,9 @@
+ 
+             if (!Summoned && !NoKillAwards)
+             {
+-                var (totalFame, totalKarma) = Titles.ComputeKillAwards(this, Map);
+-
+                 var list = GetLootingRights(DamageEntries, HitsMax);
+-                using var titles = PooledRefList<Mobile>.Create();
+-                var fame = PooledRefList<int>.Create();
+-                var karma = PooledRefList<int>.Create();
+-
+                 var givenQuestKill = false;
+                 var givenFactionKill = false;
+-                var givenToTKill = false;
+ 
+                 for (var i = 0; i < list.Count; ++i)
+                 {
+@@ -3659,51 +3652,6 @@
+                     if (!ds.m_HasRight)
+                     {
+                         continue;
+-                    }
+-
+-                    if (!Core.UOR)
+-                    {
+-                        var killer = LastKiller is BaseCreature bc ? bc.GetDamageMaster(this) : LastKiller;
+-
+-                        if (ds.m_Mobile == killer)
+-                        {
+-                            titles.Add(ds.m_Mobile);
+-                            fame.Add(totalFame);
+-                            karma.Add(totalKarma);
+-                        }
+-                    }
+-                    else if (Engines.PartySystem.Party.Get(ds.m_Mobile) is { } party)
+-                    {
+-                        var divedFame = totalFame / party.Members.Count;
+-                        var divedKarma = totalKarma / party.Members.Count;
+-
+-                        for (var j = 0; j < party.Members.Count; ++j)
+-                        {
+-                            var info = party.Members[j];
+-
+-                            if (info?.Mobile != null)
+-                            {
+-                                var index = titles.IndexOf(info.Mobile);
+-
+-                                if (index == -1)
+-                                {
+-                                    titles.Add(info.Mobile);
+-                                    fame.Add(divedFame);
+-                                    karma.Add(divedKarma);
+-                                }
+-                                else
+-                                {
+-                                    fame[index] += divedFame;
+-                                    karma[index] += divedKarma;
+-                                }
+-                            }
+-                        }
+-                    }
+-                    else
+-                    {
+-                        titles.Add(ds.m_Mobile);
+-                        fame.Add(totalFame);
+-                        karma.Add(totalKarma);
+                     }
+ 
+                     OnKilledBy(ds.m_Mobile);
+@@ -3712,15 +3660,6 @@
+                     {
+                         givenFactionKill = true;
+                         Faction.HandleDeath(this, ds.m_Mobile);
+-                    }
+-
+-                    var region = ds.m_Mobile.Region;
+-
+-                    if (!givenToTKill && (Map == Map.Tokuno || region.IsPartOf("Yomotsu Mines") ||
+-                                          region.IsPartOf("Fan Dancer's Dojo")))
+-                    {
+-                        givenToTKill = true;
+-                        TreasuresOfTokuno.HandleKill(this, ds.m_Mobile);
+                     }
+ 
+                     if (ds.m_Mobile is PlayerMobile pm)
+@@ -3745,14 +3684,6 @@
+                     }
+                 }
+ 
+-                for (var i = 0; i < titles.Count; ++i)
+-                {
+-                    Titles.AwardFame(titles[i], fame[i], true);
+-                    Titles.AwardKarma(titles[i], karma[i], true);
+-                }
+-
+-                fame.Dispose();
+-                karma.Dispose();
+             }
+ 
+             // The base death handler deletes NPCs and clears their ownership.
+@@ -5295,33 +5226,6 @@
+             }
+         }
+ 
+-        public void SetFameLevel(int level)
+-        {
+-            Fame = level switch
+-            {
+-                1 => Utility.RandomMinMax(0, 1249),
+-                2 => Utility.RandomMinMax(1250, 2499),
+-                3 => Utility.RandomMinMax(2500, 4999),
+-                4 => Utility.RandomMinMax(5000, 9999),
+-                5 => Utility.RandomMinMax(10000, 10000),
+-                _ => Fame
+-            };
+-        }
+-
+-        public void SetKarmaLevel(int level)
+-        {
+-            Karma = level switch
+-            {
+-                0 => -Utility.RandomMinMax(0, 624),
+-                1 => -Utility.RandomMinMax(625, 1249),
+-                2 => -Utility.RandomMinMax(1250, 2499),
+-                3 => -Utility.RandomMinMax(2500, 4999),
+-                4 => -Utility.RandomMinMax(5000, 9999),
+-                5 => -Utility.RandomMinMax(10000, 10000),
+-                _ => Karma
+-            };
+-        }
+-
+         public void PackArcaneScroll(int min, int max)
+         {
+             PackArcaneScroll(Utility.RandomMinMax(min, max));
+--- a/Projects/UOContent/Mobiles/PlayerMobile.cs
++++ b/Projects/UOContent/Mobiles/PlayerMobile.cs
+@@ -54,7 +54,7 @@
+         SandMining = 0x00000004,
+         StoneMining = 0x00000008,
+         ToggleMiningStone = 0x00000010,
+-        KarmaLocked = 0x00000020,
++        // 0x00000020 was the legacy karma lock.
+         AutoRenewInsurance = 0x00000040,
+         UseOwnFilter = 0x00000080,
+         PagingSquelched = 0x00000200,
+@@ -436,9 +436,6 @@
+         [CommandProperty(AccessLevel.GameMaster)]
+         public int ToTItemsTurnedIn { get; set; }
+ 
+-        [CommandProperty(AccessLevel.GameMaster)]
+-        public int ToTTotalMonsterFame { get; set; }
+-
+         public int ExecutesLightningStrike { get; set; }
+ 
+         [CommandProperty(AccessLevel.GameMaster)]
+@@ -490,13 +487,6 @@
+         {
+             get => GetFlag(PlayerFlag.ToggleMiningStone);
+             set => SetFlag(PlayerFlag.ToggleMiningStone, value);
+-        }
+-
+-        [CommandProperty(AccessLevel.GameMaster)]
+-        public bool KarmaLocked
+-        {
+-            get => GetFlag(PlayerFlag.KarmaLocked);
+-            set => SetFlag(PlayerFlag.KarmaLocked, value);
+         }
+ 
+         [CommandProperty(AccessLevel.GameMaster)]
+@@ -2993,7 +2983,7 @@
+                 case 21:
+                     {
+                         ToTItemsTurnedIn = reader.ReadEncodedInt();
+-                        ToTTotalMonsterFame = reader.ReadInt();
++                        reader.ReadInt(); // Discard retired Tokuno fame counter.
+                         goto case 20;
+                     }
+                 case 20:
+@@ -3179,7 +3169,7 @@
+                     }
+                 case 2:
+                     {
+-                        Flags = (PlayerFlag)reader.ReadInt();
++                        Flags = (PlayerFlag)(reader.ReadInt() & ~0x20);
+                         goto case 1;
+                     }
+                 case 1:
+@@ -3299,7 +3289,7 @@
+             }
+ 
+             writer.WriteEncodedInt(ToTItemsTurnedIn);
+-            writer.Write(ToTTotalMonsterFame); // This ain't going to be a small #.
++            writer.Write(0); // Legacy Tokuno fame counter.
+ 
+             writer.WriteEncodedInt(AllianceMessageHue);
+             writer.WriteEncodedInt(GuildMessageHue);
+--- a/Projects/UOContent/Spells/Base/Spell.cs
++++ b/Projects/UOContent/Spells/Base/Spell.cs
+@@ -751,8 +751,6 @@
+             return Utility.Max(CastDelayBase + fcDelay, CastDelayMinimum);
+         }
+ 
+-        public virtual int ComputeKarmaAward() => 0;
+-
+         public virtual bool CheckSequence()
+         {
+             var mana = ScaleMana(GetMana());
+@@ -816,13 +814,6 @@
+                 else if (ClearHandsOnCast)
+                 {
+                     Caster.ClearHands();
+-                }
+-
+-                var karma = ComputeKarmaAward();
+-
+-                if (karma != 0)
+-                {
+-                    Titles.AwardKarma(Caster, karma, true);
+                 }
+ 
+                 if (TransformationSpellHelper.UnderTransformation(Caster, typeof(VampiricEmbraceSpell)))
+--- a/Projects/UOContent/Spells/Necromancy/Exorcism.cs
++++ b/Projects/UOContent/Spells/Necromancy/Exorcism.cs
+@@ -80,7 +80,6 @@
+         return base.CheckCast();
+     }
+ 
+-    public override int ComputeKarmaAward() => 0;
+ 
+     public override void OnCast()
+     {
+--- a/Projects/UOContent/Spells/Necromancy/NecromancerSpell.cs
++++ b/Projects/UOContent/Spells/Necromancy/NecromancerSpell.cs
+@@ -19,21 +19,6 @@
+     // Necromancer spells are not affected by fast cast items, though they are by fast cast recovery
+     public override double CastDelayFastScalar => Core.SE ? base.CastDelayFastScalar : 0;
+ 
+-    public override int ComputeKarmaAward()
+-    {
+-        // TODO: Verify this formula being that Necro spells don't HAVE a circle.
+-        // int karma = -(70 + (10 * (int)Circle));
+-        var karma = -(40 + (int)(10 * (CastDelayBase.TotalSeconds / CastDelaySecondsPerTick)));
+-
+-        // Pub 36: "Added a new property called Increased Karma Loss which grants higher karma loss for casting necromancy spells."
+-        if (Core.ML)
+-        {
+-            karma += AOS.Scale(karma, AosAttributes.GetValue(Caster, AosAttribute.IncreasedKarmaLoss));
+-        }
+-
+-        return karma;
+-    }
+-
+     public override void GetCastSkills(out double min, out double max)
+     {
+         min = RequiredSkill;

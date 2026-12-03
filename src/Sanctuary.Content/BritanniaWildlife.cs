@@ -19,6 +19,11 @@ public static class BritanniaWildlife
     private const int CellSize = 64;
     private const int MainlandWidth = 5120; // The remaining Trammel columns contain dungeon maps.
     private const int MainlandHeight = 4096;
+    // Stock livestock spawners inside the two fenced paddocks on Jhelom's northern island.
+    private static readonly Guid _eastPen = new("2ac8567f-97e0-4553-aefd-04404e6fa403");
+    private static readonly Guid _westPen = new("b058d9e8-aa3b-4410-a984-736338f185e5");
+    private static bool IsJhelomPen(Guid id) => id == _eastPen || id == _westPen;
+
     private const string NeutralCow = "FightMode Aggressor";
     private static readonly ILogger _logger = LogFactory.GetLogger(typeof(BritanniaWildlife));
     private static readonly HashSet<string> _prey = new(StringComparer.OrdinalIgnoreCase)
@@ -73,16 +78,25 @@ public static class BritanniaWildlife
         }
 
         var missing = stock.Concat(Countryside(occupied)).Where(site => !installed.Contains(site.Guid));
-        int created = GraveyardPopulation.InstallSpawners(missing);
+        var polarBearSite = new SpawnerDataDto
+        {
+            Guid = new Guid("9652cfee-774f-49ac-a59a-e99d639866cd"), Name = "Dagger Isle Polar Bears",
+            Map = Map.Trammel, Location = new Point3D(3963, 508, 0), Count = 1, HomeRange = 12, WalkingRange = 18,
+            MinDelay = TimeSpan.FromMinutes(15), MaxDelay = TimeSpan.FromMinutes(20),
+            Entries = [new SpawnerEntry("PolarBear", spawnedMaxCount: 1)]
+        };
+        int created = GraveyardPopulation.InstallSpawners(missing.Append(polarBearSite));
         _logger.Information("Britannia wildlife: installed {Count} prey spawners and updated {Migrated} stock sites", created, migrated);
     }
 
     private static bool UpdateStock(BaseSpawner spawner, SpawnerDataDto site)
     {
+        bool pen = IsJhelomPen(spawner.Guid);
         bool changed = false;
         foreach (var entry in spawner.Entries.ToArray())
         {
-            if (_retired.Contains(entry.SpawnedName) && string.IsNullOrEmpty(entry.Parameters) && string.IsNullOrEmpty(entry.Properties))
+            if ((_retired.Contains(entry.SpawnedName) || pen && entry.SpawnedName is ("Chicken" or "Sheep"))
+                && string.IsNullOrEmpty(entry.Parameters) && string.IsNullOrEmpty(entry.Properties))
             {
                 // RemoveEntry defrags tamed/stabled animals before deleting the wild spawns.
                 spawner.RemoveEntry(entry);
@@ -96,11 +110,26 @@ public static class BritanniaWildlife
                 changed = true;
             }
         }
-        if (spawner.Entries.Count == 0)
+        if (spawner.Entries.Count == 0 || pen)
         {
-            foreach (var entry in site.Entries)
-                spawner.AddEntry(entry.SpawnedName, entry.SpawnedProbability, entry.SpawnedMaxCount, properties: entry.Properties);
-            changed = true;
+            foreach (var desired in site.Entries)
+            {
+                var entry = spawner.Entries.FirstOrDefault(e => e.SpawnedName == desired.SpawnedName);
+                if (entry == null)
+                {
+                    spawner.AddEntry(desired.SpawnedName, desired.SpawnedProbability, desired.SpawnedMaxCount, properties: desired.Properties);
+                    changed = true;
+                }
+                else if (entry.SpawnedMaxCount != desired.SpawnedMaxCount)
+                {
+                    entry.SpawnedMaxCount = desired.SpawnedMaxCount;
+                    foreach (var extra in entry.Spawned.OfType<BaseCreature>()
+                                 .Where(m => m.Spawner == spawner && !m.Controlled && !m.IsStabled && !m.IsBonded)
+                                 .Skip(desired.SpawnedMaxCount).ToArray())
+                        extra.Delete();
+                    changed = true;
+                }
+            }
         }
         if (spawner.Count != site.Count)
         {
@@ -133,6 +162,16 @@ public static class BritanniaWildlife
             {
                 if (definition.Map != Map.Trammel || !BritanniaWorld.Include(definition.Location))
                     continue;
+
+                if (IsJhelomPen(definition.Guid))
+                {
+                    yield return definition with
+                    {
+                        Name = StockName, Count = 5,
+                        Entries = [new SpawnerEntry("Bull", spawnedMaxCount: 4), new SpawnerEntry("Cow", properties: NeutralCow)]
+                    };
+                    continue;
+                }
 
                 var entries = definition.Entries.Where(entry => entry.Enabled && string.IsNullOrWhiteSpace(entry.Parameters)
                     && string.IsNullOrWhiteSpace(entry.Properties)).ToArray();

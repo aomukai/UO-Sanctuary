@@ -31,6 +31,8 @@ public static class OrdinaryAffixProperties
     }
     internal static bool ValidMode(AffixModifier mod)=>mod.Mode switch
     {
+        ModifierMode.Proc => mod.Code == "gethit-skill" && mod.Min is > 0 and <= 100 && mod.Max is > 0 and <= 63
+            && int.TryParse(mod.Parameter, out int skill) && NamedItemProcs.Supports(201, skill),
         ModifierMode.Numeric=>!mod.Code.EndsWith("/lvl",StringComparison.Ordinal)
             && mod.Code is not("rep-dur" or "rep-quant" or "dmg-fire" or "dmg-ltng" or "dmg-cold" or "dmg-pois") && mod.Min<=mod.Max,
         ModifierMode.DamageRange=>(mod.Code is "dmg-fire" or "dmg-ltng" or "dmg-cold" or "dmg-pois") && mod.Min<=mod.Max,
@@ -47,7 +49,7 @@ public static class OrdinaryAffixProperties
             return new(slot,mod.Code=="indestruct"?1:value,mod.Code=="indestruct"?1:value);
         }
         if(stored!=null){throw new InvalidDataException("Ordinary range/parameter property acquired a scalar roll");}
-        if(mod.Mode==ModifierMode.DamageRange){return new(slot,mod.Min,mod.Max);}
+        if(mod.Mode is ModifierMode.DamageRange or ModifierMode.Proc){return new(slot,mod.Min,mod.Max);}
         int parameter=NamedPropertyRuntime.Parameter(Template(mod,slot));return new(slot,parameter,parameter);
     }
     internal static IEnumerable<(NamedProperty Property,NamedPropertyRoll Roll)> Properties(GearState state)

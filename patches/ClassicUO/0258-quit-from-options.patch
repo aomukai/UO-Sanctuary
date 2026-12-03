@@ -1,0 +1,72 @@
+diff --git a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryOptionsGump.cs b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryOptionsGump.cs
+--- a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryOptionsGump.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryOptionsGump.cs
+@@ -49,10 +49,11 @@
+ 
+         Add(new Line(23, 81, 420, 1, 0xFF486581) { AcceptMouseInput = false });
+         Add(new Line(23, 328, 420, 1, 0xFF486581) { AcceptMouseInput = false });
+-        Add(new SanctuarySheetButton(23, 338, 75, "Help", () => SanctuaryHelpGump.Open(World)));
+-        Add(new SanctuarySheetButton(204, 338, 60, "Log Out", () => Client.Game.GetScene<GameScene>()?.RequestQuitGame()));
+-        Add(new SanctuarySheetButton(270, 338, 82, "Cancel", Dispose));
+-        Add(new SanctuarySheetButton(360, 338, 83, "Apply", Apply, primary: true));
++        Add(new SanctuarySheetButton(23, 338, 55, "Help", () => SanctuaryHelpGump.Open(World)));
++        Add(new SanctuarySheetButton(166, 338, 73, "Log Out", () => Client.Game.GetScene<GameScene>()?.RequestQuitGame()));
++        Add(new SanctuarySheetButton(244, 338, 52, "Quit", GameScene.QuitToDesktop));
++        Add(new SanctuarySheetButton(304, 338, 64, "Cancel", Dispose));
++        Add(new SanctuarySheetButton(373, 338, 70, "Apply", Apply, primary: true));
+ 
+         var camera = Client.Game.Scene.Camera;
+         AddToggle("Borderless window", Graphics, 0, _profile.WindowBorderless, value => _borderless = value);
+@@ -116,7 +117,7 @@
+             RefreshBindings("Press Alt, Ctrl, Space, or an unused letter.");
+         }, height: 22), Hotkeys);
+         _keyHelp = AddText("Esc  Options     Enter  Chat     Tab  Run/Walk", 30, 309, Hotkeys);
+-        Add(new SanctuarySheetButton(106, 338, 92, "Defaults", () =>
++        Add(new SanctuarySheetButton(83, 338, 75, "Defaults", () =>
+         {
+             _keys = SanctuaryMenu.DefaultKeys;
+             _forceMoveKey = SanctuaryMenu.DefaultForceMoveKey;
+diff --git a/src/ClassicUO.Client/Game/UI/Gumps/PaperdollGump.cs b/src/ClassicUO.Client/Game/UI/Gumps/PaperdollGump.cs
+--- a/src/ClassicUO.Client/Game/UI/Gumps/PaperdollGump.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/PaperdollGump.cs
+@@ -169,7 +169,6 @@
+ 
+             Add(new SanctuaryCharacterStats(World) { Width = SheetWidth, Height = 356 });
+             AddSheetButton(432, 332, 77, "Log Out", Buttons.LogOut);
+-            Add(new SanctuarySheetButton(517, 332, 73, "Quit", GameScene.QuitToDesktop));
+             Add(new Line(22, 358, 568, 1, 0xFF35516D) { AcceptMouseInput = false });
+             AddSheetButton(22, 369, 69, "Backpack", Buttons.Backpack).SetTooltip("Open your backpack or drop an item here.");
+             AddSheetButton(96, 369, 53, "Class", Buttons.Skills);
+diff --git a/src/ClassicUO.Client/Game/UI/Gumps/Login/CharacterSelectionGump.cs b/src/ClassicUO.Client/Game/UI/Gumps/Login/CharacterSelectionGump.cs
+--- a/src/ClassicUO.Client/Game/UI/Gumps/Login/CharacterSelectionGump.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/Login/CharacterSelectionGump.cs
+@@ -146,7 +146,7 @@
+                     X = 586, Y = 445, ButtonAction = ButtonAction.Activate
+                 },
+                 1
+-            );
++            ).SetTooltip("Quit");
+ 
+             Add
+             (
+@@ -155,9 +155,8 @@
+                     X = 610, Y = 445, ButtonAction = ButtonAction.Activate
+                 },
+                 1
+-            );
+-
+-            Add(new SanctuarySheetButton(337, 350 + yBonus, 65, "Quit", GameScene.QuitToDesktop), 1);
++            ).SetTooltip("Enter world");
++
+             AcceptKeyboardInput = true;
+             ChangePage(1);
+         }
+@@ -207,7 +206,7 @@
+                     break;
+ 
+                 case Buttons.Prev:
+-                    loginScene.StepBack();
++                    GameScene.QuitToDesktop();
+ 
+                     break;
+             }

@@ -25,13 +25,15 @@ def exercise(window, click, capture):
     command('setup')
     time.sleep(.5)
     capture('t23-pen-menu.png')
-    click(130, 360)
+    click(65, 308)  # Workshop actions.
+    click(269, 108)
     command('target')
     time.sleep(.5)
     capture('t23-rune-confirm.png')
     click(365, 423)
     command('cancelled')
-    click(130, 360)
+    click(65, 308)  # Workshop actions.
+    click(269, 108)
     command('target')
     command('seed')
     click(102, 423)

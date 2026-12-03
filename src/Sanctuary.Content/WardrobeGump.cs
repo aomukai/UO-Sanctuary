@@ -88,7 +88,7 @@ public sealed class WardrobeGump : DynamicGump
             b.AddRadio(22, y, 210, 211, characterClass == _profile.Class, id);
             b.AddLabel(48, y, 0x481, $"{DiabloClasses.DisplayName(characterClass, _female)} — level {level}");
         }
-        b.AddButton(22, 275, 4005, 4007, 5); b.AddLabel(57, 275, 0x481, "Earned titles");
+        b.AddButton(22, 285, 4005, 4007, 5); b.AddLabel(57, 285, 0x481, "Earned titles");
         b.AddGroup(2);
         int row = 0;
         foreach (byte craft in TradeSkills.Crafting)

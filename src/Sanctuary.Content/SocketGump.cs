@@ -42,7 +42,7 @@ public sealed class SocketGump : DynamicGump
             var quote = targeted is Item item ? TinkeringSockets.Quote(owner, tool, item) : null;
             if (quote == null)
             {
-                from.SendMessage("Cannot socket that item. Check its slot, origin, identification, five-socket cap and your tier/socket skill gates.");
+                from.SendMessage("Cannot socket that item. Check its slot, origin, identification, socket limit and your Tinkering skill.");
                 return;
             }
             Display(quote);
@@ -56,7 +56,7 @@ public sealed class SocketGump : DynamicGump
         b.AddLabel(22, 18, 0x481, q.Retry ? "Intuition — retry or keep your item" : "Add one socket");
         b.AddLabel(22, 55, 0x481, $"{q.Item.Name ?? ClassGear.Base(q.Item)?.Name ?? "Equipment"}");
         b.AddItem(475, 55, q.Item.ItemID, q.Item.Hue); b.AddItemProperty(q.Item.Serial);
-        b.AddLabel(22, 82, 0x47E, $"{q.State.Tier} gear — adding socket {q.Socket} of 5");
+        b.AddLabel(22, 82, 0x47E, $"{q.State.Tier} gear — adding socket {q.Socket} of {GearDetails.SocketLimit(q.Item)}");
         b.AddLabel(22, 110, 0x481, $"Required Tinkering: {q.RequiredSkill}. Success: {q.Chance}%.");
         b.AddLabel(22, 138, 0x47E, $"Current sockets: {q.State.NativeSockets} native + {q.State.TinkerSockets} added.");
         b.AddLabel(22, 166, 0x481, "Cost: one tool use; crafted-tool charge saving applies.");

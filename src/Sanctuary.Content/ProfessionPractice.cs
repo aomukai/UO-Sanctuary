@@ -45,7 +45,7 @@ public static class ProfessionPractice
         "IronIngot" => "Iron Ingots", "Log" => "Logs", "Board" => "Boards", "BlankScroll" => "Blank Scrolls",
         "RawFishSteak" => "Raw Fish Steaks", "MagicEssence" => "Magic Essence", _ => resource
     };
-    public static int Band(int baseFixedPoint) => baseFixedPoint is >= 300 and < 700 ? baseFixedPoint / 100 - 3 : -1;
+    public static int Band(int baseFixedPoint) => baseFixedPoint is >= 0 and < 700 ? Math.Max(0, baseFixedPoint / 100 - 3) : -1;
     public static int Chance(int baseFixedPoint) => Band(baseFixedPoint) < 0 ? 0 : 100 - baseFixedPoint % 100;
 
     internal static bool Attempt(PlayerMobile player, BaseTool tool, int expectedBand, out bool gained, Random random = null)
@@ -78,7 +78,7 @@ public static class ProfessionPractice
         int band = Band(skill.BaseFixedPoint);
         var recipe = Recipe(skillName);
         if (band < 0 || recipe == null || skill.BaseFixedPoint >= skill.CapFixedPoint)
-            return "You’ve reached the limit for practice, or your skill is below 30.0.";
+            return "You’ve reached the limit for practice.";
         if (band != expectedBand)
             return "The cost of practice changed. Check the new cost before starting again.";
         if (skill.Lock != SkillLock.Up)

@@ -69,7 +69,7 @@ public static class ClassProfessions
     {
         _choices.Remove(player.Serial); _training.Remove(player.Serial);
         player.Learning = (SkillName)(-1);
-        player.CloseGump<ProfessionChoiceGump>(); player.CloseGump<ProfessionToolGump>();
+        player.CloseGump<ProfessionChoiceGump>(); player.CloseGump<ProfessionPracticeGump>();
         player.CloseGump<ProfessionTrainingGump>();
     }
     internal static Choice Pending(Mobile from) => _choices.GetValueOrDefault(from.Serial);
@@ -144,7 +144,7 @@ public static class ClassProfessions
             return false;
         }
         owner.SendMessage($"{Name(choice.Skill)} is your confirmed first profession.");
-        if (choice.Tool is BaseTool tool) { ProfessionToolGump.DisplayTo(owner, tool); }
+        if (choice.Tool is BaseTool tool) { WorkshopActions.OpenBook(owner, tool); }
         else if (choice.FromDialogue) { OpenTraining(owner, choice.Trainer, choice.Skill); }
         else if (choice.Trainer != null) { choice.Trainer.Teach(choice.Skill, owner, 0, false); }
         else if (choice.Skill == SkillName.Imbuing) { EssenceGump.DisplayTo(owner); }
@@ -207,11 +207,7 @@ public static class ClassProfessions
     {
         if (!Affected(from)) { return false; }
         if (!SourceValid(from, tool, null, tool.CraftSystem.MainSkill)) { return true; }
-        if (!Profiles.Find(from).Confirmed && !MaterialProcessing.Supports(tool) && !EquipmentSalvage.Supports(tool))
-        {
-            Request(from, tool.CraftSystem.MainSkill, tool, true);
-        }
-        else { ProfessionToolGump.DisplayTo((PlayerMobile)from, tool); }
+        WorkshopActions.OpenBook((PlayerMobile)from, tool);
         return true;
     }
     private static BaseCreature.TeachResult? Train(BaseCreature trainer, SkillName skill, Mobile student,

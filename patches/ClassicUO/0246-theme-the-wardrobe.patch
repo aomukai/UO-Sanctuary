@@ -1,0 +1,60 @@
+diff --git a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryWorkshopTheme.cs b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryWorkshopTheme.cs
+--- a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryWorkshopTheme.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryWorkshopTheme.cs
+@@ -43,6 +43,9 @@
+     private const uint Gambling = 0x5541378A;
+     private const uint RegionalGambling = 0xADA71DEC;
+ 
++    private const uint Wardrobe = 0xD339183F, WardrobeGear = 0xB19A6504, Respec = 0x00CA59ED;
++    private const uint EarnedTitle = 0xA57E0E23, Recognition = 0x8B42EEA0;
++
+     private const ushort Cream = 0x0481, Gold = 0x0035;
+     private const uint Divider = 0xFF486581, Panel = 0xFF292D42, Input = 0xFFBBD5E4, Text = 0xD9F0FFFF;
+ 
+@@ -53,7 +56,7 @@
+             or ProfessionTool or Inscription or EquipmentCraft or RuneCraft or Processing or Socket or Jewellery
+             or Essence or Survey or Repair or Alchemy or GemUpgrade or GemInsertion or Meal or TreasureKey
+             or FortificationCraft or Carpentry or MountConfirmation or MountMarket or MountListingPrice or CorpseEscrow
+-            or CorpseSummon or Gambling or RegionalGambling))
++            or CorpseSummon or Gambling or RegionalGambling or Wardrobe or WardrobeGear or Respec or EarnedTitle or Recognition))
+             return;
+ 
+         var children = gump.Children.ToArray();
+@@ -101,20 +104,25 @@
+                     StyleButton(gump, button, children, width);
+                     break;
+                 case RadioButton destination when gump.ServerSerial == Moongate && width == 475:
+-                    StyleDestination(gump, destination, width);
++                    StyleChoice(gump, destination, width - destination.X - 22, 23);
++                    break;
++                case RadioButton choice when gump.ServerSerial is Wardrobe or EarnedTitle:
++                    var caption = children.OfType<Label>().FirstOrDefault(label => label.Page == choice.Page
++                        && label.X == choice.X + 26 && label.Y == choice.Y);
++                    StyleChoice(gump, choice, 26 + (caption?.Width ?? 0), 18);
+                     break;
+             }
+         }
+     }
+ 
+-    private static void StyleDestination(Gump gump, RadioButton destination, int width)
++    private static void StyleChoice(Gump gump, RadioButton destination, int width, int height)
+     {
+         int x = destination.X, y = destination.Y;
+         destination.IsVisible = false;
+         gump.Add(new Line(x, y + 3, 15, 15, Divider) { AcceptMouseInput = false }, destination.Page);
+         gump.Add(new Line(x + 1, y + 4, 13, 13, Panel) { AcceptMouseInput = false }, destination.Page);
+         gump.Add(new DestinationMark(destination) { AcceptMouseInput = false }, destination.Page);
+-        var target = gump.Add(new HitBox(x, y, width - x - 22, 23, alpha: 0.08f), destination.Page);
++        var target = gump.Add(new HitBox(x, y, width, height, alpha: 0.08f), destination.Page);
+         target.MouseUp += (_, args) =>
+         {
+             if (args.Button == MouseButtonType.Left && target.MouseIsOver)
+@@ -147,7 +155,7 @@
+                 caption = label.Text;
+                 width = captionWidth;
+                 primary = label.Hue is Gold or 0x0034 || button.ButtonAction == ButtonAction.Activate
+-                    && button.ButtonID == 1 && gump.ServerSerial is ProfessionChoice or ProfessionTraining or Moongate or MountConfirmation or MountListingPrice;
++                    && button.ButtonID == 1 && gump.ServerSerial is ProfessionChoice or ProfessionTraining or Moongate or MountConfirmation or MountListingPrice or Wardrobe or EarnedTitle;
+                 label.Dispose();
+             }
+         }

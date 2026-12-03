@@ -93,7 +93,7 @@ public static class BritainStory
         if (viewer is not PlayerMobile player)
             return true;
         if (target is Wolfgang { Recruited: false })
-            return !MercenaryCare.HasContract<Wolfgang>(player);
+            return !WolfgangQuest.Left(player) && !MercenaryCare.HasContract<Wolfgang>(player);
         if (target is Nightwind { Recruited: false })
             return YewStory.HasHeartwoodAccess(player) && !MercenaryCare.HasContract<Nightwind>(player);
         if (target is Merydwen { Recruited: false })
@@ -200,6 +200,11 @@ public partial class Geoffrey : ConversationNpc
         if (CampaignActors.Geoffrey(player, this))
             return;
         BritainStory.RecordGeoffrey(player);
+        if (WolfgangQuest.Left(player))
+        {
+            ScriptedDialogue.Show(player, this, [new("He handed in his orders. He didn’t tell me where he was going.", [])]);
+            return;
+        }
         var script = MercenaryCare.HasContract<Wolfgang>(player) ? _joined : BritainStory.Retired(player) ? _after : _before;
         ScriptedDialogue.Show(player, this, script);
     }
@@ -327,13 +332,15 @@ public partial class CollegeIolo : ConversationNpc
     private static readonly ScriptedDialogue.Reply _recover = new("Recover Gear", 0, RecoverGear);
     private static readonly ScriptedDialogue.Reply _reports = new("Dungeon Reports", 4, Learns: StoryDiscoveries.IoloDungeonReports);
     private static readonly ScriptedDialogue.Reply[] _topics = [new("Runes", 1), _identify, _recover, _reports];
+    private const byte GearRecoveryPage = 5;
     private static readonly ScriptedDialogue.Node[] _college =
     [
         new("My first class knew every tune and none of the words. We shall get there. If thou hast something mysterious in thy pack, let me look it over. For thee, there is no charge.", _topics),
         new("There may be more travel runes out there. If thou findest one already marked, slip it into the book. An old road is worth keeping, even when thou hast no plans to take it.", _topics),
         new("Here is my runebook. I've put a rune to this college inside it. More marked runes may be out there for thee to find. And shouldst thou find something thou canst not identify, bring it here. An old friend pays nothing.", _topics),
         new("I have the runebook here. Make a little room in thy pack, and I shall give it to thee.", [_identify, _recover, _reports]),
-        new(Iolo.DungeonReports, _topics)
+        new(Iolo.DungeonReports, _topics),
+        new("Thy pack has all it could hold. If there is aught left, I shall keep it here for thee.", _topics)
     ];
     private static readonly ScriptedDialogue.Node[] _solo =
     [
@@ -399,7 +406,6 @@ public partial class CollegeIolo : ConversationNpc
             foreach (var item in pack.Items.ToArray())
                 MercenaryCare.RecoverRetiredGear(player, iolo, item);
         MercenaryCare.RecoverRetiredPotions(player, iolo);
-        ScriptedDialogue.Show(player, speaker,
-            [new("Thy pack has all it could hold. If there is aught left, I shall keep it here for thee.", _topics)]);
+        ScriptedDialogue.Show(player, speaker, _college, GearRecoveryPage);
     }
 }

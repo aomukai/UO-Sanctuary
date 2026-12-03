@@ -50,7 +50,10 @@ public static partial class TownMarkets
             if (min < 100 || max < min || (long)max * Settings.MagicPriceMultiplier > 60000)
             { throw new InvalidDataException("Invalid market price band."); }
         }
-        Sites = BalanceCatalog.Read<MarketSite>("town-markets");
+        Sites = BalanceCatalog.Read<MarketSite>("town-markets").Select(site =>
+            TownBuildings.At(site.Id) is { } post
+                ? site with { X = post.Home.X, Y = post.Home.Y, Z = post.Home.Z, FixedPosition = true }
+                : site).ToArray();
         var ids = new HashSet<string>();
         foreach (var site in Sites)
         {
@@ -93,7 +96,7 @@ public static partial class TownMarkets
         return name switch
         {
             "Blacksmith" or "Weaponsmith" or "Armorer" or nameof(SamuelNewman) => MarketRole.Smith,
-            "Tailor" or "Cobbler" or "Weaver" or "Furtrader" => MarketRole.Tailor,
+            "LeatherWorker" or "Tanner" or "Tailor" or "Cobbler" or "Weaver" or "Furtrader" => MarketRole.Tailor,
             "Bowyer" or "Ranger" => MarketRole.Bowyer, "Carpenter" => MarketRole.Carpenter,
             "Alchemist" or "Herbalist" or nameof(DanAsmodeus) => MarketRole.Alchemist, "Cook" or "Baker" or "InnKeeper" => MarketRole.Cook,
             "Mapmaker" => MarketRole.Cartographer, "Scribe" or "Mage" => MarketRole.Scribe,
@@ -149,14 +152,14 @@ public static partial class TownMarkets
     {
         var type = EquipmentCrafting.Resolve(row.Type);
         EquipmentBalance.TryGet(type, out var gear);
-        return gear.AllowsAffixes && (gear.Category != "Clothing" || gear.Slot == GearSlot.Belt
+        return gear.AllowsAffixes && (gear.Category != "Clothing" || gear.Slot is GearSlot.Belt or GearSlot.Arms or GearSlot.Legs
             || EquipmentCrafting.PhysicalMaterial(type) == GearMaterial.Leather);
     }
     internal static Item Equipment(EquipmentRecipe row, int level, GearRarity rarity, Random random)
     {
         var item = ItemOrigins.Create(ItemOrigin.Vendor, () => EquipmentCrafting.Resolve(row.Type).CreateInstance<Item>());
         item.PlayerConstructed = false;
-        var basis = EquipmentBalance.Base(row.BaseCode);
+        var basis = WearableSlots.Basis(item, EquipmentBalance.Base(row.BaseCode));
         var roll = AffixBalance.Roll(basis, level, rarity, random, ClassGear.Implemented);
         roll = roll with { RequiredLevel = Math.Max(EquipmentCrafting.EquipFloor(row.Tier), roll.RequiredLevel) };
         var state = new GearState(row.BaseCode, random.Next(basis.MinDefense, basis.MaxDefense + 1), false, roll) { Tier = row.Tier };

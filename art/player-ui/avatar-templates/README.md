@@ -4,6 +4,8 @@ The chooser has six groups of 56 finished portraits. Each group has three origin
 
 The built-in ImageGen tool produced the atlases using the approved twelve-character Sanctuary sample for art direction. The game samples each painted portrait directly from its atlas. The same ID drives the in-world appearance, health gump, and player portrait in dialogue.
 
+For human and elven portraits, choose the native hairstyle that best matches the finished painting from either race’s styles for that body sex. Compare the paperdoll silhouette, especially the height of a bun, the length of loose hair, and visible feathers or flowers. Use the character’s own race palette for the dye. Gargoyle portraits use their native horn styles.
+
 ## Atlas prompts
 
 ### human-male-1.png

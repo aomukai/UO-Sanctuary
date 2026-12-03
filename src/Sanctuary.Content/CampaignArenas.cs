@@ -18,10 +18,11 @@ internal static class CampaignArenas
 {
     private static readonly TimeSpan IdleReset = TimeSpan.FromSeconds(20);
 
-    internal sealed class Arena(string dungeon, Point3D door, Point3D origin, DungeonProfile profile, int bossLevel,
+    internal sealed class Arena(string dungeon, Point3D surfaceLanding, Point3D door, Point3D origin, DungeonProfile profile, int bossLevel,
         MonsterDifficulty difficulty, CampaignProgress victory, int floor, Point3D? formerDoor = null, int vitalLife = 0)
     {
         internal readonly string Dungeon = dungeon;
+        internal readonly Point3D SurfaceLanding = surfaceLanding;
         internal Point3D Door = door;
         internal readonly Point3D? FormerDoor = formerDoor;
         internal readonly Point3D Origin = origin;
@@ -30,7 +31,7 @@ internal static class CampaignArenas
         internal readonly MonsterDifficulty Difficulty = difficulty;
         internal readonly CampaignProgress Victory = victory;
         internal readonly int Floor = floor;
-        // The mandatory campaign bosses use fixed hit points; every other stat stays on the Normal profile.
+        // The mandatory campaign bosses use fixed hit points.
         internal readonly int VitalLife = vitalLife;
         internal string Name => Victory switch
         {
@@ -59,18 +60,18 @@ internal static class CampaignArenas
     internal static readonly Arena[] All =
     [
         // Each profile range also accepts the previous base level so old bosses can load before replacement.
-        new("Hythloth", new(6104, 33, 27), LeoricThroneRoom.Origin,
+        new("Hythloth", CampaignDungeonRoutes.HythlothSurfaceLanding, new(6104, 33, 27), LeoricThroneRoom.Origin,
             new("campaign-skeleton-king", "crypt-sentinel", "King Leoric", MonsterArchetype.Tank, "Britannia campaign", 32, 37,
                 CampaignBossAppearance.Leoric, 0x48D, new(30, 25, 10, 55, 50, 15)), 40,
             MonsterDifficulty.Normal, CampaignProgress.SkeletonKing, WorldDecorationGraphics.ThroneRoomFloor,
             formerDoor: new Point3D(6099, 158, -22), vitalLife: 4000),
-        new("Deceit", new(5276, 667, 6), new(WorldDecorationGraphics.MausoleumX, WorldDecorationGraphics.MausoleumY, 0),
+        new("Deceit", DungeonEntranceRunes.Deceit.Landing, new(5276, 667, 6), new(WorldDecorationGraphics.MausoleumX, WorldDecorationGraphics.MausoleumY, 0),
             new("campaign-lazarus", "cinder-hierophant", "Lazarus", MonsterArchetype.Caster, "Britannia campaign", 52, 52,
                 CampaignBossAppearance.Lazarus, 0x44B, new(30, 45, 65, 30, 50, 60)), 55,
             MonsterDifficulty.Normal, CampaignProgress.Lazarus, 0x051C, formerDoor: new Point3D(5305, 654, 0), vitalLife: 10000),
-        new("Destard", new(5190, 1010, 0), DiabloCave.Origin,
+        new("Destard", DungeonEntranceRunes.Destard.Landing, new(5190, 1010, 0), DiabloCave.Origin,
             new("campaign-diablo", "cinder-hierophant", "Diablo", MonsterArchetype.Caster, "Britannia campaign", 62, 72,
-                CampaignBossAppearance.Diablo, 0x165, new(70, 70, 85, 45, 65, 60)), 65,
+                CampaignBossAppearance.Diablo, 0x165, new(70, 70, 85, 45, 65, 60)) { DamageBonusPercent = 25 }, 65,
             MonsterDifficulty.Normal, CampaignProgress.Diablo, 0x051D, formerDoor: new Point3D(5150, 810, -8), vitalLife: 25000)
     ];
 
@@ -257,7 +258,7 @@ internal static class CampaignArenas
     {
         if (arena.ExitGate is null or { Deleted: true })
         {
-            arena.ExitGate = new CampaignArenaExitGate();
+            arena.ExitGate = new CampaignArenaExitGate(arena);
             arena.ExitGate.MoveToWorld(arena.ExitPoint, Map.Trammel);
         }
 
@@ -314,10 +315,10 @@ public partial class CampaignArenaTile : Static
 [SerializationGenerator(0)]
 public partial class CampaignArenaExitGate : Teleporter
 {
-    internal CampaignArenaExitGate() : base(CampaignDungeonRoutes.HythlothSurfaceLanding, Map.Trammel)
+    internal CampaignArenaExitGate(CampaignArenas.Arena arena) : base(arena.SurfaceLanding, Map.Trammel)
     {
         ItemID = 0xDDA;
-        Name = "a red gate to Hythloth";
+        Name = $"a red gate to the {arena.Dungeon} entrance";
         Light = LightType.Circle300;
         Visible = true;
     }
@@ -470,7 +471,6 @@ public partial class CampaignBoss : EncounterCreature
         ApplyAppearance(arena);
     }
 
-    // The mandatory campaign bosses have fixed hit points; every other stat (damage, resists, leech) stays Normal.
     protected override int AdjustEncounterLife(int life) =>
         CampaignArenas.VitalLife(Dungeon.Id) is var vital && vital > 0 ? vital : life;
 
@@ -498,11 +498,26 @@ public partial class CampaignBoss : EncounterCreature
         if (CampaignArenas.At(Map, Location) is { Victory: CampaignProgress.Diablo } destard)
             DestardSupport(destard);
         base.OnThink();
+        TryArenaStrike();
+    }
+
+    internal void TryArenaStrike()
+    {
         if (!Alive || Core.Now < _nextStrike || SpellInProgress || Combatant is not Mobile { Alive: true } target
-            || !InRange(target, 9) || !InLOS(target) || IsRefuge(target.Location)
             || CampaignArenas.At(Map, Location) is not { } arena)
             return;
 
+        if (arena.IsDiablo && arena.Boss == this && EliteCombat.CanAct(this) && NamedControl.SpecialAllowed(this)
+            && EliteCombat.Enemy(this, target, 18) && arena.Bounds.Contains(target.Location)
+            && MeteorTarget(arena, target) is { } ranged)
+        {
+            _nextStrike = Core.Now + TimeSpan.FromSeconds(10);
+            CastMeteor(arena, ranged.Location);
+            return;
+        }
+
+        if (!InRange(target, 9) || !InLOS(target) || IsRefuge(target.Location))
+            return;
         _nextStrike = Core.Now + TimeSpan.FromSeconds(12);
         Animate(arena.IsDiablo ? 12 : 4, 6, 1, true, false, 0);
         var point = target.Location;
@@ -517,14 +532,60 @@ public partial class CampaignBoss : EncounterCreature
         {
             if (Deleted || !Alive || CampaignArenas.At(Map, Location) != arena)
                 return;
+            var attack = CombatProfile;
+            int damage = (attack.MinDamage + attack.MaxDamage) / 2;
             if (_destardChampion is { } tank && tank.Protecting(this) && tank.InRange(point, radius))
-                EliteCombat.Hit(this, tank, (Basis.MinDamage + Basis.MaxDamage) / 2, element);
+                EliteCombat.Hit(this, tank, damage, element);
 
-            foreach (var player in Map.GetMobilesInRange<PlayerMobile>(point, radius))
-                if (player.Alive && Math.Abs(player.Z - point.Z) < 8 && CampaignArenas.At(player.Map, player.Location) == arena
+            var map = Map;
+            foreach (var player in SkillCombat.NearbySnapshot<PlayerMobile>(map, point, radius))
+                if (player.Alive && player.Map == map && player.InRange(point, radius) && Math.Abs(player.Z - point.Z) < 8 && CampaignArenas.At(player.Map, player.Location) == arena
                     && (!arena.IsDiablo || EncounterProfiles.ClearSight(Map, point, player.Location))
                     && !IsRefuge(player.Location) && CanBeHarmful(player, false))
-                    EliteCombat.Hit(this, player, (Basis.MinDamage + Basis.MaxDamage) / 2, element);
+                    EliteCombat.Hit(this, player, damage, element);
+        });
+    }
+
+    private Mobile MeteorTarget(CampaignArenas.Arena arena, Mobile opponent)
+    {
+        if (!InRange(opponent, 1))
+            return opponent;
+
+        // A melee tank keeps Diablo's attention, but a ranged Avatar can still draw the meteor.
+        PlayerMobile selected = null;
+        int eligible = 0;
+        foreach (var player in Map.GetMobilesInRange<PlayerMobile>(Location, 18))
+        {
+            if (InRange(player, 1) || !arena.Bounds.Contains(player.Location) || !EliteCombat.Enemy(this, player, 18))
+                continue;
+            eligible++;
+            if (Utility.Random(eligible) == 0)
+                selected = player;
+        }
+        return selected;
+    }
+
+    private void CastMeteor(CampaignArenas.Arena arena, Point3D point)
+    {
+        var map = Map;
+        var warning = TimeSpan.FromMilliseconds(2400);
+        bool Active() => !Deleted && Alive && !ReturningHome && arena.Boss == this && !arena.Cleared
+            && Map == map && CampaignArenas.At(map, Location) == arena;
+        Animate(12, 6, 1, true, false, 0);
+        FireGround.ShowMeteorWarning(this, point, warning, Active);
+        Timer.DelayCall(warning, () =>
+        {
+            if (!Active())
+                return;
+
+            FireGround.PresentMeteorImpact(point, map);
+            int damage = 2 * CombatProfile.MaxDamage;
+            foreach (var victim in SkillCombat.NearbySnapshot<Mobile>(map, point, 2))
+            {
+                if (victim.Map == map && victim.InRange(point, 2) && Math.Abs(victim.Z - point.Z) < 16
+                    && CampaignArenas.At(map, victim.Location) == arena && EncounterProfiles.ClearSight(map, point, victim.Location))
+                    EliteCombat.Damage(this, victim, fire: damage);
+            }
         });
     }
 

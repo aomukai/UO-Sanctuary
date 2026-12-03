@@ -182,9 +182,13 @@ public partial class SkeletonGuardian : BaseCreature, IPersistentMinion
     internal virtual string SourceMonsterId=>this is NecromancerMinion{Kind:not CombatAbility.None} minion?SkillMechanics.For(minion.Kind).Text("summon"):"necroskeleton";
     internal virtual int SourceRegeneration256=>5;
     internal virtual int SourceDefensePercent=>0;
+    private bool IsDruidSpiritOrVine => this is DruidOakBody or DruidCreeperBody or DruidRecyclerBody;
+    public override bool CanTarget => !IsDruidSpiritOrVine && base.CanTarget;
+
     [Constructible]
     public SkeletonGuardian() : base(AIType.AI_Melee, FightMode.Closest, 14)
     {
+        Blessed = IsDruidSpiritOrVine;
         Name = "a skeleton guardian";
         Body = 50;
         BaseSoundID = 0x48D;
@@ -241,7 +245,7 @@ public partial class SkeletonGuardian : BaseCreature, IPersistentMinion
         }
     }
     public override bool CanBeHarmful(Mobile target, bool message, bool ignoreOurBlessedness) => IsEnemy(target)
-        && base.CanBeHarmful(target, message, ignoreOurBlessedness);
+        && base.CanBeHarmful(target, message, ignoreOurBlessedness || IsDruidSpiritOrVine);
     public override void GenerateLoot(bool spawning) { }
     public override void GetSpeeds(out double activeSpeed, out double passiveSpeed)
     {
@@ -395,6 +399,8 @@ public partial class SkeletonGuardian : BaseCreature, IPersistentMinion
     [AfterDeserialization]
     private void AfterLoad()
     {
+        if (IsDruidSpiritOrVine)
+            Blessed = true;
         _profile = null;
         // Recalculate corrected derived stats, preserving saved current life.
         if (GetType() == typeof(SkeletonGuardian))
@@ -413,7 +419,7 @@ public sealed class PetStatsGump : DynamicGump
 {
     private readonly PlayerMobile _owner;
     public override bool Singleton => true;
-    private PetStatsGump(PlayerMobile owner) : base(60, 40) => _owner = owner;
+    internal PetStatsGump(PlayerMobile owner) : base(60, 40) => _owner = owner;
     public static void DisplayTo(Mobile mobile)
     {
         if (mobile is PlayerMobile { NetState: not null } player && ClassCombat.Enabled(player))
@@ -432,34 +438,65 @@ public sealed class PetStatsGump : DynamicGump
     }
     protected override void BuildLayout(ref DynamicGumpBuilder builder)
     {
-        builder.AddBackground(0, 0, 510, 410, 5054);
-        builder.AddLabel(20, 15, 0x481, $"Skeleton guardians: {SkeletonPets.Count(_owner)} / {SkeletonPets.Limit(SkeletonPets.Rank(_owner))}");
-        bool necromancer=ClassCreation.Profiles.TryGet(_owner.Serial,out var profile)&&profile.Class==DiabloClass.Necromancer;
-        builder.AddLabel(20, 42, 0x47E, necromancer
-            ?$"Mages {NecromancerSkeletons.For(_owner,CombatAbility.RaiseSkeletalMage).Length}/{NecromancerArmyLimits.For(_owner,CombatAbility.RaiseSkeletalMage)} | Revives {ReviveNativeActivation.Snapshot().Count(r=>r.Owner==_owner.Serial.Value)}/{NecromancerArmyLimits.For(_owner,CombatAbility.Revive)}"
-            :"Behaviour: Guard me — follow, defend, return.");
+        if (!ClassCreation.Profiles.TryGet(_owner.Serial, out var profile))
+            return;
+
+        var pets = (_owner.AllFollowers ?? []).OfType<BaseCreature>()
+            .Where(pet => pet is { Alive: true, Deleted: false, IsDeadBondedPet: false }
+                && pet.ControlMaster == _owner && PersistentMinions.Active(_owner, pet))
+            .OrderBy(pet => pet.Name, StringComparer.OrdinalIgnoreCase).ThenBy(pet => pet.Serial.Value).ToArray();
+        bool necromancer = profile.Class == DiabloClass.Necromancer;
+        int height = pets.Length == 0 ? (necromancer ? 193 : 163) : 410;
+        builder.AddBackground(0, 0, 510, height, 5054);
+        builder.AddLabel(20, 14, 0x481, $"Pets — {DiabloClasses.DisplayName(profile.Class, _owner.Female)}");
+        int top = 56;
+        if (necromancer)
+        {
+            var counts = SkillBindingNetwork.CountSummons(_owner);
+            builder.AddLabel(20, top, 0x47E, $"Skeletons {counts.Warriors}/{SkeletonPets.Limit(SkeletonPets.Rank(_owner))}"
+                + $"    Mages {counts.Mages}/{NecromancerArmyLimits.For(_owner, CombatAbility.RaiseSkeletalMage)}"
+                + $"    Revives {counts.Revives}/{NecromancerArmyLimits.For(_owner, CombatAbility.Revive)}");
+            top += 30;
+        }
+
         using var text = ValueStringBuilder.Create();
-        if(necromancer){text.Append("Behaviour: Guard me — follow, defend, return.<BR><BR>");}
-        foreach (var follower in _owner.AllFollowers ?? [])
+        if (pets.Length == 0)
+            text.Append("You have no pets summoned for this class.");
+        foreach (var pet in pets)
         {
-            if (follower is not SkeletonGuardian { Deleted: false } pet || pet.ControlMaster != _owner)
+            string name = System.Net.WebUtility.HtmlEncode(pet.Name);
+            bool raised = pet is SkeletonGuardian guardian && NecromancerSkeletons.Kind(guardian) != CombatAbility.None;
+            string heading = pet switch
             {
-                continue;
+                NecromancerMinion { IsMage: true } => "Skeletal Mage",
+                DruidRavenBody { FlockSize: > 1 } raven => $"{name} ({raven.FlockSize} ravens)",
+                _ => name
+            };
+            text.Append($"<BASEFONT COLOR=#FFD37A>{heading}");
+            if (pet is SkeletonGuardian summon)
+                text.Append($" — Level {summon.CombatProfile.Level}, {(raised ? "Raise rank" : "Summon rank")} {summon.Rank}");
+            text.Append("</BASEFONT><BR>");
+            if (MinionSafeAreas.Parked(pet))
+                text.Append("Waiting to return<BR>");
+            text.Append($"Life {pet.Hits}/{pet.HitsMax}");
+            if (pet is SkeletonGuardian fighter)
+            {
+                var stats = fighter.CombatProfile;
+                if (fighter is NecromancerMinion { IsMage: true } || stats.MaxDamage > 0)
+                    text.Append($" | {DamageText(fighter)}");
+                if (raised || fighter is NecromancerMinion)
+                {
+                    text.Append($"<BR>Attack rating {stats.AttackRating} | Defense {stats.Defense}");
+                    text.Append($"<BR>Attack {stats.AttackMs} ms | Movement {stats.MoveMs} ms/tile");
+                }
             }
-            var p = pet.CombatProfile;
-            text.Append($"<BASEFONT COLOR=#FFD37A>{(pet is NecromancerMinion{IsMage:true}?"Skeletal Mage":"Skeleton")} — Level {p.Level}, Raise rank {pet.Rank}</BASEFONT><BR>");
-            text.Append($"Life {pet.Hits}/{pet.HitsMax} | {DamageText(pet)}<BR>");
-            text.Append($"Attack rating {p.AttackRating} | Defense {p.Defense}<BR>");
-            text.Append($"Resists: Physical {pet.PhysicalResistance}, Fire {pet.FireResistance}, Cold {pet.ColdResistance}, Poison {pet.PoisonResistance}, Lightning {pet.EnergyResistance}<BR>");
-            text.Append($"Attack {p.AttackMs} ms | Movement {p.MoveMs} ms/tile<BR><BR>");
+            text.Append($"<BR>Resists: Physical {pet.PhysicalResistance}, Fire {pet.FireResistance}, Cold {pet.ColdResistance}, Poison {pet.PoisonResistance}, Lightning {pet.EnergyResistance}<BR><BR>");
         }
-        if (SkeletonPets.Count(_owner) == 0)
-        {
-            text.Append("No active skeletons. Learn Raise Skeleton, bind it, then cast near a monster corpse.");
-        }
-        builder.AddHtml(20, 80, 470, 270, text.ToString(), background: false, scrollbar: true);
-        builder.AddButton(20, 365, 4005, 4007, 1);
-        builder.AddLabel(55, 367, 0x481, "Refresh");
+        builder.AddHtml(20, top, 470, height - 65 - top, text.ToString(), background: false, scrollbar: true);
+        builder.AddButton(20, height - 45, 4005, 4007, 1);
+        builder.AddLabel(55, height - 45, 0x481, "Refresh");
+        builder.AddButton(405, height - 45, 4017, 4019, 0);
+        builder.AddLabel(440, height - 45, 0x481, "Close");
     }
     public override void OnResponse(NetState sender, in RelayInfo info)
     {
