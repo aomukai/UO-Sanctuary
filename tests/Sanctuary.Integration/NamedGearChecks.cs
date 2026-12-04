@@ -575,9 +575,13 @@ public static class NamedGearChecks
         var cranebeak = Equip("Cranebeak");
         Summon(cranebeak,CombatAbility.Raven,Spot(7));
         var raven = DruidRavens.For(owner).Single();
-        Require(raven.Prepared.Birth.Rank==8 && PersistentMinions.Active(owner,raven),"Cranebeak lost the Raven birth rank or owner");
-        Summon(cranebeak,CombatAbility.Raven,Spot(7));
-        Require(DruidRavens.For(owner).Single()==raven,"Cranebeak stacked another flock instead of renewing the current one");
+        Require(raven.Location==Spot(7) && raven.Prepared.Birth.Rank==8 && PersistentMinions.Active(owner,raven),
+            "Cranebeak lost the Raven aim, birth rank or owner");
+        Summon(cranebeak,CombatAbility.Raven,Spot(8));
+        var recast = DruidRavens.For(owner).Single();
+        Require(raven.Deleted && recast.Location==Spot(8) && recast.Prepared.Birth.Rank==8,
+            "Cranebeak failed to replace the flock at the new aim point");
+        raven = recast;
         owner.Backpack.DropItem(cranebeak);
 
         var bow = Equip("Bloodraven's Charge");

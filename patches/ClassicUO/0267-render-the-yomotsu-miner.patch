@@ -1,0 +1,30 @@
+diff --git a/src/ClassicUO.Assets/AnimationsLoader.cs b/src/ClassicUO.Assets/AnimationsLoader.cs
+--- a/src/ClassicUO.Assets/AnimationsLoader.cs
++++ b/src/ClassicUO.Assets/AnimationsLoader.cs
+@@ -35,7 +35,7 @@
+         private const int LightningMageFileIndex = IceMageFileIndex + 2;
+         private const int FirstMonsterRoleBody = 2019;
+         private const int OriginalMonsterRoleCount = 17;
+-        private const int MonsterRoleBodyCount = OriginalMonsterRoleCount + 1;
++        private const int MonsterRoleBodyCount = OriginalMonsterRoleCount + 2;
+         private const int OverrideBodyStride = (int)HighAnimationGroup.AnimationCount * MAX_DIRECTIONS;
+         private UOFileMul _succubusAnimations;
+         private AnimationDirection[] _succubusDirections;
+@@ -358,9 +358,14 @@
+                 return _succubusDirections;
+             }
+ 
+-            int role = body == Sanctuary.TokunoAppearance.TetsuboOni ? OriginalMonsterRoleCount : body - FirstMonsterRoleBody;
+-            bool roleFound = body == Sanctuary.TokunoAppearance.TetsuboOni || role >= 0 && role < OriginalMonsterRoleCount;
+-            if (_monsterRoleDirections != null && roleFound)
++            int originalRole = body - FirstMonsterRoleBody;
++            int role = body switch
++            {
++                Sanctuary.TokunoAppearance.TetsuboOni => OriginalMonsterRoleCount,
++                Sanctuary.TokunoAppearance.YomotsuMiner => OriginalMonsterRoleCount + 1,
++                _ => originalRole >= 0 && originalRole < OriginalMonsterRoleCount ? originalRole : -1,
++            };
++            if (_monsterRoleDirections != null && role >= 0)
+             {
+                 flags = AnimationFlags.Found;
+                 fileIndex = MonsterRoleFileIndex;

@@ -1,0 +1,108 @@
+diff --git a/src/ClassicUO.Client/ClassicUO.Client.csproj b/src/ClassicUO.Client/ClassicUO.Client.csproj
+--- a/src/ClassicUO.Client/ClassicUO.Client.csproj
++++ b/src/ClassicUO.Client/ClassicUO.Client.csproj
+@@ -93,6 +93,7 @@
+     <Compile Include="../../../../shared/SkillBindingProtocol.cs" Link="SkillBindingProtocol.cs" />
+     <Compile Include="../../../../shared/NamedVisualProtocol.cs" Link="NamedVisualProtocol.cs" />
+     <Compile Include="../../../../shared/MobileNameProtocol.cs" Link="MobileNameProtocol.cs" />
++    <Compile Include="../../../../shared/LunaDarknessProtocol.cs" Link="LunaDarknessProtocol.cs" />
+     <Compile Include="../../../../shared/StatProtocol.cs" Link="Game/Data/StatProtocol.cs" />
+     <Compile Include="../../../../shared/BeltProtocol.cs" Link="Game/Data/BeltProtocol.cs" />
+     <Compile Include="../../../../shared/BeltLanternGraphics.cs" Link="Game/Data/BeltLanternGraphics.cs" />
+diff --git a/src/ClassicUO.Client/Game/World.cs b/src/ClassicUO.Client/Game/World.cs
+--- a/src/ClassicUO.Client/Game/World.cs
++++ b/src/ClassicUO.Client/Game/World.cs
+@@ -110,6 +110,7 @@
+         public byte ClientViewRange { get; set; } = Constants.MAX_VIEW_RANGE;
+ 
+         public bool SkillsRequested { get; set; }
++        public bool LunaDarkness { get; set; }
+ 
+         public Season Season { get; private set; } = Season.Summer;
+         public Season OldSeason { get; set; } = Season.Summer;
+@@ -803,6 +804,7 @@
+             Map = null;
+             Light.Overall = Light.RealOverall = 0;
+             Light.Personal = Light.RealPersonal = 0;
++            LunaDarkness = false;
+             ClientLockedFeatures.SetFlags(0);
+             Party?.Clear();
+             TargetManager.LastAttack = 0;
+diff --git a/src/ClassicUO.Client/Network/PacketHandlers.cs b/src/ClassicUO.Client/Network/PacketHandlers.cs
+--- a/src/ClassicUO.Client/Network/PacketHandlers.cs
++++ b/src/ClassicUO.Client/Network/PacketHandlers.cs
+@@ -4171,6 +4171,12 @@
+                 }
+                 return;
+             }
++            if (cmd == Sanctuary.LunaDarknessProtocol.SubCommand)
++            {
++                if (p.Remaining == 2 && p.ReadUInt8() == Sanctuary.LunaDarknessProtocol.Version)
++                    world.LunaDarkness = p.ReadUInt8() == 1;
++                return;
++            }
+             if (cmd == Sanctuary.NamedVisualProtocol.SubCommand)
+             {
+                 NamedVisualsClient.Receive(world, ref p);
+diff --git a/src/ClassicUO.Client/Game/Scenes/GameScene.cs b/src/ClassicUO.Client/Game/Scenes/GameScene.cs
+--- a/src/ClassicUO.Client/Game/Scenes/GameScene.cs
++++ b/src/ClassicUO.Client/Game/Scenes/GameScene.cs
+@@ -56,6 +56,7 @@
+             LightsLoader.MAX_LIGHTS_DATA_INDEX_COUNT
+         ];
+         private readonly Dictionary<ushort, Texture2D> _softLightTextures = new();
++        private Texture2D _lunaVignette;
+         private Item _multi;
+         private Rectangle _rectangleObj = Rectangle.Empty,
+             _rectanglePlayer;
+@@ -303,6 +304,8 @@
+             foreach (var texture in _softLightTextures.Values)
+                 texture.Dispose();
+             _softLightTextures.Clear();
++            _lunaVignette?.Dispose();
++            _lunaVignette = null;
+ 
+             StaticFilters.CleanCaveTextures();
+             StaticFilters.CleanTreeTextures();
+@@ -1107,8 +1110,41 @@
+ 
+             int flushes = batcher.FlushesDone;
+             int switches = batcher.TextureSwitches;
++            if (_world.LunaDarkness && _world.MapIndex == 3 && !_world.Player.IsDead)
++                DrawLunaVignette(batcher, renderTargets.WorldRenderTarget.Bounds);
++
+             batcher.GraphicsDevice.SetRenderTarget(null);
+             Profiler.ExitContext(Profiler.ProfilerContext.RENDER_FRAME_WORLD);
++        }
++
++        private void DrawLunaVignette(UltimaBatcher2D batcher, Rectangle bounds)
++        {
++            if (_lunaVignette == null)
++            {
++                const int size = 64;
++                var pixels = new Color[size * size];
++                for (int y = 0; y < size; y++)
++                {
++                    float dy = 2f * y / (size - 1) - 1f;
++                    for (int x = 0; x < size; x++)
++                    {
++                        float dx = 2f * x / (size - 1) - 1f;
++                        float edge = Math.Clamp((dx * dx + dy * dy - 0.18f) / 1.1f, 0f, 1f);
++                        int alpha = (int)Microsoft.Xna.Framework.MathHelper.SmoothStep(14, 116, edge);
++                        pixels[y * size + x] = Color.FromNonPremultiplied(11, 13, 31, alpha);
++                    }
++                }
++
++                _lunaVignette = new Texture2D(batcher.GraphicsDevice, size, size);
++                _lunaVignette.SetData(pixels);
++            }
++
++            batcher.Begin();
++            batcher.SetBlendState(null);
++            batcher.SetSampler(SamplerState.LinearClamp);
++            batcher.Draw(_lunaVignette, bounds, Vector3.UnitZ, 0f);
++            batcher.SetSampler(null);
++            batcher.End();
+         }
+ 
+         private bool PrepareLightsRendering(UltimaBatcher2D batcher, ref Matrix matrix, RenderTargets renderTargets)

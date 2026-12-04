@@ -21,6 +21,7 @@ internal sealed record CreeperBodyState(uint Owner,CreeperSnapshot Snapshot,Mons
 [SerializationGenerator(0)]
 public partial class DruidCreeperBody:SkeletonGuardian,ISourceLifeMaximum
 {
+    internal VinePathRecovery PathRecovery { get; } = new();
     [SerializableField(0,setter:"private")]private string _saved="{}";
     private CreeperBodyState _prepared;
     internal bool ControllerLoaded{get;set;}
@@ -142,6 +143,7 @@ public partial class DruidCreeperBody:SkeletonGuardian,ISourceLifeMaximum
     }
     public override void SuspendActions()
     {
+        PathRecovery.Reset();
         base.SuspendActions();if(Prepared is{Controller:{} c} s){RestorePrepared(s with{Controller=DruidCreeperWorld.Park(c)});}
     }
     public override void OnAfterDelete(){DruidCreepers.Forget(this);base.OnAfterDelete();}

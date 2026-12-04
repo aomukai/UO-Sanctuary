@@ -86,8 +86,21 @@ public partial class EncounterCreature : GraveyardUndead
         }
     }
     protected override bool Caster => Dungeon.Archetype is MonsterArchetype.Caster or MonsterArchetype.Ranged;
+    protected virtual ResistanceType EncounterAttackElement => Dungeon.Archetype == MonsterArchetype.Caster ? ResistanceType.Fire : MeleeElement;
+    protected virtual string EncounterCastSkill => "Firebolt";
     public override string DefaultName => "a dungeon sentinel";
     public override string CorpseName => "a dungeon creature's corpse";
+
+    public override void Damage(int amount, Mobile from = null, bool informMount = true, bool ignoreEvilOmen = false)
+    {
+        if (this is not (NinjaLowEncounter or NinjaHighEncounter) || amount <= 0
+            || !SkillHealth.TryNinjaLinkDamage(from, this, (int)Math.Min((long)amount * 256, int.MaxValue), out _, informMount, ignoreEvilOmen))
+            base.Damage(amount, from, informMount, ignoreEvilOmen);
+    }
+
+    internal void DamageWithoutNinjaLink(int amount, Mobile from, bool informMount, bool ignoreEvilOmen) =>
+        base.Damage(amount, from, informMount, ignoreEvilOmen);
+
     [Constructible]
     public EncounterCreature()
     {
@@ -182,6 +195,8 @@ public partial class EncounterCreature : GraveyardUndead
     protected virtual int EncounterMoveInterval(int interval) => interval;
     protected virtual int EncounterDamageRegen => 2;
     protected virtual int AdjustEncounterLife(int life) => life;
+    protected virtual bool BasisIncludesDifficulty => false;
+    protected virtual CreatureAttack SecondaryAttack(CreatureAttack primary, int level, int damagePercent, int ratingPercent) => primary;
     protected virtual bool RollMissingModifiersOnLoad => false;
     protected virtual bool IsRefuge(Point3D point) => AnkhRefuges.Contains(Map, point);
     internal bool RepelledByRefuge(Point3D point) => !Controlled && !Summoned && IsRefuge(point);
@@ -204,8 +219,14 @@ public partial class EncounterCreature : GraveyardUndead
         scaled = scaled * (100 + Dungeon.LifeBonusPercent) / 100;
         return AdjustEncounterLife((int)Math.Min(65000L, scaled));
     }
-    private int LifeBeforePlayerScaling(MonsterDifficulty difficulty) => (_rolledLife == 0 ? Basis.Life.Min : _rolledLife)
-        * EncounterProfiles.LifePermille(_grade, _champion, difficulty) / 1000;
+    private int LifeBeforePlayerScaling(MonsterDifficulty difficulty)
+    {
+        int life = _rolledLife == 0 ? Basis.Life.Min : _rolledLife;
+        int baseline = BasisIncludesDifficulty
+            ? EncounterProfiles.LifePermille(EncounterGrade.Ordinary, ChampionKind.SameLevel, difficulty)
+            : 1000;
+        return (int)((long)life * EncounterProfiles.LifePermille(_grade, _champion, difficulty) / baseline);
+    }
     protected virtual CreatureTraits EncounterTraits(DungeonProfile dungeon) =>
         new("DungeonUndead", true, false, Leader, false, true, 1, 2,
             dungeon.Archetype == MonsterArchetype.Tank ? 100 : 0, Leader || _grade == EncounterGrade.Champion ? 50 : 100, 0);
@@ -243,14 +264,15 @@ public partial class EncounterCreature : GraveyardUndead
         rating = rating * (100 + ratingBonus) / 100;
         int move = EncounterMoveInterval(EncounterProfiles.MovementInterval(basis.MoveMs,moveBonus));
         int xp = DungeonPlayerScaling.Scale(BaseExperience, players);
-        var element = dungeon.Archetype == MonsterArchetype.Caster ? ResistanceType.Fire : MeleeElement;
+        var element = EncounterAttackElement;
         var attack = new CreatureAttack(min, max, rating, Caster ? 10 : 1, basis.AttackMs + basis.RecoveryMs,
             basis.EffectMs, basis.RecoveryMs, element == ResistanceType.Physical ? 100 : 0,
             element == ResistanceType.Fire ? 100 : 0, 0, element == ResistanceType.Cold ? 100 : 0,
             element == ResistanceType.Poison ? 100 : 0, 0, basis.CriticalChance,
-            Caster ? dungeon.Archetype == MonsterArchetype.Caster ? "Firebolt" : "Arrow" : "Melee", 1);
+            Caster ? dungeon.Archetype == MonsterArchetype.Caster ? EncounterCastSkill : "Arrow" : "Melee", 1);
+        var attack2 = SecondaryAttack(attack, basis.Level, damagePercent, 100 + ratingBonus);
         _profile = new(true, true, basis.Level, life, defense, new(res[0], res[1], res[2], res[3], res[4], res[5]),
-            attack, attack, Caster ? attack : new(), new(true, dungeon.Archetype == MonsterArchetype.Tank ? 6 : 4),
+            attack, attack2, Caster ? attack : new(), new(true, dungeon.Archetype == MonsterArchetype.Tank ? 6 : 4),
             new(move, move, move), new("Species", 0, 200, 100, 0, 400, false, 100, 75, basis.RecoveryMs),
             new(xp, null, true, basis.Level, dungeon.Reference, $"Players-{players} dungeon archetype with saved encounter grade"),
             EncounterTraits(dungeon), new("Native", null, true),
@@ -258,7 +280,11 @@ public partial class EncounterCreature : GraveyardUndead
         _combat = new(basis.Level, life, rating, defense, min, max, basis.AttackMs + basis.RecoveryMs, move,
             res[0], res[2], res[4], res[5], res[3]);
         var melee = new MonsterMelee(min, max, basis.AttackMs / 40, 256, basis.EffectMs / 40);
-        _meleeStats = new(life, melee, melee, 100, 75, basis.RecoveryMs / 40, 10, basis.CriticalChance, EncounterDamageRegen, xp, new(100, 0, 400, false));
+        var melee2 = ReferenceEquals(attack2, attack) ? melee : melee with
+        {
+            MinDamage = attack2.MinDamage ?? min, MaxDamage = attack2.MaxDamage ?? max, AttackRating = attack2.AttackRating,
+        };
+        _meleeStats = new(life, melee, melee2, 100, 75, basis.RecoveryMs / 40, 10, basis.CriticalChance, EncounterDamageRegen, xp, new(100, 0, 400, false));
         _profileDifficulty=difficulty;
         _profilePlayers = players;
     }
@@ -306,7 +332,7 @@ public partial class EncounterCreature : GraveyardUndead
         EliteBolts.Fan(this, target, Has(EliteModifier.Multishot) ? 3 : 1, fire);
     }
 
-    protected T FindWoundedAlly<T>(int range) where T : EncounterCreature
+    protected T FindWoundedAlly<T>(int range, Func<T, bool> permitted = null) where T : EncounterCreature
     {
         if (!ReviveNativeActivation.SupportAllowed(this))
             return null;
@@ -315,7 +341,8 @@ public partial class EncounterCreature : GraveyardUndead
         foreach (var ally in Map.GetMobilesInRange<T>(Location, range))
         {
             if (ally == this || !ally.Alive || ally.Controlled || ally.Summoned || !IsFriend(ally)
-                || Math.Abs(ally.Z - Z) >= 16 || SkillHealth.Full(ally) || !CanSee(ally) || !InLOS(ally))
+                || Math.Abs(ally.Z - Z) >= 16 || SkillHealth.Full(ally) || !CanSee(ally) || !InLOS(ally)
+                || permitted?.Invoke(ally) == false)
                 continue;
             if (wounded == null || (long)ally.Hits * wounded.HitsMax < (long)wounded.Hits * ally.HitsMax)
                 wounded = ally;

@@ -1,0 +1,45 @@
+diff --git a/Projects/UOContent/Misc/LightCycle.cs b/Projects/UOContent/Misc/LightCycle.cs
+--- a/Projects/UOContent/Misc/LightCycle.cs
++++ b/Projects/UOContent/Misc/LightCycle.cs
+@@ -12,6 +12,7 @@
+     {
+         public const int DayLevel = 0;
+         public const int NightLevel = 12;
++        public const int MalasTwilightLevel = 22;
+         public const int DungeonLevel = 26;
+         public const int JailLevel = 9;
+ 
+@@ -66,6 +67,11 @@
+             if (m_LevelOverride > int.MinValue)
+             {
+                 return m_LevelOverride;
++            }
++
++            if (from.Map == Map.Malas)
++            {
++                return MalasTwilightLevel;
+             }
+ 
+             Clock.GetTime(from.Map, from.X, from.Y, out var hours, out int minutes);
+diff --git a/Distribution/Data/regions.json b/Distribution/Data/regions.json
+--- a/Distribution/Data/regions.json
++++ b/Distribution/Data/regions.json
+@@ -3509,7 +3509,17 @@
+     "Map": "Malas",
+     "Name": "Luna",
+     "Priority": 50,
+-    "Area": [{"x1": 945, "y1": 490, "x2": 1036, "y2": 551}],
++    "Area": [
++      {"x1": 904, "y1": 447, "x2": 1081, "y2": 593},
++      {"x1": 901, "y1": 445, "x2": 916, "y2": 460},
++      {"x1": 983, "y1": 442, "x2": 997, "y2": 457},
++      {"x1": 1069, "y1": 444, "x2": 1084, "y2": 459},
++      {"x1": 900, "y1": 514, "x2": 917, "y2": 527},
++      {"x1": 1067, "y1": 514, "x2": 1086, "y2": 526},
++      {"x1": 901, "y1": 581, "x2": 916, "y2": 596},
++      {"x1": 983, "y1": 584, "x2": 997, "y2": 598},
++      {"x1": 1069, "y1": 581, "x2": 1084, "y2": 596}
++    ],
+     "GoLocation": {"x": 989, "y": 520, "z": -50}
+   },
+   {

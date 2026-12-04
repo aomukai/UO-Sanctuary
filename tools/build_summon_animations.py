@@ -21,8 +21,14 @@ BODIES = (
     ("mage-hat", 76), ("mage-staff", 76), ("mage-robe", 76),
     ("blood-golem", 83), ("iron-golem", 80), ("fire-golem", 86),
     ("valkyrie", 81),
+    ("grizzly", 67), ("grizzly-leather", 67), ("grizzly-metal", 67),
 )
-POSE_ROWS = {"valkyrie": (0, 289, 558, 821, 1049, 1312)}
+POSE_ROWS = {
+    "valkyrie": (0, 289, 558, 821, 1049, 1312),
+    "grizzly": (0, 254, 492, 718, 1025, 1254),
+    "grizzly-leather": (0, 252, 511, 754, 1055, 1254),
+    "grizzly-metal": (0, 256, 490, 709, 1015, 1254),
+}
 FOOT_OFFSETS = (6, 6, 4, 1, -3)
 FORWARD = ((0, 2), (-2, 1), (-2, 0), (-2, -1), (0, -2))
 OPAQUE = 160

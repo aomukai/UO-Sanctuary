@@ -96,7 +96,10 @@ public static class EliteBolts
     private static int ShotGraphic(BaseCreature source, CombatAbility ability, double dx, double dy, int phase) =>
         source is MausoleumDemon { IsBodyguard: true } guard
             ? guard.BoltGraphic : source is DeceitEncounter { BoltGraphic: { } graphic } ? graphic
-            : ability == CombatAbility.None && source is HythlothEncounter { Role: HythlothRole.RoyalArbalest } or WrongEncounter { Role: WrongRole.Manhunter }
+            : source is FanDancerEncounter { BoltGraphic: { } dojoGraphic } ? dojoGraphic
+            : ability == CombatAbility.None && source is NinjaLowEncounter or NinjaHighEncounter { UsesShuriken: true } ? NinjaLowEncounter.ShurikenGraphic
+            : ability == CombatAbility.None && source is HythlothEncounter { Role: HythlothRole.RoyalArbalest }
+                or WrongEncounter { Role: WrongRole.Manhunter } or RoninHighEncounter { IsCrossbowman: true }
             ? 0x1BFE : Graphic(ability, dx, dy, phase);
 
     private static string MissileId(CombatAbility ability) => ability switch
@@ -120,7 +123,12 @@ public static class EliteBolts
             || source.Map == null || source.Map == Map.Internal) { return; }
         double dx = angle.HasValue ? Math.Cos(angle.Value) : 0, dy = angle.HasValue ? Math.Sin(angle.Value) : 0;
         var origin = originOverride ?? source.Location;
-        int range = !angle.HasValue ? 1 : orbKind switch { FrozenKind.Orb => 6, FrozenKind.Bolt => 4, FrozenKind.Nova => 5, _ => 18 };
+        int range = !angle.HasValue ? 1 : orbKind switch
+        {
+            FrozenKind.Orb => 6, FrozenKind.Bolt => 4, FrozenKind.Nova => 5,
+            _ => ability == CombatAbility.None && source is NinjaLowEncounter or NinjaHighEncounter { UsesShuriken: true }
+                ? NinjaLowEncounter.ShotRange : 18,
+        };
         StartFlight(new Bolt { Source = source, Ability = ability, Hit = hit, ChargedDamage = chargedDamage, OrbKind = orbKind },
             origin, dx, dy, range, originOverride.HasValue);
     }

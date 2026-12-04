@@ -24,6 +24,8 @@ public static class RecyclerLearnedChecks
     public static void Configure()
     {
         Register("recycler-learned-check",Check);Register("recycler-learned-reload-check",Reload);
+        Register("carrion-latch-check", CheckCarrionLatch);
+        Register("vine-path-recovery-check", CheckPathRecovery);
         ConsoleInputHandler.RegisterCommand("recycler-learned-live","Natural learned casting/feeding/recovery for both vines",_=>Core.LoopContext.Post(()=>FixtureNetwork.Connected("recycler-learned-live-result",Live)));
         foreach(var a in Skills)foreach(bool quick in new[]{false,true})
         {var ability=a;bool q=quick;string label=Label(a,quick);Register(label+"-check",()=>FixtureNetwork.Connected(label+"-result",n=>Input(n,ability,q)));}
@@ -110,6 +112,168 @@ public static class RecyclerLearnedChecks
         }
         finally{poison.Delete();enemy.Delete();End(p);}
     }
+
+    private static void CheckPathRecovery()
+    {
+        var player = Fresh();
+        var creeperCollision = DruidCreeperWorld.Collision;
+        var recyclerCollision = DruidRecyclerWorld.Collision;
+        try
+        {
+            ClassSkillChecks.Train(player, "druid.poisoncreeper");
+            FixtureSpace.Corridor(player, 6790, 25, 2400);
+            var start = new Point3D(player.X + 12, player.Y, player.Z);
+            var now = TimedEffects.Now.AddDays(2);
+            var poison = DruidCreeperWorld.Create(player, start, now, 123);
+            CheckVine(poison, at => DruidCreeperWorld.Advance(poison, at, true),
+                block => DruidCreeperWorld.Collision = (_, _, _) => block());
+            foreach (var skill in Skills)
+            {
+                var model = skill == CombatAbility.SolarCreeper ? RecyclerRecoveryModel.SanctuaryApprovedSolar : RecyclerRecoveryModel.LegacySource;
+                var recycler = DruidRecyclerWorld.Create(player, skill, start, now, 123, model);
+                CheckVine(recycler, at => DruidRecyclerWorld.Advance(recycler, at, true),
+                    block => DruidRecyclerWorld.Collision = (_, _, _) => block());
+            }
+
+            void CheckVine(BaseCreature vine, Action<DateTime> advance, Action<Func<int>> setCollision)
+            {
+                Require(vine.Location == start, "Blocked-path fixture did not start at the remote tile");
+                bool probed = false;
+                setCollision(() => { probed = true; return 0x3c01; });
+                var failure = now;
+                while (!probed && failure < now.AddSeconds(5))
+                {
+                    advance(failure);
+                    if (!probed)
+                        failure = failure.AddMilliseconds(40);
+                }
+                Require(probed && vine.Location == start, "Vine did not attempt a blocked route");
+                advance(failure.AddSeconds(20));
+                Require(vine.Location == start, "Vine recalled at or before 20 seconds");
+                advance(failure.AddSeconds(20).AddMilliseconds(40));
+                Require(vine.Location == player.Location, "Vine failed to recall after 20 seconds");
+                vine.Delete();
+            }
+        }
+        finally
+        {
+            DruidCreeperWorld.Collision = creeperCollision;
+            DruidRecyclerWorld.Collision = recyclerCollision;
+            End(player);
+        }
+    }
+
+    private static void CheckCarrionLatch()
+    {
+        foreach (var (points, percent) in new[] { (1, 1), (10, 5), (19, 10), (20, 10) })
+        {
+            var player = Fresh();
+            FixtureSpace.Corridor(player, 6790, 25, 2400);
+            var enemy = PoisonDaggerChecks.Target(player);
+            try
+            {
+                ClassSkillChecks.Train(player, "druid.carrionvine", points);
+                var vine = Cast(player, CombatAbility.CarrionVine);
+                int maximum = SkillHealth.Maximum256(player);
+                int before = maximum / 4;
+                int perLatch = maximum * percent / 100;
+                int enemyLife = SkillHealth.Balance256(enemy);
+                var start = vine.Prepared.Controller.NextUtc.AddMilliseconds(-40);
+
+                enemy.MoveToWorld(new(vine.X + (points == 1 ? 5 : 1), vine.Y, vine.Z), vine.Map);
+                Require(ClassCombat.IsHostile(player, enemy), "Carrion latch fixture is outside combat");
+                SkillHealth.SetBalance256(player, before);
+                void Through(int frame) => DruidRecyclerWorld.Advance(vine, start.AddMilliseconds(frame * 40), true);
+
+                Through(49);
+                Require(SkillHealth.Balance256(player) == before, "Carrion latched before its first two seconds");
+                int first = 50;
+                Through(first);
+                if (points == 1)
+                {
+                    while (first < 160 && SkillHealth.Balance256(player) == before)
+                    {
+                        Through(++first);
+                    }
+
+                    Require(vine.InRange(enemy, 2), "Carrion failed to approach the living target");
+                }
+                Require(SkillHealth.Balance256(player) == before + perLatch, $"Wrong Carrion healing at {points} points");
+                Through(first + 49);
+                Require(SkillHealth.Balance256(player) == before + perLatch, "Carrion repeated before two seconds elapsed");
+                Through(first + 50);
+                Require(SkillHealth.Balance256(player) == before + 2 * perLatch, "Carrion missed its second two-second latch");
+                Through(first + 200);
+                Require(SkillHealth.Balance256(player) == before + 5 * perLatch, "Carrion missed its five-latch recovery");
+                Require(SkillHealth.Balance256(enemy) == enemyLife && enemy.Aggressors.Count == 0
+                    && vine.Prepared.Controller.Reservations == 0, "Carrion latch harmed the target or used a corpse");
+
+                enemy.MoveToWorld(new(player.X + 20, player.Y, player.Z), player.Map);
+                Through(first + 265);
+                Require(SkillHealth.Balance256(player) == before + 5 * perLatch, "Carrion latched outside its combat range");
+
+                enemy.MoveToWorld(new(vine.X + 1, vine.Y, vine.Z), vine.Map);
+                SkillHealth.SetBalance256(player, maximum - 1);
+                Through(first + 325);
+                Require(SkillHealth.Balance256(player) == maximum && SkillHealth.Balance256(enemy) == enemyLife,
+                    $"Carrion recovery cap at {points} points: life {SkillHealth.Balance256(player)}/{maximum}, corpse reservations {vine.Prepared.Controller.Reservations}");
+            }
+            finally
+            {
+                enemy.Delete();
+                End(player);
+            }
+        }
+
+        foreach (int points in new[] { 19, 20 })
+        {
+            CheckCarrionReach(points);
+        }
+    }
+
+    private static void CheckCarrionReach(int points)
+    {
+        var player = Fresh();
+        FixtureSpace.Corridor(player, 6790, 25, 2400);
+        var enemy = PoisonDaggerChecks.Target(player);
+        var collision = DruidRecyclerWorld.Collision;
+        try
+        {
+            ClassSkillChecks.Train(player, "druid.carrionvine", points);
+            if (points == 19)
+            {
+                PoisonDaggerChecks.Named(player, "Tarnhelm");
+                Require(SkillMechanics.Rank(player, CombatAbility.CarrionVine) == 20, "Carrion range fixture needs a gear bonus");
+            }
+
+            var vine = Cast(player, CombatAbility.CarrionVine);
+            var position = vine.Location;
+            var start = vine.Prepared.Controller.NextUtc.AddMilliseconds(-40);
+            int maximum = SkillHealth.Maximum256(player);
+            int wounded = maximum / 2;
+            int enemyLife = SkillHealth.Balance256(enemy);
+            SkillHealth.SetBalance256(player, wounded);
+
+            // Hold the vine in place so success here must come from reach.
+            DruidRecyclerWorld.Collision = (_, _, _) => 0x3c01;
+            enemy.MoveToWorld(new(position.X + 3, position.Y, position.Z), vine.Map);
+            DruidRecyclerWorld.Advance(vine, start.AddSeconds(2), true);
+            Require(SkillHealth.Balance256(player) == wounded, "Carrion reached farther than one extra tile");
+
+            enemy.MoveToWorld(new(position.X + 2, position.Y, position.Z), vine.Map);
+            DruidRecyclerWorld.Advance(vine, start.AddMilliseconds(3600), true);
+            int expected = points == 20 ? wounded + maximum / 10 : wounded;
+            Require(vine.Location == position && SkillHealth.Balance256(player) == expected
+                && SkillHealth.Balance256(enemy) == enemyLife, $"Unexpected two-tile latch at {points} points spent");
+        }
+        finally
+        {
+            DruidRecyclerWorld.Collision = collision;
+            enemy.Delete();
+            End(player);
+        }
+    }
+
     private static void Check()
     {
         Models();Transactions();Protection();var saved=new Actor[2];

@@ -1,0 +1,42 @@
+diff --git a/src/ClassicUO.Assets/AnimationsLoader.cs b/src/ClassicUO.Assets/AnimationsLoader.cs
+--- a/src/ClassicUO.Assets/AnimationsLoader.cs
++++ b/src/ClassicUO.Assets/AnimationsLoader.cs
+@@ -380,7 +380,7 @@
+                 flags = AnimationFlags.Found | AnimationFlags.Unknown1000;
+                 fileIndex = SummonBodyFileIndex;
+                 animType = AnimationGroupsType.Monster;
+-                int index = body - Sanctuary.SummonBodyAppearance.FirstBody;
++                int index = Sanctuary.SummonBodyAppearance.ArchiveIndex(body);
+                 if (Sanctuary.SummonBodyAppearance.IsElementalMage(body))
+                 {
+                     index = 2 + Sanctuary.SummonBodyAppearance.MageStyle(body);
+diff --git a/src/ClassicUO.Client/Game/GameObjects/MobileAnimation.cs b/src/ClassicUO.Client/Game/GameObjects/MobileAnimation.cs
+--- a/src/ClassicUO.Client/Game/GameObjects/MobileAnimation.cs
++++ b/src/ClassicUO.Client/Game/GameObjects/MobileAnimation.cs
+@@ -582,9 +582,11 @@
+                 graphic = mobile.GetGraphicForAnimation();
+             }
+ 
+-            if (mobile.DruidFormBody != 0 && graphic == mobile.DruidFormBody || graphic == Sanctuary.SummonBodyAppearance.ValkyrieBody)
+-            {
+-                if (Sanctuary.DruidFormVisualProtocol.IsCustomBody(graphic) || graphic == Sanctuary.SummonBodyAppearance.ValkyrieBody)
++            bool customSummon = graphic == Sanctuary.SummonBodyAppearance.ValkyrieBody
++                || Sanctuary.SummonBodyAppearance.IsGrizzly(graphic);
++            if (mobile.DruidFormBody != 0 && graphic == mobile.DruidFormBody || customSummon)
++            {
++                if (Sanctuary.DruidFormVisualProtocol.IsCustomBody(graphic) || customSummon)
+                 {
+                     if (mobile.AnimationFromServer && mobile._animationGroup != 0xFF)
+                     {
+diff --git a/src/ClassicUO.Client/Network/PacketHandlers.cs b/src/ClassicUO.Client/Network/PacketHandlers.cs
+--- a/src/ClassicUO.Client/Network/PacketHandlers.cs
++++ b/src/ClassicUO.Client/Network/PacketHandlers.cs
+@@ -4188,7 +4188,7 @@
+                         corpse.SmallCorpse = true;
+                     }
+                     else if (appearance != Sanctuary.SkeletonAppearance.SmallCorpse
+-                        && appearance <= Sanctuary.SkeletonAppearance.BloodIncubus
++                        && appearance <= Sanctuary.SkeletonAppearance.GrizzlyMetal
+                         && world.Mobiles.TryGetValue(serial, out var mobile))
+                     {
+                         mobile.SkeletonCosmetics = appearance;

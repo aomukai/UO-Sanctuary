@@ -28,14 +28,19 @@ public enum SkeletonAppearance : byte
     IceMageHat, IceMageStaff, IceMageRobe,
     FireMageHat, FireMageStaff, FireMageRobe,
     LightningMageHat, LightningMageStaff, LightningMageRobe,
-    BloodIncubus
+    BloodIncubus,
+    Grizzly, GrizzlyLeather, GrizzlyMetal
 }
 
 public static class SummonBodyAppearance
 {
     public const ushort FirstBody = 2008;
-    public const int Count = 9;
+    private const int OriginalCount = 9;
+    public const int Count = OriginalCount + 3;
     public const ushort ValkyrieBody = FirstBody + 8;
+    public const ushort FirstGrizzlyBody = 2045;
+    public static bool IsGrizzly(ushort body) => body >= FirstGrizzlyBody && body < FirstGrizzlyBody + 3;
+    public static int ArchiveIndex(ushort body) => IsGrizzly(body) ? OriginalCount + body - FirstGrizzlyBody : body - FirstBody;
     // Virtual colour variants of the original three painted mage bodies.
     public const ushort FirstElementalMage = 2036;
     public static bool IsElementalMage(ushort body) => body >= FirstElementalMage && body < FirstElementalMage + 9;
@@ -55,10 +60,13 @@ public static class SummonBodyAppearance
         (14, SkeletonAppearance.IronGolem) => FirstBody + 6,
         (14, SkeletonAppearance.FireGolem) => FirstBody + 7,
         (0x191, SkeletonAppearance.Valkyrie) => ValkyrieBody,
+        (0xD4, >= SkeletonAppearance.Grizzly and <= SkeletonAppearance.GrizzlyMetal)
+            => (ushort)(FirstGrizzlyBody + (int)appearance - (int)SkeletonAppearance.Grizzly),
         _ => 0
     };
 
-    public static bool IsBody(ushort graphic) => graphic >= FirstBody && graphic < FirstBody + Count || IsElementalMage(graphic);
+    public static bool IsBody(ushort graphic) => graphic >= FirstBody && graphic < FirstBody + OriginalCount
+        || IsElementalMage(graphic) || IsGrizzly(graphic);
 }
 
 public static class SkeletonAppearanceProtocol
@@ -67,6 +75,13 @@ public static class SkeletonAppearanceProtocol
     public const byte Version = 1;
     public const int Length = 11;
     public const float SmallBodyScale = 0.50f;
+
+    public static SkeletonAppearance Grizzly(int hardRank) => hardRank switch
+    {
+        >= 20 => SkeletonAppearance.GrizzlyMetal,
+        >= 10 => SkeletonAppearance.GrizzlyLeather,
+        _ => SkeletonAppearance.Grizzly
+    };
 
     public static SkeletonAppearance RaisedMage(int hardRank, int element)
     {

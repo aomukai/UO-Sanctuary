@@ -198,6 +198,7 @@ internal static class DruidGrizzlyWorld
                 case 4:s=s with{NextThink=s.Frame+Math.Max(1,request.A)};break;
                 case 6:
                     var enemy=World.FindMobile((Serial)(uint)request.B);if(enemy!=null){body.Direction=body.GetDirectionTo(enemy);}
+                    body.Animate(5, 4, 1, true, false, 0);
                     int attackSpeed=SourceAttackRate.Speed(NecromancerSummons.Source("druidbear-animation","A1Speed"),0,SourceAttackRate.WolfRate(body));
                     var attack=DruidWolfGeometry.Clock("A1",attackSpeed,"druidbear-animation");
                     var packet=DruidBeastAttackStats.Capture(DruidBeastAttackStats.Values(body,owner,CombatAbility.SummonGrizzly),body.SummonDifficulty,4);
@@ -218,7 +219,12 @@ internal static class DruidGrizzlyWorld
                     var sequence=DruidGrizzlySequence.Enter(npcRank,speed,s.Target,()=>DruidGrizzlyHit.Prepare(body,owner,s,selected,true,npcRank,ref seed,out chance,out blockMode));
                     s=s with{Seed=seed};
                     if(sequence==null){s=Neutral(s,1);}
-                    else{s=s with{Sequence=sequence,PreparedChance=chance,BlockMode=blockMode,Sequences=checked(s.Sequences+1)};}break;
+                    else
+                    {
+                        body.Animate(5, 4, 1, true, false, 0);
+                        s=s with{Sequence=sequence,PreparedChance=chance,BlockMode=blockMode,Sequences=checked(s.Sequences+1)};
+                    }
+                    break;
                 default:throw new NotSupportedException("Unsupported Grizzly AI112 request");
             }
         }

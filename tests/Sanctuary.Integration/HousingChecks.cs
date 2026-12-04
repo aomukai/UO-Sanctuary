@@ -10,6 +10,7 @@ using Server.Items;
 using Server.Logging;
 using Server.Mobiles;
 using Server.Multis;
+using Server.Multis.Deeds;
 using Server.Regions;
 
 namespace Sanctuary.Integration;
@@ -42,8 +43,64 @@ public static class HousingChecks
     private static Item Contract(TownHouse house) => (Item)Activator.CreateInstance(typeof(BaseHouse).GetNestedType("TransferItem", BindingFlags.NonPublic),
         BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance, null, [house], null);
 
+    private static void CheckPlacement()
+    {
+        var account = Account();
+        var player = Player(account, 0);
+        var alt = Player(account, 1);
+        var plot = new Point3D(5700, 1400, 0);
+        player.MoveToWorld(plot, Map.Trammel);
+        alt.MoveToWorld(plot, Map.Trammel);
+
+        var entry = HousePlacementEntry.ClassicHouses[0];
+        Require(new SBArchitect().BuyInfo.Any(item => item.Type == typeof(HousePlacementTool)),
+            "The architect stopped selling the placement tool");
+        player.Backpack.DropItem(new HousePlacementTool());
+        var deed = new StonePlasterHouseDeed();
+        player.Backpack.DropItem(deed);
+        Require(Banker.Deposit(player, entry.Cost), "Could not fund classic placement");
+
+        TownRecognition.Profiles.Store(alt, new(RecognitionHonor.Pillar, RecognitionHonor.Pillar));
+        Require(Housing.HasRights(player) && !HousingContentHooks.CanPlace(alt), "Crafting recognition alone allowed Britannia placement");
+        BritanniaCampaign.Record(player, CampaignProgress.Diablo);
+        deed.OnDoubleClick(player);
+        Require(player.Target == null, "A classic deed bypassed the Britannia placement rule");
+        Require(!entry.OnPlacement(player, plot), "Diablo credit alone allowed a Britannia preview");
+        TownRecognition.GrantCampaignHero(player);
+        Require(HousingContentHooks.CanPlace(player) && !HousingContentHooks.CanPlace(alt), "Trammel placement did not use the placing character's progression");
+        player.MoveToWorld(plot, Map.Felucca);
+        alt.MoveToWorld(plot, Map.Felucca);
+        Require(HousingContentHooks.CanPlace(player) && !HousingContentHooks.CanPlace(alt), "Felucca did not use the Britannia placement rule");
+
+        var tokunoPlot = new Point3D(750, 1200, 0);
+        player.MoveToWorld(tokunoPlot, Map.Tokuno);
+        alt.MoveToWorld(tokunoPlot, Map.Tokuno);
+        var fingers = new TokunoFinger { Amount = 500 };
+        player.Backpack.DropItem(fingers);
+        Require(!HousingContentHooks.CanPlace(player), "Unexchanged fingers allowed Tokuno placement");
+        fingers.Amount = 499;
+        Require(RegionalGambling.Tokuno.Redeem(player) is { Total: 499 }, "Could not redeem 499 Tokuno fingers");
+        Require(!entry.OnPlacement(player, tokunoPlot), "499 exchanged fingers allowed a Tokuno preview");
+        var preview = new PreviewHouse(entry.MultiID);
+        preview.MoveToWorld(tokunoPlot, Map.Tokuno);
+        entry.PlacementWarning_Callback(player, true, preview);
+        Require(preview.Deleted && !BaseHouse.HasAccountHouse(player) && Banker.GetBalance(player) == entry.Cost,
+            "Denied Tokuno confirmation created a house or charged gold");
+
+        player.Backpack.DropItem(new TokunoFinger());
+        Require(RegionalGambling.Tokuno.Redeem(player) is { Total: 500 }, "Could not complete 500 Tokuno exchanges");
+        Require(HousingContentHooks.CanPlace(player) && !HousingContentHooks.CanPlace(alt), "Tokuno placement did not use the character's lifetime exchanges");
+        preview = new PreviewHouse(entry.MultiID);
+        preview.MoveToWorld(tokunoPlot, Map.Tokuno);
+        player.MoveToWorld(plot, Map.Trammel);
+        entry.PlacementWarning_Callback(player, true, preview);
+        Require(preview.Deleted && !BaseHouse.HasAccountHouse(player) && Banker.GetBalance(player) == entry.Cost,
+            "Changing facets allowed confirmation at a different plot");
+    }
+
     private static void Check()
     {
+        CheckPlacement();
         Require(Housing.IndoorRate == 1000 && Housing.GardenRate == 250 && Housing.WardrobePrice == 1000 && !BaseHouse.DecayEnabled, "Housing defaults differ");
         var account = Account(); var owner = Player(account, 0); var alt = Player(account, 1);
         var outsider = Player(Account(), 0);

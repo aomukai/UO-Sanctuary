@@ -13,6 +13,7 @@ namespace Sanctuary;
 public static class Housing
 {
     private const string AccountRight = "Sanctuary.HousingRecognized";
+    private const int TokunoPlacementTurnIns = 500;
     public static int IndoorRate { get; private set; }
     public static int GardenRate { get; private set; }
     public static int WardrobePrice { get; private set; }
@@ -31,6 +32,7 @@ public static class Housing
             throw new InvalidDataException("Invalid housing prices.");
         }
         HousingContentHooks.AcquisitionAllowed = HasRights;
+        HousingContentHooks.PlacementAllowed = AllowPlacement;
         HousingContentHooks.AccountOwners = true;
         HousingContentHooks.OwnershipChanged = (house, previous) =>
         {
@@ -116,6 +118,34 @@ public static class Housing
 
     public static bool CanBuy(Mobile from) => from is { Deleted: false, Alive: true, Holding: null }
         && HasRights(from) && !BaseHouse.HasAccountHouse(from);
+
+    private static bool AllowPlacement(Mobile from, Map map)
+    {
+        if (map == Map.Tokuno)
+        {
+            long turnIns = from is PlayerMobile player ? Gambling.Profiles.TokunoTurnIns(player) : 0;
+            if (turnIns >= TokunoPlacementTurnIns)
+            {
+                return true;
+            }
+
+            from.SendMessage($"To place a house in Tokuno, exchange {TokunoPlacementTurnIns} fingers with Shigemori in Zento first. You have exchanged {turnIns} so far.");
+            return false;
+        }
+
+        if (map == Map.Trammel || map == Map.Felucca)
+        {
+            if (from is PlayerMobile player && BritanniaCampaign.Has(player, CampaignProgress.Diablo) && TownRecognition.HasAccess(player))
+            {
+                return true;
+            }
+
+            from.SendMessage("To place a house in Britannia, defeat Diablo and unlock your wardrobe through Lord British first.");
+            return false;
+        }
+
+        return HousingContentHooks.CanAcquire(from);
+    }
 
     public static bool ReplaceWardrobe(PlayerMobile player, string site)
     {

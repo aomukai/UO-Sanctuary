@@ -5,6 +5,7 @@ namespace Sanctuary;
 
 public readonly record struct MonsterMelee(int MinDamage, int MaxDamage, int Frames, int Speed, int ActionFrame)
 {
+    public int? AttackRating { get; init; }
     // D2MOO SUnit::sub_6FCBCE70: 8-bit animation counters, 25 game frames/sec.
     public int DurationMs => (Frames * 256 + Speed - 1) / Speed * 40;
     public int EffectMs => (ActionFrame * 256 + Speed - 1) / Speed * 40;

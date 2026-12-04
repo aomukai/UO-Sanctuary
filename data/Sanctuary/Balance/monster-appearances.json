@@ -18,5 +18,6 @@
   {"id": "troll-warrior", "body": 2032},
   {"id": "troll-archer", "body": 2033},
   {"id": "troll-rogue", "body": 2034},
-  {"id": "troll-caster", "body": 2035}
+  {"id": "troll-caster", "body": 2035},
+  {"id": "yomotsu-miner", "body": 1998}
 ]

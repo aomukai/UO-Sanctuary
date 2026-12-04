@@ -136,15 +136,60 @@ public static class SkillHealth
         }
         if(target is Server.Mobiles.BaseCreature original&&ReviveEquipmentIncoming.Handles(original))
         {return ReviveEquipmentIncoming.Damage(source,original,damage256);}
+        if (kind != SkillDamageKind.SelfCost && TryNinjaLinkDamage(source, target, damage256, out int sharedLoss))
+            return sharedLoss;
+        return CommitDamage(source, target, damage256);
+    }
+
+    internal static bool TryNinjaLinkDamage(Mobile source, Mobile target, int damage256, out int loss,
+        bool informMount = true, bool ignoreEvilOmen = false)
+    {
+        loss = 0;
+        if (damage256 <= 0 || source == target || target is not EncounterCreature ninja
+            || NinjaHighCombat.LinkedPartner(ninja) is not { } ally || source == ally)
+            return false;
+
+        int firstLife = Balance256(ninja);
+        int secondLife = Balance256(ally);
+        bool survives = (long)firstLife + secondLife - damage256 >= 2;
+        // Share the cost evenly until one side runs out. Leave both creatures alive while
+        // the combined pool can still represent positive life for each participant.
+        int first = survives ? Math.Clamp(damage256 - damage256 / 2, Math.Max(0, damage256 - secondLife + 1),
+            Math.Min(damage256, firstLife - 1)) : firstLife;
+        int second = survives ? damage256 - first : secondLife;
+        loss = CommitDamage(source, ninja, first, survives, informMount, ignoreEvilOmen);
+        CommitDamage(source, ally, second, survives, informMount, ignoreEvilOmen);
+        if (survives)
+        {
+            if (first > 0)
+                NinjaEmergencyEscape.TryStart(ninja, source);
+            if (second > 0)
+                NinjaEmergencyEscape.TryStart(ally, source);
+        }
+        return true;
+    }
+
+    private static int CommitDamage(Mobile source, Mobile target, int damage256, bool keepAlive = false,
+        bool informMount = true, bool ignoreEvilOmen = false)
+    {
+        if (damage256 <= 0 || target is not { Alive: true, Deleted: false })
+            return 0;
         var old = Profiles.Remainders.GetValueOrDefault(target.Serial);
         int fraction = target.Hits > old.ObservedHits && target.Hits >= target.HitsMax ? 0 : old.Fraction;
         long total = (long)fraction + damage256;
         int before = target.Hits;
-        bool lethal=(long)before*256-total<256;
+        bool lethal=(long)before*256-total<(keepAlive ? 1 : 256);
         int whole=lethal?before:(int)Math.Min(total/256,int.MaxValue);
         var cultist = target is YewEncounter { HumanForm: true } human ? human : null;
         var daimyo = target is CitadelDaimyo { HumanForm: true } lord ? lord : null;
-        if (whole>0) { target.Damage(whole, source); CombatDamage.Finish(target, source); }
+        if (whole > 0)
+        {
+            if (target is NinjaLowEncounter or NinjaHighEncounter)
+                ((EncounterCreature)target).DamageWithoutNinjaLink(whole, source, informMount, ignoreEvilOmen);
+            else
+                target.Damage(whole, source);
+            CombatDamage.Finish(target, source);
+        }
         // A cultist that just changed form starts at full health, including its fractional balance.
         if (cultist is { HumanForm: false } || daimyo is { HumanForm: false }) { return 0; }
         if (!lethal && target is { Alive: true, Deleted: false } && total % 256 != 0) { Profiles.Remainders[target.Serial] = ((int)(total % 256), target.Hits); }

@@ -191,7 +191,8 @@ public abstract partial class GraveyardUndead : BaseCreature
         if (SameOrigin && ValidEnemy(target, 1))
         {
             using var attemptedMelee=PaladinThorns.Attempt(this,target,false);
-            if (ClassStats.CheckHit(this, target,0,MeleeAccuracyRoll,projectile:Weapon is BaseRanged) == true)
+            if (ClassStats.CheckHit(this, target, 0, MeleeAccuracyRoll, projectile: Weapon is BaseRanged,
+                baseAttackRating: _melee.AttackRating) == true)
             {
                 int damage = Utility.RandomMinMax(_melee.MinDamage, _melee.MaxDamage);
                 damage = damage * (100 + NpcUoCombat.WeaponDamagePercent(this)) / 100;

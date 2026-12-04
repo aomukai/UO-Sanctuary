@@ -16,7 +16,7 @@ CELL, X, Y = 208, 104, 145
 # Height of the original standing body after discarding the outer 5% of its
 # opaque pixels at each end. This keeps a staff or raised blade from shrinking its owner.
 NATIVE = {"orc": (49, 2), "lizardman": (58, 2), "ratman": (50, 3),
-          "ogre": (88, 12), "troll": (78, 6)}
+          "ogre": (88, 12), "troll": (78, 6), "oni": (67, 8), "yomotsu": (62, 2)}
 
 
 def cuts(mask, count, horizontal=False):
@@ -97,12 +97,13 @@ def animations(name):
 
 def main():
     data, index = bytearray(), bytearray()
-    for entry in sorted(json.loads(CATALOG.read_text()), key=lambda row: row["body"]):
-        if entry["body"] < 2019:
-            continue
-        assert entry["body"] == 2019 + len(index) // (len(ACTIONS) * 5 * 12)
+    catalogue = json.loads(CATALOG.read_text())
+    roles = sorted((entry for entry in catalogue if entry["body"] >= 2019), key=lambda row: row["body"])
+    assert [row["body"] for row in roles] == list(range(2019, 2036))
+    # The two standalone Tokuno bodies follow the contiguous role slots in ClassicUO.
+    for name in [*(row["id"] for row in roles), "oni-tetsubo", "yomotsu-miner"]:
         blocks = {}
-        for facing, moves in enumerate(animations(entry["id"])):
+        for facing, moves in enumerate(animations(name)):
             for action, frames in moves.items():
                 block = encode(frames, X, Y)
                 blocks[action, facing] = pack("<III", len(data), len(block), 0)

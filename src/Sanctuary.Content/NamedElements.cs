@@ -132,7 +132,8 @@ public static class NamedElements
         if(enhance){damage256=(int)Math.Clamp((long)damage256*Math.Max(0,100+MasteryPercent(source,element))/100,0,int.MaxValue);}
         int resist = resistance ?? element switch
         {
-            "fire" => target.FireResistance, "cold" => target.ColdResistance, "ltng" => target.EnergyResistance,
+            "fire" => target.FireResistance, "cold" => target.ColdResistance,
+            "ltng" => target is BaseCreature creature ? TokunoSpawnLightning.EnergyResistance(creature) : target.EnergyResistance,
             "pois" => target.PoisonResistance, "mag" => MagicResistance(target), _ => target.PhysicalResistance
         };
         double effectiveResist = ResistanceExact(source, target, element, resist, pierceOverride,skillResistanceDelta);

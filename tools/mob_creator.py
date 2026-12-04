@@ -10,18 +10,18 @@ from tempfile import NamedTemporaryFile
 if __package__:
     from .mob_bake import (
         DIFFICULTIES, MAX_LEVEL, PLAYER_COUNTS, MobCatalog, base_mob_label, mob_sheet,
-        parse_spawn_chance, pool_chance_summary, write_level_table,
+        level_span, number_span, pool_chance_summary, stat_span, write_level_table,
     )
 else:
     from mob_bake import (
         DIFFICULTIES, MAX_LEVEL, PLAYER_COUNTS, MobCatalog, base_mob_label, mob_sheet,
-        parse_spawn_chance, pool_chance_summary, write_level_table,
+        level_span, number_span, pool_chance_summary, stat_span, write_level_table,
     )
 
 
 def open_editor(catalog):
     import tkinter as tk
-    from tkinter import filedialog, messagebox, simpledialog, ttk
+    from tkinter import filedialog, messagebox, ttk
 
     class Editor:
         def __init__(self, root):
@@ -29,13 +29,20 @@ def open_editor(catalog):
             self.mobs = []
             self.suggested_level = ""
             self.saved_sheet = None
+            self.picker = None
+            self.picker_anchor = None
+            self.picker_rows = None
+            self.editing_item = None
+            self.new_draft = None
+            self.edit_start = None
             root.title("Sanctuary Mob Creator")
             root.minsize(900, 600)
             root.protocol("WM_DELETE_WINDOW", self.close)
             style = ttk.Style(root)
             style.configure("Title.TLabel", font=("TkDefaultFont", 17, "bold"))
+            style.configure("AbilitySchool.TLabel", font=("TkDefaultFont", 10, "bold"))
 
-            main = ttk.Frame(root, padding=20)
+            main = ttk.Frame(root, padding=(20, 12))
             main.pack(fill="both", expand=True)
             main.columnconfigure(1, weight=1)
             main.rowconfigure(0, weight=1)
@@ -46,7 +53,14 @@ def open_editor(catalog):
             plan.columnconfigure(0, weight=1)
             plan.rowconfigure(3, weight=1)
 
-            ttk.Label(form, text="Monster", style="Title.TLabel").pack(anchor="w", pady=(0, 12))
+            form_actions = ttk.Frame(form)
+            form_actions.pack(side="bottom", anchor="w", pady=(6, 0))
+            self.add_button = ttk.Button(form_actions, text="Add monster", command=self.commit_monster)
+            self.add_button.pack(side="left", padx=(0, 8))
+            self.cancel_edit_button = ttk.Button(form_actions, text="Cancel", command=self.finish_edit)
+
+            self.form_title = ttk.Label(form, text="Monster", style="Title.TLabel")
+            self.form_title.pack(anchor="w", pady=(0, 8))
             self.name = tk.StringVar()
             self.name_input = ttk.Entry(form, textvariable=self.name)
             self.field(form, "Name", self.name_input)
@@ -60,15 +74,21 @@ def open_editor(catalog):
                 self.base_types[label] = base
             self.base_labels = sorted(self.base_types, key=str.casefold)
             self.base = tk.StringVar()
-            self.base_input = ttk.Combobox(form, textvariable=self.base, values=self.base_labels, width=38)
-            self.field(form, "Base mob", self.base_input)
+            self.base_names = {base: label for label, base in self.base_types.items()}
+            self.base_field = ttk.Frame(form)
+            self.base_input = ttk.Entry(self.base_field, textvariable=self.base, width=38)
+            self.base_input.pack(side="left", fill="x", expand=True)
+            ttk.Button(self.base_field, text="▾", width=3, command=self.pick_base).pack(side="right")
+            self.base_input.bind("<Down>", self.pick_base)
+            self.base_input.bind("<Return>", self.accept_base)
+            self.base_input.bind("<Escape>", self.dismiss_base)
+            self.base_input.bind("<Tab>", self.dismiss_base)
+            self.field(form, "Base mob", self.base_field)
 
             self.looks = {"Base mob appearance": None}
             self.looks.update((key.replace("-", " ").title(), key) for key in catalog.appearances)
             self.appearance = tk.StringVar(value="Base mob appearance")
-            self.field(form, "Appearance", ttk.Combobox(
-                form, textvariable=self.appearance, values=tuple(self.looks), state="readonly",
-            ))
+            self.field(form, "Appearance", self.selector(form, self.appearance, tuple(self.looks)))
 
             row = ttk.Frame(form)
             row.pack(fill="x")
@@ -76,46 +96,43 @@ def open_editor(catalog):
             difficulty_field.pack(side="left", fill="x", expand=True, padx=(0, 12))
             level_field = ttk.Frame(row)
             level_field.pack(side="left", padx=(0, 12))
+            maximum_field = ttk.Frame(row)
+            maximum_field.pack(side="left", padx=(0, 12))
             players_field = ttk.Frame(row)
             players_field.pack(side="left")
             self.difficulty = tk.StringVar(value="Normal")
-            self.field(difficulty_field, "Difficulty", ttk.Combobox(
-                difficulty_field, textvariable=self.difficulty, values=tuple(DIFFICULTIES),
-                state="readonly", width=14,
-            ))
+            self.field(difficulty_field, "Difficulty", self.selector(difficulty_field, self.difficulty, tuple(DIFFICULTIES), width=11))
             self.level = tk.StringVar()
-            self.field(level_field, "Level", ttk.Spinbox(
-                level_field, textvariable=self.level, from_=1, to=MAX_LEVEL, width=7,
+            self.field(level_field, "Min level", ttk.Spinbox(
+                level_field, textvariable=self.level, from_=1, to=MAX_LEVEL, width=5,
+            ))
+            self.maximum_level = tk.StringVar()
+            self.field(maximum_field, "Max level", ttk.Spinbox(
+                maximum_field, textvariable=self.maximum_level, from_=1, to=MAX_LEVEL, width=5,
             ))
             self.players = tk.IntVar(value=1)
-            self.field(players_field, "Players", ttk.Combobox(
-                players_field, textvariable=self.players, values=PLAYER_COUNTS, state="readonly", width=5,
-            ))
+            self.field(players_field, "Players", self.selector(players_field, self.players, PLAYER_COUNTS, width=5))
             self.spawn_chance = tk.StringVar()
             self.field(form, "Spawn chance (%)", ttk.Entry(form, textvariable=self.spawn_chance, width=8))
 
-            picker = ttk.Menubutton(form, text="Choose abilities")
-            menu = tk.Menu(picker, tearoff=False)
-            self.ability_choices = {}
-            for school, names in sorted(catalog.abilities_by_school.items()):
-                submenu = tk.Menu(menu, tearoff=False)
-                for index, name in enumerate(sorted(names, key=str.casefold)):
-                    selected = tk.BooleanVar()
-                    self.ability_choices[name] = selected
-                    submenu.add_checkbutton(label=name, variable=selected, command=self.refresh_abilities,
-                                            columnbreak=index > 0 and index % 18 == 0)
-                menu.add_cascade(label="Weapon specials" if school == "Weapon" else school, menu=submenu)
-            picker.configure(menu=menu)
-            self.field(form, "Skills / spells", picker)
+            self.ability_rows = [(school, name) for school, names in sorted(catalog.abilities_by_school.items())
+                                 for name in sorted(names, key=str.casefold)]
+            self.ability_choices = set()
+            self.ability_button = ttk.Button(form, text="Choose abilities ▾", command=self.pick_abilities)
+            self.field(form, "Skills / spells", self.ability_button)
             self.selected_abilities = tk.StringVar()
             ttk.Label(form, textvariable=self.selected_abilities, wraplength=340).pack(anchor="w")
 
-            self.custom = tk.Text(form, width=35, height=3, wrap="word", undo=True, font="TkDefaultFont")
-            self.field(form, "Custom ability", self.custom)
+            self.notes = tk.Text(form, width=35, height=3, wrap="word", undo=True, font="TkDefaultFont")
+            self.field(form, "Notes", self.notes)
             self.preview = tk.StringVar()
-            ttk.Label(form, textvariable=self.preview, wraplength=340).pack(anchor="w", pady=(4, 12))
-            self.add_button = ttk.Button(form, text="Add monster", command=self.add_monster)
-            self.add_button.pack(anchor="w")
+            ttk.Label(form, textvariable=self.preview, wraplength=340).pack(anchor="w", pady=(2, 0))
+
+            self.form_fields = {
+                "name": self.name, "baseMob": self.base, "appearance": self.appearance,
+                "difficulty": self.difficulty, "level": self.level, "maximumLevel": self.maximum_level,
+                "players": self.players, "spawnChancePercent": self.spawn_chance,
+            }
 
             ttk.Label(plan, text="Spawn plan", style="Title.TLabel").grid(row=0, column=0, sticky="w", pady=(0, 12))
             ttk.Label(plan, text="Sheet title").grid(row=1, column=0, sticky="w", pady=(0, 4))
@@ -127,9 +144,9 @@ def open_editor(catalog):
             listing.rowconfigure(0, weight=1)
             self.table = ttk.Treeview(listing, columns=("name", "level", "difficulty", "players", "hp", "chance"),
                                       show="headings", selectmode="browse")
-            for key, label, width in (("name", "Monster", 155), ("level", "Level", 52),
+            for key, label, width in (("name", "Monster", 133), ("level", "Level", 61),
                                        ("difficulty", "Difficulty", 96), ("players", "Players", 60),
-                                       ("hp", "HP", 75), ("chance", "Chance", 62)):
+                                       ("hp", "HP", 104), ("chance", "Chance", 62)):
                 self.table.heading(key, text=label)
                 self.table.column(key, width=width, stretch=key == "name",
                                   anchor="w" if key in ("name", "difficulty") else "e")
@@ -144,8 +161,8 @@ def open_editor(catalog):
             self.pool_total_label.grid_remove()
             bar = ttk.Frame(plan)
             bar.grid(row=5, column=0, sticky="ew", pady=(12, 0))
-            self.chance_button = ttk.Button(bar, text="Set chance…", command=self.edit_chance, state="disabled")
-            self.chance_button.pack(side="left", padx=(0, 8))
+            self.edit_button = ttk.Button(bar, text="Edit", command=self.edit_monster, state="disabled")
+            self.edit_button.pack(side="left", padx=(0, 8))
             self.remove_button = ttk.Button(bar, text="Remove selected", command=self.remove_monster, state="disabled")
             self.remove_button.pack(side="left")
             self.save_button = ttk.Button(bar, text="Save Markdown…", command=self.save, state="disabled")
@@ -154,9 +171,12 @@ def open_editor(catalog):
             ttk.Label(plan, textvariable=self.notice, wraplength=410).grid(row=6, column=0, sticky="w", pady=(8, 0))
 
             self.table.bind("<<TreeviewSelect>>", lambda _: self.update_plan_buttons())
+            root.bind("<Button-1>", self.dismiss_outside, add=True)
+            root.bind("<Configure>", self.position_picker, add=True)
             self.base.trace_add("write", self.base_changed)
             self.difficulty.trace_add("write", self.update_default_level)
             self.level.trace_add("write", self.refresh_preview)
+            self.maximum_level.trace_add("write", self.refresh_preview)
             self.players.trace_add("write", self.refresh_preview)
             self.spawn_chance.trace_add("write", self.refresh_preview)
             self.name.trace_add("write", self.refresh_preview)
@@ -166,23 +186,212 @@ def open_editor(catalog):
 
         @staticmethod
         def field(parent, label, widget):
-            ttk.Label(parent, text=label).pack(anchor="w", pady=(0, 4))
-            widget.pack(fill="x", pady=(0, 10))
+            ttk.Label(parent, text=label).pack(anchor="w", pady=(0, 2))
+            widget.pack(fill="x", pady=(0, 6))
+
+        def selector(self, parent, variable, choices, **options):
+            label = tk.StringVar()
+            def update_label(*_):
+                label.set(f"{variable.get()} ▾")
+
+            button = ttk.Button(parent, textvariable=label, **options)
+            button.configure(command=lambda: self.show_picker(button, choices, {variable.get()}, variable.set))
+            variable.trace_add("write", update_label)
+            update_label()
+            return button
+
+        def pick_base(self, event=None):
+            if self.picker_anchor is self.base_field:
+                if event is None:
+                    self.close_picker()
+                else:
+                    self.picker_rows.focus_set()
+            else:
+                self.show_picker(self.base_field, self.base_matches(), {self.base.get()}, self.base.set,
+                                 focus_return=self.base_input)
+            return "break"
+
+        def accept_base(self, _event):
+            if self.picker_anchor is self.base_field:
+                choice = self.picker_rows.get("active")
+                self.close_picker()
+                self.base.set(choice)
+                return "break"
+
+        def dismiss_base(self, _event):
+            if self.picker_anchor is self.base_field:
+                self.close_picker()
+
+        def pick_abilities(self):
+            if self.picker_anchor is self.ability_button:
+                self.close_picker()
+                return
+            panel = self.open_picker(self.ability_button)
+            canvas = tk.Canvas(panel, width=self.ability_button.winfo_width() - 20, height=245, highlightthickness=0)
+            scrollbar = ttk.Scrollbar(panel, orient="vertical", command=canvas.yview)
+
+            def done(_event=None):
+                self.close_picker()
+                self.ability_button.focus_set()
+                return "break"
+
+            footer = ttk.Button(panel, text="Done", command=done)
+            footer.bind("<Escape>", done)
+            footer.pack(side="bottom", anchor="e", padx=8, pady=6)
+            scrollbar.pack(side="right", fill="y")
+            canvas.pack(side="left", fill="both", expand=True)
+            canvas.configure(yscrollcommand=scrollbar.set)
+            choices = ttk.Frame(canvas, padding=(8, 4))
+            contents = canvas.create_window(0, 0, window=choices, anchor="nw")
+            choices.bind("<Configure>", lambda _: canvas.configure(scrollregion=canvas.bbox("all")))
+            canvas.bind("<Configure>", lambda event: canvas.itemconfigure(contents, width=event.width))
+
+            def wheel(event):
+                direction = -1 if event.num == 4 or (event.num != 5 and event.delta > 0) else 1
+                canvas.yview_scroll(direction * 3, "units")
+                return "break"
+
+            def reveal(event):
+                top = event.widget.winfo_y()
+                total = choices.winfo_height()
+                first, last = canvas.yview()
+                bottom = top + event.widget.winfo_height()
+                if bottom <= first * total:
+                    canvas.yview_moveto(top / total)
+                elif top >= last * total:
+                    canvas.yview_moveto((bottom - canvas.winfo_height()) / total)
+
+            def changed(name, selected):
+                if selected.get():
+                    self.ability_choices.add(name)
+                else:
+                    self.ability_choices.discard(name)
+                self.refresh_abilities()
+
+            current_school = None
+            scroll_widgets = [choices, canvas]
+            for school, name in self.ability_rows:
+                if school != current_school:
+                    heading = ttk.Label(choices, text=school, style="AbilitySchool.TLabel")
+                    heading.pack(anchor="w", pady=(6, 1))
+                    scroll_widgets.append(heading)
+                    current_school = school
+                selected = tk.BooleanVar(value=name in self.ability_choices)
+                check = ttk.Checkbutton(choices, text=name, variable=selected,
+                                        command=lambda name=name, selected=selected: changed(name, selected))
+                check.pack(anchor="w", fill="x")
+                check.bind("<FocusIn>", reveal)
+                check.bind("<Escape>", done)
+                scroll_widgets.append(check)
+            for widget in scroll_widgets:
+                for event in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+                    widget.bind(event, wheel)
+            self.display_picker()
+            first_check = next((widget for widget in choices.winfo_children() if isinstance(widget, ttk.Checkbutton)), footer)
+            first_check.focus_set()
+
+        def open_picker(self, anchor):
+            self.close_picker()
+            # An in-window panel follows the editor on every monitor and scales with it.
+            self.picker_anchor = anchor
+            self.picker = ttk.Frame(self.root, relief="solid", borderwidth=1)
+            return self.picker
+
+        def display_picker(self):
+            self.picker.update_idletasks()
+            self.position_picker()
+            self.picker.lift()
+
+        def show_picker(self, anchor, choices, selected, choose, *, focus_return=None, keep_focus=False):
+            if not choices or (self.picker_anchor is anchor and not keep_focus):
+                self.close_picker()
+                return
+            panel = self.open_picker(anchor)
+            rows = tk.Listbox(panel, height=min(len(choices), 10), exportselection=False,
+                              selectmode="browse", activestyle="dotbox")
+            self.picker_rows = rows
+            rows.pack(side="left", fill="both", expand=True)
+            scrollbar = ttk.Scrollbar(panel, command=rows.yview)
+            scrollbar.pack(side="right", fill="y")
+            rows.configure(yscrollcommand=scrollbar.set)
+            rows.insert("end", *choices)
+            index = next((index for index, value in enumerate(choices) if value in selected), 0)
+            rows.selection_set(index)
+            rows.activate(index)
+            rows.see(index)
+
+            def finish(_event=None):
+                active = rows.curselection()
+                self.close_picker()
+                if active:
+                    choose(choices[active[0]])
+                (focus_return or anchor).focus_set()
+                return "break"
+
+            def cancel(_event=None):
+                self.close_picker()
+                (focus_return or anchor).focus_set()
+                return "break"
+
+            rows.bind("<ButtonRelease-1>", finish)
+            rows.bind("<Return>", finish)
+            rows.bind("<Escape>", cancel)
+            self.display_picker()
+            if not keep_focus:
+                rows.focus_set()
+
+        def position_picker(self, event=None):
+            if self.picker is None or event is not None and event.widget is not self.root:
+                return
+            anchor = self.picker_anchor
+            x = y = 0
+            widget = anchor
+            while widget is not self.root:
+                x += widget.winfo_x()
+                y += widget.winfo_y()
+                widget = widget.master
+            width = min(self.root.winfo_width(), max(anchor.winfo_width(), self.picker.winfo_reqwidth()))
+            bottom = y + anchor.winfo_height()
+            room_below = self.root.winfo_height() - bottom
+            show_above = room_below < self.picker.winfo_reqheight() and y > room_below
+            height = min(y if show_above else room_below, self.picker.winfo_reqheight())
+            self.picker.place(x=min(x, self.root.winfo_width() - width), y=y - height if show_above else bottom,
+                              width=width, height=max(1, height))
+
+        def dismiss_outside(self, event):
+            if self.picker is None:
+                return
+            widget = event.widget
+            while widget is not None:
+                if widget in (self.picker, self.picker_anchor):
+                    return
+                widget = widget.master
+            self.close_picker()
+
+        def close_picker(self):
+            if self.picker is not None:
+                self.picker.destroy()
+                self.picker = self.picker_anchor = self.picker_rows = None
 
         def current_base(self):
             label = self.base.get().strip()
             return self.base_types.get(label, label)
 
-        def base_changed(self, *_):
+        def base_matches(self):
             label = self.base.get().strip()
+            if not label or label in self.base_types:
+                return self.base_labels
             term = label.casefold()
-            choices = self.base_labels
-            if label not in self.base_types:
-                choices = [
-                    option for option in choices if term in option.casefold()
-                    or term in self.base_types[option].casefold()
-                ]
-            self.base_input.configure(values=choices)
+            matches = [option for option in self.base_labels if term in option.casefold()
+                       or term in self.base_types[option].casefold()]
+            return sorted(matches, key=lambda option: not option.casefold().startswith(term))
+
+        def base_changed(self, *_):
+            if self.root.focus_get() is self.base_input:
+                if self.base.get().strip() not in self.base_types:
+                    self.show_picker(self.base_field, self.base_matches(), set(), self.base.set, keep_focus=True)
+                else:
+                    self.dismiss_base(None)
             self.update_default_level()
 
         def update_default_level(self, *_):
@@ -195,7 +404,7 @@ def open_editor(catalog):
             self.refresh_preview()
 
         def chosen_abilities(self):
-            return [name for name, selected in self.ability_choices.items() if selected.get()]
+            return [name for _, name in self.ability_rows if name in self.ability_choices]
 
         def refresh_abilities(self):
             names = self.chosen_abilities()
@@ -204,13 +413,19 @@ def open_editor(catalog):
                 summary += f" and {len(names) - 3} more"
             self.selected_abilities.set(summary)
 
-        def draft(self, name, abilities=(), custom=""):
+        def draft(self, name, abilities=(), notes=""):
             try:
                 level = int(self.level.get())
             except ValueError:
                 raise ValueError(f"Enter a whole level from 1 to {MAX_LEVEL}") from None
-            return catalog.bake(name, self.current_base(), level, self.difficulty.get(), abilities, custom,
-                                players=self.players.get(), spawn_chance=self.spawn_chance.get(),
+            maximum = self.maximum_level.get().strip()
+            try:
+                maximum_level = int(maximum) if maximum else None
+            except ValueError:
+                raise ValueError("Enter a whole maximum level, or leave it blank") from None
+            return catalog.bake(name, self.current_base(), level, self.difficulty.get(), abilities, notes,
+                                maximum_level=maximum_level, players=self.players.get(),
+                                spawn_chance=self.spawn_chance.get(),
                                 appearance=self.looks[self.appearance.get()])
 
         def refresh_preview(self, *_):
@@ -220,55 +435,99 @@ def open_editor(catalog):
                 self.preview.set(str(exc) if self.current_base() else "Choose a base mob to preview its stats")
                 self.add_button.configure(state="disabled")
                 return
-            stats = draft["stats"]
-            summary = f'{stats["life"]:,} HP · {stats["defense"]:,} defense · {stats["experience"]:,} XP'
-            attack = stats["attacks"].get("A1")
-            if attack:
-                summary += f'\nPrimary damage {attack["minDamage"]}–{attack["maxDamage"]}'
+            life = stat_span(draft, lambda stats: stats["life"])
+            defense = stat_span(draft, lambda stats: stats["defense"])
+            experience = stat_span(draft, lambda stats: stats["experience"])
+            summary = f"{life} HP · {defense} defense · {experience} XP"
+            if "A1" in draft["stats"]["attacks"]:
+                rows = draft.get("levelStats", {"single": draft}).values()
+                attacks = [row["stats"]["attacks"]["A1"] for row in rows]
+                damage = number_span(min(attack["minDamage"] for attack in attacks),
+                                     max(attack["maxDamage"] for attack in attacks))
+                summary += f"\nPrimary damage {damage}"
             self.preview.set(summary)
             self.add_button.configure(state="normal" if self.name.get().strip() else "disabled")
 
-        def add_monster(self):
-            mob = self.draft(self.name.get(), self.chosen_abilities(), self.custom.get("1.0", "end-1c"))
-            self.mobs.append(mob)
+        @staticmethod
+        def table_values(mob):
             chance = mob.get("spawnChancePercent")
-            item = self.table.insert("", "end", values=(
-                mob["name"], mob["level"], mob["difficulty"], mob["players"], f'{mob["stats"]["life"]:,}',
+            return (
+                mob["name"], level_span(mob), mob["difficulty"], mob["players"],
+                stat_span(mob, lambda stats: stats["life"]),
                 "" if chance is None else f"{chance}%",
-            ))
+            )
+
+        def commit_monster(self):
+            self.close_picker()
+            mob = self.draft(self.name.get(), self.chosen_abilities(), self.notes.get("1.0", "end-1c"))
+            if self.editing_item is None:
+                self.mobs.append(mob)
+                item = self.table.insert("", "end", values=self.table_values(mob))
+                self.name.set("")
+                self.notes.delete("1.0", "end")
+                self.notes.edit_reset()
+                self.ability_choices.clear()
+                self.refresh_abilities()
+            else:
+                item = self.editing_item
+                self.mobs[self.table.index(item)] = mob
+                self.table.item(item, values=self.table_values(mob))
+                self.finish_edit()
+                self.table.selection_set(item)
             self.table.see(item)
-            self.name.set("")
-            self.custom.delete("1.0", "end")
-            self.custom.edit_reset()
-            for selected in self.ability_choices.values():
-                selected.set(False)
-            self.refresh_abilities()
             self.notice.set("")
             self.update_pool_total()
             self.update_plan_buttons()
             self.name_input.focus_set()
 
-        def edit_chance(self):
-            (item,) = self.table.selection()
+        def form_state(self):
+            return {key: field.get() for key, field in self.form_fields.items()} | {
+                "abilities": self.chosen_abilities(), "customAbility": self.notes.get("1.0", "end-1c"),
+            }
+
+        def load_form(self, state):
+            for key, field in self.form_fields.items():
+                field.set(state[key])
+            self.ability_choices = set(state["abilities"])
+            self.refresh_abilities()
+            self.notes.delete("1.0", "end")
+            self.notes.insert("1.0", state["customAbility"])
+            self.notes.edit_reset()
+            self.refresh_preview()
+
+        def edit_monster(self):
+            items = self.table.selection()
+            if not items or self.editing_item is not None:
+                return
+            self.close_picker()
+            (item,) = items
             mob = self.mobs[self.table.index(item)]
-            value = simpledialog.askstring(
-                "Set spawn chance", f'{mob["name"]}\nEnter a whole percentage from 1 to 100, or leave it blank.',
-                initialvalue=str(mob.get("spawnChancePercent", "")), parent=self.root,
-            )
-            if value is None:
-                return
-            try:
-                chance = parse_spawn_chance(value)
-            except ValueError as exc:
-                messagebox.showerror("Invalid spawn chance", str(exc), parent=self.root)
-                return
-            if chance is None:
-                mob.pop("spawnChancePercent", None)
-            else:
-                mob["spawnChancePercent"] = chance
-            self.table.set(item, "chance", "" if chance is None else f"{chance}%")
-            self.notice.set("")
-            self.update_pool_total()
+            self.new_draft = self.form_state()
+            self.editing_item = item
+            self.table.configure(selectmode="none")
+            appearance = next(label for label, key in self.looks.items() if key == mob.get("appearance"))
+            self.load_form(mob | {
+                "baseMob": self.base_names[mob["baseMob"]], "appearance": appearance,
+                "maximumLevel": mob.get("maximumLevel", ""), "spawnChancePercent": mob.get("spawnChancePercent", ""),
+            })
+            self.edit_start = self.form_state()
+            self.form_title.configure(text="Edit monster")
+            self.add_button.configure(text="Save changes")
+            self.cancel_edit_button.pack(side="left")
+            self.update_plan_buttons()
+            self.name_input.focus_set()
+
+        def finish_edit(self):
+            self.close_picker()
+            self.editing_item = None
+            self.load_form(self.new_draft)
+            self.new_draft = self.edit_start = None
+            self.table.configure(selectmode="browse")
+            self.form_title.configure(text="Monster")
+            self.add_button.configure(text="Add monster")
+            self.cancel_edit_button.pack_forget()
+            self.update_plan_buttons()
+            self.name_input.focus_set()
 
         def remove_monster(self):
             (item,) = self.table.selection()
@@ -287,18 +546,22 @@ def open_editor(catalog):
                 self.pool_total_label.grid_remove()
 
         def update_plan_buttons(self):
-            selection_state = "normal" if self.table.selection() else "disabled"
-            self.chance_button.configure(state=selection_state)
+            selection_state = "normal" if self.table.selection() and self.editing_item is None else "disabled"
+            self.edit_button.configure(state=selection_state)
             self.remove_button.configure(state=selection_state)
             self.save_button.configure(state="normal" if self.mobs else "disabled")
 
         def draft_pending(self):
-            return bool(self.name.get().strip() or self.custom.get("1.0", "end-1c").strip() or self.chosen_abilities())
+            current = self.form_state()
+            if self.editing_item is not None and current != self.edit_start:
+                return True
+            form = self.new_draft if self.editing_item is not None else current
+            return bool(form["name"].strip() or form["customAbility"].strip() or form["abilities"])
 
         def save(self):
             if self.draft_pending() and not messagebox.askokcancel(
                 "Monster in the form",
-                "This monster is still in the form. Save the monsters already added to the spawn plan?",
+                "Save the spawn plan as it stands? Changes still in the form will stay out of this export.",
                 parent=self.root,
             ):
                 return

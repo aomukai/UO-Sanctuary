@@ -1,0 +1,36 @@
+diff --git a/src/ClassicUO.Assets/AnimationsLoader.cs b/src/ClassicUO.Assets/AnimationsLoader.cs
+--- a/src/ClassicUO.Assets/AnimationsLoader.cs
++++ b/src/ClassicUO.Assets/AnimationsLoader.cs
+@@ -33,7 +33,8 @@
+         private const int IceMageFileIndex = 16;
+         private const int LightningMageFileIndex = IceMageFileIndex + 2;
+         private const int FirstMonsterRoleBody = 2019;
+-        private const int MonsterRoleBodyCount = 17;
++        private const int OriginalMonsterRoleCount = 17;
++        private const int MonsterRoleBodyCount = OriginalMonsterRoleCount + 1;
+         private const int OverrideBodyStride = (int)HighAnimationGroup.AnimationCount * MAX_DIRECTIONS;
+         private UOFileMul _succubusAnimations;
+         private AnimationDirection[] _succubusDirections;
+@@ -357,8 +358,9 @@
+                 return _succubusDirections;
+             }
+ 
+-            int role = body - FirstMonsterRoleBody;
+-            if (_monsterRoleDirections != null && role >= 0 && role < MonsterRoleBodyCount)
++            int role = body == Sanctuary.TokunoAppearance.TetsuboOni ? OriginalMonsterRoleCount : body - FirstMonsterRoleBody;
++            bool roleFound = body == Sanctuary.TokunoAppearance.TetsuboOni || role >= 0 && role < OriginalMonsterRoleCount;
++            if (_monsterRoleDirections != null && roleFound)
+             {
+                 flags = AnimationFlags.Found;
+                 fileIndex = MonsterRoleFileIndex;
+diff --git a/src/ClassicUO.Assets/ClassicUO.Assets.csproj b/src/ClassicUO.Assets/ClassicUO.Assets.csproj
+--- a/src/ClassicUO.Assets/ClassicUO.Assets.csproj
++++ b/src/ClassicUO.Assets/ClassicUO.Assets.csproj
+@@ -14,6 +14,7 @@
+     <Compile Include="../../../../shared/RavenAppearance.cs" Link="RavenAppearance.cs" />
+     <Compile Include="../../../../shared/CampaignBossAppearance.cs" Link="CampaignBossAppearance.cs" />
+     <Compile Include="../../../../shared/SkeletonAppearance.cs" Link="SkeletonAppearance.cs" />
++    <Compile Include="../../../../shared/TokunoAppearance.cs" Link="TokunoAppearance.cs" />
+     <Compile Include="../../../../shared/DruidFormVisualProtocol.cs" Link="DruidFormVisualProtocol.cs" />
+   </ItemGroup>
+ 

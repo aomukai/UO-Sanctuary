@@ -249,6 +249,14 @@ public static class CreatureProfiles
                     ? variant.Rewards with { Experience = DungeonPlayerScaling.Scale(xp, players) } : variant.Rewards
             };
         }
+        int tokunoMinimum = TokunoSpawnLightning.Minimum(creature);
+        if (tokunoMinimum > 0)
+        {
+            tokunoMinimum = TokunoSpawnLightning.Minimum(creature, ConfiguredLevel(variant) ?? NativeLevel(creature));
+            if ((variant.Resistances.Lightning ?? creature.BaseEnergyResistance) < tokunoMinimum)
+                variant = variant with { Resistances = variant.Resistances with { Lightning = tokunoMinimum } };
+        }
+
         if (creature.Controlled || creature.Summoned
             || creature.Map != Map.Trammel || !creature.Region.IsPartOf("Destard"))
             return variant;

@@ -70,4 +70,10 @@ internal static class DruidVineVisuals
         owner.FixedEffect(mana ? SpellEffectGraphics.SolarRecovery : SpellEffectGraphics.CarrionRecovery, 10, 10);
         owner.PlaySound(mana ? SpellEffectSounds.SolarRecovery : SpellEffectSounds.CarrionRecovery);
     }
+
+    internal static void Latch(Mobile owner, Mobile target)
+    {
+        Effects.SendLocationEffect(target.Location, target.Map, SpellEffectGraphics.VineCorpse, 10);
+        Recover(owner, false);
+    }
 }

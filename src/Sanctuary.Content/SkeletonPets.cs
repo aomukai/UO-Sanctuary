@@ -124,6 +124,7 @@ public partial class SkeletonGuardian : BaseCreature, IPersistentMinion
         NecromancerMinion { Kind: CombatAbility.FireGolem } => SkeletonAppearance.FireGolem,
         IronGolemBody => SkeletonAppearance.IronGolem,
         AmazonValkyrieBody => SkeletonAppearance.Valkyrie,
+        DruidGrizzlyBody bear => SkeletonAppearanceProtocol.Grizzly(GrizzlyUpgrades.HardRank(bear)),
         NecromancerMinion { IsMage: true } mage => SkeletonAppearanceProtocol.RaisedMage(MagePetBuffs.HardRank(mage), mage.MageElement),
         _ when NecromancerSkeletons.Kind(this) == CombatAbility.RaiseSkeleton =>
             SkeletonAppearanceProtocol.For(false, SkeletonPetUpgrades.HardRank(this)),

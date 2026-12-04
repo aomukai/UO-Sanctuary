@@ -63,13 +63,18 @@ public static class MonsterVariants
     }
     private static int? ResistedDamage(BaseCreature creature, int damage, int physical, int fire, int cold, int poison, int lightning)
     {
-        if (creature is not EncounterCreature && Difficulty(creature) == MonsterDifficulty.Normal || !CreatureProfiles.For(creature).ApplyStats) { return null; }
+        bool tokunoLightning = lightning > 0 && TokunoSpawnLightning.Minimum(creature) > 0;
+        if (!tokunoLightning && (creature is not EncounterCreature && Difficulty(creature) == MonsterDifficulty.Normal
+            || !CreatureProfiles.For(creature).ApplyStats))
+            return null;
+
+        int energy = tokunoLightning ? TokunoSpawnLightning.EnergyResistance(creature) : creature.EnergyResistance;
         // Clamp each component before summing: an immune channel cannot cancel another channel or force one point through.
         long weighted = (long)physical * Math.Clamp(100 - creature.PhysicalResistance, 0, 200)
             + (long)fire * Math.Clamp(100 - creature.FireResistance, 0, 200)
             + (long)cold * Math.Clamp(100 - creature.ColdResistance, 0, 200)
             + (long)poison * Math.Clamp(100 - creature.PoisonResistance, 0, 200)
-            + (long)lightning * Math.Clamp(100 - creature.EnergyResistance, 0, 200);
+            + (long)lightning * Math.Clamp(100 - energy, 0, 200);
         return (int)Math.Min(int.MaxValue, weighted * damage / 10000);
     }
     public static bool Supported(Type type, MonsterDifficulty difficulty) => type != null && !type.IsAbstract

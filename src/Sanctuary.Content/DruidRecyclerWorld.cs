@@ -18,6 +18,7 @@ internal sealed record RecyclerWorldState(int Map,ActorMotionState Motion,ulong 
 // source pet, path, motion, RNG and animation engines; no ordinary UO pet AI.
 internal static class DruidRecyclerWorld
 {
+    private const int CarrionLatchFrames = 50; // Two seconds at 40 ms per frame.
     internal static Func<DruidRecyclerBody,int,int,int> Collision=(body,x,y)=>PetGroundWorld.Collision(body,x,y,true);
     internal static RecyclerWorldState Copy(RecyclerWorldState s)=>s with
     {Motion=s.Motion with{Points=[..s.Motion.Points],SavedSteps=[..s.Motion.SavedSteps]}};
@@ -61,7 +62,7 @@ internal static class DruidRecyclerWorld
     private static void Store(DruidRecyclerBody body,RecyclerWorldState s)=>body.RestorePrepared(body.Prepared with{Controller=s,NextRecoveryUtc=s.NextUtc});
     private static bool Point(DruidRecyclerBody body,Point2D cell,out Point3D point)=>PetGroundWorld.Point(body,cell,out point,true);
     private static RecyclerWorldState Relocate(DruidRecyclerBody body,RecyclerWorldState s,Point3D point,Map map)
-    {body.MoveToWorld(point,map);body.AIObject?.AITimer.Stop();return s with{Map=map.MapID,Motion=DruidRavenMotion.Center(point.X*2,point.Y*2)};}
+    {body.PathRecovery.Reset();body.MoveToWorld(point,map);body.AIObject?.AITimer.Stop();return s with{Map=map.MapID,Motion=DruidRavenMotion.Center(point.X*2,point.Y*2)};}
     private static void Velocity(ref RecyclerWorldState s,int type,int speed,int budget)
     {s=s with{PathOverride=type==0?s.PathOverride:type,VelocityBonus=speed==0?s.VelocityBonus:speed,PathBudget=budget==0?s.PathBudget:Math.Min(77,budget)};}
     private static uint Draw(ref RecyclerWorldState s)
@@ -77,7 +78,7 @@ internal static class DruidRecyclerWorld
         if(target.X<=0||target.Y<=0||target.X>=body.Map.Width*2||target.Y>=body.Map.Height*2){return false;}
         int type=s.PathOverride==0?13:s.PathOverride,budget=s.PathBudget==0?5:s.PathBudget,bonus=s.VelocityBonus;
         s=s with{PathOverride=0,PathBudget=0,VelocityBonus=0};
-        if(type==1){throw new NotSupportedException("Recycler source AStar fallback remains unimplemented");}
+        if(type==1){type=15;}
         var speed=Speed(body,bonus);
         var motion=s.Motion with{PathType=type,Flags=type==13?0x100:type==15?0x800:0,Velocity=speed,MaximumVelocity=speed,
             Acceleration=0,AccelerationCounter=0,Points=[],Index=0,Distance=budget};
@@ -86,6 +87,7 @@ internal static class DruidRecyclerWorld
         if(result.Motion.Points.Length==0||(result.Motion.Flags&0x20)==0)
         {
             if(type is 7 or 13){s=s with{PathOverride=15,PathBudget=budget,VelocityBonus=bonus};return Path(body,ref s,target,delete);}
+            if (target != Cell(s)) body.PathRecovery.Failed(s.NextUtc.AddMilliseconds(-40));
             if(delete){s=s with{NextThink=0};}return false;
         }
         body.Direction=body.GetDirectionTo(new Point3D((target.X+1)/2,(target.Y+1)/2,body.Z));
@@ -124,10 +126,20 @@ internal static class DruidRecyclerWorld
     }
     private static Mobile Primary(DruidRecyclerBody body,PlayerMobile owner,RecyclerWorldState s)
     {
+        bool carrion = body.VineAbility == CombatAbility.CarrionVine;
         bool Eligible(Mobile target)=>target is BaseCreature c&&c is{Alive:true,Deleted:false}&&c.Map==body.Map&&!c.Blessed&&c.CanBeDamaged()
             &&c is not BaseVendor&&CreatureProfiles.For(c).Traits.Size is >=0 and <=3&&Math.Abs(c.Z-body.Z)<16
             &&ClassCombat.IsHostile(owner,c)&&body.CanBeHarmful(c,false)&&body.InLOS(c)&&!SpellHelper.IsTown(c.Location,owner)
+            &&(!carrion||owner.InRange(c,10))
             &&(c is EncounterCreature||SourceAuraTargets.Rule(CreatureProfiles.Definition(c).Reference) is{Attackable:true});
+        if (carrion)
+        {
+            var selected = World.FindMobile(ClassCombat.Existing(owner)?.Target ?? Serial.Zero);
+            if (Eligible(selected) && DruidWolfGeometry.NoSize(Cell(s), PetOwnerRoutes.Cell(selected)) < 20)
+            {
+                return selected;
+            }
+        }
         // Source0x40forces the next vision search. A fresh native hostility
         // scan is the declared projection; source room/vision parity is open.
         var prior=s.PendingVisionReset?null:World.FindMobile((Serial)s.Target);
@@ -135,6 +147,47 @@ internal static class DruidRecyclerWorld
         foreach(var c in body.Map.GetMobilesInRange<BaseCreature>(body.Location,10))
         {if(Eligible(c)&&DruidWolfGeometry.NoSize(Cell(s),PetOwnerRoutes.Cell(c))<20){return c;}}
         return null;
+    }
+
+    private static RecyclerWorldState Latch(DruidRecyclerBody body, PlayerMobile owner, RecyclerWorldState state,
+        Mobile target, int distance)
+    {
+        int points = ClassCreation.Profiles.GetRank(owner.Serial, DruidRecyclerStats.Talent(CombatAbility.CarrionVine));
+        if (points <= 0)
+        {
+            return Neutral(state);
+        }
+
+        // The melee geometry measures short distances on a grid with two cells per tile.
+        int reach = points == TalentCatalog.MaxRank ? 4 : 2;
+        if (distance > reach)
+        {
+            return Path(body, ref state, PetOwnerRoutes.Cell(target)) ? state : Neutral(state);
+        }
+
+        int frame = state.GameBase + state.Frame;
+        int wait = Math.Max(CarrionLatchFrames - state.Frame, state.Ai.LastSkillFrame + CarrionLatchFrames - frame);
+        if (wait > 0)
+        {
+            return Neutral(state, Math.Min(wait, 15));
+        }
+
+        int percent = 1 + (points - 1) / 2;
+        int healing = SkillHealth.Maximum256(owner) * percent / 100;
+        body.Direction = body.GetDirectionTo(target);
+        if (SkillHealth.Heal(owner, healing) > 0)
+        {
+            DruidVineVisuals.Latch(owner, target);
+        }
+
+        return state with
+        {
+            Ai = state.Ai with { LastSkillFrame = frame },
+            Mode = 8,
+            EndAt = state.Frame + SkillEnd(),
+            NextThink = state.Frame + CarrionLatchFrames,
+            Motion = DruidWolfGeometry.Stop(state.Motion)
+        };
     }
     internal static RecyclerWorldState EnterFeeding(DruidRecyclerBody body,RecyclerWorldState s,Corpse corpse,DateTime at)
     {
@@ -153,6 +206,17 @@ internal static class DruidRecyclerWorld
     private static RecyclerWorldState Think(DruidRecyclerBody body,PlayerMobile owner,RecyclerWorldState original,DateTime at)
     {
         var s=original with{NextThink=0};var ownerCell=PetOwnerRoutes.Cell(owner);var route=PetOwnerRoutes.For(owner,at);
+        var primary = Primary(body, owner, s);
+        int distance = primary is BaseCreature creature
+            ? DruidWolfGeometry.MeleeDistance(Cell(s), PetOwnerRoutes.Cell(primary), 0, CreatureProfiles.For(creature).Traits.Size.Value)
+            : int.MaxValue;
+        s=s with{Target=primary?.Serial.Value??0,PendingVisionReset=false};
+        if (body.VineAbility == CombatAbility.CarrionVine && primary != null && !SkillHealth.Full(owner)
+            && !SpellHelper.IsTown(body.Location, owner))
+        {
+            return Latch(body, owner, s, primary, distance);
+        }
+
         bool moving=ClassMovement.IsMoving(owner,Core.TickCount);int mode=moving?(ClassMovement.IsRunning(owner,Core.TickCount)?3:2):1;
         int heading=DruidWolfGeometry.NativeHeading(owner.Direction);var delta=DruidWolfGeometry.Offset(heading);
         var end=moving?new Point2D(ownerCell.X+delta.X*2,ownerCell.Y+delta.Y*2):ownerCell;
@@ -193,11 +257,9 @@ internal static class DruidRecyclerWorld
             throw new NotSupportedException("Unsupported recycler AI action");
         }
         int skill=body.VineAbility==CombatAbility.CarrionVine?307:325;var birth=body.Prepared.Snapshot.Birth;
-        var primary=Primary(body,owner,s);bool combat=primary is BaseCreature creature&&DruidWolfGeometry.MeleeDistance(Cell(s),PetOwnerRoutes.Cell(primary),0,CreatureProfiles.For(creature).Traits.Size.Value)<=2;
-        s=s with{Target=primary?.Serial.Value??0,PendingVisionReset=false};
         var ai=DruidRecyclerAi.Think(new(body.VineAbility,true,DruidWolfGeometry.UnitDistance(Cell(s),ownerCell,0,2),checked(s.GameBase+s.Frame),
             skill,true,birth.RecyclerRank>0,checked((int)DruidNpcSkills.Recycler(body.VineAbility,DruidRecyclerRecovery.Rank(body),birth.Level).Eval("aurarangecalc")),
-            (int)(primary?.Serial.Value??0),false,combat,SkillHealth.Full(owner),NecromancerEffects.ManaBalance256(owner)>=owner.ManaMax*256,body.SummonDifficulty),s.Ai,
+            (int)(primary?.Serial.Value??0),false,distance<=2,SkillHealth.Full(owner),NecromancerEffects.ManaBalance256(owner)>=owner.ManaMax*256,body.SummonDifficulty),s.Ai,
             new(Request,Common,Move,range=>FindCorpse(body,owner,s,range),()=>(int)(Draw(ref s)%100),r=>
             {
                 if(r.A!=8||r.B!=skill){throw new NotSupportedException("Unsupported recycler innate skill");}
@@ -229,10 +291,19 @@ internal static class DruidRecyclerWorld
             if(s.Mode==2)
             {
                 int speed=Speed(body,s.MovingBonus);var moved=SourceActorMotion.Advance(s.Motion with{Velocity=speed,MaximumVelocity=speed},(x,y)=>Collision(body,x,y));s=s with{Motion=moved.State};
-                if(!moved.Moving){s=Neutral(s,1);}if(Point(body,Cell(s),out var point)&&body.Location!=point){body.MoveToWorld(point,body.Map);}
+                if(!moved.Moving){s=Neutral(s,1);}
+                if (Point(body, Cell(s), out var point) && body.Location != point)
+                {
+                    body.MoveToWorld(point, body.Map);
+                    body.PathRecovery.Reset();
+                }
+                if (moved.RepathRequired) body.PathRecovery.Failed(frameAt);
             }
             if(s.Mode==8&&s.EndAt==s.Frame){int next=s.NextThink>s.Frame?s.NextThink:s.Frame+15;s=Neutral(s) with{NextThink=next};}
-            if(s.NextThink==s.Frame){s=Think(body,owner,s,frameAt);}Store(body,s);body.AIObject?.AITimer.Stop();
+            if(s.NextThink==s.Frame){s=Think(body,owner,s,frameAt);}
+            if (body.PathRecovery.TryRecall(body, owner, frameAt, out var destination))
+                s = Park(Relocate(body, s with { Target = 0 }, destination, owner.Map));
+            Store(body,s);body.AIObject?.AITimer.Stop();
         }
     }
     internal static void Fault(DruidRecyclerBody body,string message)

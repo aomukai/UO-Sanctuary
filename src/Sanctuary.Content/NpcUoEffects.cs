@@ -351,6 +351,8 @@ internal static partial class NpcUoCombat
             case NpcUoEffect.Hide:
                 if (target == source)
                 {
+                    if (source is YomotsuEncounter { IsPriest: true })
+                        duration = YomotsuEncounter.PriestInvisibilityMs;
                     var actor = _actors.GetValue(source, static _ => new());
                     actor.VeilUntil = Core.TickCount + duration;
                     source.NextCombatTime = Math.Max(source.NextCombatTime, actor.VeilUntil);

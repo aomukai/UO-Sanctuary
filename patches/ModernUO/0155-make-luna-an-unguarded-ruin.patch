@@ -1,0 +1,26 @@
+diff --git a/Distribution/Data/regions.json b/Distribution/Data/regions.json
+--- a/Distribution/Data/regions.json
++++ b/Distribution/Data/regions.json
+@@ -3505,17 +3505,15 @@
+     "Music": "Dungeon9"
+   },
+   {
+-    "$type": "TownRegion",
++    "$type": "BaseRegion",
+     "Map": "Malas",
+     "Name": "Luna",
+     "Priority": 50,
+     "Area": [{"x1": 945, "y1": 490, "x2": 1036, "y2": 551}],
+-    "GoLocation": {"x": 989, "y": 520, "z": -50},
+-    "Music": "Tavern04"
+-  },
+-  {
+-    "$type": "TownRegion",
+-    "NoLogoutDelay": true,
++    "GoLocation": {"x": 989, "y": 520, "z": -50}
++  },
++  {
++    "$type": "BaseRegion",
+     "Map": "Malas",
+     "Parent": { "Name": "Luna", "Map": "Malas" },
+     "Priority": 50,

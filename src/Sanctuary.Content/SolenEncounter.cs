@@ -216,7 +216,8 @@ public partial class SolenEncounter : EncounterCreature
 
             Direction = (Direction)(((int)Direction + 2) & 7);
             Animate(13, 4, 1, true, false, 0);
-            foreach (var enemy in map.GetMobilesInRange<Mobile>(origin, 1))
+            // A hit can kill or move a mobile out of the sector being enumerated.
+            foreach (var enemy in SkillCombat.NearbySnapshot<Mobile>(map, origin, 1))
                 if (EliteCombat.Enemy(this, enemy, 1) && hit.Add(enemy.Serial))
                     Strike(enemy, 1.15);
         }, out _special);

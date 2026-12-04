@@ -16,10 +16,13 @@ Check an item when its described behavior is in the project and the relevant ver
 - [x] Complete the three campaign dungeons, Hythloth, Deceit, and Destard.
 - [x] Complete Covetous.
 - [x] Add Shame’s level 20–40 GM spawners, mining clues, and pirate expedition. [Shame spawners and route](worldbuilding.md#shame)
-- [ ] Populate Wrong as an optional level 50–60 dungeon.
-- [ ] Fill the ordinary progression gaps around levels 30–65. Verify sustained solo and small-party XP pacing at existing population density.
+- [x] Populate Wrong as an optional level 50–60 dungeon. The saved world has 41 ordinary spawners and both named encounters. [Wrong](worldbuilding.md#wrong)
+- [x] Populate the Solen Hive with level 40–49 encounters, a lower-level spiderling pocket, and two level-50 boss chambers. [Spawn coverage](spawn-coverage.md#britannia-spots)
+- [ ] Add ordinary post-Diablo routes from level 65 onward and a level 60–64 alternative to Destard. Give the late 40s and early 50s a less punishing alternative to the current dungeon routes, and reinforce the level 11–14 handoff out of Haven. [Spawn coverage](spawn-coverage.md#coverage-by-level)
+- [ ] Verify sustained solo and small-party XP pacing across the populated routes. Record clear times, respawn waits, and travel between pulls at the current population density.
 - [ ] Decide which static closed rooms in Old Haven need interaction teleporters. Survey the room pairs in game and establish a usable return route for each.
 - [ ] Continue optional regional and virtue stories. The archived notes cover the graveyard cult correspondence, Hythloth captives, and an expedition in Wrong. Tie each authored discovery to the journal.
+- [x] Group earned journal entries by story, with companion chapters and their recorded discoveries. [Journal implementation](../shared/StoryJournal.cs)
 - [ ] Extend the journal for linked discoveries and the illustrated principle and virtue index. Verify that cards and connections appear only when their source discoveries are earned.
 - [ ] Decide the scope of authored regional events and any shared-dungeon party or reservation rules before writing their mechanics.
 
@@ -32,7 +35,8 @@ Check an item when its described behavior is in the project and the relevant ver
 - [x] Add Druid summon behavior and mine path recovery, a dockable companion vitals window, retreat catch-up, and Wolfgang’s starter armour.
 - [ ] Finish the UO monster spell conversion in bounded creature cohorts. Check charge-up, projectile lifetime, valid targets, visible effects, and dismissal or cleanup through reload. Verify wild and revived forms together, retaining explicitly authored ally-healer roles.
 - [ ] Run the full Human, Elf, and Gargoyle racial play pass. Record any unavailable racial or unsupported interaction, including flight speed, detection, mana, resistances, Imbuing caps, and ranged wounds.
-- [ ] Continue the existing companion arcs. Start with Wolfgang’s Justice story and review Merydwen and Nightwind’s remaining authored beats. Keep unbuilt recruitment and departure scenes on the companion pass.
+- [x] Deliver Wolfgang’s Justice story, Merydwen’s search for Derane, and Nightwind’s farewell to Vael. [Companion stories](companion-stories.md)
+- [ ] Write and build Celeste’s audience in Trinsic and the recovery of Zevior’s expedition book. [Celeste](companion-stories.md#celeste) · [Zevior](companion-stories.md#zevior)
 - [ ] Re-qualify the class release evidence when the testing scope is agreed. The current class roadmap still carries source digests from the previous qualification.
 
 [Class rules](classes.md) · [Historical decisions and evidence](README.md#historical-records)
@@ -51,7 +55,7 @@ Check an item when its described behavior is in the project and the relevant ver
 
 - [x] Provide a local launcher with save-and-shutdown, a terminal workflow, and separate installed/test runtimes.
 - [ ] Decide package sources, supported platforms, and first-run account and setup steps for the distributable launcher. Cover local play and saved community server addresses.
-- [ ] Decide optional model providers, per-character dialogue continuity, and conversation history scope. Keep authored NPC actions and discoveries shared with scripted conversations.
+- [x] Provide optional OpenRouter and Ollama conversations, with private continuity scoped to character, world, and speaker. Authored dialogue advances quests and changes companion arrangements. [Launcher AI settings](local-development.md#launcher-configuration-and-ai-practice)
 - [x] Add authored text IDs, localized reading windows, launcher language selection, and speech controls. [Authoring guide](local-development.md#authored-dialogue-and-reading)
 - [ ] Revise the first-pass dialogue and write short second-person narrator observations. Localize the approved scripts in English, German, and Japanese and record the matching audio.
 

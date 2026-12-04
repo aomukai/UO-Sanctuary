@@ -20,6 +20,7 @@ public static class GrizzlyUpgradeChecks
     public static void Configure()
     {
         Register("grizzly-upgrades-check",Check);Register("grizzly-upgrades-reload-check",Reload);
+        Register("grizzly-appearance-check", CheckAppearance);
         Register("grizzly-upgrades-live-check",()=>FixtureClock.NextLoop("grizzly-upgrades-live-result",()=>FixtureNetwork.Connected("grizzly-upgrades-live-result",Live)));
     }
     private static void Register(string name,Action run)=>ConsoleInputHandler.RegisterCommand(name,"Approved ordinary-hit Grizzly stun and shared Crushing Blow",_=>Core.LoopContext.Post(()=>
@@ -27,6 +28,32 @@ public static class GrizzlyUpgradeChecks
     private static void Train(PlayerMobile p,int rank)=>ClassSkillChecks.Train(p,"druid.summongrizzly",rank);
     private static PlayerMobile Owner(int rank)
     {var p=SpiritWolfWorldChecks.Fresh(column:6880);Train(p,rank);PoisonDaggerChecks.Named(p,"Tarnhelm");return p;}
+    private static void CheckAppearance()
+    {
+        var owner = Owner(1);
+        try
+        {
+            foreach (var (rank, appearance, graphic) in new[]
+            {
+                (1, SkeletonAppearance.Grizzly, 2045), (9, SkeletonAppearance.Grizzly, 2045),
+                (10, SkeletonAppearance.GrizzlyLeather, 2046), (19, SkeletonAppearance.GrizzlyLeather, 2046),
+                (20, SkeletonAppearance.GrizzlyMetal, 2047),
+            })
+            {
+                Train(owner, rank);
+                var bear = DruidGrizzlyBody.CreatePrepared(owner, new(owner.X + 1, owner.Y, owner.Z), TimedEffects.Now.AddDays(1));
+                try
+                {
+                    Require(bear.CosmeticAppearance == appearance && SummonBodyAppearance.For((ushort)bear.Body.BodyID, appearance) == graphic,
+                        $"Grizzly appearance at {rank} hard points");
+                    Require(SummonBodyAppearance.ArchiveIndex((ushort)graphic) == graphic - 2045 + 9,
+                        "Grizzly archive slot");
+                }
+                finally { bear.Delete(); }
+            }
+        }
+        finally { SpiritWolfWorldChecks.End(owner); }
+    }
     private static GraveyardZombie Target(PlayerMobile p)
     {
         var t=new GraveyardZombie{Name="GrizzlyUpgradeTarget",CantWalk=true,NoKillAwards=true};t.SetHits(20000);t.MoveToWorld(new(p.X+2,p.Y,p.Z),p.Map);t.AIObject?.AITimer.Stop();

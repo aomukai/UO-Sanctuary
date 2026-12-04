@@ -39,9 +39,14 @@ public static class EliteCombat
         double total = parts.Total;
         int amount256=NamedElements.To256(total),amount=amount256/256,before=target.Hits;
         var afterDamage = weapon ? PreparedWeaponEvents.BeforeReturn(source,target,NamedElements.To256(preparedPhysical),ranged) : null;
+        var ninja = weapon ? source as NinjaHighEncounter : null;
+        int ninjaDamage256 = 0;
         if (amount256 > 0)
         {
+            int priorLife256 = ninja == null ? 0 : SkillHealth.Balance256(target);
             source.DoHarmful(target);SkillHealth.TypedDamage(source,target,amount256,DirectDamageParts.From(parts),kind);
+            if (ninja != null)
+                ninjaDamage256 = Math.Max(0, priorLife256 - SkillHealth.Balance256(target));
             int loss = Math.Max(0, before - target.Hits);
             if (target is BaseCreature creature) { CreatureHitRecovery.Apply(creature, source, loss, weapon); }
             if (target is PlayerMobile player)
@@ -52,6 +57,8 @@ public static class EliteCombat
             if (weapon) { GemCombat.WeaponHit(source, target, loss, ranged); }
         }
         afterDamage?.Invoke();
+        if (ninja is { Alive: true, Deleted: false })
+            ninja.OnLandedAttack(target, ranged, ninjaDamage256);
         EliteAuras.Refresh(target);
         return Math.Max(0, before - target.Hits);
     }

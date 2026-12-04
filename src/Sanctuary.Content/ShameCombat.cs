@@ -58,7 +58,7 @@ internal static class ShameCombat
         player.Location = at;
     }
 
-    internal static void Sidestep(EncounterCreature source)
+    internal static void Sidestep(EncounterCreature source, int distance = 3, Func<Point3D, bool> permitted = null)
     {
         var start = source.Location;
         var map = source.Map;
@@ -66,12 +66,15 @@ internal static class ShameCombat
         for (int i = 0; i < _directions.Length; i++)
         {
             var (dx, dy) = _directions[(i + index) % _directions.Length];
-            var point = new Point3D(start.X + dx * 3, start.Y + dy * 3, start.Z);
+            var point = new Point3D(start.X + dx * distance, start.Y + dy * distance, start.Z);
+            if (point.X < 0 || point.Y < 0 || point.X >= map.Width || point.Y >= map.Height)
+                continue;
             if (!Teleportation.Space(map, point))
                 point = new Point3D(point.X, point.Y, map.GetAverageZ(point.X, point.Y));
             if (Math.Abs(point.Z - start.Z) > 8 || !Teleportation.Space(map, point)
                 || !EncounterProfiles.ClearSight(map, start, point)
-                || source.Home != Point3D.Zero && !Utility.InRange(source.Home, point, source.HomeLeashRadius))
+                || source.Home != Point3D.Zero && !Utility.InRange(source.Home, point, source.HomeLeashRadius)
+                || permitted?.Invoke(point) == false)
                 continue;
             source.StopCombatActions();
             source.Location = point;

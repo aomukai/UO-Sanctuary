@@ -20,6 +20,7 @@ internal sealed record RecyclerBodyState(uint Owner,RecyclerSnapshot Snapshot,Mo
 [SerializationGenerator(0)]
 public partial class DruidRecyclerBody:SkeletonGuardian,ISourceLifeMaximum
 {
+    internal VinePathRecovery PathRecovery { get; } = new();
     [SerializableField(0,setter:"private")]private string _saved="{}";
     private RecyclerBodyState _prepared;
     private bool _loaded;
@@ -122,7 +123,7 @@ public partial class DruidRecyclerBody:SkeletonGuardian,ISourceLifeMaximum
         _loaded=true;ControllerLoaded=_prepared.Controller!=null;DruidRecyclerBodies.Track(this);
     }
     public override void SuspendActions()
-    {base.SuspendActions();if(Prepared is{Controller:{} c} s){RestorePrepared(s with{Controller=DruidRecyclerWorld.Park(c)});}}
+    {PathRecovery.Reset();base.SuspendActions();if(Prepared is{Controller:{} c} s){RestorePrepared(s with{Controller=DruidRecyclerWorld.Park(c)});}}
     public override void OnAfterDelete(){DruidRecyclerBodies.Forget(this);base.OnAfterDelete();}
 }
 

@@ -88,6 +88,7 @@ internal static partial class NpcUoCombat
     private static bool Useful(BaseCreature source, Mobile target, NpcUoAbility ability) => ability.Effect switch
     {
         NpcUoEffect.Heal when ability.Variant == "cleanse" && (target.Poisoned || HasHarmful(target)) => true,
+        NpcUoEffect.Heal when source is YomotsuEncounter { IsPriest: true } && (target == source || target is not YomotsuEncounter) => false,
         NpcUoEffect.Renewal when HasEffect(target, ability) => false,
         NpcUoEffect.Renewal when target.Poisoned => true,
         NpcUoEffect.Heal or NpcUoEffect.Renewal => (long)SkillHealth.Balance256(target) * 100 <= (long)SkillHealth.Maximum256(target) * 70
@@ -101,6 +102,7 @@ internal static partial class NpcUoCombat
         NpcUoEffect.ManaDrain or NpcUoEffect.ManaVampire => target is PlayerMobile && target.Mana > 0,
         NpcUoEffect.Rot when target is not PlayerMobile => false,
         NpcUoEffect.Dismount => target.Mounted,
+        NpcUoEffect.Hide when source is YomotsuEncounter { IsPriest: true } priest => !source.Hidden && priest.IsTargeted(ability.Range),
         NpcUoEffect.Hide => source.Hits * 2 <= source.HitsMax && !source.Hidden,
         NpcUoEffect.FireWeapon when ability.Variant == "weapon" => HasMeleeWeapon(source) && !HasEffect(source, ability),
         NpcUoEffect.Honor => (long)target.Hits * 100 <= (long)target.HitsMax * 25,
@@ -185,7 +187,8 @@ internal static partial class NpcUoCombat
             return true;
         if (actor.SneakTarget != null && ContinueStealth(source, actor, loadout, now))
             return true;
-        if (!CombatPresent(source))
+        bool engaged = CombatPresent(source);
+        if (!engaged && source is not YomotsuEncounter { IsPriest: true })
         {
             RemoveImage(actor);
             return false;
@@ -200,6 +203,8 @@ internal static partial class NpcUoCombat
         {
             var ability = NpcUoAbilityBank.Find(use.Ability);
             if (revived && ability.Effect != NpcUoEffect.Fireball)
+                continue;
+            if (!engaged && ability.Effect is not (NpcUoEffect.Heal or NpcUoEffect.Hide))
                 continue;
             if (!Ready(actor, ability, now) || ability.Delivery is NpcUoDelivery.Strike or NpcUoDelivery.Accuracy)
                 continue;
@@ -234,8 +239,10 @@ internal static partial class NpcUoCombat
         return new BankCast(source, target, ability).Cast();
     }
 
-    private static bool CanResolve(BaseCreature source, Mobile target, NpcUoAbility ability) => ability.Target switch
+    private static bool CanResolve(BaseCreature source, Mobile target, NpcUoAbility ability, bool finishing = false) => ability.Target switch
     {
+        NpcUoTarget.Self when finishing && ability.Effect == NpcUoEffect.Hide && source is YomotsuEncounter { IsPriest: true }
+            => source == target && !source.Hidden,
         NpcUoTarget.Self => source == target && Useful(source, target, ability),
         NpcUoTarget.Ally or NpcUoTarget.AlliesAroundAlly => Ally(source, target, ability.Range) && Useful(source, target, ability),
         NpcUoTarget.Dispel => target is BaseCreature { Summoned: true, IsDispellable: true } && Enemy(source, target, ability.Range),
@@ -280,7 +287,7 @@ internal static partial class NpcUoCombat
                 if (source.Map == _map && source.Location == _origin && CanAct(source)
                     && (ability.Delivery != NpcUoDelivery.Ambush || source.Hidden && source.AllowedStealthSteps > 0)
                     && AllowedCaster(source, ability, _reviveOrder)
-                    && CanResolve(source, target, ability) && CheckSequence())
+                    && CanResolve(source, target, ability, finishing: true) && CheckSequence())
                     Resolve(source, target, ability, MercenaryCare.CompanionLevel(source) ?? CreatureProfiles.Level(source));
             }
             finally

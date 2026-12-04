@@ -58,6 +58,7 @@ class MobCreatorTests(unittest.TestCase):
         self.assertNotIn("appearance", standard)
         expected = {f"{species}-{role}" for species in ("orc", "lizardman", "ratman", "ogre", "troll")
                     for role in ("warrior", "archer", "rogue", "caster")}
+        expected.add("yomotsu-miner")
         self.assertEqual(set(self.catalog.appearances), expected)
         for key, body in self.catalog.appearances.items():
             mob = self.catalog.bake("Fixture", RONIN, 24, "Normal", appearance=key)
@@ -66,21 +67,43 @@ class MobCreatorTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "appearance"):
             self.catalog.bake("Fixture", RONIN, 24, "Normal", appearance="missing")
 
+    def test_level_range_bakes_each_level_and_keeps_fixed_entries_compatible(self):
+        def bake(level, maximum_level=None):
+            return self.catalog.bake("Kensai", RONIN, level, "Nightmare", players=3, maximum_level=maximum_level)
+
+        fixed = bake(64)
+        self.assertEqual(fixed, bake(64, 64))
+        self.assertNotIn("levelStats", fixed)
+        ranged = bake(64, 66)
+        self.assertEqual((ranged["level"], ranged["maximumLevel"]), (64, 66))
+        self.assertEqual(list(ranged["levelStats"]), ["64", "65", "66"])
+        for level in range(64, 67):
+            self.assertEqual(ranged["levelStats"][str(level)], {key: bake(level)[key] for key in ("baseStats", "stats")})
+        sheet = mob_sheet("RoninLow", [ranged], self.catalog.source_commit)
+        self.assertIn("Level 64–66 · Nightmare · Players 3 · 3,404–3,562 HP", sheet)
+        self.assertEqual(json.loads(sheet.split("```json\n")[1].split("\n```")[0]), ranged)
+        for invalid in (63, 100, "66", True):
+            with self.subTest(maximum_level=invalid), self.assertRaisesRegex(ValueError, "maximum level"):
+                bake(64, invalid)
+
     def test_custom_body_ids_address_complete_animation_blocks(self):
         archive = ROOT / "art/monster-roles/monster-roles"
         idx = archive.with_suffix(".idx").read_bytes()
         data = archive.with_suffix(".mul").read_bytes()
         custom = sorted(body for body in self.catalog.appearances.values() if body >= 2019)
         self.assertEqual(custom, list(range(2019, 2036)))
+        self.assertEqual(self.catalog.appearances["yomotsu-miner"], 1998)
+        custom.extend((1999, 1998))  # The Tetsubo Oni and Yomotsu miner follow the original roles.
         self.assertEqual(len(idx), len(custom) * 22 * 5 * 12)
-        for body in custom:
-            for action in range(22):
-                for facing in range(5):
-                    entry = (((body - 2019) * 22 + action) * 5 + facing) * 12
-                    offset, length, _ = struct.unpack_from("<III", idx, entry)
-                    self.assertLessEqual(offset + length, len(data))
-                    frames, = struct.unpack_from("<I", data, offset + 512)
-                    self.assertGreaterEqual(frames, {0: 10, 2: 4, 4: 4, 12: 4}.get(action, 1))
+        for slot, body in enumerate(custom):
+            with self.subTest(body=body):
+                for action in range(22):
+                    for facing in range(5):
+                        entry = ((slot * 22 + action) * 5 + facing) * 12
+                        offset, length, _ = struct.unpack_from("<III", idx, entry)
+                        self.assertLessEqual(offset + length, len(data))
+                        frames, = struct.unpack_from("<I", data, offset + 512)
+                        self.assertGreaterEqual(frames, {0: 10, 2: 4, 4: 4, 12: 4}.get(action, 1))
 
     def test_player_count_scales_life_and_experience(self):
         base = self.catalog.bake("Guard", RONIN, 53, "Nightmare")["stats"]
