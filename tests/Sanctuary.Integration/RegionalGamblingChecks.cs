@@ -234,13 +234,16 @@ public static class RegionalGamblingChecks
         Check(new DestardEncounter(DestardRole.Archdaemon), Map.Trammel, _point, typeof(DaemonHorn), 1, 1);
         Check(new DestardEncounter(DestardRole.DaemonSpawn), Map.Trammel, _point, typeof(DaemonHorn), 0, 0);
         var outdoors = new Point3D(260, 783, 0);
-        Check(new Ronin(), Map.Tokuno, outdoors, typeof(TokunoFinger), 0, 1);
+        Check(new Ronin(), Map.Tokuno, outdoors, typeof(TokunoFinger), 1, 1);
         Check(new YoungRonin(), Map.Tokuno, outdoors, typeof(TokunoFinger), 0, 0);
         Check(new YoungNinja(), Map.Tokuno, outdoors, typeof(TokunoFinger), 0, 0);
-        Check(new EliteNinja(), Map.Malas, new Point3D(71, 29, -1), typeof(TokunoFinger), 0, 1);
+        Check(new EliteNinja(), Map.Malas, new Point3D(71, 29, -1), typeof(TokunoFinger), 1, 1);
+        Check(new NinjaHighEncounter(NinjaHighEncounter.Species[0].Id), Map.Tokuno, outdoors, typeof(TokunoFinger), 1, 1);
+        Check(new NinjaLowEncounter(NinjaLowEncounter.DojoSpecies[0].Id), Map.Malas, new Point3D(96, 540, -1), typeof(TokunoFinger), 1, 1);
+        Check(new RoninHighEncounter(RoninHighEncounter.CitadelSpecies[0].Profile.Id), Map.Malas, new Point3D(106, 1884, 0), typeof(TokunoFinger), 1, 1);
         Check(new FanDancer(), Map.Malas, new Point3D(96, 540, -1), typeof(TokunoFinger), 0, 1);
         Check(new FanDancer(), Map.Tokuno, outdoors, typeof(TokunoFinger), 1, 0);
-        Check(new Ronin(), Map.Trammel, _point, typeof(TokunoFinger), 0, 0);
+        Check(new Ronin(), Map.Trammel, _point, typeof(TokunoFinger), 1, 1);
         Check(new Ninja(), Map.Tokuno, outdoors, typeof(TokunoFinger), 0, 0);
 
         void Check(BaseCreature creature, Map map, Point3D at, Type trophy, int roll, int expected)

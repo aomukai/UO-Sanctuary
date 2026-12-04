@@ -69,9 +69,9 @@ internal static class DruidCreeperWorld
     internal static CreeperWorldState Park(CreeperWorldState s)=>Neutral(s,1) with{PathOverride=0,PathBudget=0,VelocityBonus=0};
     private static void Store(DruidCreeperBody body,CreeperWorldState s)=>body.RestorePrepared(body.Prepared with{Controller=s,NextRecoveryUtc=s.NextUtc});
     private static bool Point(DruidCreeperBody body,Point2D cell,out Point3D point)=>PetGroundWorld.Point(body,cell,out point,true);
-    private static int Collision(DruidCreeperBody body,int x,int y)=>PetGroundWorld.Collision(body,x,y,true);
+    internal static Func<DruidCreeperBody,int,int,int> Collision = (body,x,y) => PetGroundWorld.Collision(body,x,y,true);
     private static CreeperWorldState Relocate(DruidCreeperBody body,CreeperWorldState s,Point3D point,Map map)
-    {body.MoveToWorld(point,map);body.AIObject?.AITimer.Stop();return s with{Map=map.MapID,Motion=DruidRavenMotion.Center(point.X*2,point.Y*2)};}
+    {body.PathRecovery.Reset();body.MoveToWorld(point,map);body.AIObject?.AITimer.Stop();return s with{Map=map.MapID,Motion=DruidRavenMotion.Center(point.X*2,point.Y*2)};}
     internal static bool Eligible(DruidCreeperBody body,PlayerMobile owner,Mobile target,int? height=null)=>target is BaseCreature c
         && c is{Alive:true,Deleted:false} && c.Map==body.Map && !c.Blessed && c.CanBeDamaged() && c is not BaseVendor
         && CreatureProfiles.For(c).Traits.Size is >=0 and <=3 && Math.Abs(c.Z-(height??body.Z))<16 && ClassCombat.IsHostile(owner,c)
@@ -105,7 +105,7 @@ internal static class DruidCreeperWorld
         if(target.X<=0 || target.Y<=0 || target.X>=body.Map.Width*2 || target.Y>=body.Map.Height*2){return false;}
         int type=s.PathOverride==0?13:s.PathOverride,budget=s.PathBudget==0?5:s.PathBudget,bonus=s.VelocityBonus;
         s=s with{PathOverride=0,PathBudget=0,VelocityBonus=0};
-        if(type==1){throw new NotSupportedException("Creeper source AStar fallback remains unimplemented");}
+        if(type==1){type=15;}
         var speed=SourceActorMotion.Speed(NecromancerSummons.Source("plaguepoppy","Velocity"),NecromancerSummons.Source("plaguepoppy-animation","WLSpeed"),100+bonus+PaladinVigor.VelocityPercent(body)-GearEffects.MovementSlow(body),0);
         var motion=s.Motion with{PathType=type,Flags=type==13?0x100:type==15?0x800:0,Velocity=speed.Velocity,MaximumVelocity=speed.Velocity,
             Acceleration=0,AccelerationCounter=0,Points=[],Index=0,Distance=budget};
@@ -113,6 +113,7 @@ internal static class DruidCreeperWorld
         if(result.Motion.Points.Length==0 || (result.Motion.Flags&0x20)==0)
         {
             if(type is 7 or 13){s=s with{PathOverride=15,PathBudget=budget,VelocityBonus=bonus};return Path(body,ref s,target,delete);}
+            if (target != Cell(s)) body.PathRecovery.Failed(s.NextUtc.AddMilliseconds(-40));
             if(delete){s=s with{NextThink=0};}return false;
         }
         body.Direction=body.GetDirectionTo(new Point3D((target.X+1)/2,(target.Y+1)/2,body.Z));
@@ -211,7 +212,13 @@ internal static class DruidCreeperWorld
             {
                 var speed=SourceActorMotion.Speed(NecromancerSummons.Source("plaguepoppy","Velocity"),NecromancerSummons.Source("plaguepoppy-animation","WLSpeed"),100+s.MovingBonus+PaladinVigor.VelocityPercent(body)-GearEffects.MovementSlow(body),0);
                 var moved=SourceActorMotion.Advance(s.Motion with{Velocity=speed.Velocity,MaximumVelocity=speed.Velocity},(x,y)=>Collision(body,x,y));s=s with{Motion=moved.State};
-                if(!moved.Moving){s=Neutral(s,1);}if(Point(body,Cell(s),out var point) && body.Location!=point){body.MoveToWorld(point,body.Map);}
+                if(!moved.Moving){s=Neutral(s,1);}
+                if (Point(body, Cell(s), out var point) && body.Location != point)
+                {
+                    body.MoveToWorld(point, body.Map);
+                    body.PathRecovery.Reset();
+                }
+                if (moved.RepathRequired) body.PathRecovery.Failed(frameAt);
             }
             if(s.ActionAt==s.Frame)
             {
@@ -221,7 +228,10 @@ internal static class DruidCreeperWorld
                     LastFieldId=DruidCreeperGround.Create(body,rank,heads,frameAt)};
             }
             if(s.Mode==8 && s.EndAt==s.Frame){int next=s.NextThink>s.Frame?s.NextThink:s.Frame+15;s=Neutral(s) with{NextThink=next};}
-            if(s.NextThink==s.Frame){s=Think(body,owner,s,frameAt);}Store(body,s);body.AIObject?.AITimer.Stop();
+            if(s.NextThink==s.Frame){s=Think(body,owner,s,frameAt);}
+            if (body.PathRecovery.TryRecall(body, owner, frameAt, out var destination))
+                s = Park(Relocate(body, s with { Target = 0 }, destination, owner.Map));
+            Store(body,s);body.AIObject?.AITimer.Stop();
         }
     }
     internal static void Fault(DruidCreeperBody body,string message)

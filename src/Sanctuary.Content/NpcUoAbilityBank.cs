@@ -6,7 +6,8 @@ using System.Linq;
 
 namespace Sanctuary;
 
-public sealed record NpcUoAbilityUse(string Ability, int? Chance = null, int? CooldownMs = null, int? StrikeRange = null);
+public sealed record NpcUoAbilityUse(string Ability, int? Chance = null, int? CooldownMs = null,
+    int? StrikeRange = null, bool InnateVenom = false);
 
 internal enum NpcUoSchool { Magery, Mysticism, Spellweaving, Necromancy, Ninjitsu, Bushido, Weapon }
 internal enum NpcUoDelivery { Cast, Strike, Ambush, Accuracy }
@@ -65,6 +66,7 @@ internal static class NpcUoAbilityBank
         {
             if (use == null || Find(use.Ability) is not { } ability || !seen.Add(use.Ability)
                 || use.Chance is < 0 or > 100 || use.CooldownMs is < 1000 or > 180000
+                || use.InnateVenom && ability.Effect != NpcUoEffect.Infectious
                 || use.StrikeRange.HasValue && (ability.Delivery != NpcUoDelivery.Strike || use.StrikeRange is < 1 or > 14))
                 throw new InvalidDataException($"Invalid NPC UO ability '{use?.Ability}' in '{id}'.");
         }

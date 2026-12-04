@@ -51,6 +51,7 @@ public static class BritanniaCampaign
         {
             WindTown.StyleResident(creature, point, map);
             SpawnInDungeon(creature, point, map);
+            TokunoSpawnLightning.ApplyOutdoor(creature, map);
             if (creature is Banker banker)
                 Timer.DelayCall(() => InsuranceClerks.EnsureAtBank(banker));
         };

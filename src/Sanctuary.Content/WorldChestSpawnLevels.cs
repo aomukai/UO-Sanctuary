@@ -73,6 +73,13 @@ internal static class WorldChestSpawnLevels
             : type == typeof(CoveEncounter) ? CoveEncounter.FindSpecies(role)
             : type == typeof(YewEncounter) ? YewEncounter.FindSpecies(role)
             : type == typeof(HedgeEncounter) ? HedgeEncounter.FindSpecies(role)
+            : type == typeof(RoninLowEncounter) ? RoninLowEncounter.FindSpecies(role)
+            : type == typeof(TsukiEncounter) ? TsukiEncounter.FindSpecies(role)
+            : type == typeof(RoninHighEncounter) ? RoninHighEncounter.FindSpecies(role)
+            : type == typeof(NinjaLowEncounter) ? NinjaLowEncounter.FindSpecies(role)
+            : type == typeof(NinjaHighEncounter) ? NinjaHighEncounter.FindSpecies(role)
+            : type == typeof(FanDancerEncounter) ? FanDancerEncounter.FindSpecies(role)
+            : type == typeof(YomotsuEncounter) ? YomotsuEncounter.FindSpecies(role)
             : null;
 
         if (species == null)

@@ -77,7 +77,13 @@ internal static class RegionalGambling
             case DestardEncounter { DropsHorn: true }:
                 life.Corpse.DropItem(new DaemonHorn());
                 break;
-            case Ronin or EliteNinja or FanDancer or FoxPactEncounter { Dungeon.Id: FoxPactEncounter.Lantern } when InTokunoBountyArea(life.Corpse) && random.Next(2) == 0:
+            case Ronin or EliteNinja or RoninLowEncounter or RoninHighEncounter { IsRonin: true } or NinjaLowEncounter or NinjaHighEncounter:
+                life.Corpse.DropItem(new TokunoFinger());
+                break;
+            case FanDancer
+                or FanDancerEncounter { Dungeon.Id: FanDancerEncounter.Dancer }
+                or FoxPactEncounter { Dungeon.Id: FoxPactEncounter.Lantern }
+                when InTokunoBountyArea(life.Corpse) && random.Next(2) == 0:
                 life.Corpse.DropItem(new TokunoFinger());
                 break;
         }

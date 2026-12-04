@@ -530,7 +530,7 @@ public static class NamedGear
             return $"Level {value.Value} Sanctuary Aura When Equipped";
         if (property.Code is "magicarrow" or "explosivearrow")
             return $"Fires Level {value.Value} {(property.Code == "magicarrow" ? "Magic Arrows" : "Exploding Arrows")}";
-        if (property.Code == "skilltab-war")
+        if (property.Code is "skilltab" or "skilltab-war")
         {
             var tree = NamedSkills.Description(property, value);
             return $"+{value.Value} to {tree.Skill} ({tree.CharacterClass} only)";

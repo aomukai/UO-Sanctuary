@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Server;
 using Server.Items;
+using Server.Mobiles;
 
 namespace Sanctuary;
 
@@ -130,6 +131,16 @@ public static class EncounterTreasure
                 : creature.Dungeon.Archetype == MonsterArchetype.Caster ? "Cast" : "H2H";
             name = $"Act 1 (N) {kind} A";
         }
+        else if (TokunoCounterpart(creature) is { } counterpart)
+        {
+            name = CreatureGold.Policy(counterpart, creature.Difficulty).TreasureClass;
+            if (grade != EncounterGrade.Ordinary)
+            {
+                string kind = grade == EncounterGrade.Champion ? "Champ" : "Unique";
+                name = name.Replace(" H2H ", $" {kind} ", StringComparison.Ordinal)
+                    .Replace(" Cast ", $" {kind} ", StringComparison.Ordinal);
+            }
+        }
         else
             name = _roots[(creature.Dungeon.Family, creature.Difficulty, grade)];
         var root = _classes[name];
@@ -143,6 +154,22 @@ public static class EncounterTreasure
         }
         return root.Name;
     }
+
+    private static Type TokunoCounterpart(EncounterCreature creature) => creature switch
+    {
+        RoninLowEncounter { IsRonin: false } or NinjaLowEncounter or NinjaHighEncounter => typeof(EliteNinja),
+        RoninHighEncounter { IsRonin: false } => typeof(Oni),
+        RoninLowEncounter or RoninHighEncounter => typeof(Ronin),
+        FanDancerEncounter { Dungeon.Id: FanDancerEncounter.Dancer } => typeof(FanDancer),
+        FanDancerEncounter => typeof(Succubus),
+        YomotsuEncounter { IsPriest: true } => typeof(YomotsuPriest),
+        YomotsuEncounter { IsBeetle: true } => typeof(FireBeetle),
+        YomotsuEncounter { Dungeon.Id: YomotsuEncounter.Elder } => typeof(YomotsuElder),
+        YomotsuEncounter => typeof(YomotsuWarrior),
+        TsukiEncounter { Dungeon.Id: TsukiEncounter.Wolf } => typeof(TsukiWolf),
+        TsukiEncounter => typeof(Kappa),
+        _ => null,
+    };
 
     private static EncounterTreasureEntry[] EquipmentEntries(EncounterTreasureClass row)
     {

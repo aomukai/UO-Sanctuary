@@ -1,0 +1,11 @@
+diff --git a/Distribution/Data/bodyTable.cfg b/Distribution/Data/bodyTable.cfg
+--- a/Distribution/Data/bodyTable.cfg
++++ b/Distribution/Data/bodyTable.cfg
+@@ -1165,6 +1165,7 @@
+ 2007	Monster
+ 
+ # Sanctuary monster role appearances
++1999	Monster	# Tetsubo Oni
+ 2019	Monster	# orc-archer
+ 2020	Monster	# orc-caster
+ 2021	Monster	# lizardman-warrior

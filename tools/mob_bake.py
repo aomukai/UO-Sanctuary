@@ -112,7 +112,7 @@ class MobCatalog:
         }
 
     def bake(self, name, base, level, difficulty, abilities=(), custom_ability="", *, players=1,
-             spawn_chance=None, appearance=None):
+             spawn_chance=None, appearance=None, maximum_level=None):
         name = name.strip()
         if not name:
             raise ValueError("Enter a monster name")
@@ -120,6 +120,10 @@ class MobCatalog:
             raise ValueError("Choose Normal, Nightmare, or Hell")
         if type(level) is not int or not 1 <= level <= MAX_LEVEL:
             raise ValueError(f"Enter a whole level from 1 to {MAX_LEVEL}")
+        if maximum_level is None:
+            maximum_level = level
+        if type(maximum_level) is not int or not level <= maximum_level <= MAX_LEVEL:
+            raise ValueError(f"Enter a maximum level from {level} to {MAX_LEVEL}, or leave it blank")
         if type(players) is not int or players not in PLAYER_COUNTS:
             raise ValueError("Choose a player count of 1, 3, or 5")
         chance = parse_spawn_chance(spawn_chance)
@@ -132,6 +136,33 @@ class MobCatalog:
 
         reference = self.bases[base][difficulty]["reference"]
         row = self.sources[reference]
+        mob = {
+            "name": name,
+            "baseMob": base,
+            "counterpart": reference,
+            "level": level,
+            "difficulty": difficulty,
+            "players": players,
+            **self.level_stats(row, level, difficulty, players),
+            "abilities": abilities,
+            "customAbility": custom_ability.strip(),
+        }
+        if maximum_level > level:
+            mob["maximumLevel"] = maximum_level
+            mob["levelStats"] = {
+                str(rank): self.level_stats(row, rank, difficulty, players)
+                for rank in range(level, maximum_level + 1)
+            }
+        if chance is not None:
+            mob["spawnChancePercent"] = chance
+        if appearance:
+            if appearance not in self.appearances:
+                raise ValueError("Choose an appearance from the monster catalogue")
+            mob["appearance"] = appearance
+            mob["body"] = self.appearances[appearance]
+        return mob
+
+    def level_stats(self, row, level, difficulty, players):
         suffix = DIFFICULTIES[difficulty]
         factors = dict(zip(LEVEL_COLUMNS, self.levels[level - 1]))
 
@@ -157,13 +188,7 @@ class MobCatalog:
         base_xp = raw("Exp") * factors[f"L-XP{suffix}"] // 100
         # Match DungeonPlayerScaling.Scale after the one-player stats have been baked.
         multiplier = (players + 1) // 2
-        mob = {
-            "name": name,
-            "baseMob": base,
-            "counterpart": reference,
-            "level": level,
-            "difficulty": difficulty,
-            "players": players,
+        return {
             "baseStats": {"life": base_life, "experience": base_xp},
             "stats": {
                 "life": min(MAX_LIFE, base_life * multiplier),
@@ -175,17 +200,21 @@ class MobCatalog:
                 "chillEffectiveness": raw("coldeffect"),
                 "experience": base_xp * multiplier,
             },
-            "abilities": abilities,
-            "customAbility": custom_ability.strip(),
         }
-        if chance is not None:
-            mob["spawnChancePercent"] = chance
-        if appearance:
-            if appearance not in self.appearances:
-                raise ValueError("Choose an appearance from the monster catalogue")
-            mob["appearance"] = appearance
-            mob["body"] = self.appearances[appearance]
-        return mob
+
+
+def number_span(first, last):
+    return f"{first:,}" if first == last else f"{first:,}–{last:,}"
+
+
+def level_span(mob):
+    return number_span(mob["level"], mob.get("maximumLevel", mob["level"]))
+
+
+def stat_span(mob, stat):
+    rows = mob.get("levelStats")
+    values = [stat(row["stats"]) for row in rows.values()] if rows else [stat(mob["stats"])]
+    return number_span(min(values), max(values))
 
 
 def base_mob_label(type_name):
@@ -205,10 +234,9 @@ def mob_sheet(title, mobs, source_commit):
     if total := pool_chance_summary(mobs):
         sections.append(total)
     for mob in mobs:
-        stats = mob["stats"]
         description = (
-            f'{base_mob_label(mob["baseMob"])} · Level {mob["level"]} · {mob["difficulty"]}'
-            f' · Players {mob.get("players", 1)} · {stats["life"]:,} HP'
+            f'{base_mob_label(mob["baseMob"])} · Level {level_span(mob)} · {mob["difficulty"]}'
+            f' · Players {mob.get("players", 1)} · {stat_span(mob, lambda stats: stats["life"])} HP'
         )
         if "spawnChancePercent" in mob:
             description += f' · {mob["spawnChancePercent"]}% spawn chance'

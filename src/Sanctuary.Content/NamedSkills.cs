@@ -13,13 +13,15 @@ public static class NamedSkills
 {
     private static readonly Dictionary<string, NamedSkillBinding> _byTalent = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, NamedSkillBinding> _bySource = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<int, NamedSkillBinding> _byTab = new();
     private static readonly HashSet<string> _working = new(StringComparer.Ordinal);
     public static void Load()
     {
-        _byTalent.Clear(); _bySource.Clear(); _working.Clear();
+        _byTalent.Clear(); _bySource.Clear(); _byTab.Clear(); _working.Clear();
         foreach (var binding in BalanceCatalog.Read<NamedSkillBinding>("named-skill-bindings"))
         {
             _byTalent.Add(binding.TalentId, binding);
+            _byTab.TryAdd(binding.SourceTab, binding);
             _bySource.Add(binding.SourceId.ToString(System.Globalization.CultureInfo.InvariantCulture), binding);
             _bySource.Add(binding.SourceKey, binding);
         }
@@ -51,10 +53,12 @@ public static class NamedSkills
             return (name, binding.CharacterClass);
         }
         int tab = property.Code == "skilltab-war" ? roll.Maximum : NamedPropertyRuntime.Parameter(property);
-        if (property.Code is "skilltab" or "skilltab-war" && tab is >= 0 and < 24)
+        if (property.Code is "skilltab" or "skilltab-war" && _byTab.TryGetValue(tab, out var treeSkill))
         {
-            var characterClass = Enum.Parse<DiabloClass>(new[] { "Amazon", "Sorceress", "Necromancer", "Paladin", "Barbarian", "Druid", "Assassin", "Warlock" }[tab / 3]);
-            return (TalentCatalog.ForClass(characterClass).Trees[tab % 3].Name, characterClass.ToString());
+            var characterClass = Enum.Parse<DiabloClass>(treeSkill.CharacterClass);
+            var tree = TalentCatalog.ForClass(characterClass).Trees
+                .First(tree => tree.Skills.Any(skill => skill.Id == treeSkill.TalentId));
+            return (tree.Name, treeSkill.CharacterClass);
         }
         return ("Skill", "Class");
     }

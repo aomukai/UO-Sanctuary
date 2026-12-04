@@ -93,17 +93,19 @@ public static class RavenCastingChecks
         {
             var helm=NamedGear.Create(NamedGear.Catalog.Items.Single(x=>x.Name=="Tarnhelm").Id,99,new Random(173),true);
             Require(p.EquipItem(helm),"Actual Tarnhelm");ClassGear.Refresh(p);
-            var first=Cast(p,t);Require(first.InRange(p,4) && first.Prepared.Focus==t.Serial.Value && first.FlockSize==2,"Explicit-target birth near caster/focus/gear");
-            var next=Cast(p,second);Require(next==first && next.Prepared.Focus==second.Serial.Value,"Paid recast did not retarget the same flock");
-            Ready(p);Mana(p);Require(ClassCombat.Perform(p,CombatAbility.Raven,t,t.Location,Core.TickCount),"Live target start");
+            var first=Cast(p,t);Require(first.Location==t.Location && first.Prepared.Focus==t.Serial.Value && first.FlockSize==2,"Explicit-target placement/focus/gear");
+            var next=Cast(p,second);Require(first.Deleted && next.Location==second.Location && next.Prepared.Focus==second.Serial.Value,"Paid recast failed to replace the flock at the new aim");
+            Ready(p);Mana(p);var click=t.Location;Require(ClassCombat.Perform(p,CombatAbility.Raven,t,click,Core.TickCount),"Live target start");
             t.MoveToWorld(new(t.X+2,t.Y,t.Z),t.Map);Require(ClassCombat.ResolveAction(p,ClassCombat.For(p).EffectAt),"Live target release");
-            var moved=DruidRavens.For(p).Single();Require(moved==next && moved.Prepared.Focus==t.Serial.Value,"Live target recast did not retarget the same flock");
-            Ready(p);Mana(p);Require(ClassCombat.Perform(p,CombatAbility.Raven,second,second.Location,Core.TickCount),"Deleted target start");second.Delete();
-            Require(ClassCombat.ResolveAction(p,ClassCombat.For(p).EffectAt) && DruidRavens.For(p).Single().Prepared.Focus==t.Serial.Value,"Deleted target cached ground fallback");
-            var held=moved.SavedText;Ready(p);NecromancerEffects.SetMana256(p,1536);
+            var moved=DruidRavens.For(p).Single();Require(next.Deleted && moved.Location==click && moved.Prepared.Focus==t.Serial.Value,"Moving target pulled the new flock away from the aim");
+            Ready(p);Mana(p);click=second.Location;Require(ClassCombat.Perform(p,CombatAbility.Raven,second,click,Core.TickCount),"Deleted target start");second.Delete();
+            Require(ClassCombat.ResolveAction(p,ClassCombat.For(p).EffectAt),"Deleted target cached ground fallback");
+            var fallback=DruidRavens.For(p).Single();
+            Require(moved.Deleted && fallback.Location==click && fallback.Prepared.Focus==t.Serial.Value,"Deleted target aim/fallback focus");
+            var held=fallback.SavedText;Ready(p);NecromancerEffects.SetMana256(p,1536);
             Require(ClassCombat.Perform(p,CombatAbility.Raven,t,t.Location,Core.TickCount),"Lost mana at cap start");NecromancerEffects.SetMana256(p,0);
-            Require(!ClassCombat.ResolveAction(p,ClassCombat.For(p).EffectAt) && DruidRavens.For(p).Single()==moved
-                && moved.SavedText==held,"Failed recast changed the active flock");
+            Require(!ClassCombat.ResolveAction(p,ClassCombat.For(p).EffectAt) && DruidRavens.For(p).Single()==fallback
+                && fallback.SavedText==held,"Failed recast changed the active flock");
             supplier=new PlayerMobile{Body=0x190,Player=true,Name="RavenCastFixtureSupplier"};supplier.AddItem(new Backpack());ClassCreation.Profiles.Assign(supplier,DiabloClass.Barbarian);ClassCreation.Profiles.AdvanceLevel(supplier,99);BattleCommand.Apply(supplier,p,1,TimedEffects.Now);
             Ready(p);Mana(p);var commanded=Cast(p,t);Require(DruidRavens.For(p).Single()==commanded && commanded.FlockSize==3,"Battle Command at cast sets flock size");
             p.Backpack.DropItem(helm);ClassGear.Refresh(p);DruidRavens.Tick(TimedEffects.Now.AddMilliseconds(80),true);Require(commanded.FlockSize==3,"Gear loss shrank an existing flock");
@@ -127,7 +129,7 @@ public static class RavenCastingChecks
             Require(flock.FlockSize==5 && flock.Body.BodyID==RavenAppearance.FirstBody+4 && flock.Name=="Raven Flock"
                 && flock.Prepared.Focus==target.Serial.Value,"Five-bird appearance or Haven focus");
             var ground=Cast(p,aim:p.Location);
-            Require(ground==flock && ground.InRange(p,4) && ground.Prepared.Focus==other.Serial.Value,
+            Require(flock.Deleted && ground.Location==p.Location && ground.Prepared.Focus==other.Serial.Value,
                 "Ground cast at caster did not lock the nearest monster");
 
             other.Delete();
@@ -139,9 +141,10 @@ public static class RavenCastingChecks
             long now=Core.TickCount;
             target.Combatant=p;
             Require(target.Combatant==p&&!ai.UpdateLeash(now),"Bogling did not engage");
-            Mana(p);Require(Cast(p,target)==flock,"Direct cast replaced the active flock");
+            Mana(p);flock=Cast(p,target);
+            Require(ground.Deleted && flock.Location==target.Location,"Direct cast did not replace the active flock at its target");
             int budget=flock.Prepared.Remaining;
-            flock.Advance(flock.Prepared.NextFrameUtc.AddMilliseconds(160),true);
+            flock.Advance(flock.Prepared.NextFrameUtc.AddMilliseconds(1120),true);
             var first=flock.Prepared;
             Require(first.Attempts==1&&first.Remaining==budget-1,"Flock did not strike before recast");
             target.Combatant=null;
@@ -149,13 +152,13 @@ public static class RavenCastingChecks
             target.Home=new(target.X-target.HomeLeashRadius-1,target.Y,target.Z);
             Require(ai.UpdateLeash(now+1)&&flock.Eligible(p,target),"Returning bogling stopped being targetable");
 
-            Mana(p);var renewed=Cast(p,aim:p.Location);var state=renewed.Prepared;
-            Require(renewed==flock && renewed.Location==perch && state.Focus==target.Serial.Value
-                && state.Remaining==budget && state.NextAttack==first.NextAttack,"Ground recast lost the flock's position, focus, budget or cooldown");
+            Mana(p);var renewed=Cast(p,aim:perch);var state=renewed.Prepared;
+            Require(flock.Deleted && renewed.Location==perch && state.Focus==target.Serial.Value
+                && state.Remaining==budget && state.Attempts==0,"Ground recast did not start a new flock at the aimed tile");
             renewed.Advance(state.NextFrameUtc.AddMilliseconds(1600),true);
             for(int i=0;i<4&&renewed.Prepared.Attempts==0;i++){renewed.Advance(renewed.Prepared.NextFrameUtc,true);}
             Require(renewed.Location==perch && renewed.Prepared.Attempts>0 && renewed.Prepared.Hits==renewed.Prepared.Attempts,
-                "Refreshed flock stopped hitting its original bogling during its return");
+                "New flock could not hit the bogling during its return");
             target.Home=home;
             Require(ai.UpdateLeash(now+2)&&!ai.UpdateLeash(now+3003),"Being hit stopped the bogling from finishing its return");
         }
@@ -186,16 +189,20 @@ public static class RavenCastingChecks
             Require(flock.Prepared.Focus == 0 && SkillHealth.Balance256(animal) == health,
                 "Ground aim or automatic acquisition picked a wild animal");
 
-            Require(Cast(player, animal) == flock && flock.Prepared.ExplicitWildFocus
-                && flock.Prepared.Focus == animal.Serial.Value, "Direct click did not focus the flock on the animal");
-            flock.Advance(flock.Prepared.NextFrameUtc.AddMilliseconds(200), true);
+            var aimed = Cast(player, animal);
+            Require(flock.Deleted && aimed.Location == aim && aimed.Prepared.ExplicitWildFocus
+                && aimed.Prepared.Focus == animal.Serial.Value, "Direct click did not focus the flock on the animal");
+            flock = aimed;
+            flock.Advance(flock.Prepared.NextFrameUtc.AddMilliseconds(1120), true);
             int afterStrike = SkillHealth.Balance256(animal);
             Require(afterStrike < health && MobileNameColours.Classify(player, animal) == MobileNameStyle.Neutral,
                 "The flock failed to hit the clicked animal or changed its disposition");
 
             monster = Enemy(player, 2);
-            Require(Cast(player, aim: aim) == flock && !flock.Prepared.ExplicitWildFocus
-                && flock.Prepared.Focus == monster.Serial.Value, "Ground recast did not replace wildlife focus with a monster");
+            aimed = Cast(player, aim: aim);
+            Require(flock.Deleted && !aimed.Prepared.ExplicitWildFocus
+                && aimed.Prepared.Focus == monster.Serial.Value, "Ground recast did not replace wildlife focus with a monster");
+            flock = aimed;
             flock.Advance(flock.Prepared.NextFrameUtc.AddMilliseconds(1600), true);
             Require(SkillHealth.Balance256(animal) == afterStrike && flock.Prepared.Hits > 0,
                 "Ground recast kept striking the animal or failed to strike the monster");
@@ -215,7 +222,7 @@ public static class RavenCastingChecks
         var pending=Fresh();Ready(pending);Mana(pending);Require(ClassCombat.Perform(pending,CombatAbility.Raven,null,pending.Location,Core.TickCount),"Saved unpaid Raven windup");
         ClassCombat.For(pending).EffectAt=Core.TickCount+3600000;ClassCombat.For(pending).NextAction=Core.TickCount+3601000;
         File.WriteAllText(Manifest,JsonSerializer.Serialize(new Saved(p.Serial.Value,body.Serial.Value,body.SavedText,pending.Serial.Value,NecromancerEffects.ManaBalance256(pending),p.Map.MapID,p.Location)));
-        Log.Information("Learned Raven: six mana, cancellation, in-place refresh and retargeting, town casting, and a ground recast through a bogling leash reset pass");
+        Log.Information("Learned Raven: six mana, cancellation, replacement at the aim point, town casting, and a ground recast through a bogling leash reset pass");
     }
     private static void Reload()
     {

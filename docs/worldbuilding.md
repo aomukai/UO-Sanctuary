@@ -14,7 +14,7 @@ Use the mob creator and a dedicated spawner for a predatory encounter. Give it a
 
 Browse the illustrated [custom asset catalogue](custom-assets.md) for monster appearances, summon costumes, boss arenas and their in-game IDs.
 
-Run `./dev mob-creator` from a Sanctuary checkout with Python and Tkinter. Choose a base mob from the reviewed creature catalogue, pick a difficulty, and set its level. The editor suggests the level from that counterpart and previews HP, defense, damage, and XP. Pick as many abilities as needed from the NPC spell schools and weapon specials. Use **Custom ability** for Diablo skills or behaviour that needs encounter scripting. [NPC ability catalogue](npc-uo-abilities.md)
+Run `./dev mob-creator` from a Sanctuary checkout with Python and Tkinter. Type into **Base mob** to search the reviewed creature catalogue, and press Enter to select the first match. Pick a difficulty and set **Min level**. Leave **Max level** blank for a fixed level or enter a maximum for an inclusive range. The editor suggests the minimum from that counterpart and previews HP, defense, damage, and XP across the selected levels. Check the abilities you want from the NPC spell schools and weapon specials. Use **Notes** for encounter instructions, custom behaviour and other details. [NPC ability catalogue](npc-uo-abilities.md)
 
 Set **Players** per creature. Players 1 previews the base values. Players 3 doubles HP and XP and is common outdoors. Players 5 triples them and covers dungeons and tougher outdoor encounters such as the Wind drakes. The editor caps scaled HP at 65,000.
 
@@ -22,9 +22,9 @@ Set **Players** per creature. Players 1 previews the base values. Players 3 doub
 
 A GM can use the same appearance ID in game. Type `[SpawnVariant Normal RatmanArcher ratman-archer` and click a tile. In a spawner entry, use the sheet's numeric `body` as the Body property. Encounter authors can also use `MonsterVariants.FindAppearance("lizardman-caster").Body` for the body in a dungeon profile. [Appearance IDs and body numbers](../data/Sanctuary/Balance/monster-appearances.json)
 
-For a weighted pool, enter a whole **Spawn chance (%)** for each mob. The running total shows how close the pool is to 100%, and **Set chance** lets you revise an entry after adding it. Leave the field blank for mobs without an assigned chance. You can save a draft at any total.
+For a weighted pool, enter a whole **Spawn chance (%)** for each mob. The running total shows how close the pool is to 100%. Leave the field blank for mobs without an assigned chance. You can save a draft at any total. Select a creature in the spawn plan and click **Edit** to revise any of its fields, then **Save changes** to update the entry.
 
-Click **Add monster** for each creature, then **Save Markdown** for the full plan. Each entry includes the base type, Diablo II counterpart, level, difficulty, player count, generated stats, and authored abilities. HP uses the counterpart’s maximum roll. The editable JSON includes the one-player HP and XP in `baseStats` for spawners that apply the multiplier themselves. Attack stats are numeric references for the source attack modes.
+Click **Add monster** for each creature, then **Save Markdown** for the full plan. Each entry includes the base type, Diablo II counterpart, level, difficulty, player count, generated stats, and authored abilities. Ranged entries use `level` as the minimum, `maximumLevel` as the inclusive maximum and `levelStats` for the values at each level. HP uses the counterpart’s maximum roll. The editable JSON includes the one-player HP and XP in `baseStats` for spawners that apply the multiplier themselves. Attack stats are numeric references for the source attack modes.
 
 The editor uses the pinned Diablo II level factors for levels 1–99. If the source is updated, regenerate the level table with `python3 tools/mob_creator.py --build-level-table PATH/MonLvl.txt` after updating the creature pins and counterpart catalogue.
 
@@ -48,6 +48,111 @@ Use `[Add <type>` and target the tile. The spawners in this first table maintain
 [Haven spawners](../src/Sanctuary.Content/HavenSpawners.cs) · [Haven specials](../src/Sanctuary.Content/HavenEncounterSpecials.cs) · [Despise spawners](../src/Sanctuary.Content/DespiseSpawners.cs) · [Ettin warlord](../src/Sanctuary.Content/BritanniaFrontier.cs) · [Yew cult](../src/Sanctuary.Content/YewEncounter.cs) · [Hedge encounters](../src/Sanctuary.Content/HedgeEncounter.cs)
 
 The default Haven monster population was retired for hand placement. The named mine ogre **Krulg** and wildlife are retained. Haven surface encounters scale at Players 3 and the mines at Players 5. Saved placements can differ from a fresh world. [Haven encounter data](../data/Sanctuary/new-haven-encounters.json)
+
+### Tokuno, the Citadel and Fan Dancer’s Dojo
+
+Enter a placement command and target a walkable tile. Each post keeps one creature active and respawns after 75–120 seconds. Each draw picks a role by the listed chance, then rolls an inclusive level for that role.
+
+| Placement | Difficulty | Scaling | Pool |
+| --- | --- | --- | --- |
+| `[Add RoninLow` | Nightmare | Players 3 | [Lower ronin pool](#lower-ronin-pool) |
+| `[Add NinjaLow` | Nightmare | Players 3 | [Lower ninja pool](#lower-ninja-pool) |
+| `[Add NinjaHigh` | Nightmare | Players 3 | [Higher ninja pool](#higher-ninja-pool) |
+| `[Add RoninHigh` | Nightmare | Players 3 | [Higher ronin pool](#higher-ronin-pool) |
+| `[Add Tsuki` | Nightmare | Players 3 | [Tsuki pool](#tsuki-pool) |
+| `[Add CitadelLow` | Hell | Players 5 | [Lower ronin pool](#lower-ronin-pool) for the Citadel checkpoints |
+| `[Add CitadelHigh` | Hell | Players 5 | [Higher ronin pool](#higher-ronin-pool) for the Citadel clan hall |
+| `[Add DojoLow` | Hell | Players 5 | [Lower ninja pool](#lower-ninja-pool) for Fan Dancer’s Dojo |
+| `[Add DojoHigh` | Hell | Players 5 | [Higher ninja pool](#higher-ninja-pool) for Fan Dancer’s Dojo |
+| `[Add DojoFanDancer` | Hell | Players 5 | [Fan dancer pool](#fan-dancer-pool) |
+| `[Add Yomotsu` | Hell | Players 5 | [Yomotsu Mines pool](#yomotsu-mines-pool) |
+
+The Citadel and Dojo ninja pools carry over the weights, equipment and abilities of their respective ronin and ninja pools. Every level range shifts up by ten, and the stats are baked for Hell. The dungeon pools have lightning immunity. Outdoor Tokuno spawns have at least 75% lightning resistance through level 65, rising to 95% at level 86, the current upper end of NinjaHigh. [Citadel variant settings](../src/Sanctuary.Content/CitadelRonin.cs) · [Dojo variant settings](../src/Sanctuary.Content/DojoNinja.cs) · [Tokuno entrances and routes](post-diablo-dungeon-spawners.md#tokuno)
+
+#### Lower ronin pool
+
+| Creature | Chance | RoninLow level | CitadelLow level | Weapon | Abilities |
+| --- | ---: | ---: | ---: | --- | --- |
+| Kensai | 20% | 64–66 | 74–76 | No-Dachi | Confidence, Evasion |
+| Yari Ashigaru | 20% | 65–67 | 75–77 | Bladed staff | Lightning Strike |
+| Kyuudouka | 20% | 65–67 | 75–77 | Yumi | Confidence, Armor Pierce, Double Shot |
+| Warrior Monk | 20% | 65–67 | 75–77 | Lajatang | Lightning Strike, Frenzied Whirlwind |
+| Ninja Scout | 20% | 68–70 | 78–80 | Nunchaku | Surprise Attack, Block, Double Strike, smoke bomb |
+
+The ninja scout can use a smoke bomb at half health or lower when its target is within three tiles. It vanishes for two seconds and can use the bomb again 15 seconds after the last one. The kyuudouka can fire from up to ten tiles away. [RoninLow spawn sheet](../RoninLow.md) · [Encounter code](../src/Sanctuary.Content/RoninLow.cs)
+
+#### Lower ninja pool
+
+| Creature | Chance | NinjaLow level | DojoLow level | Weapon | Abilities |
+| --- | ---: | ---: | ---: | --- | --- |
+| Ninja Spy | 20% | 65–67 | 75–77 | Nunchaku | Mirror Image, Concussion Blow |
+| Ninja Scout | 20% | 67–69 | 77–79 | Sai | Focus Attack, Feint |
+| Ninja Assaulter | 20% | 69–71 | 79–81 | Poisoned Kama | Lightning Strike, Infectious Strike |
+| Ninja Ambusher | 20% | 71–73 | 81–83 | Tekagi, then shuriken | Death Strike, Armor Pierce, smoke bomb |
+| Ninja Eiseihei | 20% | 70–72 | 80–82 | Dagger when cornered | Evasion, Mirror Image, Defense Mastery, healing, smoke bombs |
+
+At half health, the ambusher uses smoke once, sneaks up to ten tiles away along a walkable route, then switches to shuriken. It throws from up to ten tiles away.
+
+The eiseihei tries to keep out of melee. Every ten seconds it can restore one wounded ally from the pool within eight tiles to full health. It can use three smoke bombs per life. Each bomb moves it unseen to a random walkable tile within eight tiles and hides it for up to ten seconds. Healing immediately reveals it. [NinjaLow spawn sheet](../NinjaLow.md) · [Encounter code](../src/Sanctuary.Content/NinjaLow.cs)
+
+#### Higher ninja pool
+
+| Creature | Chance | NinjaHigh level | DojoHigh level | Weapon | Abilities |
+| --- | ---: | ---: | ---: | --- | --- |
+| Shinobi Machibuse | 20% | 76–78 | 86–88 | Shuriken | Armor Pierce, Double Shot, three-second root on landed throws, smoke bombs |
+| Shinobi Kagaisha | 20% | 78–80 | 88–90 | Tekagi | Confidence, Evasion, Double Strike |
+| Shinobi Kanshisha | 20% | 80–82 | 90–92 | Wakizashi | Momentum Strike, Focus Attack, Mirror Image, Paralyzing Blow, health link |
+| Shinobi Aniki | 20% | 82–84 | 92–94 | Nunchaku | Evasion, Lightning Strike, Ki Attack, 20% chance to stun for two seconds on a landed melee hit |
+| Shinobi Oyakata | 20% | 84–86 | 94–96 | Tekagi | Evasion, Momentum Strike, Death Strike, Mirror Image, Block, 20% life leech from melee damage dealt |
+
+The machibuse throws from up to ten tiles away. It has three smoke bombs per life. When an enemy closes to melee, it can use a bomb and sneak up to eight steps toward the nearest allied ninja.
+
+The kanshisha links with one allied ninja from either ninja pool within eight tiles and line of sight. Hits on either ninja divide their damage evenly across the pair. If one side runs low, the remaining damage draws from the other side of the shared health pool. A linked ninja that survives its share with one hit point breaks the link, uses smoke, restores itself to 25% health, and sneaks up to ten tiles away. That emergency escape is available once per creature. [NinjaHigh spawn sheet](../NinjaHigh.md) · [Encounter code](../src/Sanctuary.Content/NinjaHigh.cs)
+
+#### Fan dancer pool
+
+| Creature | Chance | Level | Appearance and abilities |
+| --- | ---: | ---: | --- |
+| Fan Dancer | 70% | 90–95 | Tessen, Evasion, Frenzied Whirlwind and Whirlwind Attack. A nonlethal hit has a 50% chance to trigger a two-tile teleport if she has room to land. |
+| Hinoenma | 10% | 90–95 | Custom succubus, Mass Curse and red fire bolts. |
+| Yuki Onna | 10% | 90–95 | Custom succubus, Mass Sleep and blue cold bolts. Immune to cold. |
+| Ubume | 10% | 90–95 | Translucent ghost with Paralyze, Spell Plague and Wither. |
+
+[Fan Dancer spawn sheet](../FanDancer.md) · [Encounter code](../src/Sanctuary.Content/DojoFanDancer.cs)
+
+#### Yomotsu Mines pool
+
+| Creature | Chance | Level | Abilities |
+| --- | ---: | ---: | --- |
+| Yomotsu Warrior | 20% | 65–70 | Evasion, Block, Crushing Blow |
+| Yomotsu Priest | 15% | 68–73 | Arch Protection, Greater Heal for nearby allies, and ten seconds of Invisibility when targeted |
+| Yomotsu Elder | 15% | 70–75 | Flamestrike, Lightning, Mass Curse |
+| Yomotsu Miner | 40% | 65–70 | Armor Pierce and Bleed Attack. Uses a custom pickaxe sprite. |
+| Fire Beetle | 10% | 65–70 | Fire melee. Defends itself and joins fights when a Yomotsu within five tiles is attacked. Also immune to fire. |
+
+All five roles are immune to lightning. [Yomotsu spawn sheet](../Yomotsu.md) · [Encounter code](../src/Sanctuary.Content/Yomotsu.cs)
+
+#### Higher ronin pool
+
+| Creature | Chance | RoninHigh level | CitadelHigh level | Weapon | Abilities |
+| --- | ---: | ---: | ---: | --- | --- |
+| Nodachi Kenshi | 20% | 76–78 | 86–88 | No-Dachi | Evasion, Momentum Strike, Nerve Strike |
+| Naginata Ashigaru | 20% | 78–80 | 88–90 | Bladed staff | Confidence, Honorable Execution, Block, Mortal Strike |
+| Dokyuu Ashigaru | 20% | 80–82 | 90–92 | Heavy crossbow | Evasion, Armor Pierce, Dismount |
+| Kogashira | 5% | 82–84 | 92–94 | Daisho | Confidence, Honorable Execution, Block, Double Strike |
+| Kumigashira | 5% | 83–85 | 93–95 | Katana | Confidence, Lightning Strike, Bleed Attack, Block |
+| Tetsubo Oni | 30% | 80–82 | 90–92 | Tetsubo | Curse, Pain Spike, Concussion Blow, Crushing Blow |
+
+The dokyuu ashigaru can fire bolts, pierce armour and dismount a target from up to ten tiles away. The Oni uses two melee attack rolls and a custom body that shows its Tetsubo in each pose. The matching ClassicUO build supplies the animation. [RoninHigh spawn sheet](../RoninHigh.md) · [Encounter code](../src/Sanctuary.Content/RoninHigh.cs) · [Oni art](../art/monster-roles/oni-tetsubo.png)
+
+#### Tsuki pool
+
+| Creature | Chance | Level | Appearance and abilities |
+| --- | ---: | ---: | --- |
+| Okami Otoko | 80% | 70–72 | Tsuki Wolf body. Momentum Strike, Blood Oath, Whirlwind Attack. |
+| Kappa | 20% | 70–72 | Kappa body. Poison, Poison Strike, Infectious Strike. Its melee strike delivers innate venom. |
+
+[Tsuki spawn sheet](../tsuki.md) · [Encounter code](../src/Sanctuary.Content/Tsuki.cs)
 
 ### Hythloth spawners
 
@@ -137,7 +242,7 @@ Double-click the ship’s wheel at **5749, 60 (-2)** to sail to the first pirate
 
 Wrong is a former prison taken over by ogres who raise drakes and hire human manhunters to bring them captives. On Trammel, open the entrance doors and follow the hall to the sparkles. Double-click the sparkles within two tiles to use the entrance, exit, and stair passages.
 
-Place the ordinary encounters manually. Each spawner maintains one creature, draws each role with equal probability, and has an independent 5% chance to spawn it as a Paragon at the same level. The respawn interval is 75–120 seconds.
+GM placement supplies the ordinary encounters. The current saved world has 41 running Wrong posts. Each spawner maintains one creature, draws each role with equal probability, and has an independent 5% chance to spawn it as a Paragon at the same level. The respawn interval is 75–120 seconds. [Placed spots](spawn-coverage.md#britannia-spots)
 
 | Placement | Level | Roster |
 | --- | ---: | --- |
@@ -205,17 +310,24 @@ Use stable GUIDs for bundled spawners. For existing saves, check whether the ins
 
 The Yew passage opens directly for elves and via the mayor’s permission for others. Heartwood has shopkeepers, a banker, a healer, named residents, and Nightwind’s authored role. Its services and characters have separate placements. [Residents](../src/Sanctuary.Content/HeartwoodTown.cs) · [Passage](../src/Sanctuary.Content/YewStory.cs) · [Nightwind](../src/Sanctuary.Content/Nightwind.cs)
 
-## Tokuno endgame plan
+## Tokuno endgame
 
 | Area | Difficulty | Encounter scaling |
 | --- | --- | --- |
 | Tokuno outdoors | Nightmare | Players 3 |
-| Tokuno mines | Hell | Players 5 |
-| Fan Dancer Dungeon | Hell | Players 5 |
+| Yomotsu Mines | Hell | Players 5 |
+| Fan Dancer’s Dojo | Hell | Players 5 |
+| The Citadel | Hell | Players 5 |
 
-The bounty includes the Tokuno surface, Yomotsu Mines, and Fan Dancer’s Dojo. Each credited wild ronin, elite ninja, or fan dancer has a 50% chance to drop one stackable `TokunoFinger`. The two dungeons use the Malas map. Town trainers and the scripted young ronin and ninja from Haochi’s Trials are outside the bounty. Spawner placement and access are part of the upcoming Tokuno content pass.
+Each credited wild ninja or ronin kill drops one stackable `TokunoFinger`, outdoors and in dungeons. Fan dancers have a 50% chance to drop one on the Tokuno surface, in Yomotsu Mines, and in Fan Dancer’s Dojo. Town trainers and the scripted young ronin and ninja from Haochi’s Trials are outside the bounty.
 
 Shigemori works at (688, 1226, 25) in Zento. At 100 lifetime fingers he offers a letter introducing Fujimoto on Isamu-Jima. His exchange gambles level 60–99 gear for fingers or gold after 50 lifetime finger turn-ins. He pays 200 gold per finger, and the current shop prices use the same rate. An offer that costs 10 fingers therefore costs 2,000 gold, exactly what those fingers would pay on turn-in. Playtesting can inform separate adjustments to the drop rate, finger prices, and gold prices. [Shigemori](../src/Sanctuary.Content/Shigemori.cs) · [Exchange rules](../src/Sanctuary.Content/RegionalGambling.cs)
+
+## Malas
+
+Malas stays at twilight throughout the day. Luna is an unguarded ruin with a deeper darkness that reaches the outer walls, including the gatehouses and corner towers. Inside that boundary, darkness overrides Night Sight and deals 1–3 damage at random intervals of 1–2 seconds to living players. The client draws a single vignette over the world view. Leaving Luna restores Malas twilight. The stock vendor posts are retired, and Luna’s silent ghosts are hand-placed. [Luna region effect](../src/Sanctuary.Content/LunaDarkness.cs)
+
+For the outdoor spawn pass, use Players 1 and place large packs of individually weaker undead, such as skeletons and zombies. Mark their camps with glowing mushroom rings that travelers can spot in the twilight, and leave gaps for players to slip between packs. The packs give players, especially those with strong area damage or modest gear, a place to level and farm upgrades before taking on tougher monsters.
 
 ## Dungeons
 

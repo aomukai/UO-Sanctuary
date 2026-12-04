@@ -139,25 +139,6 @@ public partial class DruidRavenBody:SkeletonGuardian
         foreach(var kind in new[]{ResistanceType.Physical,ResistanceType.Fire,ResistanceType.Cold,ResistanceType.Poison,ResistanceType.Energy})
         {SetResistance(kind,0);}
     }
-    internal bool CanRefresh(PlayerMobile owner)=>Map==owner.Map && InRange(owner,CombatProtocol.SightRange)
-        && Math.Abs(Z-owner.Z)<16 && Prepared is{Fault:null};
-    internal RavenBodyState PrepareRefresh(PlayerMobile owner,Mobile target,DateTime at,ulong seed, bool explicitWildFocus = false, SkillValues itemValues=null)
-    {
-        var previous=Prepared;
-        var next=Birth(owner,Location,at,seed,itemValues) with
-        {
-            Frame=previous.Frame,Mode=1,NextThink=checked(previous.Frame+1),EndAt=0,
-            NextAttack=previous.NextAttack, Focus=target?.Serial.Value??0, ExplicitWildFocus = explicitWildFocus
-        };
-        Validate(next);
-        return next;
-    }
-    internal void Refresh(PlayerMobile owner,RavenBodyState state)
-    {
-        ApplyBirth(owner,state);
-        AIObject?.ResetApproachState();
-        AIObject?.AITimer.Stop();
-    }
     internal static DruidRavenBody CreatePrepared(PlayerMobile owner,Point3D point,DateTime at,ulong seed,bool enforce=true, SkillValues itemValues=null)
     {
         var state=Birth(owner,point,at,seed,itemValues);
@@ -190,11 +171,6 @@ public partial class DruidRavenBody:SkeletonGuardian
         && target.CanBeDamaged() && CanBeHarmful(target,false,true);
     internal bool CanManuallyFocus(PlayerMobile owner, Mobile target) =>
         InEngagementRange(owner, target) && ClassCombat.CanTargetHostileOrWild(owner, target);
-    internal Mobile CurrentFocus(PlayerMobile owner, bool allowWild = true)
-    {
-        var target=World.FindMobile((Serial)(Prepared?.Focus??0));
-        return (allowWild || ClassCombat.IsHostile(owner, target)) && Eligible(owner, target) ? target : null;
-    }
     internal void FocusOn(Mobile target, bool explicitWildFocus = false)
     {
         if (Prepared is { } s && ControlMaster is PlayerMobile owner

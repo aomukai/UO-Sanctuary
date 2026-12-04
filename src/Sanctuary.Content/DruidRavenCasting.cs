@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
-using System.Linq;
 using Server;
 using Server.Mobiles;
 namespace Sanctuary;
@@ -53,25 +52,13 @@ public static class DruidRavenCasting
     }
     internal static bool Release(PlayerMobile owner,Serial selected,Point3D cached,SkillValues itemValues=null,Func<bool> spend=null)
     {
-        if(!Destination(owner,selected,cached,true,out var point,out var focus)){return false;}
+        if(!Destination(owner,Serial.Zero,cached,true,out var point,out _)){return false;}
+        var focus = World.FindMobile(selected);
         var values=itemValues??SkillMechanics.Values(owner,CombatAbility.Raven);
         if(spend==null&&!NecromancerEffects.CanPay(owner,values.Mana256)){return false;}
-        var current=DruidRavens.For(owner).LastOrDefault(body=>PersistentMinions.Active(owner,body));
         var at=TimedEffects.Now;
-        if(current?.CanRefresh(owner)==true)
-        {
-            var target = AimFocus(owner, current, point, focus, out bool explicitWildFocus) ?? current.CurrentFocus(owner, allowWild: false);
-            RavenBodyState renewed;
-            try{renewed=current.PrepareRefresh(owner,target,at,SourceRandom.InitLow(SeedLow()),explicitWildFocus,itemValues);}
-            catch(NotSupportedException){owner.SendMessage(0x22,"Raven cannot be used in this context yet.");return false;}
-            if(!(spend?.Invoke()??NecromancerEffects.Pay(owner,values.Mana256))){return false;}
-            current.Refresh(owner,renewed);
-            DruidRavens.KeepLatest(owner);
-            return true;
-        }
-        var spawn=PersistentMinions.FindPosition(owner,out var nearby)?nearby:owner.Location;
         DruidRavenBody body;
-        try{body=DruidRavenBody.CreatePrepared(owner,spawn,at,SourceRandom.InitLow(SeedLow()),enforce:false,itemValues:itemValues);}
+        try{body=DruidRavenBody.CreatePrepared(owner,point,at,SourceRandom.InitLow(SeedLow()),enforce:false,itemValues:itemValues);}
         catch(NotSupportedException){owner.SendMessage(0x22,"Raven cannot be used in this context yet.");return false;}
         // Allocation must succeed before payment; replacing the flock and
         // commanding it wait until payment succeeds, preserving old birds on

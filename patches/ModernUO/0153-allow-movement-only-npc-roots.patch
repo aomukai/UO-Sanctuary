@@ -1,0 +1,23 @@
+diff --git a/Projects/UOContent/Mobiles/ClassCombatHooks.cs b/Projects/UOContent/Mobiles/ClassCombatHooks.cs
+--- a/Projects/UOContent/Mobiles/ClassCombatHooks.cs
++++ b/Projects/UOContent/Mobiles/ClassCombatHooks.cs
+@@ -75,6 +75,7 @@
+     public static Func<BaseWeapon, IPropertyList, bool> WeaponSpeedProperties { get; set; }
+     public static Action<Dagger, IPropertyList> DaggerProperties { get; set; }
+     public static Func<PlayerMobile, bool> MovementAllowed { get; set; }
++    public static Func<BaseCreature, bool> CreatureMovementAllowed { get; set; }
+     public static Func<Mobile, Item, bool> BypassKey { get; set; }
+     public static Func<BaseCreature, int, int, int, int, int, int, int?> CreatureResistedDamage { get; set; }
+     public static Func<BaseCreature, int> CreatureRecoveryRemaining { get; set; }
+diff --git a/Projects/UOContent/Mobiles/BaseCreature.cs b/Projects/UOContent/Mobiles/BaseCreature.cs
+--- a/Projects/UOContent/Mobiles/BaseCreature.cs
++++ b/Projects/UOContent/Mobiles/BaseCreature.cs
+@@ -2722,7 +2722,7 @@
+ 
+         public override bool Move(Direction d)
+         {
+-            if (ClassCombatHooks.CreatureRecoveryRemaining?.Invoke(this) > 0)
++            if (ClassCombatHooks.CreatureMovementAllowed?.Invoke(this) == false || ClassCombatHooks.CreatureRecoveryRemaining?.Invoke(this) > 0)
+             {
+                 return false;
+             }

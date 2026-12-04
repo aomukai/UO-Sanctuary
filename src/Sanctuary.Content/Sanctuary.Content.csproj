@@ -26,10 +26,12 @@
     <Compile Include="../../shared/SkillBindingProtocol.cs" Link="SkillBindingProtocol.cs" />
     <Compile Include="../../shared/NamedVisualProtocol.cs" Link="NamedVisualProtocol.cs" />
     <Compile Include="../../shared/SkeletonAppearance.cs" Link="SkeletonAppearance.cs" />
+    <Compile Include="../../shared/TokunoAppearance.cs" Link="TokunoAppearance.cs" />
     <Compile Include="../../shared/RavenAppearance.cs" Link="RavenAppearance.cs" />
     <Compile Include="../../shared/CampaignBossAppearance.cs" Link="CampaignBossAppearance.cs" />
     <Compile Include="../../shared/DruidFormVisualProtocol.cs" Link="DruidFormVisualProtocol.cs" />
     <Compile Include="../../shared/MobileNameProtocol.cs" Link="MobileNameProtocol.cs" />
+    <Compile Include="../../shared/LunaDarknessProtocol.cs" Link="LunaDarknessProtocol.cs" />
     <Compile Include="../../shared/SpellEffectGraphics.cs" Link="SpellEffectGraphics.cs" />
     <Compile Include="../../shared/StatProtocol.cs" Link="StatProtocol.cs" />
     <Compile Include="../../shared/LootProtocol.cs" Link="LootProtocol.cs" />

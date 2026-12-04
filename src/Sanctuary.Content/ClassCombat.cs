@@ -127,7 +127,8 @@ public static class ClassCombat
         ClassCombatHooks.AttackRequested = (from, target) => Begin(from, target);
         ClassCombatHooks.Moved = ClassMovement.Moved;
         ClassCombatHooks.BypassKey = AssassinLockpicking.CanPick;
-        ClassCombatHooks.MovementAllowed = from => !ShameCombat.Rooted(from) && (ChargeMotion.Active(from)
+        ClassCombatHooks.CreatureMovementAllowed = creature => !NinjaHighCombat.Rooted(creature);
+        ClassCombatHooks.MovementAllowed = from => !NinjaHighCombat.Rooted(from) && !ShameCombat.Rooted(from) && (ChargeMotion.Active(from)
             || !HitRecovery.Active(from,Core.TickCount) && !AmazonStrafe.Locked(from,Core.TickCount) && !AmazonFend.Locked(from,Core.TickCount) && !AmazonImpale.Locked(from,Core.TickCount) && !AmazonJab.Locked(from,Core.TickCount) && !PaladinZeal.Locked(from,Core.TickCount) && !PaladinCharge.Locked(from,Core.TickCount) && !BarbarianConcentrate.Locked(from,Core.TickCount) && !BarbarianLeap.Locked(from) && !BarbarianWhirlwind.Locked(from));
         ClassCombatHooks.RunningDelay = (from, delay) => ClassCombat.Enabled(from)
             ? EquipmentBalance.RunDelay(delay, EquipmentBalance.RunPenalty(from), CombatPotions.RunBonus(from) + FireGround.Speed(from) + PaladinVigor.VelocityPercent(from)+BarbarianCombat.Passive(from,CombatAbility.IncreasedSpeed)+AssassinBuffs.Velocity(from)+DruidAttackCharges.Velocity(from)+BarbarianFrenzyEffects.Velocity(from)+ConsumeEffects.Velocity(from)) : delay;
@@ -194,7 +195,8 @@ public static class ClassCombat
         && creature is not BaseVendor
         && !creature.Controlled && !creature.Summoned && creature.GetMaster() == null
         && (!creature.InitialInnocent || WildCurseCombat.TurnedHostile(creature))
-        && creature.FightMode is not (FightMode.None or FightMode.Aggressor or FightMode.Evil) && IsEnemyTarget(creature, from)
+        && (creature.FightMode is not (FightMode.None or FightMode.Aggressor or FightMode.Evil) && IsEnemyTarget(creature, from)
+            || creature is YomotsuEncounter { IsBeetle: true } && from.CanBeHarmful(creature, false))
         && from.CanSee(target);
 
     internal static bool CanTargetHostileOrWild(PlayerMobile owner, Mobile target) =>
@@ -887,6 +889,7 @@ public static class ClassCombat
                 ClassEquipment.Prepare(from);
                 from.Warmode = false;
                 from.Combatant = null;
+                LunaDarkness.Refresh(from, resend: true);
                 break;
             case CombatRequest.Attack:
                 Begin(from, World.FindMobile((Serial)reader.ReadUInt32()));

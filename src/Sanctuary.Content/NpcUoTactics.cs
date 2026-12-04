@@ -309,7 +309,8 @@ internal static partial class NpcUoCombat
                 || ability.Variant == "ranged" && !ranged || ability.Variant == "melee" && ranged
                 || ranged && ability.Effect is (NpcUoEffect.Honor or NpcUoEffect.Momentum or NpcUoEffect.KiAttack
                     or NpcUoEffect.Whirlwind or NpcUoEffect.FrenziedWhirlwind)
-                || ability.Effect == NpcUoEffect.Infectious && source.Weapon is not BaseWeapon { Poison: not null, PoisonCharges: > 0 }
+                || ability.Effect == NpcUoEffect.Infectious && !use.InnateVenom
+                    && source.Weapon is not BaseWeapon { Poison: not null, PoisonCharges: > 0 }
                 || !Useful(source, recipient, ability) || !Roll(ability, use))
                 continue;
 
@@ -325,7 +326,7 @@ internal static partial class NpcUoCombat
             Cooldown(actor, ability, use, now);
             if (ability.Effect is NpcUoEffect.Nerve or NpcUoEffect.Paralyze)
                 return ParalysisAfterHit(source, recipient, ability, level, range);
-            Strike(source, actor, recipient, ability, physical256, level);
+            Strike(source, actor, recipient, ability, physical256, level, use.InnateVenom);
             break;
         }
         return null;
@@ -350,7 +351,8 @@ internal static partial class NpcUoCombat
         return candidates.Count > 0 ? candidates.PeekRandom() : null;
     }
 
-    private static void Strike(BaseCreature source, Actor actor, Mobile target, NpcUoAbility ability, int physical256, int level)
+    private static void Strike(BaseCreature source, Actor actor, Mobile target, NpcUoAbility ability, int physical256, int level,
+        bool innateVenom)
     {
         int amount = NpcUoAbilityBank.Damage(level, ability.Power);
         switch (ability.Effect)
@@ -411,6 +413,11 @@ internal static partial class NpcUoCombat
                     mount.Rider = null;
                 break;
             case NpcUoEffect.Infectious:
+                if (innateVenom)
+                {
+                    ApplyEffect(source, target, ability, level);
+                    return;
+                }
                 if (source.Weapon is BaseWeapon { Poison: { } poison, PoisonCharges: > 0 } weapon)
                 {
                     weapon.PoisonCharges--;

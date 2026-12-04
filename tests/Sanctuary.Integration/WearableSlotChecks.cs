@@ -2,6 +2,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text;
 using Server;
 using Server.Items;
 using Server.Logging;
@@ -32,6 +33,11 @@ public static class WearableSlotChecks
         var source = AffixBalance.Find(id);
         var roll = AffixBalance.Roll(basis, 99, GearRarity.Magic, new Random(12), ClassGear.Implemented, source);
         ClassGear.Profiles.Store(item, before with { Roll = roll });
+    }
+    private static void RequireTooltip(Item item, string expected)
+    {
+        Require(item.PropertyList.Buffer.AsSpan().IndexOf(Encoding.Unicode.GetBytes(expected)) >= 0,
+            $"Missing tooltip on {item}: {expected}");
     }
     private static void Check()
     {
@@ -72,7 +78,13 @@ public static class WearableSlotChecks
         ClassGear.Profiles.Store(ring, blank with { Roll = blank.Roll with { Rarity = GearRarity.Magic,
             RequiredLevel = Math.Max(blank.Roll.RequiredLevel, legacy.RequiredLevel), Affixes = [persisted] } });
         p.Backpack.DropItem(ring);
+        foreach (var (tab, tree) in new[] { (15, "Summoning"), (16, "Shape Shifting"), (17, "Elemental") })
+        {
+            Set(ears, $"Wearable:skilltab:{tab}:1");
+            RequireTooltip(ears, $"+1 to {tree} (Druid only)");
+        }
         Set(ears, "Wearable:skilltab:7:2"); Set(amulet, "Wearable:nec::1");
+        RequireTooltip(ears, "+2 to Poison and Bone Spells (Necromancer only)");
         Require(p.EquipItem(ears) && p.EquipItem(amulet), "Failed to equip skill pieces");
         Require(NamedSkills.Rank(p, "necromancer.teeth", 1) == 4 && NamedSkills.Rank(p, "necromancer.teeth", 0) == 0
             && NamedSkills.Rank(p, "necromancer.amplifydamage", 1) == 2, "Class/tree skill scope");
@@ -120,6 +132,7 @@ public static class WearableSlotChecks
     {
         var items = File.ReadAllLines(Manifest).Select(s => World.FindItem((Serial)uint.Parse(s))).ToArray();
         foreach (var item in items) GearProfiles.Validate(item, ClassGear.State(item));
+        RequireTooltip(items[2], "+2 to Poison and Bone Spells (Necromancer only)");
         Require(ClassGear.Bonus(items[0], "res-all") > 0 && items[2].Parent is PlayerMobile p
             && NamedSkills.Rank(p, "necromancer.teeth", 1) == 4 && PlayerItemProcs.Chance(p, 201, (44 << 6) | 5) == 8,
             "Historical resistance, new equipment or spell subscription lost on reload");

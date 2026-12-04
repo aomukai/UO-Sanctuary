@@ -90,11 +90,11 @@ public static class ClassStats
         ? profile.Level : 1;
     public static int AttackRating(Mobile mobile) => AttackRating(mobile,0);
     internal static int AttackRating(Mobile mobile,int skillPercent) => EliteAuras.AttackRating(mobile, BaseAttackRating(mobile,skillPercent));
-    private static int BaseAttackRating(Mobile mobile,int skillPercent,int targetFlat=0)
+    private static int BaseAttackRating(Mobile mobile,int skillPercent,int targetFlat=0,int? baseAttackRating=null)
     {
         if (mobile is BaseCreature creature)
         {
-            int basis=checked(CreatureProfiles.AttackRating(creature)+NpcEquipmentCombat.AttackFlat(creature)),percent=skillPercent+BoundDemonUpgrades.AttackPercent(creature)+IronGolemUpgrades.AttackPercent(creature)+DireWolfUpgrades.AttackPercent(creature)+NpcEquipmentCombat.AttackPercent(creature)+(SorceressEffects.Enchantment(creature)?.AttackPercent??0)+CombatAuras.AttackPercent(creature)+NecromancerEffects.AttackStatPercent(creature)+HexBane.TargetAttackPercent(creature)+QuiverEquipment.AttackPercent(creature);
+            int basis=checked((baseAttackRating ?? CreatureProfiles.AttackRating(creature))+NpcEquipmentCombat.AttackFlat(creature)),percent=skillPercent+BoundDemonUpgrades.AttackPercent(creature)+IronGolemUpgrades.AttackPercent(creature)+DireWolfUpgrades.AttackPercent(creature)+NpcEquipmentCombat.AttackPercent(creature)+(SorceressEffects.Enchantment(creature)?.AttackPercent??0)+CombatAuras.AttackPercent(creature)+NecromancerEffects.AttackStatPercent(creature)+HexBane.TargetAttackPercent(creature)+QuiverEquipment.AttackPercent(creature);
             if (creature is GraveyardUndead || CreatureProfiles.For(creature) is { ApplyStats: true, Attack1.AttackRating: not null })
                 percent += NpcUoCombat.StatPercent(creature, StatType.Dex);
             return basis+(int)((long)basis*percent/100);
@@ -117,11 +117,11 @@ public static class ClassStats
     internal static int PlayerItemAttackPercent(PlayerMobile player)=>AosAttributes.GetValue(player,AosAttribute.AttackChance)+QuiverEquipment.AttackPercent(player)
         +AmazonCombat.AttackPercent(player)+(SorceressEffects.Enchantment(player)?.AttackPercent??0)+CombatAuras.AttackPercent(player)+DruidPlayerForms.AttackPercent(player)+HexBane.AttackPercent(player)+HexBane.TargetAttackPercent(player)+HexSiphon.AttackPercent(player)+HexPurge.AttackPercent(player);
     internal static int PlayerAttackPercent(int basis,int percent)=>Math.Max(1,basis*(100+percent)/100);
-    internal static int AttackRatingAgainst(Mobile attacker,Mobile defender,int skillPercent=0)
+    internal static int AttackRatingAgainst(Mobile attacker,Mobile defender,int skillPercent=0,int? baseAttackRating=null)
     {
         int flat=attacker is PlayerMobile player?GemCombat.Undead(defender)?ClassGear.Bonus(player,"att-undead")+PaladinSanctuary.AttackFlat(player,defender)
             :NamedCombat.Demon(defender)?ClassGear.Bonus(player,"att-demon"):0:0;
-        return EliteAuras.AttackRating(attacker,BaseAttackRating(attacker,skillPercent,flat));
+        return EliteAuras.AttackRating(attacker,BaseAttackRating(attacker,skillPercent,flat,baseAttackRating));
     }
     public static int Defense(Mobile mobile)
     {
@@ -208,13 +208,13 @@ public static class ClassStats
         matchup.Defense = (int)Math.Round(Accuracy(monster, player, 0, null) * 100);
     }
 
-    private static double Accuracy(Mobile attacker, Mobile defender, int skillPercent, bool? projectile)
+    private static double Accuracy(Mobile attacker, Mobile defender, int skillPercent, bool? projectile, int? baseAttackRating = null)
     {
         if (defender is PlayerMobile player && ClassCombat.Enabled(player) && ClassMovement.IsRunning(player, Core.TickCount))
         {
             return 1;
         }
-        return HitChance(AttackRatingAgainst(attacker, defender, skillPercent),
+        return HitChance(AttackRatingAgainst(attacker, defender, skillPercent, baseAttackRating),
             NamedCombat.DefenseFor(attacker, defender, Defense(defender), projectile), Level(attacker), Level(defender),
             attacker is PlayerMobile owner && ClassCombat.Enabled(owner) ? 1.0 : 0.95);
     }
@@ -225,7 +225,7 @@ public static class ClassStats
     public static bool? CheckHit(Mobile attacker, Mobile defender)=>CheckHit(attacker,defender,0,projectile:
         attacker is PlayerMobile formed&&DruidFormAttacks.Active(formed)?false:
         attacker.Weapon is BaseRanged || attacker is PlayerMobile player && CombatTiming.Weapon(CombatTiming.Equipped(player)).Family==AttackFamily.Throw);
-    internal static bool? CheckHit(Mobile attacker,Mobile defender,int skillPercent,Func<double> roll=null,bool projectile=false,bool notifyMelee=true,bool guaranteed=false,bool npcDefense=true)
+    internal static bool? CheckHit(Mobile attacker,Mobile defender,int skillPercent,Func<double> roll=null,bool projectile=false,bool notifyMelee=true,bool guaranteed=false,bool npcDefense=true,int? baseAttackRating=null)
     {
         if(defender is AssassinShadowBody shadow&&ShadowEquipmentDefense.Active(shadow)){_=ShadowEquipmentDefense.Require(shadow);}
         if(ValkyrieEquipmentDefense.Active(defender)){ValkyrieEquipmentDefense.Require((AmazonValkyrieBody)defender);}
@@ -248,7 +248,7 @@ public static class ClassStats
         // A finisher's guaranteed accuracy must not bypass the existing shield
         // and avoidance phases below. Ordinary callers retain the full AR roll.
         int npcAccuracy = guaranteed ? 0 : NpcUoCombat.AccuracyBonus(attacker, defender, projectile);
-        bool hit = guaranteed || roll() < Accuracy(attacker, defender, skillPercent + npcAccuracy, projectile ? true : null);
+        bool hit = guaranteed || roll() < Accuracy(attacker, defender, skillPercent + npcAccuracy, projectile ? true : null, baseAttackRating);
         if (hit && npcDefense && (NpcUoCombat.DecoyIntercept(attacker, defender) || NpcUoCombat.Parry(attacker, defender, projectile)))
             hit = false;
         if (hit && classDefense && ClassGear.BlockChance((PlayerMobile)defender) is > 0 and var chance)

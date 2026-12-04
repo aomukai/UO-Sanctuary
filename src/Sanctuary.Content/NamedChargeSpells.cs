@@ -321,14 +321,15 @@ internal static class NamedChargeSpells
                 return false;
             point = original.Location;
         }
-        else if (selected != Serial.Zero && charge.Ability != CombatAbility.Teleport)
+        else if (selected != Serial.Zero && charge.Ability is not (CombatAbility.Teleport or CombatAbility.Raven))
         {
             if (World.FindMobile(selected) is not { Deleted: false, Alive: true } target || target.Map != owner.Map)
                 return false;
             point = target.Location;
         }
         var values = SkillMechanics.Values(owner, charge.Ability, charge.Rank);
-        if (!ValidTarget(owner, charge.Ability, selected, point, values))
+        var validationTarget = charge.Ability == CombatAbility.Raven ? Serial.Zero : selected;
+        if (!ValidTarget(owner, charge.Ability, validationTarget, point, values))
             return false;
         if (charge.UsesMana && !NecromancerEffects.CanPay(owner, values.Mana256))
             return false;
