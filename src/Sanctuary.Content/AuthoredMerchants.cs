@@ -65,7 +65,7 @@ public partial class DanAsmodeus : AuthoredMerchant
         new(Greeting, [_buy, _stronger, _responsible],
             LineId: "dan_asmodeus.greeting", SpeakerId: "dan_asmodeus"),
         new(Greeting, [_buy, _stronger, _responsible,
-            new("This potion barely healed me.", 8, TextId: "dan_asmodeus.barely_healed")],
+            new("How much healing is in that bottle?", 8, TextId: "dan_asmodeus.bottle_strength")],
             LineId: "dan_asmodeus.greeting", SpeakerId: "dan_asmodeus"),
         new("I cannot in good conscience sell you that potion. Its stronger formulation, however, is available to approved customers.",
             [_buy], LineId: "dan_asmodeus.approved_customers", SpeakerId: "dan_asmodeus"),
@@ -79,10 +79,10 @@ public partial class DanAsmodeus : AuthoredMerchant
             [new("You sell explosion potions.", 6, TextId: "dan_asmodeus.explosion_potions")],
             LineId: "dan_asmodeus.difficulty", SpeakerId: "dan_asmodeus"),
         new("To the city watch. They’re an approved partner.",
-            [new("They threw one at a beggar yesterday.", 7, TextId: "dan_asmodeus.beggar")],
+            [new("What if a watchman threw one at a beggar?", 7, TextId: "dan_asmodeus.watchman_question")],
             LineId: "dan_asmodeus.city_watch", SpeakerId: "dan_asmodeus"),
-        new("An individual incident. You must consider the broader benefits of our partnership.",
-            [_buy], LineId: "dan_asmodeus.broader_benefits", SpeakerId: "dan_asmodeus"),
+        new("An individual incident, hypothetically. You must consider the broader benefits of our partnership.",
+            [_buy], LineId: "dan_asmodeus.hypothetical_incident", SpeakerId: "dan_asmodeus"),
         new("Our latest formulation encourages responsible risk-taking.",
             [new("You watered it down.", 9, TextId: "dan_asmodeus.watered_down")],
             LineId: "dan_asmodeus.latest_formulation", SpeakerId: "dan_asmodeus"),
@@ -131,8 +131,8 @@ public partial class SamuelNewman : AuthoredMerchant
         new("To fund the expansion. Eventually, swords will be so plentiful you won’t need to think about the price.",
             [new("What about this sword?", 5, TextId: "samuel_newman.this_sword")],
             LineId: "samuel_newman.expansion", SpeakerId: "samuel_newman"),
-        new("Eight thousand gold.",
-            [_buy], LineId: "samuel_newman.eight_thousand", SpeakerId: "samuel_newman")
+        new("That one? Price tag is under the hilt. I like people to feel the balance before they put it down again.",
+            [_buy], LineId: "samuel_newman.price_tag", SpeakerId: "samuel_newman")
     ];
 
     [Constructible]
@@ -176,20 +176,20 @@ public partial class LongWinfeng : AuthoredMerchant
             LineId: "long_winfeng.exacting_service", SpeakerId: "long_winfeng"),
         new("I would never insult a customer.",
             [_service], LineId: "long_winfeng.insult", SpeakerId: "long_winfeng"),
-        new("Three thousand gold.",
-            [new("For ten charges?", 7, TextId: "long_winfeng.ten_charges")],
-            LineId: "long_winfeng.three_thousand", SpeakerId: "long_winfeng"),
-        new("Ten standard charges. Greater spells consume several.",
-            [new("Last time, every spell used one.", 8, TextId: "long_winfeng.last_time")],
-            LineId: "long_winfeng.standard_charges", SpeakerId: "long_winfeng"),
-        new("We have improved how we measure the work.",
-            [new("So I get fewer spells.", 9, TextId: "long_winfeng.fewer_spells")],
-            LineId: "long_winfeng.measure_the_work", SpeakerId: "long_winfeng"),
-        new("You get a more accurate bill.",
-            [new("Can you at least tell me how many I’ll get?", 10, TextId: "long_winfeng.how_many")],
-            LineId: "long_winfeng.accurate_bill", SpeakerId: "long_winfeng"),
-        new("Cast a few and bring it back. We’ll know much more then.",
-            [_service], LineId: "long_winfeng.cast_a_few", SpeakerId: "long_winfeng")
+        new("That depends on the piece. My gold fee is five times the usual fee for its tier. Then there are the materials.",
+            [new("How many charges does that buy?", 7, TextId: "long_winfeng.how_many_missing")],
+            LineId: "long_winfeng.fee_by_tier", SpeakerId: "long_winfeng"),
+        new("How many are missing? Tell me how many of those you want back. I can write a much more handsome estimate once we have a number.",
+            [new("Would your handwriting change the price?", 8, TextId: "long_winfeng.handwriting")],
+            LineId: "long_winfeng.selected_charges", SpeakerId: "long_winfeng"),
+        new("My handwriting is included. Fivefold is a very comprehensive fee.",
+            [new("And I still bring the materials?", 9, TextId: "long_winfeng.bring_materials")],
+            LineId: "long_winfeng.inclusive_fee", SpeakerId: "long_winfeng"),
+        new("Of course. I can hardly charge you for bringing them myself. There’s a separate fee for that sort of imagination.",
+            [new("May I see it before I pay?", 10, TextId: "long_winfeng.see_estimate")],
+            LineId: "long_winfeng.itemised_bill", SpeakerId: "long_winfeng"),
+        new("Certainly. Show me the piece. You can read every figure before you part with a coin.",
+            [_service], LineId: "long_winfeng.quote_before_payment", SpeakerId: "long_winfeng")
     ];
     private static readonly ScriptedDialogue.Node[] _repairDialogue =
     [

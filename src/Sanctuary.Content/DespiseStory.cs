@@ -74,7 +74,10 @@ public partial class DespiseWitness : ConversationNpc
     ];
     private static readonly ScriptedDialogue.Node[] _ratman =
     [
-        new("Careful. Something drives my tribe. They do things they never did before. I alone seem free of it. I cannot tell thee what it is, or why it passed me by.", [])
+        new("Careful. Something drives my tribe. They do things they never did before. I alone seem free of it. I cannot tell thee what it is, or why it passed me by.", [new("What changed first?", 1), new("Who do you miss?", 2), new("How do you stay out of sight?", 3)]),
+        new("We used to knock twice against the wall before we crossed into another family’s run. One morning I heard feet coming and waited for the knocks. They went straight through. Even my sister went through.", [new("Did you try to reach her?", 2)]),
+        new("I miss my sister. She looked right at me. I whistled through my teeth the way we did when we were stealing supper. Usually she can’t keep from laughing. She went on looking till I backed away.", [new("How do you stay out of sight?", 3)]),
+        new("I sleep where the roof dips. My sister always hated crawling on her belly. I still leave room for two. Mind thy head if thou goest out that way.", [])
     ];
 
     [Constructible]

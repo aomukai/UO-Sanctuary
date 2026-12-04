@@ -206,7 +206,7 @@ public static class WolfgangQuest
     ];
     private static readonly Node[] Window =
     [
-        new("Wolfgang rolls his guard coat around his shield. In a plain carter’s smock he scarcely draws a glance. You keep your distance. He walks once round the house. At the dark window his head dips out of sight, then one boot disappears over the sill.",[new("Keep watch.",1)]),
+        new("Wolfgang rolls his guard coat around his shield. In a plain carter’s smock he scarcely draws a glance. You keep your distance. He walks once round the house. At the dark window his head dips out of sight, then one boot disappears over the sill.",[new("Keep watch.",1)], ScriptedDialogue.Voice.Narration(PortraitProtocol.WolfgangPortrait)),
         new("Light spills across the cobbles. A man shouts upstairs. Another voice answers much nearer the window. You hear the long scrape of swords leaving their scabbards.",[new("Look for Wolfgang.",0,(p,s)=>
         {
             if (s is not Wolfgang w || Stage(p)!=Entry.ValveBuyer || !AtHouse(p,w)) return;
@@ -214,7 +214,7 @@ public static class WolfgangQuest
             w.Backpack.DropItem(new JuliaValvePlate());
             CompanionJournal.Record(p,Entry.ValveTaken);
             FleePage(p,w);
-        })])
+        })], ScriptedDialogue.Voice.Narration(PortraitProtocol.WolfgangPortrait))
     ];
     private static void FleePage(PlayerMobile p, Wolfgang w)
     {
@@ -229,8 +229,16 @@ public static class WolfgangQuest
     private static void Escaped(PlayerMobile p, Wolfgang w)
     {
         CompanionJournal.Record(p, Entry.ValveEscape);
-        ScriptedDialogue.Show(p, w, [new("Give me a breath. There. We ought to get back to Britain. We can put this straight into Julia’s hand. Or we can let Bess decide what to do with it. I’d like to give her that chance.", [])]);
+        ScriptedDialogue.Show(p, w, OnTheRoad);
     }
+
+    internal static readonly Node[] OnTheRoad =
+    [
+        new("Give me a breath. There. Back to Britain. We can put this straight into Julia’s hand, or we can take it to Bess. Here, feel how little the thing weighs. All that fuss getting it back.", [new("You promised her rather quickly.", 1), new("Did you enjoy getting back in that window?", 3)]),
+        new("She asked whether my word still meant anything. I wanted to say yes.", [new("And what makes you trust her word?", 2), new("Did you enjoy the climb?", 3)]),
+        new("She knew where I slept when there was money on my head. I woke up one morning with her coat over me. She’d sat up in her shirtsleeves all night. I reckon I know what her word costs her.", [new("And the climb?", 3)]),
+        new("Getting the sash up with one finger? Aye. I was grinning like a fool. Then somebody inside called out to his little girl to get back in bed. I used to hear a voice like that and think only of how long I had to get clear.", [new("You promised Bess rather quickly.", 1)])
+    ];
 
     private static readonly Node[] Direct =
     [

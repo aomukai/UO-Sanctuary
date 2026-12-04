@@ -37,7 +37,10 @@ public partial class Fujimoto
     private static readonly ScriptedDialogue.Node[] Aftermath =
     [
         new("Fujimoto turns the fallen daemon’s hand over with his scabbard. “I shared a table with the Iron Reed daimyo. He lost the tips of these two fingers in a hunting accident. I watched him learn to hold his cup again.”", [new("Then who did we kill?", 1)]),
-        new("“Something that could wear his face and wield his sword. This cannot have been the true daimyo. Something happened to him, Avatar. And the one man who might have told us what it was died far from his post.”", [])
+        new("“Something that could wear his face and wield his sword. This cannot have been the true daimyo. Something happened to him, Avatar. And the one man who might have told us what it was died far from his post.”", [new("You remember his hand that well?", 2), new("Should you have known sooner?", 3), new("Where does that leave your oath?", 4)]),
+        new("“He broke three cups the first morning. The steward brought him a wooden one. He sent it back and asked for three more of the good porcelain. I sat with him till the tea was cold. After a while he let me pour us both a fresh cup.”", [new("Should you have known sooner?", 3), new("What about your oath?", 4)]),
+        new("“I looked straight at his sword hand when he drew. I was watching for the cut. All that time at his table, and it only came back to me when I turned the hand over.” He rests his scabbard on his knee. “I wish I had looked at him while he could still answer me.”", [new("What about your oath?", 4), new("Tell me about the cups.", 2)]),
+        new("“My lord asked me to live. The part about avenging him was mine. I came here ready to kill a man on the strength of the face he wore. I should like to find out what happened to that man, too.”", [new("Tell me about the cups.", 2), new("Do you blame yourself?", 3)])
     ];
 
     private bool TryDiscussCitadel(PlayerMobile owner)

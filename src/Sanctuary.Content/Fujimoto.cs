@@ -39,6 +39,13 @@ public partial class Fujimoto
     internal override void BeginConversation(PlayerMobile player)
     {
         if (Recruited && TryDiscussCitadel(player)) return;
+        if (Recruited && Knows(player, StoryJournal.CompanionEntry.FalseDaimyo))
+        {
+            ScriptedDialogue.Show(player, this, [
+                _company[0] with { Replies = [.. _company[0].Replies, new("The lord at the Citadel", 0, (p, s) => ScriptedDialogue.Show(p, s, Aftermath, 1))] },
+                _company[1]]);
+            return;
+        }
         ScriptedDialogue.Show(player, this, Eligible(player) ? _introduction : Script);
     }
 
@@ -70,7 +77,7 @@ public partial class Fujimoto
     public override int GetResistance(ResistanceType type) => CompanionBuild.Resistance(this, type, base.GetResistance(type));
 
     protected override string[] BattleLines { get; } = ["Take the outside. I have his sword.", "Wait for his shoulder to drop. There."];
-    protected override string[] HealingLines { get; } = ["My fingers are going numb. A potion, if you have one.", "A little help with this wound, Avatar. I still have someone to find."];
+    protected override string[] HealingLines { get; } = ["My fingers are going numb. A potion, if you have one.", "A little help with this wound, Avatar. Hold this tight while I open the bottle."];
     protected override string[] ResurrectionLines { get; } = ["For a moment I thought I heard my lord. Thank you for bringing me back.", "A promise is a troublesome thing to outlive. Help me up."];
 
     private int _oldSwordVersion = -1;

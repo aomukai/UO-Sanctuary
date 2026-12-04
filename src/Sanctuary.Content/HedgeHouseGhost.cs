@@ -45,7 +45,7 @@ public partial class HedgeHouseGhost : ConversationNpc
 
     private static readonly ScriptedDialogue.Node[] _kitchen =
     [
-        new($"{GrandmotherName} hums as she stirs a bowl. A dusting of flour lies at her feet.", [new("Listen", 1)], _grandmother),
+        new($"{GrandmotherName} hums as she stirs a bowl. A dusting of flour lies at her feet.", [new("Listen", 1)], ScriptedDialogue.Voice.Narration(_grandmother.Portrait)),
         new("Mother! Look at the floor. That was the good flour, and I've scarcely enough left to make the cake.", [new("Listen", 2)], _mother),
         new("There's plenty in the sack, love. Sweep it up and give the batter a stir. The visitors will be here any minute.", [new("Listen", 3)], _grandmother),
         new("Your birthday, and somehow I'm the one in a hurry.", [new("Listen", 4)], _mother),

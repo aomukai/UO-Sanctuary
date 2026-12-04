@@ -19,7 +19,12 @@ public static class ScriptedDialogue
 {
     internal sealed record Reply(string Text, byte Next, Action<PlayerMobile, Mobile> Select = null,
         StoryDiscoveries Learns = StoryDiscoveries.None, string TextId = null);
-    internal sealed record Voice(string Name, ushort Portrait);
+    internal static readonly Reply Later = new("Later", 0, static (_, _) => { });
+
+    internal sealed record Voice(string Name, ushort Portrait, bool IsNarration = false)
+    {
+        internal static Voice Narration(ushort portrait) => new("Narrator", portrait, IsNarration: true);
+    }
     internal sealed record Node(string Line, Reply[] Replies, Voice Speaker = null,
         StoryDiscoveries Learns = StoryDiscoveries.None, string LineId = null, string SpeakerId = null,
         AuthoredTextKind Kind = AuthoredTextKind.Dialogue);
@@ -375,7 +380,7 @@ public static class ScriptedDialogue
             && AuthoredTextProtocol.ValidId(page.SpeakerId)
             && TrySendAuthoredConversation(player, token, portrait, page, texts))
         {
-            CompanionChatContext.Send(player, speaker, portrait, token, canReply);
+            if (page.Speaker?.IsNarration != true) CompanionChatContext.Send(player, speaker, portrait, token, canReply);
             return;
         }
         int length = (extendedPortrait ? 14 : 13) + texts.Sum(text => 2 + text.Length);
@@ -393,7 +398,7 @@ public static class ScriptedDialogue
             writer.Write(text.AsSpan());
         }
         player.NetState.Send(writer.Span);
-        CompanionChatContext.Send(player, speaker, portrait, token, canReply);
+        if (page.Speaker?.IsNarration != true) CompanionChatContext.Send(player, speaker, portrait, token, canReply);
     }
 
     private static bool TrySendAuthoredConversation(PlayerMobile player, uint token, ushort portrait, Node page, byte[][] text)
@@ -546,11 +551,18 @@ public partial class ArrivalGuard : ConversationNpc
             _topics)
     ];
 
-    private static readonly ScriptedDialogue.Node[] AfterMeetingIolo = [new("Good day, traveller.", [])];
-    private static readonly ScriptedDialogue.Node[] ReturnGreeting = [new("Welcome back to New Haven, traveller.", [])];
+    private static ScriptedDialogue.Node[] LocalTalk(string greeting) =>
+    [
+        new(greeting, [new("The morning watch", 1), new("The inn", 2)]),
+        new("I listen for the baker’s boy. Every morning he runs past with a board of loaves for the inn. If I hear walking, I know he has his eye on a girl. If I hear nothing, it’s my turn to fetch breakfast.", [new("Where is the inn?", 2)]),
+        new("North up this road. The sign is a sheaf of wheat. With a wind off the water it squeaks all the way down here. The innkeeper swears it only does that when I am on watch.", [new("What do you hear on watch?", 1)])
+    ];
+
+    private static readonly ScriptedDialogue.Node[] AfterMeetingIolo = LocalTalk("Good day, traveller.");
+    private static readonly ScriptedDialogue.Node[] ReturnGreeting = LocalTalk("Welcome back to New Haven, traveller.");
     private static readonly ScriptedDialogue.Node[] FriendsAtTheInn =
-        [new("Welcome back. Thy friends await thee at the Bountiful Harvest Inn.", [])];
-    private static readonly ScriptedDialogue.Node[] VictoryGreeting = [new("Good to see thee, Avatar.", [])];
+        LocalTalk("Welcome back. Thy friends await thee at the Bountiful Harvest Inn.");
+    private static readonly ScriptedDialogue.Node[] VictoryGreeting = LocalTalk("Good to see thee, Avatar.");
 
     [Constructible]
     public ArrivalGuard()

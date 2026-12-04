@@ -21,7 +21,8 @@ public partial class AyilaInn : ConversationNpc
     private static readonly ScriptedDialogue.Reply[] _topics =
     [
         new("Call Companion", 0, (player, speaker) => ((AyilaInn)speaker).ShowRoster(player)),
-        new("Dismiss Companion", 0, (player, speaker) => ((AyilaInn)speaker).OfferDismissal(player))
+        new("Dismiss Companion", 0, (player, speaker) => ((AyilaInn)speaker).OfferDismissal(player)),
+        new("About the inn", 0, (player, speaker) => ((AyilaInn)speaker).AboutInn(player))
     ];
     private static readonly ScriptedDialogue.Node[] _script =
     [
@@ -65,6 +66,26 @@ public partial class AyilaInn : ConversationNpc
 
     private void SayTo(PlayerMobile player, string line) =>
         ScriptedDialogue.Show(player, this, [new(line, _topics)]);
+
+    private static readonly ScriptedDialogue.Node[] _inn =
+    [
+        new("Mind the third stair. It creaks. I had a man in to mend it once, and spent a whole night getting up to see whether the late coach had come. I paid him to put it back.", [new("Who takes the late rooms?", 1), new("Has business changed?", 2)]),
+        new("Carters. People coming in to see a healer. Yesterday a girl arrived with six hens in a basket. I charged for one bed. The hens were at work long before the cook.", [new("Has business changed?", 2)]),
+        new("People used to book by the night. Now they ask if I will keep a key till someone comes back. I had to have a second row of hooks put in behind the desk.", [new("Who takes the late rooms?", 1)]),
+        new("He asked whether breakfast had a muster bell. I told him it had a smell, and he would learn to recognise it.", [new("Did he?", 4)]),
+        new("He went straight into the kitchen to learn what it smelt like. Cook gave him a pan to scour. I fancy he will recognise porridge in any company now.", [])
+    ];
+
+    private void AboutInn(PlayerMobile player)
+    {
+        if (MercenaryCare.ParkedCompanions(player).Any(guest => guest is Wolfgang && !guest.IsDeadPet))
+        {
+            var pages = (ScriptedDialogue.Node[])_inn.Clone();
+            pages[0] = pages[0] with { Replies = [.. pages[0].Replies, new("How is Wolfgang settling in?", 3)] };
+            ScriptedDialogue.Show(player, this, pages);
+        }
+        else ScriptedDialogue.Show(player, this, _inn);
+    }
 
     private void ShowRoster(PlayerMobile player, int offset = 0)
     {
@@ -168,6 +189,11 @@ public partial class AyilaInn : ConversationNpc
         Merydwen => "I leave you alone for a little while and you come back with a story like that. Right, let me get my bow.",
         Celeste { GearRecovered: true } => "I have my kit, and my father's shield is with me. Shall we carry on with our investigation?",
         Celeste => "I'm ready to travel, but my kit is still in the torture chamber in Covetous. Wilt thou help me fetch it?",
+        GrindHrodisson => "My axes are here. Good. Hold the door a moment, would you? These ceilings were built for shorter men.",
+        Fujimoto => "I will leave the room as I found it. One moment while I put away the cup.",
+        RedMoon => "I heard your step on the stairs. You still put the left foot down harder.",
+        Zevior { WoundedWing: true } => "My satchel, if you would. I can manage the stairs. It is the turn at the bottom that gives this wing trouble.",
+        Zevior => "There you are. Ayila kept my place with a spoon. Let me find something flatter to put in my notebook.",
         _ => "I'm glad to see thee again. Thank thee for bringing me up to date. Shall we set out?"
     };
 }

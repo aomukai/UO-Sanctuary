@@ -1,6 +1,6 @@
 # Sanctuary NPC dialogue
 
-This is a writing reference for the English dialogue in Sanctuary. It includes spoilers through Diablo and the companion quests. Each conversation starts its page numbering at 0. Follow the arrows beside a player reply to find its next page or its gameplay effect. Square brackets identify conditions and alternate greetings. The player may leave any page. Braces mark values supplied at play time.
+This is a writing reference for the English dialogue in Sanctuary. It includes spoilers through Diablo and the companion quests. Each conversation starts its page numbering at 0. The client displays the speaker’s name over the scene and the Avatar’s replies on buttons. In passages that mix speech and action, quotation marks enclose the spoken words. On pages captioned Narrator, the portrait shows the person whose actions the Avatar sees. Follow the arrows beside a player reply to find its next page or its gameplay effect. Square brackets identify conditions and alternate greetings. The player may leave any page. Braces mark values supplied at play time.
 
 - **[New Haven and the roads](#new-haven-and-the-roads)** · [Aldric, Tamsin, Leofric, Edda and Hugh](#aldric-tamsin-leofric-edda-and-hugh), [Bess and Garran](#bess-and-garran), [Elara](#elara), [Elin](#elin), [Gareth](#gareth), [Harlan](#harlan), [Iolo](#iolo), [Mara and Duncan](#mara-and-duncan)
 - **[Towns, trades and travel](#towns-trades-and-travel)** · [Aldwyn](#aldwyn), [Brennan and Rowena](#brennan-and-rowena), [Brennan on the road](#brennan-on-the-road), [Dan Asmodeus](#dan-asmodeus), [Daimyo Harunobu](#daimyo-harunobu), [Jens Won](#jens-won), [Long Winfeng](#long-winfeng), [Oswin of Vesper](#oswin-of-vesper), [Regional bounty exchanges](#regional-bounty-exchanges), [Samuel Newman](#samuel-newman), [Shigemori](#shigemori), [Sister Meriel](#sister-meriel), [Town profession instructors](#town-profession-instructors), [Vael](#vael)
@@ -10,13 +10,13 @@ This is a writing reference for the English dialogue in Sanctuary. It includes s
 - **[Dungeon expeditions and the dragon court](#dungeon-expeditions-and-the-dragon-court)** · [Archbishop Lazarus](#archbishop-lazarus), [Destard royal guards](#destard-royal-guards), [Destard royal servant](#destard-royal-servant), [Linnet, Alder, Sorrel and Skrik](#linnet-alder-sorrel-and-skrik), [Queen Vaelith](#queen-vaelith), [Rhazek](#rhazek), [The castaway captain and the fleet captain](#the-castaway-captain-and-the-fleet-captain)
 - [Overheard and encounter dialogue](#overheard-and-encounter-dialogue)
 
-For a first pass at the shortest conversations, Mara and Duncan share one road warning, Edda and Hugh send travellers to Leofric, and Skrik has one account of what happened to his tribe. In the Hedge Maze household, Aldous, Maren, Bram and Roderic each have one scene. [Road guards](#mara-and-duncan) · [Compassion watch](#aldric-tamsin-leofric-edda-and-hugh) · [Skrik](#linnet-alder-sorrel-and-skrik) · [Hedge Maze household](#the-hedge-maze-household)
+The [editorial review](npc-dialogue-review.md) records the assessment of each section, including the encounter lines.
 
 ## New Haven and the roads
 
 ### Aldric, Tamsin, Leofric, Edda and Hugh
 
-Aldric and Tamsin share the desert tower script. Leofric gives directions at the crossroads. Edda and Hugh refer travellers to him.
+Aldric and Tamsin share directions and give different accounts of their watch. Leofric gives directions at the crossroads. Edda and Hugh refer travellers to him.
 
 Script · [CompassionWatch.cs](../src/Sanctuary.Content/CompassionWatch.cs)
 
@@ -24,10 +24,10 @@ Script · [CompassionWatch.cs](../src/Sanctuary.Content/CompassionWatch.cs)
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Aldric / Tamsin** · Beware the swamp south of the desert, traveller. The sands are worse. If thou must visit the Shrine of Compassion, run straight there and do not stop. The beasts will leave thee be at the ankhs. | Desert → p. 1<br>Swamp → p. 2<br>Shrine → p. 3 |
-| 1 | **Aldric / Tamsin** · A harpy can see thee coming from farther off than thou canst see it. And if the sand begins to rise of its own accord, keep running. | Desert → p. 1<br>Swamp → p. 2<br>Shrine → p. 3 |
-| 2 | **Aldric / Tamsin** · The marsh south of the sands is foul ground. Mind the lizardmen and keep clear of the deeper pools. | Desert → p. 1<br>Swamp → p. 2<br>Shrine → p. 3 |
-| 3 | **Aldric / Tamsin** · The Shrine of Compassion stands on the western side of the desert. Make for the ankhs. Thou canst rest once thou hast reached them. | Desert → p. 1<br>Swamp → p. 2<br>Shrine → p. 3 |
+| 0 | **Aldric / Tamsin** · Beware the swamp south of the desert, traveller. The sands are worse. If thou must visit the Shrine of Compassion, run straight there and do not stop. The beasts will leave thee be at the ankhs. | Desert → p. 1<br>Swamp → p. 2<br>Shrine → p. 3<br>Your watch → p. 4 |
+| 1 | **Aldric / Tamsin** · A harpy can see thee coming from farther off than thou canst see it. And if the sand begins to rise of its own accord, keep running. | Desert → p. 1<br>Swamp → p. 2<br>Shrine → p. 3<br>Your watch → p. 4 |
+| 2 | **Aldric / Tamsin** · The marsh south of the sands is foul ground. Mind the lizardmen and keep clear of the deeper pools. | Desert → p. 1<br>Swamp → p. 2<br>Shrine → p. 3<br>Your watch → p. 4 |
+| 3 | **Aldric / Tamsin** · The Shrine of Compassion stands on the western side of the desert. Make for the ankhs. Thou canst rest once thou hast reached them. | Desert → p. 1<br>Swamp → p. 2<br>Shrine → p. 3<br>Your watch → p. 4 |
 
 **Crossroads**
 
@@ -43,7 +43,15 @@ Script · [CompassionWatch.cs](../src/Sanctuary.Content/CompassionWatch.cs)
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Edda / Hugh** · Leofric can give thee directions. He keeps watch where the roads meet. | Leave |
+| 0 | **Edda** · Leofric has the directions. I keep an eye on the boots coming up from the south. When the mud reaches their knees I know where the road has flooded. | Leave |
+| 0 | **Hugh** · Ask Leofric where the roads go. I listen for axles. When a wheel squeals twice round that bend and then goes quiet, somebody needs a hand. | Leave |
+
+**Your watch at the tower**
+
+| Guard | Page 4 |
+| --- | --- |
+| Aldric | See the shadow slide across the sand? I watch that first. Look up for the harpy and thou losest sight of where thy foot is going. |
+| Tamsin | When the path looks smooth as a bedsheet, I send folk round it. Yesterday I watched a whole cart track disappear under sand that hadn’t felt a breath of wind. |
 
 ### Bess and Garran
 
@@ -53,13 +61,13 @@ Script · [MineCampMiner.cs](../src/Sanctuary.Content/MineCampMiner.cs)
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Garran** · If thou art bound for the mine, take care. Monsters have overrun the workings. I heard the stone itself moving before we ran. | Leave |
+| 0 | **Garran** · If thou art bound for the mine, take care. Monsters have overrun the workings. I heard the stone itself moving before we ran. | How did you get out? → Garran’s account |
 
 **Bess**
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Bess** · We had to leave our picks behind. The mine is full of monsters now. Watch thy step if thou goest in, and take particular care below the rope. | Leave |
+| 0 | **Bess** · We had to leave our picks behind. The mine is full of monsters now. Watch thy step if thou goest in, and take particular care below the rope. | Why leave the picks? → Bess’s account |
 
 **Iolo**
 
@@ -71,8 +79,15 @@ Script · [MineCampMiner.cs](../src/Sanctuary.Content/MineCampMiner.cs)
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Bess or Garran** · Opening line for Bess or Garran (see their greetings above). | Continue → p. 1 |
+| 0 | **Bess or Garran** · Opening line for Bess or Garran (see their greetings above). | Continue → p. 1<br>Miner’s question → p. 2 |
 | 1 | **Iolo** · Perhaps we should have a look, Avatar. I would sooner know what lurks beneath our feet. | Leave |
+
+Either miner will answer a question on the first page, even with Iolo present. After the mine investigation Iolo stops suggesting a first visit.
+
+| Miner | After Krulg | Optional question and answer |
+| --- | --- | --- |
+| Garran | An ogre, down below our rope. I have been sinking a shaft there for eleven years. Never drew that on the survey. | How did you get out? · This rope? Spliced it with my own hands. Bess tied a bit of red wool in the splice so I could find it in the dark. I came up so fast that night I burnt the wool right off. |
+| Bess | So that was what we heard down there. I owe Garran an apology. I swore it was his blasting. | Why leave the picks? · I had a tally cut in the haft of my pick. One nick for every week since Garran took me on. I could get another pick. I keep thinking about that little row of nicks. |
 
 ### Elara
 
@@ -82,7 +97,14 @@ Script · [Scholar.cs](../src/Sanctuary.Content/Scholar.cs)
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Elara** · Bring me what thou hast found. I can reveal its properties for 50 gold apiece. If thou wouldst do the work thyself, I have scrolls for the road. | Identify → Open identification<br>Buy → Open shop |
+| 0 | **Elara** · Bring me what thou hast found. I can reveal its properties for 50 gold apiece. If thou wouldst do the work thyself, I have scrolls for the road. | Identify → Open identification<br>Buy → Open shop<br>How do you read a piece? → p. 1 |
+
+| Page | Line | Player replies |
+| --- | --- | --- |
+| 1 | First I turn it over. Owners polish the face of a piece. The back usually tells me more. There was a brooch once with a very fine ward on it and a bent copper pin. | What did the pin tell you? → p. 2<br>Ever turned a piece away? → p. 3 |
+| 2 | That somebody had mended it at home. The ward ran through the pin as well. A jeweller would have pulled it out and put in a straight one. I sketched the whole thing and asked the owner who had taught her to mend brooches. | Who taught her? → p. 4 |
+| 3 | A boy brought me a little silver box. It rattled when he shook it. There was a sleeping bee inside, and a price scratched into the lid. I paid the price and opened it in the garden. He still thinks I missed a marvellous bargain. | Leave |
+| 4 | Her aunt. I had a shelf of books that said a ward had to be laid in silver. I took one down and wrote the woman’s name in the margin. | Leave |
 
 ### Elin
 
@@ -103,29 +125,36 @@ Script · [ScriptedDialogue.cs](../src/Sanctuary.Content/ScriptedDialogue.cs)
 | 2 | **Elin** · Ask the smith or tinker in the market to teach thee a trade. The lumberjack sells hatchets, and the miner sells picks. The ruins of Old Haven lie east, the farm beyond them to the south. Look for the mine on the road toward the ruins. | Iolo → p. 1<br>New Haven → p. 2<br>Bountiful Harvest Inn → p. 3 |
 | 3 | **Elin** · Follow the road north from here. Look for the sign of the Bountiful Harvest. Iolo said he'd wait for thee within. | Iolo → p. 1<br>New Haven → p. 2<br>Bountiful Harvest Inn → p. 3 |
 
-**After meeting iolo**
+**After meeting Iolo**
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Elin** · Good day, traveller. | Leave |
+| 0 | **Elin** · Good day, traveller. | The morning watch → p. 1<br>The inn → p. 2 |
 
 **Return greeting**
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Elin** · Welcome back to New Haven, traveller. | Leave |
+| 0 | **Elin** · Welcome back to New Haven, traveller. | The morning watch → p. 1<br>The inn → p. 2 |
 
 **Friends at the inn**
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Elin** · Welcome back. Thy friends await thee at the Bountiful Harvest Inn. | Leave |
+| 0 | **Elin** · Welcome back. Thy friends await thee at the Bountiful Harvest Inn. | The morning watch → p. 1<br>The inn → p. 2 |
 
 **Victory greeting**
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Elin** · Good to see thee, Avatar. | Leave |
+| 0 | **Elin** · Good to see thee, Avatar. | The morning watch → p. 1<br>The inn → p. 2 |
+
+After meeting Iolo, all four living-player greetings offer “The morning watch” → p. 1 and “The inn” → p. 2.
+
+| Page | Line | Player replies |
+| --- | --- | --- |
+| 1 | I listen for the baker’s boy. Every morning he runs past with a board of loaves for the inn. If I hear walking, I know he has his eye on a girl. If I hear nothing, it’s my turn to fetch breakfast. | Where is the inn? → p. 2 |
+| 2 | North up this road. The sign is a sheaf of wheat. With a wind off the water it squeaks all the way down here. The innkeeper swears it only does that when I am on watch. | What do you hear on watch? → p. 1 |
 
 ### Gareth
 
@@ -178,7 +207,7 @@ Script · [Iolo.cs](../src/Sanctuary.Content/Iolo.cs)
 | 1 | **Iolo** · If thou changest thy mind, I shall be here at the inn until thou leavest. Shouldst thou depart without me, seek me next at the bard’s college in Britain. My travelling days are drawing to a close. | Summons → p. 2<br>Danger → p. 3<br>Graveyard → p. 4<br>Travel Together → Accept company |
 | 2 | **Iolo** · Aye, 'twas I who summoned thee. I would scarce have called thee from thy own world had I thought Britannia could weather this alone. | Summons → p. 2<br>Danger → p. 3<br>Graveyard → p. 4<br>Travel Together → Accept company |
 | 3 | **Iolo** · There are signs of trouble in the dark places of Britannia. Reports speak of danger coming from the eight dungeons tied to the Anti-Virtues. They agree on little save that the trouble grows. I would have thee find thy footing before we go looking for its source. | Summons → p. 2<br>Danger → p. 3<br>Graveyard → p. 4<br>Travel Together → Accept company |
-| 4 | **Iolo** · There is an old graveyard northeast of town. The dead there have grown restless. Test thy mettle there if thou wilt, while I finish my business in New Haven. Come find me here at the inn when thou art ready. | Summons → p. 2<br>Danger → p. 3<br>Graveyard → p. 4<br>Travel Together → Accept company |
+| 4 | **Iolo** · The graveyard is still northeast of town. If thou wouldst go there, I can take the other side of the path. It has been a long time since we last stood a watch together. | Summons → p. 2<br>Danger → p. 3<br>Graveyard → p. 4<br>Travel Together → Accept company |
 | 5 | **Iolo** · Avatar! Aye, 'twas I who summoned thee. Dark signs threaten Britannia, and I would have asked thee to get thy bearings at the graveyard northeast of town while I finished my business. Thou art finding thy footing again, I see. My business here is concluded—and this old crossbow has gathered quite enough dust. Wilt thou have my company on the road? | Travel Together → Accept company<br>Travel Alone → p. 1<br>Summons → p. 2<br>Graveyard → p. 4 |
 | 6 | **Iolo** · Thou already hast company on the road. Come back alone when there is room for an old bard. | Summons → p. 2<br>Danger → p. 3<br>Graveyard → p. 4<br>Travel Together → Accept company |
 
@@ -227,7 +256,9 @@ Script · [BritanniaFrontier.cs](../src/Sanctuary.Content/BritanniaFrontier.cs)
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Mara and Duncan** · Keep thy wits about thee, traveller. Ettins have made camp along the roads, and there are drakes in the mountain passes. Give their fires a wide berth. | Leave |
+| 0 | **Mara and Duncan** · Keep thy wits about thee, traveller. Ettins have made camp along the roads, and there are drakes in the mountain passes. Give their fires a wide berth. | What do you watch for? → p. 1 |
+| 1 | **Mara** · I count cooking fires after dark. An ettin camp can move while we sleep. The extra plume of smoke on the next ridge is usually my first warning. | Leave |
+| 1 | **Duncan** · A pack mule hears a drake before I do. Last time mine planted all four feet, I let the reins go slack. Best bit of soldiering I did that week. | Leave |
 
 ## Towns, trades and travel
 
@@ -239,37 +270,44 @@ Script · [YewStory.cs](../src/Sanctuary.Content/YewStory.cs)
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Aldwyn** · Welcome to Yew. If thou hast business with Heartwood, the elves have asked that visitors come by arrangement. | Leave |
+| 0 | **Aldwyn** · Welcome to Yew. If thou hast business with Heartwood, the elves have asked that visitors come by arrangement. | Why arrange visits? → visits |
 
 **After gaining entry to Heartwood**
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Aldwyn** · Thou hast leave to enter Heartwood. Take the passage in the old tree west of here. | Leave |
+| 0 | **Aldwyn** · Thou hast leave to enter Heartwood. Take the passage in the old tree west of here. | Why arrange visits? → visits |
 
 **Carrying the recommendation**
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Aldwyn** · Art thou returned from the abbey? | Recommendation → Permit |
+| 0 | **Aldwyn** · Art thou returned from the abbey? | Recommendation → Permit<br>Why arrange visits? → visits |
 
 **Carrying Rainsong’s letter**
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Aldwyn** · Welcome to Yew. What brings thee to my door? | Rainsong's Letter → Continue in the follow-up scene |
+| 0 | **Aldwyn** · Welcome to Yew. What brings thee to my door? | Rainsong's Letter → Continue in the follow-up scene<br>Why arrange visits? → visits |
 
 **After presenting the letter**
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Aldwyn** · Vael? The man's name means nothing to me. Rainsong, now, is a name I think I would remember. Try Empath Abbey. Their clerics know more of the old families than I do. | Leave |
+| 0 | **Aldwyn** · Vael? The man's name means nothing to me. Rainsong, now, is a name I think I would remember. Try Empath Abbey. Their clerics know more of the old families than I do. | Why arrange visits? → visits |
 
 **Permit**
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Aldwyn** · If Sister Meriel vouches for thee, that is enough for me. Thou hast my permission. Seek the bright passage at the old tree west of here. | Leave |
+| 0 | **Aldwyn** · If Sister Meriel vouches for thee, that is enough for me. Thou hast my permission. Seek the bright passage at the old tree west of here. | Why arrange visits? → visits |
+
+“Why arrange visits?” opens these pages from each greeting and after Aldwyn gives his answer about the letter or permit.
+
+| Page | Line | Player replies |
+| --- | --- | --- |
+| 0 | I take a name and ask who is expecting the visitor. The first time I sent a whole party in together, they found a family sitting down to supper. Ever tried explaining six wet strangers to a woman holding one pie? | What happened to the pie? → p. 1 |
+| 1 | She cut it into twelve. I brought flour the next morning and offered to write the letters from then on. We get along very well, provided I give her time to bake. | Leave |
 
 ### Brennan and Rowena
 
@@ -281,14 +319,29 @@ Script · [MountMarket.cs](../src/Sanctuary.Content/MountMarket.cs)
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Rowena** · Good day. A steady horse will make short work of the roads. I ask five thousand gold for one. | Buy horse · 5,000 gold → Open confirmation |
+| 0 | **Rowena** · Good day. A steady horse will make short work of the roads. I ask five thousand gold for one. | Buy horse · 5,000 gold → Open confirmation<br>What do you look for in a horse? → p. 1 |
 
 **Exchange**
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Brennan** · Good day. I sell horses here. Bring me a mount or a household pet and I can find it a buyer. | Buy horse · 5,000 gold → Open confirmation<br>Animals for sale → Display<br>List an animal → p. 1<br>Collect proceeds → Collect |
-| 1 | **Brennan** · What animal hast thou brought me? | My mount → Offer listing<br>Choose a household pet → Offer pet<br>Back → p. 0 |
+| 0 | **Brennan** · Good day. I sell horses here. I can find a buyer for a mount or a household pet. Thinking of listing one? I’ll tell thee what I look for. | Buy horse · 5,000 gold → Open confirmation<br>Animals for sale → Display<br>List an animal → p. 1<br>Collect proceeds → Collect |
+| 1 | **Brennan** · What animal hast thou brought me? | My mount → Offer listing<br>Choose a household pet → Offer pet<br>Back → p. 0<br>How do you judge an animal? → p. 2 |
+
+**Rowena at the stable**
+
+| Page | Line | Player replies |
+| --- | --- | --- |
+| 1 | See the damp patch under that saddle? My old bay walks sound till the girth goes on. He taught me to run a hand under every buckle before I put a stranger on a horse. | Did you find the trouble? → p. 2 |
+| 2 | A grain of barley under the pad. I’d checked his feet twice. He stood there with his ears flat while I apologised to the wrong end. | Back → p. 0 |
+
+**Brennan at the exchange**
+
+The listing page also offers “How do you judge an animal?” → p. 2. All four services stay on the first page.
+
+| Page | Line | Player replies |
+| --- | --- | --- |
+| 2 | Give her a moment before you name a price. Someone once brought in a mare who wouldn’t turn left. I had him step round to her right and call. She went straight to him. A horse can miss quite a lot out of one eye and still know her man. | Back to the animals → p. 0 |
 
 ### Brennan on the road
 
@@ -320,13 +373,13 @@ Script · [AuthoredMerchants.cs](../src/Sanctuary.Content/AuthoredMerchants.cs)
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
 | 0 | **Dan Asmodeus** · Responsible potions. A little life, a little mana. I suppose that is all we can responsibly promise. | Buy potions → Open shop<br>Stronger potions → p. 2<br>What makes your potions responsible? → p. 3 |
-| 1 | **Dan Asmodeus** · Responsible potions. A little life, a little mana. I suppose that is all we can responsibly promise. | Buy potions → Open shop<br>Stronger potions → p. 2<br>What makes your potions responsible? → p. 3<br>This potion barely healed me. → p. 8 |
+| 1 | **Dan Asmodeus** · Responsible potions. A little life, a little mana. I suppose that is all we can responsibly promise. | Buy potions → Open shop<br>Stronger potions → p. 2<br>What makes your potions responsible? → p. 3<br>How much healing is in that bottle? → p. 8 |
 | 2 | **Dan Asmodeus** · I cannot in good conscience sell you that potion. Its stronger formulation, however, is available to approved customers. | Buy potions → Open shop |
 | 3 | **Dan Asmodeus** · Every formulation undergoes rigorous testing. I must be certain it cannot be misused. | I need a healing potion. → p. 4 |
 | 4 | **Dan Asmodeus** · And what do you intend to do once healed? | Continue fighting. → p. 5 |
 | 5 | **Dan Asmodeus** · You see the difficulty. | You sell explosion potions. → p. 6 |
-| 6 | **Dan Asmodeus** · To the city watch. They’re an approved partner. | They threw one at a beggar yesterday. → p. 7 |
-| 7 | **Dan Asmodeus** · An individual incident. You must consider the broader benefits of our partnership. | Buy potions → Open shop |
+| 6 | **Dan Asmodeus** · To the city watch. They’re an approved partner. | What if a watchman threw one at a beggar? → p. 7 |
+| 7 | **Dan Asmodeus** · An individual incident, hypothetically. You must consider the broader benefits of our partnership. | Buy potions → Open shop |
 | 8 | **Dan Asmodeus** · Our latest formulation encourages responsible risk-taking. | You watered it down. → p. 9 |
 | 9 | **Dan Asmodeus** · We reduced its capacity to enable dangerous behaviour. | Without telling me? → p. 10 |
 | 10 | **Dan Asmodeus** · Had we announced the change, reckless customers might have stockpiled the effective— | Continue → p. 11 |
@@ -364,11 +417,11 @@ Script · [AuthoredMerchants.cs](../src/Sanctuary.Content/AuthoredMerchants.cs)
 | 3 | **Long Winfeng** · Because when you bought it, it wasn’t broken. | That makes no sense. → p. 4 |
 | 4 | **Long Winfeng** · You were free to choose any sword in the shop. Now you want this particular one repaired. It is a more exacting service. | You mean I’m desperate. → p. 5 |
 | 5 | **Long Winfeng** · I would never insult a customer. | Repair or recharge → Target |
-| 6 | **Long Winfeng** · Three thousand gold. | For ten charges? → p. 7 |
-| 7 | **Long Winfeng** · Ten standard charges. Greater spells consume several. | Last time, every spell used one. → p. 8 |
-| 8 | **Long Winfeng** · We have improved how we measure the work. | So I get fewer spells. → p. 9 |
-| 9 | **Long Winfeng** · You get a more accurate bill. | Can you at least tell me how many I’ll get? → p. 10 |
-| 10 | **Long Winfeng** · Cast a few and bring it back. We’ll know much more then. | Repair or recharge → Target |
+| 6 | **Long Winfeng** · That depends on the piece. My gold fee is five times the usual fee for its tier. Then there are the materials. | How many charges does that buy? → p. 7 |
+| 7 | **Long Winfeng** · How many are missing? Tell me how many of those you want back. I can write a much more handsome estimate once we have a number. | Would your handwriting change the price? → p. 8 |
+| 8 | **Long Winfeng** · My handwriting is included. Fivefold is a very comprehensive fee. | And I still bring the materials? → p. 9 |
+| 9 | **Long Winfeng** · Of course. I can hardly charge you for bringing them myself. There’s a separate fee for that sort of imagination. | May I see it before I pay? → p. 10 |
+| 10 | **Long Winfeng** · Certainly. Show me the piece. You can read every figure before you part with a coin. | Repair or recharge → Target |
 
 **Repair dialogue**
 
@@ -415,7 +468,7 @@ Script · [AuthoredMerchants.cs](../src/Sanctuary.Content/AuthoredMerchants.cs)
 | 2 | **Samuel Newman** · The shortage was coming regardless. We simply had the foresight to secure our supply. | From whom? → p. 3 |
 | 3 | **Samuel Newman** · Everyone. | And now you’re charging twice as much. → p. 4 |
 | 4 | **Samuel Newman** · To fund the expansion. Eventually, swords will be so plentiful you won’t need to think about the price. | What about this sword? → p. 5 |
-| 5 | **Samuel Newman** · Eight thousand gold. | Buy weapons → Open shop |
+| 5 | **Samuel Newman** · That one? Price tag is under the hilt. I like people to feel the balance before they put it down again. | Buy weapons → Open shop |
 
 ### Shigemori
 
@@ -441,7 +494,7 @@ Script · [Shigemori.cs](../src/Sanctuary.Content/Shigemori.cs)
 
 **At 100 lifetime fingers**
 
-You've earned my trust. My friend Fujimoto served the old daimyo. Since his master's murder he has lived alone on Isamu-Jima. I'd like to introduce you. Shigemori offers **A letter for Fujimoto** alongside both exchange options. On taking the letter, he says “Take my letter to his house on Isamu-Jima, at 917, 635. He'll know the seal.” He can replace a lost letter until Fujimoto joins.
+You've earned my trust. My friend Fujimoto served the old daimyo. Since his master's murder he has lived alone on Isamu-Jima. I'd like to introduce you. Shigemori offers **A letter for Fujimoto** alongside both exchange options. On taking the letter, he says “Look for his little house south of the Fan Dancer Dojo on Isamu-Jima. Give him my letter. He'll know the seal.” He can replace a lost letter until Fujimoto joins.
 
 ### Daimyo Harunobu
 
@@ -473,12 +526,21 @@ Script · [YewStory.cs](../src/Sanctuary.Content/YewStory.cs)
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Sister Meriel** · Rainsong came here when Vael vanished. He was a mage. He left on an expedition thirty years ago, and for years she kept a candle in the window. She died a few winters back, still waiting for word. | Her Family → p. 1 |
-| 1 | **Sister Meriel** · Their daughter Nightwind lives in Heartwood. Please, take my letter to the mayor. He can give thee leave to enter. Thank thee for bringing word, even after all this time. | Leave |
+| 0 | **Sister Meriel** · Rainsong came here when Vael vanished. He was a mage. He left on an expedition thirty years ago, and for years she kept a candle in the window. She died a few winters back, still waiting for word. | Her Family → p. 1<br>What was Rainsong like? → memory |
+| 1 | **Sister Meriel** · Their daughter Nightwind lives in Heartwood. Please, take my letter to the mayor. He can give thee leave to enter. Thank thee for bringing word, even after all this time. | What was Rainsong like? → memory |
+
+**Remembering Rainsong**
+
+The memory also stays available at the abbey after the permit.
+
+| Page | Line | Player replies |
+| --- | --- | --- |
+| 0 | She sang terribly. Loudly, too. At laundry time she took the low part and left me the high, and by the second sheet we were both singing the low part. That is the voice I hear when someone says her name. | What did you sing? → p. 1 |
+| 1 | A walking song about a man too grand to carry his own boots. I can never remember who carried them in the last verse. Nightwind might. We had to leave that verse out when she was little. | Leave |
 
 ### Town profession instructors
 
-Most trainers use the same greeting and inserts the profession they teach. The names below come from the copied world and can differ between saves.
+Most trainers use the same greeting and insert the profession they teach. The names below come from the copied world and can differ between saves.
 
 Script · [ProfessionTools.cs](../src/Sanctuary.Content/ProfessionTools.cs)
 
@@ -486,7 +548,7 @@ Script · [ProfessionTools.cs](../src/Sanctuary.Content/ProfessionTools.cs)
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Instructor** · I teach {profession}. If thou wouldst learn, I can give thee a few lessons. | Train → Open lessons<br>Buy → Open shop<br>Sell → Open selling window |
+| 0 | **Instructor** · I teach {profession}. If thou wouldst learn, I can give thee a few lessons. | Train → Open lessons<br>Buy → Open shop<br>Sell → Open selling window<br>What do you tell an apprentice? → p. 1 |
 
 In Trammel workshops with a socket maker, the Tinkering instructor says “I teach Tinkering. The shop clerk sells tools, and the socket maker can cut the first socket in a piece of gear.” **Train** opens lessons.
 
@@ -513,6 +575,24 @@ In Trammel workshops with a socket maker, the Tinkering instructor says “I tea
 | Tailoring | Adeben, Ajinora, Amy, Anke, Augustus, Balin, Banan, Bazyli, Beaumont, Blorn, Candan, Danett, Durriken, Hadara, Kairos, Kamali, Katrien, Khalida, Kontar, Leon, Lynnda, Manuel, Mason, Neria, Paul, Prescott, Raynell, Reese, Sitembile, Stoyan, WisSur, Zachary |
 | Tinkering | Aldrick, Ansiraal, Ansley, Aslinda, Averill, Brencis, Caedmon, Casta, Chet, Darien, Edana, Ellis, Galen, Gresham, Helaku, Herman, Jacy, James, Jesse, Katrien, Lydia, Nada, Nelek, Peter, Rohanna, Rumer, Shira, Stevan, Vernon, Winifred, Wynona |
 
+“What do you tell an apprentice?” opens the following answer, with “Back to lessons” returning to the original services. The tinker in a split workshop offers the same question.
+
+| Profession | Instructor’s answer |
+| --- | --- |
+| Blacksmithing | My first customer was the baker. She brought me a bent rake for the oven and a loaf wrapped in a towel. I remember which one I put on the bench and which one I very nearly put in the fire. |
+| Tailoring | Keep thy first sleeve. Mine would fit a man with his elbow on backwards. I show it to apprentices who think their first seam had better be perfect. |
+| Bowcraft/Fletching | I mark each bundle with the name of the archer who ordered it. They can tell their own arrows apart across the yard. Put two orders in one quiver and suddenly they all belong to the better shot. |
+| Carpentry | The stools in this shop are all a little different. Every apprentice makes one. Sit down and thou canst tell exactly which of us took the trouble to try ours before calling it finished. |
+| Alchemy | Write the label before filling the bottle. My mistress kept a shelf of things she was quite sure she would recognise in the morning. She made me dust that shelf for six years. |
+| Cooking | Put a spoon by the door. The first person to come in from the cold has a much better idea how the stew tastes than the cook who has stood over it all day. |
+| Cartography | A ferryman once turned my very best map on its side. From his bench in the stern that was how the harbour looked. I have drawn the landing stages a good deal larger ever since. |
+| Inscription | Leave a clean sheet under thy hand. My first commission ended with a splendid blue thumbprint beside the mayor’s name. He said it was the most convincing part of the document. |
+| Tinkering | I ask an apprentice to bring me something broken from home. A little girl once brought a music box with one note missing. Her father knew the tune well enough to whistle the note while we listened for the fault. |
+| Imbuing | Ask whose hand the piece is for. A customer once brought me her mother’s ring. I spent half the morning discussing its setting before she could get a word in. She wanted to wear it herself. |
+| Mining | The person who marks the way back gets the first cup of tea. Everybody remembers the gleam ahead. Fewer remember which fork they took to get there. |
+| Lumberjacking | Ask the carter how long his bed is before promising him a load. My first fine length of timber came home in two much less profitable pieces. |
+| Fishing | Take a spare bit of line when a child asks to come along. Once they catch a fish they forget everything except the bit about pulling. I still have my father’s spare wound round a cork. |
+
 ### Vael
 
 Script · [YewVampire.cs](../src/Sanctuary.Content/YewVampire.cs)
@@ -521,8 +601,8 @@ Script · [YewVampire.cs](../src/Sanctuary.Content/YewVampire.cs)
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Vael** · Keep thy voice down. These cultists brought me here to sacrifice me to their daemon. Help me out of here before they come back. | Challenge His Story → p. 1 |
-| 1 | **Vael** · [Warlock] A sacrifice summons a daemon. Thine is already here.<br>[Necromancer] I know the scent of the dead. It clings to thee.<br>[Paladin] I can feel what thou art. There is nothing holy in thee.<br>[Druid] Even the roots beneath us draw away from thee.<br>[Sorceress] There is a spell about thee, but no living pulse beneath it.<br>[Amazon] Then why would they leave their sacrifice unchained?<br>[Assassin] I have watched thee move. Nobody draws a breath so rarely.<br>[Other cases] A prisoner would watch the door. Thou hast been watching my throat. | Confront Vael → Start battle |
+| 0 | **Vael** · Keep thy voice down. These cultists brought me here to sacrifice me to their daemon. Help me out of here before they come back. | **Avatar’s reply** · [Warlock] A sacrifice summons a daemon. Thine is already here.<br>[Necromancer] I know the scent of the dead. It clings to thee.<br>[Paladin] I can feel what thou art. There is nothing holy in thee.<br>[Druid] Even the roots beneath us draw away from thee.<br>[Sorceress] There is a spell about thee, but no living pulse beneath it.<br>[Amazon] Then why would they leave their sacrifice unchained?<br>[Assassin] I have watched thee move. Nobody draws a breath so rarely.<br>[Other cases] A prisoner would watch the door. Thou hast been watching my throat. → p. 1 |
+| 1 | **Vael** · Vael lets his outstretched hand fall. “And here I thought thou hadst come to help me.” | Confront Vael → Start battle |
 
 ## Companions and their quests
 
@@ -538,7 +618,7 @@ At home on Isamu-Jima (917, 635, 15), he greets strangers with “Sit with me a 
 | 3 | My lord forbade me to take my own life. He said nothing about hunting the man who took his. Let me travel with you. Somewhere beyond this house, someone knows who ordered his death. | Travel with me → recruit; I need time → 4 |
 | 4 | Then keep the letter. My door will be open. | Leave |
 
-On accepting, Fujimoto says “Let me take my sword from its stand. There. For the first time in years I have somewhere to go.” Once travelling together he offers the following topics.
+On accepting, Fujimoto says “Let me take my sword from its stand. There. For the first time in years I have somewhere to go.” Once travelling together he offers the following topics. After the Citadel fight, “The lord at the Citadel” reopens the questions about the impostor.
 
 | Page | Line | Player replies |
 | --- | --- | --- |
@@ -548,7 +628,7 @@ On accepting, Fujimoto says “Let me take my sword from its stand. There. For t
 | Fujimoto’s cue | Lines |
 | --- | --- |
 | Combat | Take the outside. I have his sword.<br>Wait for his shoulder to drop. There. |
-| Needs healing | My fingers are going numb. A potion, if you have one.<br>A little help with this wound, Avatar. I still have someone to find. |
+| Needs healing | My fingers are going numb. A potion, if you have one.<br>A little help with this wound, Avatar. Hold this tight while I open the bottle. |
 | Resurrected | For a moment I thought I heard my lord. Thank you for bringing me back.<br>A promise is a troublesome thing to outlive. Help me up. |
 
 #### The Iron Reed bodyguard
@@ -565,7 +645,10 @@ A credited wild ronin kill has a 5% chance to trigger a private recognition whil
 | Page | Line | Player replies |
 | --- | --- | --- |
 | 0 | Fujimoto turns the fallen daemon’s hand over with his scabbard. “I shared a table with the Iron Reed daimyo. He lost the tips of these two fingers in a hunting accident. I watched him learn to hold his cup again.” | Then who did we kill? → 1 |
-| 1 | “Something that could wear his face and wield his sword. This cannot have been the true daimyo. Something happened to him, Avatar. And the one man who might have told us what it was died far from his post.” | Leave |
+| 1 | “Something that could wear his face and wield his sword. This cannot have been the true daimyo. Something happened to him, Avatar. And the one man who might have told us what it was died far from his post.” | You remember his hand that well? → 2<br>Should you have known sooner? → 3<br>Where does that leave your oath? → 4 |
+| 2 | “He broke three cups the first morning. The steward brought him a wooden one. He sent it back and asked for three more of the good porcelain. I sat with him till the tea was cold. After a while he let me pour us both a fresh cup.” | Should you have known sooner? → 3<br>What about your oath? → 4 |
+| 3 | “I looked straight at his sword hand when he drew. I was watching for the cut. All that time at his table, and it only came back to me when I turned the hand over.” He rests his scabbard on his knee. “I wish I had looked at him while he could still answer me.” | What about your oath? → 4<br>Tell me about the cups. → 2 |
+| 4 | “My lord asked me to live. The part about avenging him was mine. I came here ready to kill a man on the strength of the face he wore. I should like to find out what happened to that man, too.” | Tell me about the cups. → 2<br>Do you blame yourself? → 3 |
 
 **Shigemori and Fujimoto**
 
@@ -604,11 +687,11 @@ Approach the fallen Iron Reed ronin on Homare-Jima at (371, 336, 29). Red Moon a
 | Page | Line | Player replies |
 | --- | --- | --- |
 | 0 | Her hand comes out of the dead man's purse with a little brass bell in it. She closes her fist before it can ring. “How long have you been standing there?” | What are you looking for? → 1<br>I’ll leave you to it. → 5 |
-| 1 | “My own business. You might try taking up the same trade.” She slips the bell up her sleeve. | If you killed him, that’s between you and the Iron Reed. They’ve drawn on me too. → 2<br>Fair enough. → 5 |
-| 2 | “Have they now?” She takes her knee off the ronin's wrist. “You know the iron reed on his cuff. Where else have you seen it?” | Here and at Sanctuary. I’m looking into the ronin and the ninja at the Fan Dancer Dojo. → 3 |
+| 1 | “My own business. You might try taking up the same trade.” She slips the bell up her sleeve. | If you killed him, that’s between you and the Iron Reed. I came looking for them. → 2<br>Fair enough. → 5 |
+| 2 | “Did you, now?” She takes her knee off the ronin's wrist. “You know the iron reed on his cuff. Where does your trail lead?” | The ronin here and at Sanctuary. I want to know how the ninja at the Fan Dancer Dojo fit in. → 3 |
 | 3 | She opens her hand. A folded fan is stamped inside the bell. “The Folded Fan used to hang these by their snares so the foxes could lead their young around them. Last spring I found one stitched inside a bait animal. Now an Iron Reed courier has one in his purse. I'd like to know who gave it to him.” | You’re going to the dojo. → 4 |
 | 4 | “You're quick when somebody draws you a picture. I'm Red Moon. You can come as far as the dojo. One condition. When I stop, you stop. No reaching over my shoulder to see what I've found.” | Agreed. Let’s go. → recruit<br>Some other time. → 5 |
-| 5 | She wraps the bell in a scrap of cloth and goes back to the lining of his coat. | Leave |
+| 5 | **Narrator** · She wraps the bell in a scrap of cloth and goes back to the lining of his coat. | Leave |
 
 On joining she says, “Good. You can start by taking your foot off my scarf.”
 
@@ -622,7 +705,7 @@ On joining she says, “Good. You can start by taking your foot off my scarf.”
 | First witnessed shift before her confession | Oh, for— Close your mouth, Avatar. You've seen a fox before. Watch his hands! |
 | Combat | Mind the one on your left.<br>He's watching my hands. Keep it that way.<br>Let him come another step. |
 | Needs healing | My hand won't close. Get me a potion.<br>I'd bind it myself if I had a third hand. A little help? |
-| Resurrected | I heard you calling. Next time, a little quieter.<br>Give me a moment. I want to feel all four feet. |
+| Resurrected | I heard you calling. Next time, a little quieter.<br>Give me a moment. Even my shadow feels a step behind. |
 
 #### Spying on the Spies
 
@@ -630,10 +713,14 @@ Speak with Red Moon after three level gains together. At level 99, seven days fr
 
 | Page | Line | Player replies |
 | --- | --- | --- |
-| 0 | “I’m a fox, Avatar. A kitsune. Before you ask, yes, I’ve always had the ears. These little round ones take practice.” She watches your face for a moment. | Why tell me now? → 2 |
-| 1 | “Remember when you saw me change? You kept your mouth shut. I appreciated that. I’m a kitsune. There’s something you ought to know about my people.” | I’m listening. → 2 |
+| 0 | “I’m a fox, Avatar. A kitsune. Before you ask, yes, I’ve always had the ears. These little round ones take practice.” She watches your face for a moment. | Why tell me now? → 2<br>Was any of what you told me true? → 4<br>What took the most practice? → 5 |
+| 1 | “Remember when you saw me change? You kept your mouth shut. I appreciated that. I’m a kitsune. There’s something you ought to know about my people.” | I’m listening. → 2<br>Was any of what you told me true? → 4<br>What took the most practice? → 5 |
 | 2 | “When the river flooded, Iron Reed riders carried our kits up the bank in their helmets. The Folded Fan hung bells by their snares. Then one spring the riders started digging out dens. The ninja baited their traps with those same bells. Both clans, in the space of a week.” | What happened that spring? → 3 |
-| 3 | “That’s what I went among them to learn. Imagine it. A fox spying on spies, and you caught me going through a dead man’s pockets.” She gives you a thin smile. “Come with me to the Fan Dancer Dojo. Their master keeps the old bells.” | Leave |
+| 3 | “That’s what I went among them to learn. Imagine it. A fox spying on spies, and you caught me going through a dead man’s pockets.” She gives you a thin smile. “Come with me to the Fan Dancer Dojo. Their master keeps the old bells.” | How did the kits get clear? → 6 |
+| 4 | “I told you to keep out of my way. I meant that.” She nudges your boot with hers. “You’ve done a tolerable job since.” | What took the most practice? → 5<br>Tell me about your people. → 2 |
+| 5 | “Shoes. Someone says there’s a mouse under the floor and I have to stand there in shoes and pretend I can’t tell them precisely which board to lift.” | Could I see your fox ears? → 7<br>Tell me about your people. → 2 |
+| 6 | “We carried the little ones. The older ones had learned to freeze when they heard a bell. Try calling a kit out of cover when staying put is the one thing you taught her would keep her alive.” | Leave |
+| 7 | “When I choose. And if they turn up halfway through supper, you can pass the salt and carry on eating.” | Tell me about your people. → 2 |
 
 **The Last Lantern’s counterseal**
 
@@ -654,7 +741,8 @@ Speak with Red Moon after three level gains together. At level 99, seven days fr
 | Page | Line | Player replies |
 | --- | --- | --- |
 | 0 | Red Moon kneels beside Vareth, takes his heart with her small knife and wraps it in the cloth that held the bell. “This goes home with me.” | Will the clans come to their senses? → 1 |
-| 1 | “The snares are still out there. Tomorrow there’ll be kits on that hillside who’ve never heard a warning bell.” She folds away her rubbing. “But I know his mark now. I can teach them to smell out a trap. That’s a start.” | Leave |
+| 1 | “The snares are still out there. Tomorrow there’ll be kits on that hillside who’ve never heard a warning bell.” She folds away her rubbing. “But I know his mark now. I can teach them to smell out a trap. That’s a start.” | Will you go back to the kits? → 2 |
+| 2 | “Of course. My sister can show the little ones his mark as well as I can, once I’ve shown her. Then I’ll catch up with you. One of us ought to be out here finding where else the bells turn up.” She tucks the bundle into her pack. “You’ll be easy enough to track in those shoes.” | Leave |
 
 ### Zevior and Merryn
 
@@ -680,9 +768,14 @@ Bring Zevior within four tiles of Merryn in her New Haven practice. Their exchan
 | Zevior | “I am. I brought you a page.” He fishes the copper leaf out with his good hand. Merryn sets it on the shelf, just beyond his reach. | Hold the splint steady. |
 | Merryn | Merryn shakes her head and winds the last strip of linen. “Avatar, look after this one for me. He'll tell you he's only going to read the inscription. That's the moment to get a hand on his belt.” | I’ll keep an eye on him. → treatment complete |
 
-Zevior opens his wing a little. “It doesn’t catch any more.” He looks up. “Thank you, Merryn.” For once he leaves the page on the shelf.
+Treatment restores Zevior’s health before page 3 opens. Speak to him later to start at page 0.
 
-After treatment, he says “Merryn took one look at that leaf and put it on her highest shelf. She’s been doing that with my things since Ter Mur. I suppose it can stay there until we find the binding.”
+| Page | Line | Player replies |
+| --- | --- | --- |
+| 0 | “Merryn took one look at that leaf and put it on her highest shelf. She’s been doing that with my things since Ter Mur. I suppose it can stay there until we find the binding.” | You could have mentioned the wing before the book. → 1<br>Why this particular book? → 2 |
+| 1 | “The wing was rather obvious. You hadn’t seen the book.” | Why this particular book? → 2 |
+| 2 | “There’s a little place where the engraver’s tool slipped. Beside it someone else has scratched a tiny hand pointing back to the right line. I spent years in Ter Mur copying fair versions of other people’s journeys. Things like that disappear in a fair copy. I should like to spend an evening with the people who made the mistakes.” | Leave |
+| 3 | Zevior opens his wing a little. “It doesn't catch any more.” He looks up. “Thank you, Merryn.” For once he leaves the page on the shelf. | You could have mentioned the wing before the book. → 1<br>Why this particular book? → 2 |
 
 | Cue | Lines |
 | --- | --- |
@@ -788,7 +881,7 @@ Script · [GrindHrodisson.cs](../src/Sanctuary.Content/GrindHrodisson.cs)
 | --- | --- | --- |
 | 0 | **Grind Hrodisson** · We've travelled long enough that I trust you with this. I'm one of Jarl Asbjorn's men. His son, Bragi Asbjornsson, ran off after his parents chose a bride for him. They would not hear his protests. I lost his trail in Trinsic, but I mean to find him. | What does he look like? → p. 1<br>Help Grind look for Bragi → p. 3 |
 | 1 | **Grind Hrodisson** · The spitting image of his mother, the seer Herkja. Tall as an oak, like her. He towers even over his father. I'll know him when I see him. | Tell me about Herkja → p. 2<br>Help Grind look for Bragi → p. 3 |
-| 2 | **Grind Hrodisson** · Then perhaps the guards at the Thing kept you out for your own sake. Herkja must be furious. She is a formidable woman, even on a kinder day. | Help Grind look for Bragi → p. 3 |
+| 2 | **Grind Hrodisson** · Herkja once stopped a shouting match at the Thing by setting down her cup. We all heard it land. Bragi could always make her laugh, though. I wish he’d tried that before he ran. | Help Grind look for Bragi → p. 3 |
 | 3 | **Grind Hrodisson** · Keep an eye out for any trace of Bragi. Trinsic was the last place I knew where to look. | Leave |
 
 **After the cell opens**
@@ -804,7 +897,7 @@ Script · [GrindHrodisson.cs](../src/Sanctuary.Content/GrindHrodisson.cs)
 | 0 | **Grind Hrodisson** · I'm still looking for Bragi. Have you seen anything that might tell us where he went? | Tell me about Bragi again → p. 1<br>Other matters → Begin conversation |
 | 1 | **Grind Hrodisson** · We've travelled long enough that I trust you with this. I'm one of Jarl Asbjorn's men. His son, Bragi Asbjornsson, ran off after his parents chose a bride for him. They would not hear his protests. I lost his trail in Trinsic, but I mean to find him. | What does he look like? → p. 2 |
 | 2 | **Grind Hrodisson** · The spitting image of his mother, the seer Herkja. Tall as an oak, like her. He towers even over his father. I'll know him when I see him. | Tell me about Herkja → p. 3 |
-| 3 | **Grind Hrodisson** · Then perhaps the guards at the Thing kept you out for your own sake. Herkja must be furious. She is a formidable woman, even on a kinder day. | Leave |
+| 3 | **Grind Hrodisson** · Herkja once stopped a shouting match at the Thing by setting down her cup. We all heard it land. Bragi could always make her laugh, though. I wish he’d tried that before he ran. | Leave |
 
 **Showing Grind the totem**
 
@@ -979,7 +1072,7 @@ Script · [Merydwen.cs](../src/Sanctuary.Content/Merydwen.cs)
 | --- | --- | --- |
 | 0 | **Merydwen** · You look like someone with a job. Please tell me it pays better than sitting here. | Work → p. 1<br>Join me → Offer |
 | 1 | **Merydwen** · I'm looking for work. I can put an arrow through a sail rope in a stiff wind. Mind you, I'd rather the next job kept my boots dry. | Work → p. 1<br>Join me → Offer |
-| 2 | **Merydwen** · Five thousand gold up front and I'll come with you. We can argue over who buys the drinks later. | Pay 5,000 gold → Accept<br>Later → p. 0 |
+| 2 | **Merydwen** · Five thousand gold up front and I'll come with you. We can argue over who buys the drinks later. | Pay 5,000 gold → Accept<br>Later → Close |
 | 3 | **Merydwen** · I don't like big crews anymore. Why? You don't know me well enough to ask that. Come back when you're on your own. | Leave |
 | 4 | **Merydwen** · Five thousand, darling. Come see me when you've got the coin. | Work → p. 1<br>Join me → Offer |
 | 5 | **Merydwen** · Let's try that again when we've got a little room to move. | Work → p. 1<br>Join me → Offer |
@@ -996,7 +1089,7 @@ Script · [Merydwen.cs](../src/Sanctuary.Content/Merydwen.cs)
 
 The shipbroker points Merydwen to Captain Mara Vale. In Nujel’m the trail runs from Silas Venn to Ovummutt and finally to Edgar Derane. Replies to Merydwen about continuing alone can lead to a permanent departure confirmation.
 
-Script · [MerydwenQuestDialogue.cs](../src/Sanctuary.Content/MerydwenQuestDialogue.cs)
+Script · [MerydwenQuestDialogue.cs](../src/Sanctuary.Content/MerydwenQuestDialogue.cs), [MerydwenQuestWorld.cs](../src/Sanctuary.Content/MerydwenQuestWorld.cs)
 
 **The invitation**
 
@@ -1097,13 +1190,13 @@ Script · [MerydwenQuestDialogue.cs](../src/Sanctuary.Content/MerydwenQuestDialo
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Silas Venn** · Derane bought the house at the north-eastern edge of town. | Leave |
+| 0 | **Ovummutt** · Derane bought the house at the north-eastern edge of town. | Leave |
 
 **Complete · follow-up**
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Silas Venn** · Leave me alone, Avatar. Don’t come back. | Leave |
+| 0 | **Edgar Derane** · Leave me alone, Avatar. Don’t come back. | Leave |
 
 **The shipbroker at the dry dock**
 
@@ -1118,26 +1211,26 @@ Script · [MerydwenQuestDialogue.cs](../src/Sanctuary.Content/MerydwenQuestDialo
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Captain Mara Vale** · Your fare is paid. I make the crossing whenever you need me. | [Return crossing] Sail to Buccaneer’s Den<br>[Otherwise] Sail to Nujel’m → Sail<br>Later → p. 0 |
+| 0 | **Captain Mara Vale** · Your fare is paid. I make the crossing whenever you need me. | [Return crossing] Sail to Buccaneer’s Den<br>[Otherwise] Sail to Nujel’m → Sail<br>Later → Close<br>What is the crossing like? → p. 1 |
 
 **Buying passage from Captain Mara Vale**
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Captain Mara Vale** · Five thousand gold for the round trip. That covers this crossing, the return, and any future crossings between here and Nujel’m. | Buy permanent passage for 5,000 gold → Pay and sail, or hear the captain’s shortfall reply<br>Later → p. 0 |
+| 0 | **Captain Mara Vale** · Five thousand gold for the round trip. That covers this crossing, the return, and any future crossings between here and Nujel’m. | Buy permanent passage for 5,000 gold → Pay and sail, or hear the captain’s shortfall reply<br>Later → Close<br>What is the crossing like? → p. 1 |
 
 **First conversation with Silas**
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
 | 0 | **Merydwen** · Edgar ‘Deceiver’ Derane. A fitting name, now I think on it. Has anyone here heard of him? | Hear Silas out → p. 1 |
-| 1 | **Silas Venn** · I can ask around. Two hundred and fifty gold up front, then come back in an hour. | Pay 250 gold → Pay deposit<br>Let Merydwen pay → Pay deposit<br>Later → p. 0 |
+| 1 | **Silas Venn** · I can ask around. Two hundred and fifty gold up front, then come back in an hour. | Pay 250 gold → Pay deposit<br>Let Merydwen pay → Pay deposit<br>Later → Close |
 
 **Short of the deposit**
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Merydwen** · You’re short. Shall I cover it? | Let Merydwen pay → Pay deposit<br>Later → p. 0 |
+| 0 | **Merydwen** · You’re short. Shall I cover it? | Let Merydwen pay → Pay deposit<br>Later → Close |
 
 **Putting the deposit on the table**
 
@@ -1154,9 +1247,9 @@ Script · [MerydwenQuestDialogue.cs](../src/Sanctuary.Content/MerydwenQuestDialo
 | 2 | **Silas Venn** · That was before I knew whose name I was asking after. | Continue → p. 3 |
 | 3 | **Merydwen** · And now it’s two thousand five hundred? | Continue → p. 4 |
 | 4 | **Silas Venn** · Would you like to know why? | Continue → p. 5 |
-| 5 | **Merydwen** · No. I think I can count. | Pay the remaining 2,250 gold → Pay balance [Can pay]<br>We’ll have to earn it first → Continue in the follow-up scene [otherwise]<br>2,500? → p. 6<br>Later → p. 0<br>I won’t help with this → p. 7 |
-| 6 | **Merydwen** · I’m the best investment you ever made, and for only five thousand. Besides, I watched you loot enough to cover it. Whether you’ve still got it is another matter. | Pay the remaining 2,250 gold → Pay balance [Can pay]<br>We’ll have to earn it first → Continue in the follow-up scene [otherwise]<br>2,500? → p. 6<br>Later → p. 0<br>I won’t help with this → p. 7 |
-| 7 | **Merydwen** · Are you serious? If you walk away from this, I’ll sort it out alone. I won’t be coming back. | Pay the remaining 2,250 gold → Pay balance [Can pay]<br>We’ll have to earn it first → Continue in the follow-up scene [otherwise]<br>Later → p. 0<br>Leave her to it permanently → Confirm departure |
+| 5 | **Merydwen** · No. I think I can count. | Pay the remaining 2,250 gold → Pay balance [Can pay]<br>We’ll have to earn it first → Continue in the follow-up scene [otherwise]<br>2,500? → p. 6<br>Later → Close<br>I won’t help with this → p. 7 |
+| 6 | **Merydwen** · I’m the best investment you ever made, and for only five thousand. Besides, I watched you loot enough to cover it. Whether you’ve still got it is another matter. | Pay the remaining 2,250 gold → Pay balance [Can pay]<br>We’ll have to earn it first → Continue in the follow-up scene [otherwise]<br>2,500? → p. 6<br>Later → Close<br>I won’t help with this → p. 7 |
+| 7 | **Merydwen** · Are you serious? If you walk away from this, I’ll sort it out alone. I won’t be coming back. | Pay the remaining 2,250 gold → Pay balance [Can pay]<br>We’ll have to earn it first → Continue in the follow-up scene [otherwise]<br>Later → Close<br>Leave her to it permanently → Confirm departure |
 
 **The balance is paid**
 
@@ -1190,17 +1283,24 @@ Script · [MerydwenQuestDialogue.cs](../src/Sanctuary.Content/MerydwenQuestDialo
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Edgar Derane** · Stand down. I know her. | Continue → p. 1 |
-| 1 | **Edgar Derane** · Look at you. Back on your feet, and clever enough to find me. I knew you would manage. | Continue → p. 2 |
-| 2 | **Merydwen** · You left me penniless. | Continue → p. 3 |
-| 3 | **Edgar Derane** · And yet here you stand. | Continue → p. 4 |
-| 4 | **Merydwen** · What would Mother have said? Her husband robbing his own daughter? | Continue → p. 5 |
-| 5 | **Edgar Derane** · Don’t you dare bring your mother into this! | Wait → p. 6 |
+| 0 | **Edgar Derane** · “Stand down. I know her.” | Continue → p. 1 |
+| 1 | **Edgar Derane** · “Look at you. Back on your feet, and clever enough to find me. I knew you would manage.” | Continue → p. 2 |
+| 2 | **Merydwen** · “You left me penniless.” | Continue → p. 3 |
+| 3 | **Edgar Derane** · “And yet here you stand.” | Continue → p. 4 |
+| 4 | **Merydwen** · “What would Mother have said? Her husband robbing his own daughter?” | Continue → p. 5 |
+| 5 | **Edgar Derane** · “Don’t you dare bring your mother into this!” | Wait → p. 6 |
 | 6 | **Edgar Derane** · Derane lets out a slow breath. “I’m sorry, Merydwen.” | Continue → p. 7 |
-| 7 | **Merydwen** · I’m not that quick to forgive. You still have something that belongs to me. | Continue → p. 8 |
-| 8 | **Edgar Derane** · Get that bag from my chest. Give it to her. | Watch → p. 9 |
-| 9 | **Edgar Derane** · One of the thugs fetches the bag from Derane’s chest and hands it to Merydwen. | Continue → p. 10 |
+| 7 | **Merydwen** · “I’m not that quick to forgive. You still have something that belongs to me.” | Continue → p. 8 |
+| 8 | **Edgar Derane** · “Get that bag from my chest. Give it to her.” | Watch → p. 9 |
+| 9 | **Narrator** · One of the thugs fetches the bag from Derane’s chest and hands it to Merydwen. | Continue → p. 10 |
 | 10 | **Merydwen** · Merydwen takes the bag and looks him in the eyes. “You’re a stranger to me now.” | Speak to Merydwen → Hear her closing line |
+
+On both paid and unpaid passage menus, “What is the crossing like?” opens a page with “Back to passage”.
+
+| Destination | Mara’s answer |
+| --- | --- |
+| Nujel’m | Nujel’m looks white as a gull’s breast from out here. The first things you can make out are the marble steps. By the time you can see who is down on their knees scrubbing them, we are nearly alongside. |
+| Buccaneer’s Den | I know the Den by the smell of pitch. Half my passengers on that run owe somebody money. They always want to know which side we are tying up on before they show their faces. |
 
 ### Nightwind
 
@@ -1262,15 +1362,32 @@ The chapter opens after three levels together or seven days at the level cap. Va
 | Recognition | **Thaelion** · Lethiel! Used to lean on that very counter. Haven’t seen her in more than fifty years. One of those feral ones, she was. Her brother Eranil still lives up north, among the tree houses. Only family she has left, so far as I know. | Visit her brother. |
 | In the tree village | **Nightwind** · We found thy sister in a stone coffin in the ruins near Yew. She had become a vampire. We had to kill her. I am sorry to bring thee news like this. | Stay with Nightwind. |
 | The note | **Eranil** · The morning she went, I found a note beneath her cup. ‘I’ve found the love of my life. I’m going with him.’ No name. For years I used to put a second cup out when I made the tea. Thank thee for coming all this way. | Walk a little with Nightwind. |
-| Leaving Eranil | **Nightwind** · Could she have meant my father? He took Mother’s letter with him. He kept her ring on his hand. I keep thinking about that little nick in it. Why would he keep them both? | Leave. |
+| Leaving Eranil | **Nightwind** · Could she have meant my father? He took Mother’s letter with him. He kept her ring on his hand. I keep thinking about that little nick in it. Why would he keep them both? | Optional conversation below. |
 | Vael appears | **Vael** · I remember thee, Avatar. Thine was the last face I saw in the ruins. And thou … Nightwind. Thou hast thy mother’s way of standing when there’s bad news. | Was Lethiel your lover? |
 | What happened | **Vael** · Her lover? I never knew who he was. Perhaps he was the one who turned her. I was taking measurements in the ruins when she spoke. By the time I felt her teeth I could no more turn away than I could stop my heart. I tried that door a thousand times. I could never go out. | And Rainsong? |
 | His request | **Vael** · I pictured her getting up each evening to light the window. Then one evening she couldn’t. I should have been there to do it for her. Daughter, I cannot go on like this. Will you see that I stay dead this time? | Let Nightwind answer. |
 | Inside town | **Nightwind** · “Yes, Father.” She slips her bow over her shoulder and offers him her arm. “Come outside the walls with me.” | Walk out together, or close the page to go outside. |
 | Outside | **Nightwind** · Nightwind settles her father beneath the open sky. He puts his hand out, and for a while she just lets him hold hers. “Stay with me, Avatar. I can do it if thou wilt stay.” | I’ll stay. |
-| Farewell | **Nightwind** · She grants his request and takes his head so he cannot rise. For a long time she sits beside him. At last her thumb finds the nick in the ring. “I thought it would hurt less to know he wanted it. It doesn’t. But he can rest now.” | Leave. |
+| Farewell | **Nightwind** · She grants his request and takes his head so he cannot rise. For a long time she sits beside him. At last her thumb finds the nick in the ring. “I thought it would hurt less to know he wanted it. It doesn’t. But he can rest now.” | Optional conversation below. |
 | Ordinary greeting | **Thaelion** · Mind the blue jug there. The glaze has been cracked since my grandfather kept this counter. | Leave. |
 | Ordinary greeting | **Eranil** · The ladder gives a little on the third rung. I’ll fix it when the wood dries. | Leave. |
+
+After Eranil, the Avatar can ask about the note on the walk or bring it up with Nightwind before Vael appears.
+
+| Page | Line | Player replies |
+| --- | --- | --- |
+| 0 | Could she have meant my father? He took Mother’s letter with him. He kept her ring on his hand. I keep thinking about that little nick in it. Why would he keep them both? | What if he did choose to leave? → 1<br>What do you make of the letter? → 2 |
+| 1 | Then he could have written. Mother would have read it and wept, and I would have sat with her. Instead she kept sending me down the path to see who was coming. I am angry enough to tell him that to his face. I only wish I knew if it was his to answer for. | And the letter? → 2 |
+| 2 | Some days I think he must have read it so often he knew every word. Today I wonder if he ever unfolded it at all. I can make that scrap of paper say whatever I most fear. Eranil never said whose name belonged in the note. | What if he did choose to leave? → 1 |
+
+After the farewell, the player can speak, sit with her, or leave. Speaking to Nightwind later gives access to page 1.
+
+| Page | Line | Player replies |
+| --- | --- | --- |
+| 0 | She grants his request and takes his head so he cannot rise. For a long time she sits beside him. At last her thumb finds the nick in the ring. “I thought it would hurt less to know he wanted it. It doesn’t. But he can rest now.” | Do you want to talk about him? → 1 |
+| 1 | Not about how he died. | What was he like at home? → 2<br>I can sit with you a while. → 3 |
+| 2 | “He peeled apples for me. He could take the skin off in one long curl. I used to hang them over my ears, and he would bow and call me Lady Longlocks. Mother had to sweep up after the pair of us.” Nightwind rubs her cheek with her sleeve. “I had forgotten that silly name.” | Leave |
+| 3 | **Narrator** · Nightwind makes room for you beside her. After a while she leans her shoulder against yours. | Leave |
 
 ### Sten and Ketil
 
@@ -1372,7 +1489,15 @@ Julia leads the Britain tinkers at 1425, 1653. Ask her about the space in the pu
 | Speaker | Dialogue | Player replies |
 | --- | --- | --- |
 | Wolfgang | Wolfgang lands beside you, panting. Something brass is digging a circle into his palm. “Got it. They’ve gone for the front door. Come on!” | Run with him or close → 1842, 2779 |
-| Wolfgang | Give me a breath. There. We ought to get back to Britain. We can put this straight into Julia’s hand. Or we can let Bess decide what to do with it. I’d like to give her that chance. | Leave |
+
+Once clear of the house, Wolfgang can talk on the road. “About the break-in…” reopens the conversation while he carries the plate. Either return is available immediately.
+
+| Page | Line | Player replies |
+| --- | --- | --- |
+| 0 | Give me a breath. There. Back to Britain. We can put this straight into Julia’s hand, or we can take it to Bess. Here, feel how little the thing weighs. All that fuss getting it back. | You promised her rather quickly. → 1<br>Did you enjoy getting back in that window? → 3 |
+| 1 | She asked whether my word still meant anything. I wanted to say yes. | And what makes you trust her word? → 2<br>Did you enjoy the climb? → 3 |
+| 2 | She knew where I slept when there was money on my head. I woke up one morning with her coat over me. She’d sat up in her shirtsleeves all night. I reckon I know what her word costs her. | And the climb? → 3 |
+| 3 | Getting the sash up with one finger? Aye. I was grinning like a fool. Then somebody inside called out to his little girl to get back in bed. I used to hear a voice like that and think only of how long I had to get clear. | You promised Bess rather quickly. → 1 |
 
 **Return the plate directly**
 
@@ -1433,13 +1558,13 @@ Script · [AyilaInn.cs](../src/Sanctuary.Content/AyilaInn.cs)
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Ayila** · Good day. I am Ayila. If you have left a travelling companion in my care, I would be delighted to send for them. Should your present companion require a room, that too can be arranged. | Call Companion → Show roster<br>Dismiss Companion → Offer dismissal |
+| 0 | **Ayila** · Good day. I am Ayila. If you have left a travelling companion in my care, I would be delighted to send for them. Should your present companion require a room, that too can be arranged. | Call Companion → Show roster<br>Dismiss Companion → Offer dismissal<br>About the inn → inn topics |
 
 **Say to**
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Ayila** · [No companions at the inn] I am afraid none of your companions are in residence at present.<br>[Travelling alone] You appear to be travelling alone at present. Do let me know if that changes.<br>[Companion could not stay] I am afraid I cannot receive your companion just now.<br>[Dismiss] Very good. I shall see that {companion name} is made comfortable.<br>[Already travelling with a companion] One travelling companion at a time, if you please. I would be happy to arrange a room for the one accompanying you.<br>[Unable to pay 500 gold] I am afraid the 500 gold must be paid in full before I send anyone down.<br>[No space to meet] The room I had in mind is occupied. If you would be so kind as to try again in a moment.<br>[Companion could not be called] I am afraid I cannot send for that companion at present. | Call Companion → Show roster<br>Dismiss Companion → Offer dismissal |
+| 0 | **Ayila** · [No companions at the inn] I am afraid none of your companions are in residence at present.<br>[Travelling alone] You appear to be travelling alone at present. Do let me know if that changes.<br>[Companion could not stay] I am afraid I cannot receive your companion just now.<br>[Dismiss] Very good. I shall see that {companion name} is made comfortable.<br>[Already travelling with a companion] One travelling companion at a time, if you please. I would be happy to arrange a room for the one accompanying you.<br>[Unable to pay 500 gold] I am afraid the 500 gold must be paid in full before I send anyone down.<br>[No space to meet] The room I had in mind is occupied. If you would be so kind as to try again in a moment.<br>[Companion could not be called] I am afraid I cannot send for that companion at present. | Call Companion → Show roster<br>Dismiss Companion → Offer dismissal<br>About the inn → inn topics |
 
 **Show roster**
 
@@ -1457,7 +1582,19 @@ Script · [AyilaInn.cs](../src/Sanctuary.Content/AyilaInn.cs)
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Returning companion** · [Iolo] It is good to see thee again, my friend. Quite a tale thou hast brought back. Give me a moment for my crossbow, and we shall be on our way.<br>[Wolfgang] I think I've got it. I should have taken notes, but I was listening. Just let me fetch my shield and I'm ready.<br>[Nightwind] I am glad thou hast come. My bow is close at hand.<br>[Merydwen] I leave you alone for a little while and you come back with a story like that. Right, let me get my bow.<br>[Celeste with her equipment recovered] I have my kit, and my father's shield is with me. Shall we carry on with our investigation?<br>[Celeste] I'm ready to travel, but my kit is still in the torture chamber in Covetous. Wilt thou help me fetch it?<br>[Other cases] I'm glad to see thee again. Thank thee for bringing me up to date. Shall we set out? | Leave |
+| 0 | **Returning companion** · [Iolo] It is good to see thee again, my friend. Quite a tale thou hast brought back. Give me a moment for my crossbow, and we shall be on our way.<br>[Wolfgang after the pump is restored] Shield’s by the door. I’m ready, Avatar.<br>[Wolfgang] I think I've got it. I should have taken notes, but I was listening. Just let me fetch my shield and I'm ready.<br>[Nightwind] I am glad thou hast come. My bow is close at hand.<br>[Merydwen] I leave you alone for a little while and you come back with a story like that. Right, let me get my bow.<br>[Celeste with her equipment recovered] I have my kit, and my father's shield is with me. Shall we carry on with our investigation?<br>[Celeste] I'm ready to travel, but my kit is still in the torture chamber in Covetous. Wilt thou help me fetch it?<br>[Grind] My axes are here. Good. Hold the door a moment, would you? These ceilings were built for shorter men.<br>[Fujimoto] I will leave the room as I found it. One moment while I put away the cup.<br>[Red Moon] I heard your step on the stairs. You still put the left foot down harder.<br>[Zevior before treatment] My satchel, if you would. I can manage the stairs. It is the turn at the bottom that gives this wing trouble.<br>[Zevior] There you are. Ayila kept my place with a spoon. Let me find something flatter to put in my notebook.<br>[Other cases] I'm glad to see thee again. Thank thee for bringing me up to date. Shall we set out? | Leave |
+
+**About the inn**
+
+If Wolfgang is currently in residence and alive, page 0 also offers “How is Wolfgang settling in?” → p. 3.
+
+| Page | Line | Player replies |
+| --- | --- | --- |
+| 0 | Mind the third stair. It creaks. I had a man in to mend it once, and spent a whole night getting up to see whether the late coach had come. I paid him to put it back. | Who takes the late rooms? → p. 1<br>Has business changed? → p. 2 |
+| 1 | Carters. People coming in to see a healer. Yesterday a girl arrived with six hens in a basket. I charged for one bed. The hens were at work long before the cook. | Has business changed? → p. 2 |
+| 2 | People used to book by the night. Now they ask if I will keep a key till someone comes back. I had to have a second row of hooks put in behind the desk. | Who takes the late rooms? → p. 1 |
+| 3 | He asked whether breakfast had a muster bell. I told him it had a smell, and he would learn to recognise it. | Did he? → p. 4 |
+| 4 | He went straight into the kitchen to learn what it smelt like. Cook gave him a pan to scour. I fancy he will recognise porridge in any company now. | Leave |
 
 ### Elowen Marr
 
@@ -1532,7 +1669,7 @@ Script · [CampaignActors.cs](../src/Sanctuary.Content/CampaignActors.cs)
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Lord British** · When I could scarcely rise from my bed, thou fought on for all of us. By my word and in the hearing of Britannia, I name thee Hero of the People. Thou hast earned use of our wardrobes and the right to make a home here. | Thank thee → Proclaim |
+| 0 | **Lord British** · When I could scarcely rise from my bed, thou foughtest on for all of us. By my word and in the hearing of Britannia, I name thee Hero of the People. Thou hast earned use of our wardrobes and the right to make a home here. | Thank thee → Proclaim |
 
 **British**
 
@@ -1571,7 +1708,14 @@ Script · [CampaignActors.cs](../src/Sanctuary.Content/CampaignActors.cs)
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Halden Rook and Nessa Vale** · [Dagger Isle] I’m Halden Rook. The wind’s turning, but we can still make Britain before dark.<br>[Otherwise] Nessa Vale. I’ve a boat ready for Britain if thou hast finished on the island. | Sail to Britain → Sail to britain |
+| 0 | **Halden Rook and Nessa Vale** · [Dagger Isle] I’m Halden Rook. The wind’s turning, but we can still make Britain before dark.<br>[Otherwise] Nessa Vale. I’ve a boat ready for Britain if thou hast finished on the island. | Sail to Britain → Sail to britain<br>What do you carry? → p. 1 |
+
+“What do you carry?” → p. 1. Both answers offer “Back to the crossing”.
+
+| Skipper | Answer |
+| --- | --- |
+| Halden | Furs outward, flour on the way home. Once a little lad paid me with a mitten to take a letter to his father in Britain. The reply came back wrapped round the other mitten. |
+| Nessa | I keep a bucket by the plank. Shake the black grit out of thy boots before coming aboard. A fellow once brought half the island into my bunk by way of a borrowed blanket. |
 
 ### Iolo at the bard college
 
@@ -1599,7 +1743,7 @@ Script · [BritainStory.cs](../src/Sanctuary.Content/BritainStory.cs)
 
 ### Jaana, Dupre, Merydwen, Nightwind, Shamino and Wolfgang
 
-These versions appear while the towns are empty. Jaana, Dupre and Nightwind share the shore greeting. The inn council has its own scene.
+These versions appear while the towns are empty. Speaking to Jaana or Dupre opens the inn council. Nightwind has her own shore greeting.
 
 Script · [CampaignActors.cs](../src/Sanctuary.Content/CampaignActors.cs)
 
@@ -1621,11 +1765,11 @@ Script · [CampaignActors.cs](../src/Sanctuary.Content/CampaignActors.cs)
 | --- | --- | --- |
 | 0 | **Shamino** · I’ve walked the roads between villages at dusk. I never heard them this quiet when folk were still about. | Leave |
 
-**Jaana, Dupre or Nightwind**
+**Nightwind at the shore**
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Jaana / Dupre / Nightwind** · From the shore I can almost see the mainland. It looks peaceful at this distance. | Leave |
+| 0 | **Nightwind** · I keep catching myself looking for chimney smoke across the water. When there was smoke I never gave it a thought. | Leave |
 
 ### Linnet the stylist
 
@@ -1637,13 +1781,20 @@ Script · [HavenHairStylist.cs](../src/Sanctuary.Content/HavenHairStylist.cs)
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Linnet the stylist** · Come, have a look in my mirror. A cut is ten thousand gold, and so is a dye. Trying them on costs thee nothing. | Look in the mirror → Open the player’s styling mirror<br>Style {companion name} → Open the companion’s styling mirror |
+| 0 | **Linnet the stylist** · Come, have a look in my mirror. A cut is ten thousand gold, and so is a dye. Trying them on costs thee nothing. | Look in the mirror → Open the player’s styling mirror<br>Style {companion name} → Open the companion’s styling mirror<br>How do you choose a colour? → p. 1 |
 
 **At the mirror**
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Linnet the stylist** · Come, have a look in my mirror. A cut is ten thousand gold, and so is a dye. Trying them on costs thee nothing. | Look in the mirror → Open the player’s styling mirror |
+| 0 | **Linnet the stylist** · Come, have a look in my mirror. A cut is ten thousand gold, and so is a dye. Trying them on costs thee nothing. | Look in the mirror → Open the player’s styling mirror<br>How do you choose a colour? → p. 1 |
+
+“How do you choose a colour?” → p. 1, whether the Avatar visits alone or with a companion.
+
+| Page | Line | Player replies |
+| --- | --- | --- |
+| 1 | A woman once brought me a lock of hair in a locket and asked for that exact brown. I mixed three pots before she told me it was her own hair, from when she was twelve. We took it to the window to see it properly. | Did she choose it? → p. 2 |
+| 2 | She chose the silver she came in with. Asked me to trim it above her ears so her grandchild could see her earrings. I like a mirror that earns its keep either way. | Leave |
 
 ### Lord Blackthorn and Shamino
 
@@ -1722,19 +1873,23 @@ Script · [CoveStory.cs](../src/Sanctuary.Content/CoveStory.cs)
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Alden** · Jaana's got the ferry on town business just now. You'll need her word before I can take you across. | Leave |
+| 0 | **Alden** · Jaana's got the ferry on town business just now. You'll need her word before I can take you across. | Who knows your boat? → p. 1 |
 
 **Destinations**
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Alden** · Jaana said you'd come by. Boat should be back any moment, with any luck. Britain or Vesper today? | Britain → Depart<br>Vesper → Depart |
+| 0 | **Alden** · Jaana said you'd come by. Boat should be back any moment, with any luck. Britain or Vesper today? | Britain → Depart<br>Vesper → Depart<br>Who knows your boat? → p. 1 |
 
 **The landing is crowded**
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
 | 0 | **Alden** · The landing is crowded. Give it a minute and ask me again. | Leave |
+
+Before and after Jaana grants passage, “Who knows your boat?” → p. 1.
+
+In Vesper the children fish off the landing. They know my wake well enough to lift their lines without looking up. First time I took a bigger boat in, I owed three of them new floats.
 
 ### Gnaw
 
@@ -1763,7 +1918,7 @@ Script · [CoveStory.cs](../src/Sanctuary.Content/CoveStory.cs)
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
 | 0 | **Jaana** · [Druid] [First visit] Avatar! Come, sit with me a while. It does my heart good to see another druid in Cove. I have spent so much time listening for the orcs that I almost missed what the woods were telling me.<br>[Otherwise] Welcome back, my friend. I'm glad thou hast come. I have been out among the trees again, trying to make sense of what I feel there.<br><br>I cannot put my finger on it, but something feels wrong of late. Even on still days, the woods have the hush that comes before the first frost, as if all of nature were bracing for winter. I cannot tell what it is bracing against.<br>[Other classes, first visit] Avatar. Oh, it is good to see thee. Come in. I had begun to wonder whom I might ask for help. The orcs have worn the guard thin, and I would be grateful for anything thou canst do to give them some rest.<br>[Otherwise] Welcome back, my friend. How hast thou fared on the road?<br>[Discussing Covetous] [After a report] Covetous is the nearest dungeon to Cove. It was dangerous long before any of this began, and it sprawls. Go prepared if thou meanest to explore it. A short way down can turn into a long way back.<br>[Read letter] I kept hoping they had simply been delayed. Thank thee for finding them, my friend. I cannot bring them home now, but at least I know what became of them. Tell the ferryman I sent thee. Cove will cover thy passage to Britain or Vesper whenever thou needest it. | The Orcs → p. 1<br>Orc Bounty → Show exchange<br>The Ferry → p. 2 [Unlocked]<br>The Messenger's Letter → Read letter [Carrying the letter before unlocking the ferry]<br>Signs in the Wild → Discuss signs [Druid] |
-| 1 | **Jaana** · They raid often enough that the guards hardly sleep. The town will pay fifty gold for each orc ear from this tribe. I had hoped Vesper would send help, but my messenger has yet to return. | The Orcs → p. 1<br>Orc Bounty → Show exchange<br>The Ferry → p. 2 [Unlocked]<br>The Messenger's Letter → Read letter [Carrying the letter before unlocking the ferry]<br>Signs in the Wild → Discuss signs [Druid] |
+| 1 | **Jaana** · [After receiving the letter] The orcs still come back, and my guards still need their sleep. I have set money aside for every ear from the raiders. Fifty gold. That promise stands.<br>[Before] They raid often enough that the guards hardly sleep. The town will pay fifty gold for each orc ear from this tribe. I had hoped Vesper would send help, but my messenger has yet to return. | The Orcs → p. 1<br>Orc Bounty → Show exchange<br>The Ferry → p. 2 [Unlocked]<br>The Messenger's Letter → Read letter [Carrying the letter before unlocking the ferry]<br>Signs in the Wild → Discuss signs [Druid] |
 | 2 | **Jaana** · The ferryman waits at the north end of the docks. Tell him I sent thee. He will take thee to Britain or Vesper whenever thou hast need. | The Orcs → p. 1<br>Orc Bounty → Show exchange<br>The Ferry → p. 2 [Unlocked]<br>The Messenger's Letter → Read letter [Carrying the letter before unlocking the ferry]<br>Signs in the Wild → Discuss signs [Druid] |
 
 **Discuss signs**
@@ -1854,7 +2009,7 @@ Script · [HedgeHouseGhost.cs](../src/Sanctuary.Content/HedgeHouseGhost.cs)
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Hester** · Hester hums as she stirs a bowl. A dusting of flour lies at her feet. | Listen → p. 1 |
+| 0 | **Narrator** · Hester hums as she stirs a bowl. A dusting of flour lies at her feet. | Listen → p. 1 |
 | 1 | **Edith** · Mother! Look at the floor. That was the good flour, and I've scarcely enough left to make the cake. | Listen → p. 2 |
 | 2 | **Hester** · There's plenty in the sack, love. Sweep it up and give the batter a stir. The visitors will be here any minute. | Listen → p. 3 |
 | 3 | **Edith** · Your birthday, and somehow I'm the one in a hurry. | Listen → p. 4 |
@@ -1896,6 +2051,13 @@ Script · [CoveStory.cs](../src/Sanctuary.Content/CoveStory.cs)
 | 1 | **Thomas** · We drive them off and they come back a few nights later. They can wait. My people cannot. Every guard on this gate has worked more watches than I care to count. | Vesper → p. 2<br>Bounty → p. 3 |
 | 2 | **Thomas** · Mayor Jaana sent a messenger to Vesper for help. A month now, and no word from either. I'd send someone after them if I had a guard to spare. | The Raids → p. 1<br>Bounty → p. 3 |
 | 3 | **Thomas** · Cove pays fifty gold per ear from the orcs in these woods or their fort. Take them to Mayor Jaana. She handles the payments herself. | Leave |
+
+After Jaana receives the messenger’s letter, the greeting and the Vesper answer change. The raid and bounty topics stay available.
+
+| Page | Line |
+| --- | --- |
+| 0 | Jaana sent word to the gate about the messenger. I took their name off the list of people to let in after dark. Had to do it myself. I wrote it there. |
+| 2 | We know now why no answer came from Vesper. I send word by the docks when I can. My people still have this gate to hold. |
 
 ## Dungeon expeditions and the dragon court
 
@@ -2002,13 +2164,21 @@ Script · [DespiseStory.cs](../src/Sanctuary.Content/DespiseStory.cs)
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Skrik** · Careful. Something drives my tribe. They do things they never did before. I alone seem free of it. I cannot tell thee what it is, or why it passed me by. | Leave |
+| 0 | **Skrik** · Careful. Something drives my tribe. They do things they never did before. I alone seem free of it. I cannot tell thee what it is, or why it passed me by. | What changed first? → p. 1<br>Who do you miss? → p. 2<br>How do you stay out of sight? → p. 3 |
 
 **Reveal**
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
 | 0 | **Sorrel** · The thing this letter speaks of was a sapling from the Tree of Life in Ilshenar. It vanished, and shortly after that, the ratmen came. I know nothing more of them, or of the one who carried thy letter. | Continue → Give rune |
+
+**Skrik’s tribe**
+
+| Page | Line | Player replies |
+| --- | --- | --- |
+| 1 | We used to knock twice against the wall before we crossed into another family’s run. One morning I heard feet coming and waited for the knocks. They went straight through. Even my sister went through. | Did you try to reach her? → p. 2 |
+| 2 | I miss my sister. She looked right at me. I whistled through my teeth the way we did when we were stealing supper. Usually she can’t keep from laughing. She went on looking till I backed away. | How do you stay out of sight? → p. 3 |
+| 3 | I sleep where the roof dips. My sister always hated crawling on her belly. I still leave room for two. Mind thy head if thou goest out that way. | Leave |
 
 ### Queen Vaelith
 
@@ -2018,13 +2188,13 @@ Script · [DestardCourt.cs](../src/Sanctuary.Content/DestardCourt.cs)
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Queen Vaelith** · Thou hast freed our home. My brood can return to its halls, and for that thou hast my thanks. Daemons still linger here. I will pay one hundred gold for each horn thou bringest me. | Exchange for Gold → Pay<br>Exchange for Items → Open the gear exchange |
+| 0 | **Queen Vaelith** · Thou hast freed our home. My brood can return to its halls, and for that thou hast my thanks. Daemons still linger here. I will pay one hundred gold for each horn thou bringest me. | Exchange for Gold → Pay<br>Exchange for Items → Open the gear exchange<br>Tell me about your brood. → brood topics |
 
 **Conversation**
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Queen Vaelith** · My brood hears a voice from below, and its servants crawl over our stones. Bring me their horns. I will give thee one hundred gold for each. | Exchange for Gold → Pay<br>Exchange for Items → Open the gear exchange |
+| 0 | **Queen Vaelith** · My brood hears a voice from below, and its servants crawl over our stones. Bring me their horns. I will give thee one hundred gold for each. | Exchange for Gold → Pay<br>Exchange for Items → Open the gear exchange<br>Tell me about your brood. → brood topics |
 
 **Conversation**
 
@@ -2032,19 +2202,29 @@ Script · [DestardCourt.cs](../src/Sanctuary.Content/DestardCourt.cs)
 | --- | --- | --- |
 | 0 | **Rhazek** · A small meal, but we have endured worse. | Continue → p. 1 |
 | 1 | **Queen Vaelith** · Be silent. This one may yet prove useful. | Continue → p. 2 |
-| 2 | **Queen Vaelith** · My brood hears a voice from below, and its servants crawl over our stones. Bring me their horns. I will give thee one hundred gold for each. | Exchange for Gold → Pay<br>Exchange for Items → Open the gear exchange |
+| 2 | **Queen Vaelith** · My brood hears a voice from below, and its servants crawl over our stones. Bring me their horns. I will give thee one hundred gold for each. | Exchange for Gold → Pay<br>Exchange for Items → Open the gear exchange<br>Tell me about your brood. → brood topics |
 
 **Turning in an empty bounty**
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Queen Vaelith** · Thou hast brought no horns. I pay for those of the lesser daemons, daemons, and archdaemons. | Exchange for Gold → Pay<br>Exchange for Items → Open the gear exchange |
+| 0 | **Queen Vaelith** · Thou hast brought no horns. I pay for those of the lesser daemons, daemons, and archdaemons. | Exchange for Gold → Pay<br>Exchange for Items → Open the gear exchange<br>Tell me about your brood. → brood topics |
 
 **Pay**
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Queen Vaelith** · Here is thy {gold paid} gold. Thou hast brought me {total turned in} {horn or horns} in all. [The exchange has just opened] Thou hast done a great service for my brood. From now on, thou mayest exchange thy horns for gear from our stores.<br>[Other turn-ins] [After Diablo] The voice is gone, yet its servants remain. I still honour our bargain.<br>[Other turn-ins] Thou hast my thanks. | Exchange for Gold → Pay<br>Exchange for Items → Open the gear exchange |
+| 0 | **Queen Vaelith** · Here is thy {gold paid} gold. Thou hast brought me {total turned in} {horn or horns} in all. [The exchange has just opened] Thou hast done a great service for my brood. From now on, thou mayest exchange thy horns for gear from our stores.<br>[Other turn-ins] [After Diablo] The voice is gone, yet its servants remain. I still honour our bargain.<br>[Other turn-ins] Thou hast my thanks. | Exchange for Gold → Pay<br>Exchange for Items → Open the gear exchange<br>Tell me about your brood. → brood topics |
+
+**Tell me about your brood**
+
+| Page | Line | Player replies |
+| --- | --- | --- |
+| 0 | Rhazek brought the last hatchling to me in his mouth. He set her down as gently as he could. She went straight back between his teeth. It was the only safe place she knew. | Did he mind? → p. 1<br>And the ones who turned? → p. 2 |
+| 1 | He stood there with his jaws apart until she fell asleep. Should he tell thee how long he held that passage, listen. Should he tell thee what a terror he was that night, remember the little tail sticking out of his mouth. | And the ones who turned? → p. 2 |
+| 2 | A drake came at me crying my name, begging me to get out of her way. A wyrm waited until my back was turned. I have had to give orders concerning them both. I remember the difference. | Leave |
+
+Rhazek interrupts the first pre-victory audience if he is present. Later visits open directly on the queen’s exchange and brood topics.
 
 ### Rhazek
 

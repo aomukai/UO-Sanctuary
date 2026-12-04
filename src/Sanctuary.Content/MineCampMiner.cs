@@ -43,17 +43,26 @@ public partial class MineCampMiner : ConversationNpc
     internal override ushort Portrait => (ushort)(Female ? NpcPortrait.Bess : NpcPortrait.Garran);
     internal override IReadOnlyList<ScriptedDialogue.Node> Script => Female ? _bess : _garran;
 
+    private ScriptedDialogue.Reply Detail => new(Female ? "Why leave the picks?" : "How did you get out?", 2);
+    private ScriptedDialogue.Node DetailPage => Female ? new("I had a tally cut in the haft of my pick. One nick for every week since Garran took me on. I could get another pick. I keep thinking about that little row of nicks.", [])
+        : new("This rope? Spliced it with my own hands. Bess tied a bit of red wool in the splice so I could find it in the dark. I came up so fast that night I burnt the wool right off.", []);
+
     internal override void BeginConversation(PlayerMobile player)
     {
+        if (ClassCreation.Profiles.HasInvestigatedHavenMine(player.Serial, out _))
+        {
+            ScriptedDialogue.Show(player, this, [
+                new(Female ? "So that was what we heard down there. I owe Garran an apology. I swore it was his blasting."
+                    : "An ogre, down below our rope. I have been sinking a shaft there for eleven years. Never drew that on the survey.", [Detail with { Next = 1 }]), DetailPage]);
+            return;
+        }
         if (Iolo.IsTravelingWith(player))
         {
-            ScriptedDialogue.Show(player, this,
-            [
-                Script[0] with { Replies = [new("Continue", 1)] },
-                _iolo
-            ]);
+            ScriptedDialogue.Show(player, this, [
+                Script[0] with { Replies = [new("Continue", 1), Detail] },
+                _iolo, DetailPage]);
         }
         else
-            base.BeginConversation(player);
+            ScriptedDialogue.Show(player, this, [Script[0] with { Replies = [Detail with { Next = 1 }] }, DetailPage]);
     }
 }

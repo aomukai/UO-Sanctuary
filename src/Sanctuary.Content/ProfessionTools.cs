@@ -57,14 +57,34 @@ public partial class ProfessionInstructor : BaseVendor, IScriptedSpeaker
     ushort IScriptedSpeaker.Portrait => TownMarkets.PortraitOf(this);
     bool IScriptedSpeaker.CanTalkTo(PlayerMobile player) => UsesDialogueTraining && ClassProfessions.Affected(player);
 
+    private static string WorkshopMemory(SkillName skill) => skill switch
+    {
+        SkillName.Blacksmith => "My first customer was the baker. She brought me a bent rake for the oven and a loaf wrapped in a towel. I remember which one I put on the bench and which one I very nearly put in the fire.",
+        SkillName.Tailoring => "Keep thy first sleeve. Mine would fit a man with his elbow on backwards. I show it to apprentices who think their first seam had better be perfect.",
+        SkillName.Fletching => "I mark each bundle with the name of the archer who ordered it. They can tell their own arrows apart across the yard. Put two orders in one quiver and suddenly they all belong to the better shot.",
+        SkillName.Carpentry => "The stools in this shop are all a little different. Every apprentice makes one. Sit down and thou canst tell exactly which of us took the trouble to try ours before calling it finished.",
+        SkillName.Alchemy => "Write the label before filling the bottle. My mistress kept a shelf of things she was quite sure she would recognise in the morning. She made me dust that shelf for six years.",
+        SkillName.Cooking => "Put a spoon by the door. The first person to come in from the cold has a much better idea how the stew tastes than the cook who has stood over it all day.",
+        SkillName.Cartography => "A ferryman once turned my very best map on its side. From his bench in the stern that was how the harbour looked. I have drawn the landing stages a good deal larger ever since.",
+        SkillName.Inscribe => "Leave a clean sheet under thy hand. My first commission ended with a splendid blue thumbprint beside the mayor’s name. He said it was the most convincing part of the document.",
+        SkillName.Tinkering => "I ask an apprentice to bring me something broken from home. A little girl once brought a music box with one note missing. Her father knew the tune well enough to whistle the note while we listened for the fault.",
+        SkillName.Imbuing => "Ask whose hand the piece is for. A customer once brought me her mother’s ring. I spent half the morning discussing its setting before she could get a word in. She wanted to wear it herself.",
+        SkillName.Mining => "The person who marks the way back gets the first cup of tea. Everybody remembers the gleam ahead. Fewer remember which fork they took to get there.",
+        SkillName.Lumberjacking => "Ask the carter how long his bed is before promising him a load. My first fine length of timber came home in two much less profitable pieces.",
+        SkillName.Fishing => "Take a spare bit of line when a child asks to come along. Once they catch a fish they forget everything except the bit about pulling. I still have my father’s spare wound round a cork.",
+        _ => "Keep the first thing thou makest. Bring it back in a year and see how much thine eye has learned."
+    };
+
     void IScriptedSpeaker.BeginConversation(PlayerMobile player)
     {
         var skill = TownMarkets.Skill(TownMarkets.Role(this).Value).Value;
         var train = new ScriptedDialogue.Reply("Train", 0, (student, speaker) => ClassProfessions.OpenTraining(student, (BaseCreature)speaker, skill));
+        var question = new ScriptedDialogue.Reply("What do you tell an apprentice?", 1);
+        var answer = new ScriptedDialogue.Node(WorkshopMemory(skill), [new("Back to lessons", 0)]);
         if (HasTinkerClerk)
         {
             ScriptedDialogue.Show(player, this,
-                [new("I teach Tinkering. The shop clerk sells tools, and the socket maker can cut the first socket in a piece of gear.", [train])]);
+                [new("I teach Tinkering. The shop clerk sells tools, and the socket maker can cut the first socket in a piece of gear.", [train, question]), answer]);
             return;
         }
         ScriptedDialogue.Show(player, this,
@@ -72,7 +92,8 @@ public partial class ProfessionInstructor : BaseVendor, IScriptedSpeaker
             new($"I teach {ClassProfessions.Name(skill)}. If thou wouldst learn, I can give thee a few lessons.",
                 [train,
                     new("Buy", 0, (customer, speaker) => ((BaseVendor)speaker).VendorBuy(customer)),
-                    new("Sell", 0, (customer, speaker) => ((BaseVendor)speaker).VendorSell(customer))])
+                    new("Sell", 0, (customer, speaker) => ((BaseVendor)speaker).VendorSell(customer)), question]),
+            answer
         ]);
     }
 

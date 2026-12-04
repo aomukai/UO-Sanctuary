@@ -106,6 +106,10 @@ public static class FoxPactChecks
         {
             fox.BeginConversation(p);
             Require(RegionalGamblingChecks.Page(p).Line.Contains("I’m a fox"), "Unwitnessed confession");
+            RegionalGamblingChecks.Answer(p, 1);
+            Require(RegionalGamblingChecks.Page(p).Line.Contains("keep out of my way"), "Missing answer about honesty");
+            foreach (byte choice in new byte[] { 0, 0, 0, 0, 0 }) RegionalGamblingChecks.Answer(p, choice);
+            Require(RegionalGamblingChecks.Page(p).Line.Contains("older ones"), "Fox questions did not lead back to the clan story");
         });
         fox.MoveToWorld(ZentoCourt.Roadside, Map.Tokuno);
         RedMoon.EncounterScene(p, dojo, true);
@@ -140,6 +144,13 @@ public static class FoxPactChecks
         blood.Damage(blood.HitsMax + 100, p);
         Require(RedMoon.Knows(p, Entry.IncubusHeart) && fox.Backpack.Items.OfType<VarethHeart>().Count() == 1
             && adds.All(a => a.Deleted), "Finale, physical trophy or attendant cleanup failed");
+        RegionalGamblingChecks.WithDialogueConnection(p, () =>
+        {
+            fox.RecountInvestigation(p);
+            RegionalGamblingChecks.Answer(p, 0);
+            RegionalGamblingChecks.Answer(p, 0);
+            Require(RegionalGamblingChecks.Page(p).Line.Contains("My sister"), "Missing plans for the kits");
+        });
         var pending = new FoxPactEncounter(FoxPactEncounter.Incubus) { Name = "Pact persistence fixture" };
         pending.MoveToWorld(new(2113, 1017, -30), Map.Ilshenar);
         pending.Hits = pending.HitsMax / 2;

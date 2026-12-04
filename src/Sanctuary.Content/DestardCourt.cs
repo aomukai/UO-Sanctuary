@@ -90,11 +90,19 @@ public partial class DestardQueen : ConversationNpc
     private static readonly ScriptedDialogue.Reply[] _exchange =
     [
         new("Exchange for Gold", 0, (player, speaker) => ((DestardQueen)speaker).Pay(player)),
-        RegionalGambling.ExchangeItems
+        RegionalGambling.ExchangeItems,
+        new("Tell me about your brood.", 0, (p, s) => ScriptedDialogue.Show(p, s, _brood))
     ];
     private static readonly ScriptedDialogue.Node[] _victory =
     [
         new("Thou hast freed our home. My brood can return to its halls, and for that thou hast my thanks. Daemons still linger here. I will pay one hundred gold for each horn thou bringest me.", _exchange)
+    ];
+
+    private static readonly ScriptedDialogue.Node[] _brood =
+    [
+        new("Rhazek brought the last hatchling to me in his mouth. He set her down as gently as he could. She went straight back between his teeth. It was the only safe place she knew.", [new("Did he mind?", 1), new("And the ones who turned?", 2)]),
+        new("He stood there with his jaws apart until she fell asleep. Should he tell thee how long he held that passage, listen. Should he tell thee what a terror he was that night, remember the little tail sticking out of his mouth.", [new("And the ones who turned?", 2)]),
+        new("A drake came at me crying my name, begging me to get out of her way. A wyrm waited until my back was turned. I have had to give orders concerning them both. I remember the difference.", [])
     ];
 
     [Constructible]
@@ -116,10 +124,17 @@ public partial class DestardQueen : ConversationNpc
 
     internal override void BeginConversation(PlayerMobile player)
     {
+        bool firstAudience = (ClassCreation.Profiles.Discoveries(player.Serial) & StoryDiscoveries.DestardQueenAudience) == 0;
         ClassCreation.Profiles.Discover(player.Serial, StoryDiscoveries.DestardQueenAudience);
         if (BritanniaCampaign.Has(player, CampaignProgress.Diablo))
         {
             ScriptedDialogue.Show(player, this, _victory);
+            return;
+        }
+
+        if (!firstAudience)
+        {
+            base.BeginConversation(player);
             return;
         }
 

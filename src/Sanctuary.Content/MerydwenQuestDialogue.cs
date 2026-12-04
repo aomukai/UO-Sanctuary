@@ -93,6 +93,8 @@ internal static partial class MerydwenQuest
                 Advance(owner, MerydwenStage.Broker, MerydwenStage.Passage))], _merydwen)
         ], canReply: ValidScene);
 
+    private const string NujelmCrossing = "Nujel’m looks white as a gull’s breast from out here. The first things you can make out are the marble steps. By the time you can see who is down on their knees scrubbing them, we are nearly alongside.", DenCrossing = "I know the Den by the smell of pitch. Half my passengers on that run owe somebody money. They always want to know which side we are tying up on before they show their faces.";
+
     private static void OpenPassage(PlayerMobile player, MerydwenStoryNpc captain)
     {
         if (PassagePaid(player))
@@ -101,7 +103,8 @@ internal static partial class MerydwenQuest
             ScriptedDialogue.Show(player, captain,
             [
                 new("Your fare is paid. I make the crossing whenever you need me.",
-                    [new(returnTrip ? "Sail to Buccaneer’s Den" : "Sail to Nujel’m", 0, (owner, _) => Sail(owner, returnTrip)), new("Later", 0)])
+                    [new(returnTrip ? "Sail to Buccaneer’s Den" : "Sail to Nujel’m", 0, (owner, _) => Sail(owner, returnTrip)), ScriptedDialogue.Later, new("What is the crossing like?", 1)]),
+                new(returnTrip ? DenCrossing : NujelmCrossing, [new("Back to passage", 0)])
             ]);
             return;
         }
@@ -123,7 +126,8 @@ internal static partial class MerydwenQuest
                     SendJournal(owner);
                     owner.SendMessage("Permanent round-trip passage between Buccaneer’s Den and Nujel’m unlocked.");
                     Sail(owner, false);
-                }), new("Later", 0)])
+                }), ScriptedDialogue.Later, new("What is the crossing like?", 1)]),
+            new(NujelmCrossing, [new("Back to passage", 0)])
         ], canReply: ValidScene);
     }
 
@@ -144,7 +148,7 @@ internal static partial class MerydwenQuest
                 new("Edgar ‘Deceiver’ Derane. A fitting name, now I think on it. Has anyone here heard of him?", [new("Hear Silas out", 1)], _merydwen),
                 new("I can ask around. Two hundred and fifty gold up front, then come back in an hour.",
                     [new("Pay 250 gold", 0, (owner, npc) => PayDeposit(owner, npc, pay: true)),
-                        new("Let Merydwen pay", 0, (owner, npc) => PayDeposit(owner, npc, pay: false)), new("Later", 0)])
+                        new("Let Merydwen pay", 0, (owner, npc) => PayDeposit(owner, npc, pay: false)), ScriptedDialogue.Later])
             ], canReply: ValidScene);
             return;
         }
@@ -161,7 +165,7 @@ internal static partial class MerydwenQuest
             ScriptedDialogue.Show(player, silas,
             [
                 new("You’re short. Shall I cover it?", [new("Let Merydwen pay", 0, (owner, npc) => PayDeposit(owner, npc, pay: false)),
-                    new("Later", 0)], _merydwen)
+                    ScriptedDialogue.Later], _merydwen)
             ], canReply: ValidScene);
             return;
         }
@@ -179,9 +183,8 @@ internal static partial class MerydwenQuest
         var pay = new ScriptedDialogue.Reply("Pay the remaining 2,250 gold", 0, PayBalance);
         var earn = new ScriptedDialogue.Reply("We’ll have to earn it first", 0, (owner, npc) =>
             Show(owner, npc, "All right. We’ll earn it, then come back.", _merydwen));
-        var defer = new ScriptedDialogue.Reply("Later", 0);
         var go = new ScriptedDialogue.Reply("I won’t help with this", 7);
-        var options = new ScriptedDialogue.Reply[] { canPay ? pay : earn, new("2,500?", 6), defer, go };
+        var options = new ScriptedDialogue.Reply[] { canPay ? pay : earn, new("2,500?", 6), ScriptedDialogue.Later, go };
         ScriptedDialogue.Show(player, silas,
         [
             new("I found your man. Another two thousand two hundred and fifty, and I’ll tell you who to ask.", [new("Continue", 1)]),
@@ -192,7 +195,7 @@ internal static partial class MerydwenQuest
             new("No. I think I can count.", options, _merydwen),
             new("I’m the best investment you ever made, and for only five thousand. Besides, I watched you loot enough to cover it. Whether you’ve still got it is another matter.", options, _merydwen),
             new("Are you serious? If you walk away from this, I’ll sort it out alone. I won’t be coming back.",
-                [canPay ? pay : earn, defer, new("Leave her to it permanently", 0, (owner, npc) =>
+                [canPay ? pay : earn, ScriptedDialogue.Later, new("Leave her to it permanently", 0, (owner, npc) =>
                     ConfirmDeparture(owner, npc, MerydwenStage.Waiting))], _merydwen)
         ], canReply: ValidScene);
     }
@@ -282,16 +285,16 @@ internal static partial class MerydwenQuest
                 guard.PrivateOverheadMessage(MessageType.Emote, 0x3B2, false, "*reaches for his sword*", connection);
         ScriptedDialogue.Show(player, derane,
         [
-            new("Stand down. I know her.", [new("Continue", 1)]),
-            new("Look at you. Back on your feet, and clever enough to find me. I knew you would manage.", [new("Continue", 2)]),
-            new("You left me penniless.", [new("Continue", 3)], _merydwen),
-            new("And yet here you stand.", [new("Continue", 4)]),
-            new("What would Mother have said? Her husband robbing his own daughter?", [new("Continue", 5)], _merydwen),
-            new("Don’t you dare bring your mother into this!", [new("Wait", 6)]),
+            new("“Stand down. I know her.”", [new("Continue", 1)]),
+            new("“Look at you. Back on your feet, and clever enough to find me. I knew you would manage.”", [new("Continue", 2)]),
+            new("“You left me penniless.”", [new("Continue", 3)], _merydwen),
+            new("“And yet here you stand.”", [new("Continue", 4)]),
+            new("“What would Mother have said? Her husband robbing his own daughter?”", [new("Continue", 5)], _merydwen),
+            new("“Don’t you dare bring your mother into this!”", [new("Wait", 6)]),
             new("Derane lets out a slow breath. “I’m sorry, Merydwen.”", [new("Continue", 7)]),
-            new("I’m not that quick to forgive. You still have something that belongs to me.", [new("Continue", 8)], _merydwen),
-            new("Get that bag from my chest. Give it to her.", [new("Watch", 9)]),
-            new("One of the thugs fetches the bag from Derane’s chest and hands it to Merydwen.", [new("Continue", 10)]),
+            new("“I’m not that quick to forgive. You still have something that belongs to me.”", [new("Continue", 8)], _merydwen),
+            new("“Get that bag from my chest. Give it to her.”", [new("Watch", 9)]),
+            new("One of the thugs fetches the bag from Derane’s chest and hands it to Merydwen.", [new("Continue", 10)], ScriptedDialogue.Voice.Narration((ushort)NpcPortrait.EdgarDerane)),
             new("Merydwen takes the bag and looks him in the eyes. “You’re a stranger to me now.”", [new("Speak to Merydwen", 0, (owner, npc) =>
             {
                 if (Advance(owner, MerydwenStage.Confront, MerydwenStage.Complete))

@@ -133,7 +133,7 @@ internal static class CampaignActors
             }
             ScriptedDialogue.Show(player, speaker,
             [
-                new("When I could scarcely rise from my bed, thou fought on for all of us. By my word and in the hearing of Britannia, I name thee Hero of the People. Thou hast earned use of our wardrobes and the right to make a home here.", [new("Thank thee", 0, Proclaim)])
+                new("When I could scarcely rise from my bed, thou foughtest on for all of us. By my word and in the hearing of Britannia, I name thee Hero of the People. Thou hast earned use of our wardrobes and the right to make a home here.", [new("Thank thee", 0, Proclaim)])
             ]);
             return true;
         }
@@ -322,9 +322,11 @@ public partial class IslandSkipper : ConversationNpc
     [
         new(Dagger ? "I’m Halden Rook. The wind’s turning, but we can still make Britain before dark."
                 : "Nessa Vale. I’ve a boat ready for Britain if thou hast finished on the island.",
-            [new("Sail to Britain", 0, CampaignActors.SailToBritain)],
+            [new("Sail to Britain", 0, CampaignActors.SailToBritain), new("What do you carry?", 1)],
             LineId: Dagger ? "dagger-isle.halden.passage" : "fire-island.nessa.passage",
-            SpeakerId: Dagger ? "dagger-isle.halden" : "fire-island.nessa")
+            SpeakerId: Dagger ? "dagger-isle.halden" : "fire-island.nessa"),
+        new(Dagger ? "Furs outward, flour on the way home. Once a little lad paid me with a mitten to take a letter to his father in Britain. The reply came back wrapped round the other mitten."
+            : "I keep a bucket by the plank. Shake the black grit out of thy boots before coming aboard. A fellow once brought half the island into my bunk by way of a borrowed blanket.", [new("Back to the crossing", 0)])
     ];
 }
 
@@ -445,7 +447,7 @@ public partial class CampaignRefugee : ConversationNpc, ICampaignRefugee
         RefugeeKind.Wolfgang => [new("I keep thinking about the men who stayed behind. Here, at least, I can keep a watch for those who got out.", [])],
         RefugeeKind.Merydwen => [new("I have walked through empty towns before. Never so many in one journey. I'm glad there's still a fire here.", [])],
         RefugeeKind.Shamino => [new("I’ve walked the roads between villages at dusk. I never heard them this quiet when folk were still about.", [])],
-        _ => [new("From the shore I can almost see the mainland. It looks peaceful at this distance.", [])]
+        _ => [new("I keep catching myself looking for chimney smoke across the water. When there was smoke I never gave it a thought.", [])]
     };
 
     internal override bool CanTalkTo(PlayerMobile player) => BritanniaCampaign.TownsEmpty(player);

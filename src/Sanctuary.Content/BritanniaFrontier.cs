@@ -231,9 +231,11 @@ public partial class DespiseEttinSpawner : Spawner
 [SerializationGenerator(0)]
 public partial class FrontierSentry : ConversationNpc
 {
-    private static readonly ScriptedDialogue.Node[] _warning =
+    private ScriptedDialogue.Node[] Warning =>
     [
-        new("Keep thy wits about thee, traveller. Ettins have made camp along the roads, and there are drakes in the mountain passes. Give their fires a wide berth.", [])
+        new("Keep thy wits about thee, traveller. Ettins have made camp along the roads, and there are drakes in the mountain passes. Give their fires a wide berth.", [new("What do you watch for?", 1)]),
+        new(Female ? "I count cooking fires after dark. An ettin camp can move while we sleep. The extra plume of smoke on the next ridge is usually my first warning."
+            : "A pack mule hears a drake before I do. Last time mine planted all four feet, I let the reins go slack. Best bit of soldiering I did that week.", [])
     ];
 
     [Constructible]
@@ -253,5 +255,5 @@ public partial class FrontierSentry : ConversationNpc
     }
 
     internal override ushort Portrait => (byte)(Female ? NpcPortrait.WatchGuardMara : NpcPortrait.WatchGuardDuncan);
-    internal override IReadOnlyList<ScriptedDialogue.Node> Script => _warning;
+    internal override IReadOnlyList<ScriptedDialogue.Node> Script => Warning;
 }

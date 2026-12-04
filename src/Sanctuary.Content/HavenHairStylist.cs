@@ -61,8 +61,8 @@ public partial class HavenHairStylist : ConversationNpc
             ScriptedDialogue.Show(player, this, [_script[0] with
             {
                 Replies = [ _script[0].Replies[0], new($"Style {companion.Name}", 0,
-                    (owner, npc) => StylistMirrorGump.Open(owner, (HavenHairStylist)npc, companion)) ]
-            }]);
+                    (owner, npc) => StylistMirrorGump.Open(owner, (HavenHairStylist)npc, companion)), _script[0].Replies[1] ]
+            }, _script[1], _script[2]]);
             return;
         }
         base.BeginConversation(player);
@@ -73,7 +73,9 @@ public partial class HavenHairStylist : ConversationNpc
     private static readonly ScriptedDialogue.Node[] _script =
     [
         new("Come, have a look in my mirror. A cut is ten thousand gold, and so is a dye. Trying them on costs thee nothing.",
-            [new("Look in the mirror", 0, (player, npc) => StylistMirrorGump.Open(player, (HavenHairStylist)npc))])
+            [new("Look in the mirror", 0, (player, npc) => StylistMirrorGump.Open(player, (HavenHairStylist)npc)), new("How do you choose a colour?", 1)]),
+        new("A woman once brought me a lock of hair in a locket and asked for that exact brown. I mixed three pots before she told me it was her own hair, from when she was twelve. We took it to the window to see it properly.", [new("Did she choose it?", 2)]),
+        new("She chose the silver she came in with. Asked me to trim it above her ears so her grandchild could see her earrings. I like a mirror that earns its keep either way.", [])
     ];
 }
 

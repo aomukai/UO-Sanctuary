@@ -101,7 +101,7 @@ public partial class Shigemori : ConversationNpc
         }
         CompanionJournal.Record(player, StoryJournal.CompanionEntry.Letter);
         ScriptedDialogue.Show(player, this,
-            [new("Take my letter to his house on Isamu-Jima, at 917, 635. He'll know the seal.", _exchange)]);
+            [new("Look for his little house south of the Fan Dancer Dojo on Isamu-Jima. Give him my letter. He'll know the seal.", _exchange)]);
     }
 
     private void Pay(PlayerMobile player)

@@ -39,7 +39,7 @@ public partial class Merydwen : ConversationNpc, IClassCompanion
         new("You look like someone with a job. Please tell me it pays better than sitting here.", _innTopics),
         new("I'm looking for work. I can put an arrow through a sail rope in a stiff wind. Mind you, I'd rather the next job kept my boots dry.", _innTopics),
         new("Five thousand gold up front and I'll come with you. We can argue over who buys the drinks later.",
-            [new("Pay 5,000 gold", 0, (player, speaker) => ((Merydwen)speaker).Accept(player)), new("Later", 0)]),
+            [new("Pay 5,000 gold", 0, (player, speaker) => ((Merydwen)speaker).Accept(player)), ScriptedDialogue.Later]),
         new("I don't like big crews anymore. Why? You don't know me well enough to ask that. Come back when you're on your own.", []),
         new("Five thousand, darling. Come see me when you've got the coin.", _innTopics),
         new("Let's try that again when we've got a little room to move.", _innTopics)

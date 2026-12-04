@@ -103,6 +103,16 @@ public static class CitadelPactChecks
         Require(Fujimoto.Knows(p, Entry.RetainerRecognised), "Clue and trust did not unlock the invitation");
         lord.Damage(lord.HitsMax + 1, p);
         Require(lord.Deleted && Fujimoto.Knows(p, Entry.FalseDaimyo), "Victory did not identify the impostor");
+        RegionalGamblingChecks.WithDialogueConnection(p, () =>
+        {
+            ally.BeginConversation(p);
+            RegionalGamblingChecks.Answer(p, 2);
+            RegionalGamblingChecks.Answer(p, 0);
+            Require(RegionalGamblingChecks.Page(p).Line.Contains("porcelain"), "Missing Iron Reed recollection");
+            RegionalGamblingChecks.Answer(p, 0);
+            RegionalGamblingChecks.Answer(p, 0);
+            Require(RegionalGamblingChecks.Page(p).Line.Contains("avenging him was mine"), "Missing distinction between oath and revenge");
+        });
         var gambler = World.Mobiles.Values.OfType<Shigemori>().Single(g => g.Map == Map.Tokuno);
         p.MoveToWorld(gambler.Location, gambler.Map);
         RegionalGamblingChecks.WithDialogueConnection(p, () =>

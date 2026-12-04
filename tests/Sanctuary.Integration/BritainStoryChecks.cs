@@ -452,7 +452,7 @@ public static class BritainStoryChecks
                 "Elowen's greeting is missing a ferry destination");
             foreach (var skipper in skippers)
             {
-                Require(skipper.Script[0].Replies is [{ Text: "Sail to Britain", Select: not null }],
+                Require(skipper.Script[0].Replies is [{ Text: "Sail to Britain", Select: not null }, { Next: 1 }],
                     "An island skipper did not offer passage back");
                 var harbour = skipper.Dagger ? DaggerIsleSettlement.DockLanding : new Point3D(4721, 3822, 0);
                 Require(BritanniaCampaign.Sail(player, harbour) && player.Location == harbour

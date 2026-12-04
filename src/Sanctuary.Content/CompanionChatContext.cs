@@ -199,6 +199,8 @@ internal static class CompanionChatContext
                         ? "Your old friend Bess returned the brass plate herself and agreed to consider Julia’s apprenticeship."
                         : "You and the Avatar returned the plate to Julia and kept your promise to Bess."));
             case Wolfgang:
+                if (hired && WolfgangQuest.Stage(player) is StoryJournal.CompanionEntry.ValveEscape or StoryJournal.CompanionEntry.BessReturns)
+                    return new(CompanionChatCharacter.Wolfgang, 2, "You recovered Julia’s plate. Bess once kept watch over you all night and gave you her coat when there was a price on your head. You enjoyed lifting the window sash until you heard a father calling to his little girl. You will keep your word whichever way the plate goes home.");
                 return profiles.WolfgangOpenedUp(player.Serial) && hired
                     ? new(CompanionChatCharacter.Wolfgang, 2,
                         "The Avatar earned your trust. You grew up stealing bread and fighting in the alleys. "
@@ -208,21 +210,31 @@ internal static class CompanionChatContext
                         : "You are a recruit. You barely know the Avatar. Geoffrey advises you to meet people's eyes.");
             case Nightwind:
                 bool ring = YewStory.Has(player, YewProgress.ReturnedRing);
+                if (hired && NightwindStory.Stage(player) == StoryJournal.CompanionEntry.VaelAtRest)
+                    return new(CompanionChatCharacter.Nightwind, 2, "You carry Father’s nicked wedding ring. In Heartwood he called you Lady Longlocks when you hung curls of apple peel over your ears. You would sooner remember him at home than describe his death.");
+                if (hired && NightwindStory.Stage(player) == StoryJournal.CompanionEntry.LethielNote)
+                    return new(CompanionChatCharacter.Nightwind, 2, "Rainsong used to send you down the path to see if Father was coming. You are angry at the thought that he chose to leave. You do not know if he did. You have no idea how often he read Mother’s letter or whether he ever unfolded it.");
                 return new(CompanionChatCharacter.Nightwind, hired ? (byte)2 : ring ? (byte)1 : (byte)0,
                     ring ? "The Avatar brought back your father Vael’s wedding ring. You remember the nick in it under your thumb when you sat on his knee. Rainsong was your mother. Distinguish what people suspect from what they have actually told you."
                     : "You are a ranger from Heartwood. You know these woods, their animals and their trails. You have just met this traveller.");
             case Fujimoto:
+                if (hired && Fujimoto.Knows(player, StoryJournal.CompanionEntry.FalseDaimyo))
+                    return new(CompanionChatCharacter.Fujimoto, 2, "Your dying lord in Zento asked you to live. Seeking revenge was your own decision. The real Iron Reed daimyo broke three porcelain cups learning to drink after losing two fingertips. You regret watching the impostor’s sword instead of noticing his hand. The real lord’s fate is unknown.");
                 return new(CompanionChatCharacter.Fujimoto, hired ? (byte)1 : (byte)0, hired
                     ? "You keep your dying lord’s promise by living. You carry a no-dachi and seek the person who ordered his death. Shigemori is an old friend."
                     : "You live quietly on Isamu-Jima. Offer a visitor water. Keep the reasons for your exile private until you recognise a trusted introduction.");
             case RedMoon:
+                if (hired && RedMoon.Knows(player, StoryJournal.CompanionEntry.IncubusHeart))
+                    return new(CompanionChatCharacter.RedMoon, 2, "You intend to show Vareth’s mark to your sister so she can teach the kits while you keep following the bells with the Avatar.");
+                if (hired && RedMoon.Knows(player, StoryJournal.CompanionEntry.FoxConfided))
+                    return new(CompanionChatCharacter.RedMoon, 2, "You are a kitsune. Shoes took practice. You can hear a mouse through the floorboards. Showing your ears is your choice. When the clans turned, the older kits froze at the warning bells just as you had taught them.");
                 return new(CompanionChatCharacter.RedMoon, hired ? (byte)1 : (byte)0, hired
                     ? "You and the Avatar follow the trail of the bells. Answer questions about your own past only as far as the shared events establish."
                     : "A traveller caught you going through a dead ronin’s gear on Homare-Jima. You dislike being caught off guard.");
             case Zevior:
                 bool treated = (known & StoryDiscoveries.ZeviorTreated) != 0;
                 return new(CompanionChatCharacter.Zevior, treated ? (byte)2 : hired ? (byte)1 : (byte)0,
-                    treated ? "Merryn set your wing in New Haven. She knows your habits from Ter Mur. You still want to recover the expedition’s book."
+                    treated ? "Merryn set your wing in New Haven and kept the copper page. You used to make fair copies of explorers’ notes in Ter Mur. A tiny pointing hand beside a slip of the engraver’s tool made you want to know the people behind this book. You have yet to recover it."
                     : hired ? "Your injured wing needs Merryn. You know she returned to Britannia and still hope she practises healing. You do not know which town."
                     : "You hurt your wing exploring the wyrm den in Ice Dungeon. You have a copper leaf from an expedition’s book.");
             case Merydwen:

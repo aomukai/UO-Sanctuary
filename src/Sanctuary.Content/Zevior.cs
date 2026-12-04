@@ -50,7 +50,12 @@ public partial class Zevior
     private static readonly ScriptedDialogue.Node[] Injured =
     [new("“The dressings will hold. The bone is another matter. Merryn went home to Britannia. I never asked which town. Once, in Ter Mur, I saw her set a wing by touch in a room with all the lamps blown out. Find the healers. I can’t imagine her doing anything else.”", [])];
     private static readonly ScriptedDialogue.Node[] Recovered =
-    [new("“Merryn took one look at that leaf and put it on her highest shelf. She’s been doing that with my things since Ter Mur. I suppose it can stay there until we find the binding.”", [])];
+    [
+        new("“Merryn took one look at that leaf and put it on her highest shelf. She’s been doing that with my things since Ter Mur. I suppose it can stay there until we find the binding.”", [new("You could have mentioned the wing before the book.", 1), new("Why this particular book?", 2)]),
+        new("“The wing was rather obvious. You hadn’t seen the book.”", [new("Why this particular book?", 2)]),
+        new("“There’s a little place where the engraver’s tool slipped. Beside it someone else has scratched a tiny hand pointing back to the right line. I spent years in Ter Mur copying fair versions of other people’s journeys. Things like that disappear in a fair copy. I should like to spend an evening with the people who made the mistakes.”", []),
+        new("Zevior opens his wing a little. “It doesn't catch any more.” He looks up. “Thank you, Merryn.” For once he leaves the page on the shelf.", [new("You could have mentioned the wing before the book.", 1), new("Why this particular book?", 2)])
+    ];
 
     private void Choose(PlayerMobile player, bool rescue)
     {
@@ -123,6 +128,6 @@ public partial class Zevior
         FixedEffect(0x376A, 9, 32);
         PlaySound(0x1F2);
         ScriptedDialogue.RecordDiscovery(owner, StoryDiscoveries.ZeviorTreated);
-        ScriptedDialogue.Show(owner, this, [new("Zevior opens his wing a little. “It doesn't catch any more.” He looks up. “Thank you, Merryn.” For once he leaves the page on the shelf.", [])]);
+        ScriptedDialogue.Show(owner, this, Recovered, 3);
     }
 }

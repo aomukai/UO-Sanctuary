@@ -55,7 +55,7 @@ public partial class GrindHrodisson : ConversationNpc, IClassCompanion
             [new("What does he look like?", 1), new("Help Grind look for Bragi", 3)]),
         new("The spitting image of his mother, the seer Herkja. Tall as an oak, like her. He towers even over his father. I'll know him when I see him.",
             [new("Tell me about Herkja", 2), new("Help Grind look for Bragi", 3)]),
-        new("Then perhaps the guards at the Thing kept you out for your own sake. Herkja must be furious. She is a formidable woman, even on a kinder day.",
+        new("Herkja once stopped a shouting match at the Thing by setting down her cup. We all heard it land. Bragi could always make her laugh, though. I wish he’d tried that before he ran.",
             [new("Help Grind look for Bragi", 3)]),
         new("Keep an eye out for any trace of Bragi. Trinsic was the last place I knew where to look.", [])
     ];

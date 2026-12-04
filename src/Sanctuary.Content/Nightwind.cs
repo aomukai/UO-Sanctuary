@@ -88,14 +88,12 @@ public partial class Nightwind : Merydwen
         if (Recruited && NightwindStory.TalkToRanger(owner, this)) return;
         if (Recruited)
         {
-            if (YewStory.Has(owner, YewProgress.Taming))
-                base.BeginConversation(owner);
-            else
-                ScriptedDialogue.Show(owner, this,
-                [
-                    new(_travelling[0].Line,
-                        [.. _travelling[0].Replies, new("Animal Taming", 0, (player, _) => Teach(player))])
-                ]);
+            var topics = new List<ScriptedDialogue.Reply>(_travelling[0].Replies);
+            if (!YewStory.Has(owner, YewProgress.Taming))
+                topics.Add(new("Animal Taming", 0, (player, _) => Teach(player)));
+            if (NightwindStory.FamilyTopic(owner) is { } family)
+                topics.Add(family);
+            ScriptedDialogue.Show(owner, this, [_travelling[0] with { Replies = [.. topics] }]);
         }
         else if (YewStory.Has(owner, YewProgress.ReturnedRing))
             Offer(owner, "I keep Father's ring with me now. I had wondered about setting out beyond these woods myself.");

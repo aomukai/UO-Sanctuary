@@ -11,7 +11,7 @@ namespace Sanctuary;
 public partial class CompassionWatch : ConversationNpc
 {
     private static readonly ScriptedDialogue.Reply[] _towerTopics =
-        [new("Desert", 1), new("Swamp", 2), new("Shrine", 3)];
+        [new("Desert", 1), new("Swamp", 2), new("Shrine", 3), new("Your watch", 4)];
     private static readonly ScriptedDialogue.Node[] _tower =
     [
         new("Beware the swamp south of the desert, traveller. The sands are worse. If thou must visit the Shrine of Compassion, run straight there and do not stop. The beasts will leave thee be at the ankhs.", _towerTopics),
@@ -30,7 +30,10 @@ public partial class CompassionWatch : ConversationNpc
         new("The road west passes the edge of the desert. The Shrine of Compassion lies beyond the sands. If thou goest in, run until thou reachest the ankhs.", _crossroadsTopics),
         new("Watch the mountains beside the Vesper road. The cave that leads into Covetous opens there.", _crossroadsTopics)
     ];
-    private static readonly ScriptedDialogue.Node[] _sentry = [new("Leofric can give thee directions. He keeps watch where the roads meet.", [])];
+    private static readonly ScriptedDialogue.Node[] _aldric = [.. _tower, new("See the shadow slide across the sand? I watch that first. Look up for the harpy and thou losest sight of where thy foot is going.", _towerTopics)];
+    private static readonly ScriptedDialogue.Node[] _tamsin = [.. _tower, new("When the path looks smooth as a bedsheet, I send folk round it. Yesterday I watched a whole cart track disappear under sand that hadn’t felt a breath of wind.", _towerTopics)];
+    private static readonly ScriptedDialogue.Node[] _edda = [new("Leofric has the directions. I keep an eye on the boots coming up from the south. When the mud reaches their knees I know where the road has flooded.", [])];
+    private static readonly ScriptedDialogue.Node[] _hugh = [new("Ask Leofric where the roads go. I listen for axles. When a wheel squeals twice round that bend and then goes quiet, somebody needs a hand.", [])];
 
     [SerializableField(0)] private int _post;
 
@@ -65,5 +68,5 @@ public partial class CompassionWatch : ConversationNpc
         _ => throw new InvalidOperationException($"Unrecognized Compassion watch post {_post}.")
     });
 
-    internal override IReadOnlyList<ScriptedDialogue.Node> Script => _post < 2 ? _tower : _post == 2 ? _crossroads : _sentry;
+    internal override IReadOnlyList<ScriptedDialogue.Node> Script => _post switch { 0 => _aldric, 1 => _tamsin, 2 => _crossroads, 3 => _edda, _ => _hugh };
 }

@@ -12,10 +12,14 @@ public partial class RedMoon
 {
     private static readonly ScriptedDialogue.Node[] Confession =
     [
-        new("“I’m a fox, Avatar. A kitsune. Before you ask, yes, I’ve always had the ears. These little round ones take practice.” She watches your face for a moment.", [new("Why tell me now?", 2)]),
-        new("“Remember when you saw me change? You kept your mouth shut. I appreciated that. I’m a kitsune. There’s something you ought to know about my people.”", [new("I’m listening.", 2)]),
+        new("“I’m a fox, Avatar. A kitsune. Before you ask, yes, I’ve always had the ears. These little round ones take practice.” She watches your face for a moment.", [new("Why tell me now?", 2), new("Was any of what you told me true?", 4), new("What took the most practice?", 5)]),
+        new("“Remember when you saw me change? You kept your mouth shut. I appreciated that. I’m a kitsune. There’s something you ought to know about my people.”", [new("I’m listening.", 2), new("Was any of what you told me true?", 4), new("What took the most practice?", 5)]),
         new("“When the river flooded, Iron Reed riders carried our kits up the bank in their helmets. The Folded Fan hung bells by their snares. Then one spring the riders started digging out dens. The ninja baited their traps with those same bells. Both clans, in the space of a week.”", [new("What happened that spring?", 3)]),
-        new("“That’s what I went among them to learn. Imagine it. A fox spying on spies, and you caught me going through a dead man’s pockets.” She gives you a thin smile. “Come with me to the Fan Dancer Dojo. Their master keeps the old bells.”", [])
+        new("“That’s what I went among them to learn. Imagine it. A fox spying on spies, and you caught me going through a dead man’s pockets.” She gives you a thin smile. “Come with me to the Fan Dancer Dojo. Their master keeps the old bells.”", [new("How did the kits get clear?", 6)]),
+        new("“I told you to keep out of my way. I meant that.” She nudges your boot with hers. “You’ve done a tolerable job since.”", [new("What took the most practice?", 5), new("Tell me about your people.", 2)]),
+        new("“Shoes. Someone says there’s a mouse under the floor and I have to stand there in shoes and pretend I can’t tell them precisely which board to lift.”", [new("Could I see your fox ears?", 7), new("Tell me about your people.", 2)]),
+        new("“We carried the little ones. The older ones had learned to freeze when they heard a bell. Try calling a kit out of cover when staying put is the one thing you taught her would keep her alive.”", []),
+        new("“When I choose. And if they turn up halfway through supper, you can pass the salt and carry on eating.”", [new("Tell me about your people.", 2)])
     ];
     private static readonly ScriptedDialogue.Node[] Pact =
     [
@@ -30,7 +34,8 @@ public partial class RedMoon
     private static readonly ScriptedDialogue.Node[] Ending =
     [
         new("Red Moon kneels beside Vareth, takes his heart with her small knife and wraps it in the cloth that held the bell. “This goes home with me.”", [new("Will the clans come to their senses?", 1)]),
-        new("“The snares are still out there. Tomorrow there’ll be kits on that hillside who’ve never heard a warning bell.” She folds away her rubbing. “But I know his mark now. I can teach them to smell out a trap. That’s a start.”", [])
+        new("“The snares are still out there. Tomorrow there’ll be kits on that hillside who’ve never heard a warning bell.” She folds away her rubbing. “But I know his mark now. I can teach them to smell out a trap. That’s a start.”", [new("Will you go back to the kits?", 2)]),
+        new("“Of course. My sister can show the little ones his mark as well as I can, once I’ve shown her. Then I’ll catch up with you. One of us ought to be out here finding where else the bells turn up.” She tucks the bundle into her pack. “You’ll be easy enough to track in those shoes.”", [])
     ];
 
     private bool _invitedToTalk;
@@ -88,7 +93,8 @@ public partial class RedMoon
         fox.Backpack.DropItem(new VarethHeart());
         CompanionJournal.Record(owner, Entry.IncubusHeart);
         if (firstMeeting)
-            ScriptedDialogue.Show(owner, fox, [Challenge[0], Challenge[1] with { Replies = [new("After the fight", 2)] }, Ending[0] with { Replies = [new("Will the clans come to their senses?", 3)] }, Ending[1]], canReply: (_, _) => fox.TravellingWith(owner));
+            ScriptedDialogue.Show(owner, fox, [Challenge[0], Challenge[1] with { Replies = [new("After the fight", 0,
+                (p, s) => ScriptedDialogue.Show(p, s, Ending, canReply: (_, _) => fox.TravellingWith(owner)))] }], canReply: (_, _) => fox.TravellingWith(owner));
         else
             ScriptedDialogue.Show(owner, fox, Ending, canReply: (_, _) => fox.TravellingWith(owner));
     }

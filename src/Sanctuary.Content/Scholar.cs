@@ -21,7 +21,11 @@ public partial class Scholar : BaseVendor, IScriptedSpeaker
     [
         new($"Bring me what thou hast found. I can reveal its properties for {IdentificationFee} gold apiece. If thou wouldst do the work thyself, I have scrolls for the road.",
             [new("Identify", 0, (player, speaker) => ((Scholar)speaker).OpenIdentification(player)),
-                new("Buy", 0, (player, speaker) => ((Scholar)speaker).VendorBuy(player))])
+                new("Buy", 0, (player, speaker) => ((Scholar)speaker).VendorBuy(player)), new("How do you read a piece?", 1)]),
+        new("First I turn it over. Owners polish the face of a piece. The back usually tells me more. There was a brooch once with a very fine ward on it and a bent copper pin.", [new("What did the pin tell you?", 2), new("Ever turned a piece away?", 3)]),
+        new("That somebody had mended it at home. The ward ran through the pin as well. A jeweller would have pulled it out and put in a straight one. I sketched the whole thing and asked the owner who had taught her to mend brooches.", [new("Who taught her?", 4)]),
+        new("A boy brought me a little silver box. It rattled when he shook it. There was a sleeping bee inside, and a price scratched into the lid. I paid the price and opened it in the garden. He still thinks I missed a marvellous bargain.", []),
+        new("Her aunt. I had a shelf of books that said a ward had to be laid in silver. I took one down and wrote the woman’s name in the margin.", [])
     ];
 
     [Constructible]

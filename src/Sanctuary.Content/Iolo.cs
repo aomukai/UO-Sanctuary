@@ -59,7 +59,7 @@ public partial class Iolo : ConversationNpc, IClassCompanion
     [
         new(Ready + " Wilt thou have my company on the road?", _invitation),
         new("If thou changest thy mind, I shall be here at the inn until thou leavest. Shouldst thou depart without me, seek me next at the bard’s college in Britain. My travelling days are drawing to a close.", _readyTopics),
-        new(Summons, _readyTopics), new(Danger, _readyTopics), new(Graveyard, _readyTopics),
+        new(Summons, _readyTopics), new(Danger, _readyTopics), new("The graveyard is still northeast of town. If thou wouldst go there, I can take the other side of the path. It has been a long time since we last stood a watch together.", _readyTopics),
         new("Avatar! Aye, 'twas I who summoned thee. Dark signs threaten Britannia, and I would have asked thee to get thy bearings at the graveyard northeast of town while I finished my business. " + Ready + " Wilt thou have my company on the road?", _invitation),
         new("Thou already hast company on the road. Come back alone when there is room for an old bard.", _readyTopics)
     ];

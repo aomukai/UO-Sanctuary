@@ -71,11 +71,13 @@ public partial class MountMerchant : ConversationNpc
         })));
     private static readonly ScriptedDialogue.Node[] _stable =
     [
-        new("Good day. A steady horse will make short work of the roads. I ask five thousand gold for one.", [_buy])
+        new("Good day. A steady horse will make short work of the roads. I ask five thousand gold for one.", [_buy, new("What do you look for in a horse?", 1)]),
+        new("See the damp patch under that saddle? My old bay walks sound till the girth goes on. He taught me to run a hand under every buckle before I put a stranger on a horse.", [new("Did you find the trouble?", 2)]),
+        new("A grain of barley under the pad. I’d checked his feet twice. He stood there with his ears flat while I apologised to the wrong end.", [new("Back", 0)])
     ];
     private static readonly ScriptedDialogue.Node[] _exchange =
     [
-        new("Good day. I sell horses here. Bring me a mount or a household pet and I can find it a buyer.",
+        new("Good day. I sell horses here. I can find a buyer for a mount or a household pet. Thinking of listing one? I’ll tell thee what I look for.",
         [
             _buy,
             new("Animals for sale", 0, (owner, actor) => MountMarketGump.Display(owner, (MountMerchant)actor)),
@@ -86,8 +88,9 @@ public partial class MountMerchant : ConversationNpc
         [
             new("My mount", 0, (owner, actor) => MountMarketGump.OfferListing(owner, (MountMerchant)actor)),
             new("Choose a household pet", 0, (owner, actor) => MountMarketGump.OfferPet(owner, (MountMerchant)actor)),
-            new("Back", 0)
-        ])
+            new("Back", 0), new("How do you judge an animal?", 2)
+        ]),
+        new("Give her a moment before you name a price. Someone once brought in a mare who wouldn’t turn left. I had him step round to her right and call. She went straight to him. A horse can miss quite a lot out of one eye and still know her man.", [new("Back to the animals", 0)])
     ];
 }
 

@@ -40,6 +40,11 @@ public static class ZeviorChecks
                     Require(z.WoundedWing, "Closing the dialogue treated the wound");
                     healer.OnDoubleClick(who);
                     for (int i = 0; i < 5; i++) RegionalGamblingChecks.Answer(who, 0);
+                    RegionalGamblingChecks.Answer(who, 0);
+                    Require(RegionalGamblingChecks.Page(who).Line.Contains("wing was rather obvious"), "Missing post-treatment exchange");
+                    z.BeginConversation(who);
+                    RegionalGamblingChecks.Answer(who, 1);
+                    Require(RegionalGamblingChecks.Page(who).Line.Contains("fair versions"), "Cannot ask about the book after treatment");
                 });
                 Require(!z.WoundedWing && z.HitsMax / 2 == reduced && z.Hits == z.HitsMax
                     && ClassCreation.Profiles.Discoveries(who.Serial).HasFlag(StoryDiscoveries.ZeviorTreated), "Healer did not set the wing for the uninjured Avatar");

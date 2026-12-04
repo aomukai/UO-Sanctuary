@@ -53,7 +53,11 @@ public partial class CoveGuard : ConversationNpc
     internal override void BeginConversation(PlayerMobile player)
     {
         ScriptedDialogue.RecordDiscovery(player, StoryDiscoveries.CoveSiege);
-        base.BeginConversation(player);
+        if (CoveFerry.Unlocked(player))
+            ScriptedDialogue.Show(player, this, [_report[0] with { Line = "Jaana sent word to the gate about the messenger. I took their name off the list of people to let in after dark. Had to do it myself. I wrote it there." }, _report[1],
+                _report[2] with { Line = "We know now why no answer came from Vesper. I send word by the docks when I can. My people still have this gate to hold." }, _report[3]]);
+        else
+            base.BeginConversation(player);
     }
 }
 
@@ -120,7 +124,8 @@ public partial class MayorJaana : ConversationNpc
         ScriptedDialogue.Show(player, this,
         [
             new(line, [.. replies]),
-            new("They raid often enough that the guards hardly sleep. The town will pay fifty gold for each orc ear from this tribe. I had hoped Vesper would send help, but my messenger has yet to return.", [.. replies]),
+            new(CoveFerry.Unlocked(player) ? "The orcs still come back, and my guards still need their sleep. I have set money aside for every ear from the raiders. Fifty gold. That promise stands."
+                : "They raid often enough that the guards hardly sleep. The town will pay fifty gold for each orc ear from this tribe. I had hoped Vesper would send help, but my messenger has yet to return.", [.. replies]),
             new("The ferryman waits at the north end of the docks. Tell him I sent thee. He will take thee to Britain or Vesper whenever thou hast need.", [.. replies])
         ]);
     }
@@ -235,13 +240,15 @@ public partial class CoveFerry : ConversationNpc
     internal static readonly Point3D Britain = new(1485, 1755, -2);
     internal static readonly Point3D Vesper = new(3029, 828, -2);
 
+    private static readonly ScriptedDialogue.Node _crossing = new("In Vesper the children fish off the landing. They know my wake well enough to lift their lines without looking up. First time I took a bigger boat in, I owed three of them new floats.", []);
     private static readonly ScriptedDialogue.Node[] _waiting =
-        [new("Jaana's got the ferry on town business just now. You'll need her word before I can take you across.", [])];
+        [new("Jaana's got the ferry on town business just now. You'll need her word before I can take you across.", [new("Who knows your boat?", 1)]), _crossing];
     private static readonly ScriptedDialogue.Node[] _destinations =
     [
         new("Jaana said you'd come by. Boat should be back any moment, with any luck. Britain or Vesper today?",
             [new("Britain", 0, (player, speaker) => ((CoveFerry)speaker).Depart(player, Britain)),
-             new("Vesper", 0, (player, speaker) => ((CoveFerry)speaker).Depart(player, Vesper))])
+             new("Vesper", 0, (player, speaker) => ((CoveFerry)speaker).Depart(player, Vesper)), new("Who knows your boat?", 1)]),
+        _crossing
     ];
 
     [Constructible]

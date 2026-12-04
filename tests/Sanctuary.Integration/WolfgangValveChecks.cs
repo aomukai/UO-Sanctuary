@@ -87,6 +87,11 @@ public static class WolfgangValveChecks
                 if (ending == Entry.ValveTaken) return; // Save in plain clothes and reopen after reload.
                 Click(PortraitProtocol.Leave); Expect(Entry.ValveEscape);
                 Require(p.InRange(WolfgangQuest.Escape,1) && w.InRange(p,3) && w.WorkSmock == null && sword.Parent==w, "Getaway or gear");
+                if (ending == Entry.BessApprentice)
+                {
+                    Click(0); Line("my word"); Click(0); Line("coat"); Click(0); Line("little girl");
+                    Expect(Entry.ValveEscape);
+                }
                 Click(PortraitProtocol.Leave);
                 if (ending == Entry.ValveRestored)
                 {

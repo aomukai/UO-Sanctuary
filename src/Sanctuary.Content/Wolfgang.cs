@@ -116,6 +116,18 @@ public partial class Wolfgang : ConversationNpc, IClassCompanion
     internal override void BeginConversation(PlayerMobile player)
     {
         if (Recruited && WolfgangQuest.SpeakWithWolfgang(player, this)) return;
+        if (Recruited && WolfgangQuest.Stage(player) == StoryJournal.CompanionEntry.ValveEscape)
+        {
+            ScriptedDialogue.Show(player, this, [new("I’ve got the plate safe in my pack.", [
+                new("About the break-in…", 0, (p, s) => ScriptedDialogue.Show(p, s, WolfgangQuest.OnTheRoad)),
+                new("Something else.", 0, (p, _) => OrdinaryConversation(p))])]);
+            return;
+        }
+        OrdinaryConversation(player);
+    }
+
+    private void OrdinaryConversation(PlayerMobile player)
+    {
         ScriptedDialogue.Show(player, this, AtPeace ? _veteran :
             Recruited && ClassCreation.Profiles.WolfgangOpenedUp(player.Serial) ? _trusted : Script);
     }

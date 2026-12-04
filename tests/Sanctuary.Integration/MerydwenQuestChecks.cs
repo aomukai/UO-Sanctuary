@@ -124,6 +124,12 @@ public static class MerydwenQuestChecks
 
         var captain = OpenRole(MerydwenRole.OutboundCaptain);
         Require(captain.Location == new Point3D(2745, 2164, -2), "Mara did not move onto the main pier.");
+        Reply(player, 2);
+        Require(Page(player).Line.Contains("marble steps"), "Mara described the wrong shore.");
+        Reply(player, 0);
+        Reply(player, 1);
+        Require(Session(player) == null && GoldHeld() == 10000, "Deferring passage should close the conversation and keep the fare.");
+        OpenRole(MerydwenRole.OutboundCaptain);
         Reply(player, 0);
         Require(MerydwenQuest.PassagePaid(player) && GoldHeld() == 5000
             && player.InRange(new Point3D(3789, 1279, 0), 4), "First passage did not charge once and reach Nujel’m.");
@@ -222,7 +228,7 @@ public static class MerydwenQuestChecks
         player.Location = doorway;
         Require(Session(player) == null, "Edgar’s dialogue opened in the archway.");
         player.Location = room;
-        Require(Session(player) != null && Page(player).Line == "Stand down. I know her.",
+        Require(Session(player) != null && Page(player).Line == "“Stand down. I know her.”",
             "Entering the room did not automatically open Edgar’s dialogue.");
         var confrontation = Session(player);
         player.Location = new Point3D(3776, 1130, 20);
@@ -231,7 +237,7 @@ public static class MerydwenQuestChecks
         Reply(player, 0);
         Require(Session(player) == null, "Edgar’s dialogue continued outside the room.");
         player.Location = room;
-        Require(Session(player) != null && Page(player).Line == "Stand down. I know her.",
+        Require(Session(player) != null && Page(player).Line == "“Stand down. I know her.”",
             "Returning to the room did not reopen the interrupted scene.");
         Continue(player, 4);
         Require(Page(player).Line.Contains("his own daughter"), "The confrontation did not reveal their relationship.");

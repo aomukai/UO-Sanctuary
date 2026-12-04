@@ -77,7 +77,8 @@ public static class NewHavenStoryChecks
 
                 void Greeting(string expected)
                 {
-                    Require(guard.DialogueFor(player) is [{ Replies.Length: 0 } node] && node.Line == expected,
+                    Require(guard.DialogueFor(player) is [var node, _, _] && node.Line == expected
+                        && node.Replies.Any(r => r.Text == "The morning watch"),
                         $"Elin did not give the greeting for this stage: {expected}");
                 }
             }

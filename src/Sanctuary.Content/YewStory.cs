@@ -217,19 +217,25 @@ public partial class MayorOfYew : ConversationNpc
     }
 
     internal override ushort Portrait => (ushort)NpcPortrait.YewMayor;
+    private static readonly ScriptedDialogue.Reply Visits = new("Why arrange visits?", 0, (p, s) => ScriptedDialogue.Show(p, s, _visits));
+    private static readonly ScriptedDialogue.Node[] _visits =
+    [
+        new("I take a name and ask who is expecting the visitor. The first time I sent a whole party in together, they found a family sitting down to supper. Ever tried explaining six wet strangers to a woman holding one pie?", [new("What happened to the pie?", 1)]),
+        new("She cut it into twelve. I brought flour the next morning and offered to write the letters from then on. We get along very well, provided I give her time to bake.", [])
+    ];
     internal override IReadOnlyList<ScriptedDialogue.Node> Script =>
     [
-        new("Welcome to Yew. If thou hast business with Heartwood, the elves have asked that visitors come by arrangement.", [])
+        new("Welcome to Yew. If thou hast business with Heartwood, the elves have asked that visitors come by arrangement.", [Visits])
     ];
 
     internal override void BeginConversation(PlayerMobile owner)
     {
         if (YewStory.Has(owner, YewProgress.Heartwood))
-            ScriptedDialogue.Show(owner, this, [new("Thou hast leave to enter Heartwood. Take the passage in the old tree west of here.", [])]);
+            ScriptedDialogue.Show(owner, this, [new("Thou hast leave to enter Heartwood. Take the passage in the old tree west of here.", [Visits])]);
         else if (YewStory.Find(owner, YewKeepsakeKind.Recommendation) != null)
             ScriptedDialogue.Show(owner, this,
             [
-                new("Art thou returned from the abbey?", [new("Recommendation", 0, (player, _) => Permit(player))])
+                new("Art thou returned from the abbey?", [new("Recommendation", 0, (player, _) => Permit(player)), Visits])
             ]);
         else if (YewStory.Find(owner, YewKeepsakeKind.Letter) != null)
             ScriptedDialogue.Show(owner, this,
@@ -241,9 +247,9 @@ public partial class MayorOfYew : ConversationNpc
                     YewStory.Add(player, YewProgress.HeardOfAbbey);
                     ScriptedDialogue.Show(player, this,
                     [
-                        new("Vael? The man's name means nothing to me. Rainsong, now, is a name I think I would remember. Try Empath Abbey. Their clerics know more of the old families than I do.", [])
+                        new("Vael? The man's name means nothing to me. Rainsong, now, is a name I think I would remember. Try Empath Abbey. Their clerics know more of the old families than I do.", [Visits])
                     ]);
-                })])
+                }), Visits])
             ]);
         else
             base.BeginConversation(owner);
@@ -258,7 +264,7 @@ public partial class MayorOfYew : ConversationNpc
         owner.SendMessage("You have been granted passage to Heartwood.");
         ScriptedDialogue.Show(owner, this,
         [
-            new("If Sister Meriel vouches for thee, that is enough for me. Thou hast my permission. Seek the bright passage at the old tree west of here.", [])
+            new("If Sister Meriel vouches for thee, that is enough for me. Thou hast my permission. Seek the bright passage at the old tree west of here.", [Visits])
         ]);
     }
 }
@@ -292,9 +298,18 @@ public partial class EmpathAbbeyCleric : ConversationNpc
         if (YewStory.Has(owner, YewProgress.HeardOfAbbey) && !YewStory.Has(owner, YewProgress.Heartwood)
             && (YewStory.Find(owner, YewKeepsakeKind.Letter) != null || YewStory.Has(owner, YewProgress.ClericReadLetter)))
             ScriptedDialogue.Show(owner, this, [new("The mayor said thou hadst asked after one of our sisters?", [new("Rainsong", 0, (player, _) => Explain(player))])]);
+        else if (YewStory.Has(owner, YewProgress.ClericReadLetter))
+            ScriptedDialogue.Show(owner, this, [Script[0] with { Replies = [Memory] }]);
         else
             base.BeginConversation(owner);
     }
+
+    private static readonly ScriptedDialogue.Reply Memory = new("What was Rainsong like?", 0, (p, s) => ScriptedDialogue.Show(p, s, _memory));
+    private static readonly ScriptedDialogue.Node[] _memory =
+    [
+        new("She sang terribly. Loudly, too. At laundry time she took the low part and left me the high, and by the second sheet we were both singing the low part. That is the voice I hear when someone says her name.", [new("What did you sing?", 1)]),
+        new("A walking song about a man too grand to carry his own boots. I can never remember who carried them in the last verse. Nightwind might. We had to leave that verse out when she was little.", [])
+    ];
 
     private void Explain(PlayerMobile owner)
     {
@@ -313,8 +328,8 @@ public partial class EmpathAbbeyCleric : ConversationNpc
         YewStory.Add(owner, YewProgress.ClericReadLetter);
         ScriptedDialogue.Show(owner, this,
         [
-            new("Rainsong came here when Vael vanished. He was a mage. He left on an expedition thirty years ago, and for years she kept a candle in the window. She died a few winters back, still waiting for word.", [new("Her Family", 1)]),
-            new("Their daughter Nightwind lives in Heartwood. Please, take my letter to the mayor. He can give thee leave to enter. Thank thee for bringing word, even after all this time.", [])
+            new("Rainsong came here when Vael vanished. He was a mage. He left on an expedition thirty years ago, and for years she kept a candle in the window. She died a few winters back, still waiting for word.", [new("Her Family", 1), Memory]),
+            new("Their daughter Nightwind lives in Heartwood. Please, take my letter to the mayor. He can give thee leave to enter. Thank thee for bringing word, even after all this time.", [Memory])
         ]);
     }
 }

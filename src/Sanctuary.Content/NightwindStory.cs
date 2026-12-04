@@ -111,6 +111,28 @@ internal static class NightwindStory
         }
     }
 
+    private static readonly Node[] AfterEranil =
+    [
+        new("Could she have meant my father? He took Mother’s letter with him. He kept her ring on his hand. I keep thinking about that little nick in it. Why would he keep them both?", [new("What if he did choose to leave?", 1), new("What do you make of the letter?", 2)]),
+        new("Then he could have written. Mother would have read it and wept, and I would have sat with her. Instead she kept sending me down the path to see who was coming. I am angry enough to tell him that to his face. I only wish I knew if it was his to answer for.", [new("And the letter?", 2)]),
+        new("Some days I think he must have read it so often he knew every word. Today I wonder if he ever unfolded it at all. I can make that scrap of paper say whatever I most fear. Eranil never said whose name belonged in the note.", [new("What if he did choose to leave?", 1)])
+    ];
+
+    private static readonly Node[] RememberingVael =
+    [
+        new("She grants his request and takes his head so he cannot rise. For a long time she sits beside him. At last her thumb finds the nick in the ring. “I thought it would hurt less to know he wanted it. It doesn’t. But he can rest now.”", [new("Do you want to talk about him?", 1)]),
+        new("Not about how he died.", [new("What was he like at home?", 2), new("I can sit with you a while.", 3)]),
+        new("“He peeled apples for me. He could take the skin off in one long curl. I used to hang them over my ears, and he would bow and call me Lady Longlocks. Mother had to sweep up after the pair of us.” Nightwind rubs her cheek with her sleeve. “I had forgotten that silly name.”", []),
+        new("Nightwind makes room for you beside her. After a while she leans her shoulder against yours.", [], ScriptedDialogue.Voice.Narration((ushort)NpcPortrait.Nightwind))
+    ];
+
+    internal static ScriptedDialogue.Reply FamilyTopic(PlayerMobile p) => Stage(p) switch
+    {
+        Entry.LethielNote => new("About Lethiel’s note…", 0, (q, w) => ScriptedDialogue.Show(q, w, AfterEranil)),
+        Entry.VaelAtRest => new("Do you want to talk about him?", 0, (q, w) => ScriptedDialogue.Show(q, w, RememberingVael, 1)),
+        _ => null
+    };
+
     private static bool InLakeshire(PlayerMobile p) => p.Map == Map.Ilshenar && p.Region.IsPartOf("Lake Shire");
 
     internal static bool Search(PlayerMobile p, Nightwind w, int index)
@@ -187,8 +209,7 @@ internal static class NightwindStory
                     w.LastTown = TownName(q.Map,q.Location);
                     CompanionJournal.Record(q,Entry.LethielNote);
                     ScriptedDialogue.Show(q,s,[
-                        new("The morning she went, I found a note beneath her cup. ‘I’ve found the love of my life. I’m going with him.’ No name. For years I used to put a second cup out when I made the tea. Thank thee for coming all this way.",[new("Walk a little with Nightwind.",1)]),
-                        new("Could she have meant my father? He took Mother’s letter with him. He kept her ring on his hand. I keep thinking about that little nick in it. Why would he keep them both?",[],Ranger)]);
+                        new("The morning she went, I found a note beneath her cup. ‘I’ve found the love of my life. I’m going with him.’ No name. For years I used to put a second cup out when I made the tea. Thank thee for coming all this way.",[new("Walk a little with Nightwind.",0,(owner,_) => ScriptedDialogue.Show(owner,w,AfterEranil))])], canReply: Talk);
                 })],Ranger)], canReply: Talk);
     }
 
@@ -277,7 +298,7 @@ internal static class NightwindStory
                             if (Stage(q) != Entry.LastLight || !Talk(q,s)) return;
                             CompanionJournal.Record(q,Entry.VaelAtRest);
                             father.Delete();
-                            ScriptedDialogue.Show(q,w,[new("She grants his request and takes his head so he cannot rise. For a long time she sits beside him. At last her thumb finds the nick in the ring. “I thought it would hurt less to know he wanted it. It doesn’t. But he can rest now.”",[])]);
+                            ScriptedDialogue.Show(q, w, RememberingVael);
                         })],Ranger)], canReply: Talk);
                 break;
         }

@@ -73,8 +73,8 @@ public partial class YewVampire : EncounterCreature, IScriptedSpeaker
         ScriptedDialogue.Show(owner, this,
         [
             new("Keep thy voice down. These cultists brought me here to sacrifice me to their daemon. Help me out of here before they come back.",
-                [new("Challenge His Story", 1)]),
-            new(reply, [new("Confront Vael", 0, (player, _) => StartBattle(player))])
+                [new(reply, 1)]),
+            new("Vael lets his outstretched hand fall. “And here I thought thou hadst come to help me.”", [new("Confront Vael", 0, (player, _) => StartBattle(player))])
         ]);
     }
 

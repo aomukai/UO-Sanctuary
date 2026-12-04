@@ -98,6 +98,9 @@ public static class NightwindStoryChecks
             At(assistant.Location, Map.Ilshenar); w.BeginConversation(p); Expect(Entry.LakeshireLead);
             assistant.BeginConversation(p); Click(); Expect(Entry.SisterNamed);
             At(brother.Location, Map.Ilshenar); brother.BeginConversation(p); Click(); Expect(Entry.LethielNote);
+            Click(); Choose("What if he did choose to leave?"); Choose("And the letter?");
+            Require(RegionalGamblingChecks.Page(p).Line.Contains("ever unfolded it"), "Missing uncertainty after Eranil");
+            w.BeginConversation(p); Choose("About Lethiel’s note…"); Expect(Entry.LethielNote);
             Require(Facts().Contains("wondered if that was Vael") && !Facts().Contains("enthralled"), "Confused suspicion with testimony");
             var miss = new TownRoll(99);
             NightwindStory.Entered(p, w, w.LastTown, miss);
@@ -149,6 +152,10 @@ public static class NightwindStoryChecks
             RegionalGamblingChecks.Answer(p, 0);
             Require(NightwindStory.Stage(p) == Entry.VaelAtRest && (w.Father == null || w.Father.Deleted), "Unfinished farewell");
             Require(CompanionChatContext.Build(p, w).Facts.Contains("He can rest now"), "Missing final checkpoint");
+            RegionalGamblingChecks.Answer(p, 0);
+            Require(RegionalGamblingChecks.Page(p).Line == "Not about how he died.", "Missing grief conversation");
+            RegionalGamblingChecks.Answer(p, 0);
+            Require(RegionalGamblingChecks.Page(p).Line.Contains("Lady Longlocks"), "Missing memory of Vael at home");
         });
     }
 }
