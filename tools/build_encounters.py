@@ -37,7 +37,8 @@ def build(source):
         catalog = json.loads((ROOT / f'data/Sanctuary/Balance/gear-drops{suffix}.json').read_text())
         pools.update(r['name'] for r in catalog['pools'])
         equipment.update(r['code'] for r in catalog['bases'] if r['variants'])
-    roots, pending = [], list(CAMPAIGN_BOSSES.values())
+    # The outdoor Tokuno slimes use their native Nightmare swarm treasure classes.
+    roots, pending = [], [*CAMPAIGN_BOSSES.values(), 'Swarm 1 (N)', 'Swarm 2 (N)']
     for family, _, _, ref, _, _ in FAMILIES:
         for diff, suffix in [('Normal', ''), ('Nightmare', '(N)'), ('Hell', '(H)')]:
             for grade, column in [('Ordinary', 1), ('Champion', 2), ('Unique', 3)]:

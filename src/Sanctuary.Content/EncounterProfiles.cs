@@ -68,6 +68,8 @@ public static class EncounterProfiles
             ?? MausoleumDemon.FindSpecies(id) ?? SolenEncounter.FindSpecies(id) ?? SwampLizardEncounter.FindSpecies(id)
             ?? CitadelDaimyo.FindSpecies(id) ?? FoxPactEncounter.FindSpecies(id) ?? RoninLowEncounter.FindSpecies(id)
             ?? TsukiEncounter.FindSpecies(id)
+            ?? HiryuEncounter.FindSpecies(id)
+            ?? TokunoOutdoorRoster.Find(id)?.Profile
             ?? RoninHighEncounter.FindSpecies(id)
             ?? NinjaLowEncounter.FindSpecies(id)
             ?? NinjaHighEncounter.FindSpecies(id)

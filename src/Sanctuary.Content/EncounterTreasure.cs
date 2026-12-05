@@ -115,7 +115,8 @@ public static class EncounterTreasure
             return $"Act 3 {kind} C";
         }
         if (creature is FrontierEncounter or CovetousEncounter or CoveEncounter or HedgeEncounter or YewEncounter
-            or YewVampire or NightwindVampire or OrcFortEncounter or BrigandEncounter or HythlothEncounter or ShameEncounter)
+            or YewVampire or NightwindVampire or OrcFortEncounter or BrigandEncounter or HythlothEncounter or ShameEncounter
+            or SwampLizardEncounter)
         {
             string tier = CreatureProfiles.Level(creature) >= 25 ? "B" : "A";
             string kind = creature.Leader ? "Unique" : creature.Grade == EncounterGrade.Champion ? "Champ"
@@ -134,6 +135,8 @@ public static class EncounterTreasure
         else if (TokunoCounterpart(creature) is { } counterpart)
         {
             name = CreatureGold.Policy(counterpart, creature.Difficulty).TreasureClass;
+            if (name == "")
+                return name;
             if (grade != EncounterGrade.Ordinary)
             {
                 string kind = grade == EncounterGrade.Champion ? "Champ" : "Unique";
@@ -168,6 +171,10 @@ public static class EncounterTreasure
         YomotsuEncounter => typeof(YomotsuWarrior),
         TsukiEncounter { Dungeon.Id: TsukiEncounter.Wolf } => typeof(TsukiWolf),
         TsukiEncounter => typeof(Kappa),
+        HiryuKitsune => typeof(BakeKitsune),
+        HiryuEncounter { Dungeon.Id: HiryuEncounter.Lesser } => typeof(LesserHiryu),
+        HiryuEncounter => typeof(Hiryu),
+        TokunoOutdoorEncounter encounter => encounter.NativeType,
         _ => null,
     };
 
@@ -181,8 +188,12 @@ public static class EncounterTreasure
         return entries;
     }
 
-    internal static void AwardRequiredGear(RewardLife life, EncounterCreature creature, Random random) =>
-        life.Corpse.DropItem(RollEquipment(Root(creature), life.Level, life.MagicFind, random, GrimoireEquipment.Eligible(creature,life.Level)));
+    internal static void AwardRequiredGear(RewardLife life, EncounterCreature creature, Random random)
+    {
+        var root = Root(creature);
+        if (root.Length != 0)
+            life.Corpse.DropItem(RollEquipment(root, life.Level, life.MagicFind, random, GrimoireEquipment.Eligible(creature,life.Level)));
+    }
 
     internal static Item RollEquipment(string name, int level, int magicFind, Random random, bool includeGrimoires=false)
     {
@@ -209,8 +220,12 @@ public static class EncounterTreasure
     }
     internal static IReadOnlyList<EncounterDrop> Roll(EncounterCreature creature, Random random)
     {
+        var rootName = Root(creature);
+        if (rootName.Length == 0)
+            return [];
+
         var drops = new List<EncounterDrop>(6);
-        var root = _classes[Root(creature)];
+        var root = _classes[rootName];
         if (creature.Grade == EncounterGrade.SuperUnique && !HasDedicatedLoot(creature))
         {
             // Project named bosses reserve two gear outcomes plus four potion outcomes within D2's six-drop bound.

@@ -239,7 +239,7 @@ public static class CreatureProfiles
     public static CreatureVariant Variant(BaseCreature creature, MonsterDifficulty? difficulty = null)
     {
         var variant = ResolveVariant(creature, difficulty);
-        if (creature is not EncounterCreature && DungeonPlayerScaling.IsWildDungeonCreature(creature))
+        if (creature is not (EncounterCreature or HiryuFledgeling) && DungeonPlayerScaling.IsWildDungeonCreature(creature))
         {
             const int players = DungeonPlayerScaling.Players;
             variant = variant with
@@ -330,6 +330,7 @@ public static class CreatureProfiles
                 Math.Abs(NecromancerSummons.Source("fenris","coldeffect",difficulty??dire.SummonDifficulty)),0),
             HitRecovery=new(true,7,256)}
             : creature is EncounterCreature encounter ? encounter.ProfileFor(difficulty)
+            : creature is HiryuFledgeling fledgeling ? fledgeling.SpawnProfile(_native)
             : _variants.TryGetValue((Definition(creature).Type, difficulty ?? MonsterVariants.Difficulty(creature)), out var row) ? row : _native;
     internal static int WorldChestSpawnLevel(Type type, MonsterDifficulty difficulty)
     {

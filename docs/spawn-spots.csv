@@ -4,7 +4,7 @@ Britain Graveyard,Felucca,1386,1494,10,GM test site,Yes,2,2,3,3,45,75,Spawner,Sa
 Blood Dungeon,Ilshenar,2113,1017,-30,Story encounter,Yes,95,95,1,1,900,1200,BloodIncubus,BloodIncubus,FoxPactEncounter blood-vareth [100 weight]
 Fan Dancer's Dojo,Malas,110,540,-1,Story encounter,Yes,28,28,1,1,240,360,DojoLookoutPost,DojoLookoutPost,FoldedFanLookout [100 weight]
 Fan Dancer's Dojo,Malas,110,649,-1,Story encounter,Yes,90,90,1,1,900,1200,DojoLastLantern,DojoLastLantern,FoxPactEncounter dojo-last-lantern [100 weight]
-The Citadel,Malas,80,1875,0,Story encounter,Yes,90,90,1,1,900,1200,CitadelEmptySeat,CitadelEmptySeat,CitadelDaimyo [100 weight]
+The Citadel,Malas,86,1955,0,Story encounter,Yes,90,90,1,1,900,1200,CitadelEmptySeat,CitadelEmptySeat,CitadelDaimyo [100 weight]
 Brigand camp,Trammel,842,1681,0,Recurring combat,Yes,30,30,1,1,120,240,Spawner,"Brigand camp west tent at 842, 1681",BrigandEncounter [100 weight]
 Brigand camp,Trammel,845,1681,0,Recurring combat,Yes,30,30,1,1,120,240,Spawner,"Brigand camp west tent at 845, 1681",BrigandEncounter [100 weight]
 Brigand camp,Trammel,851,1696,0,Recurring combat,Yes,30,30,1,1,120,240,Spawner,"Brigand camp south tent at 851, 1696",BrigandEncounter [100 weight]

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
+using System.Linq;
 using Server;
 using Server.Items;
 using Server.Mobiles;
@@ -11,6 +12,27 @@ namespace Sanctuary;
 [SerializationGenerator(0)]
 public sealed partial class CitadelEmptySeat : Spawner
 {
+    internal static readonly Point3D Arena = new(86, 1955, 0);
+
+    internal static void MoveGardenEncounter()
+    {
+        var map = Map.Malas;
+        var garden = new Point3D(80, 1875, 0);
+        foreach (var seat in map.GetItemsAt<CitadelEmptySeat>(garden))
+        {
+            if (seat.Location != garden) continue;
+            foreach (var lord in seat.Spawned.Keys.OfType<CitadelDaimyo>())
+            {
+                lord.Home = Arena;
+                lord.HomeMap = map;
+                lord.MoveToWorld(Arena, map);
+                lord.UpdateArmour();
+            }
+            seat.MoveToWorld(Arena, map);
+            return;
+        }
+    }
+
     [Constructible]
     public CitadelEmptySeat() : base(1, TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(20))
     {
@@ -25,6 +47,7 @@ public sealed partial class CitadelEmptySeat : Spawner
 [SerializationGenerator(0)]
 public sealed partial class CitadelDaimyo : EncounterCreature
 {
+    private const int ArmourHue = 0x538, TabiHue = 0x455;
     private const string Human = "iron-reed-daimyo", Daemon = "iron-reed-impostor";
     private static readonly NpcUoAbilityUse[] Bushido = [new("Lightning Strike"), new("Counter Attack"),
         new("Confidence"), new("Momentum Strike"), new("Honorable Execution")];
@@ -47,9 +70,19 @@ public sealed partial class CitadelDaimyo : EncounterCreature
         Hue = Race.Human.RandomSkinHue();
         HairItemID = 0x203B;
         HairHue = 0x455;
-        AddItem(new PlateDo { Hue = 0x489, Movable = false });
-        AddItem(new PlateHaidate { Hue = 0x489, Movable = false });
+        AddItem(new PlateDo { Hue = ArmourHue, Movable = false });
+        AddItem(new PlateHaidate { Hue = ArmourHue, Movable = false });
+        AddItem(new SamuraiTabi(TabiHue) { Movable = false });
         AddItem(new NoDachi { Layer = Layer.TwoHanded, Movable = false });
+    }
+
+    internal void UpdateArmour()
+    {
+        foreach (var item in Items)
+            if (item is PlateDo or PlateHaidate && item.Hue == 0x489)
+                item.Hue = ArmourHue;
+        if (HumanForm && FindItemOnLayer(Layer.Shoes) == null)
+            AddItem(new SamuraiTabi(TabiHue) { Movable = false });
     }
 
     protected override int EncounterLevel(int baseLevel) => baseLevel;

@@ -19220,6 +19220,76 @@
           "goldMultiplier": 256
         }
       ]
+    },
+    {
+      "name": "Swarm 1 (N)",
+      "group": 17,
+      "level": 40,
+      "picks": 1,
+      "noDrop": 125,
+      "factors": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "entries": [
+        {
+          "item": "Potion 6",
+          "weight": 12,
+          "goldMultiplier": 256
+        },
+        {
+          "item": "Misc 2",
+          "weight": 6,
+          "goldMultiplier": 256
+        },
+        {
+          "item": "Act 2 (N) Good",
+          "weight": 1,
+          "goldMultiplier": 256
+        },
+        {
+          "item": "Act 2 (N) Magic A",
+          "weight": 6,
+          "goldMultiplier": 256
+        }
+      ]
+    },
+    {
+      "name": "Swarm 2 (N)",
+      "group": 17,
+      "level": 46,
+      "picks": 1,
+      "noDrop": 125,
+      "factors": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "entries": [
+        {
+          "item": "Potion 6",
+          "weight": 12,
+          "goldMultiplier": 256
+        },
+        {
+          "item": "Misc 2",
+          "weight": 6,
+          "goldMultiplier": 256
+        },
+        {
+          "item": "Act 3 (N) Good",
+          "weight": 1,
+          "goldMultiplier": 256
+        },
+        {
+          "item": "Act 3 (N) Magic A",
+          "weight": 6,
+          "goldMultiplier": 256
+        }
+      ]
     }
   ]
 }

@@ -61,7 +61,7 @@ The CSV also includes individual road encounters. The [GM catalog](worldbuilding
 
 | Spot | Map | Level | Coordinates |
 | --- | --- | ---: | --- |
-| Citadel, Iron Reed daimyo | Malas, Tokuno interior | 90 | `(80, 1875, 0)` |
+| Citadel, Iron Reed daimyo | Malas, Tokuno interior | 90 | `(86, 1955, 0)` |
 | Fan Dancer’s Dojo, Last Lantern | Malas, Tokuno interior | 90 | `(110, 649, -1)` |
 | Fan Dancer’s Dojo, Folded Fan lookout | Malas, Tokuno interior | 28 | `(110, 540, -1)` |
 | Blood Dungeon, Vareth | Ilshenar | 95 | `(2113, 1017, -30)` |
