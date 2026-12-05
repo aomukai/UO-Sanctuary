@@ -266,7 +266,7 @@ public static class StoryJournal
             Fujimoto when order.Contains((byte)CompanionEntry.SisterUndercover) => (Status.Open, "Defeat the Last Lantern with Fujimoto in the Fan Dancer Dojo."),
             Fujimoto when order.Contains((byte)CompanionEntry.ShigemoriWitness) => (Status.Open, "Bring Fujimoto to the Fan Dancer Dojo and look for someone who knows about the assassinations."),
             Fujimoto when order.Contains((byte)CompanionEntry.FalseDaimyo) => (Status.Open, "Bring Fujimoto back to his friend Shigemori in Zento."),
-            Fujimoto when order.Contains((byte)CompanionEntry.RetainerRecognised) => (Status.Open, "Go with Fujimoto to the audience chamber in the Citadel."),
+            Fujimoto when order.Contains((byte)CompanionEntry.RetainerRecognised) => (Status.Open, "Go with Fujimoto to the arena at the end of the Citadel."),
             Fujimoto when order.Contains((byte)CompanionEntry.Letter) && !order.Contains((byte)CompanionEntry.RoninJoined) =>
                 (Status.Open, "Bring Shigemori’s letter to Fujimoto on Isamu-Jima."),
             Zevior when Has(StoryDiscoveries.ZeviorRescued) => (Status.Open, "Look for Merryn among the healers of Britannia. Bring Zevior with you."),
@@ -304,6 +304,37 @@ public static class StoryJournal
         for (ulong bits = (ulong)known; bits != 0; bits &= bits - 1)
             order.Add((byte)BitOperations.TrailingZeroCount(bits));
         return order;
+    }
+
+    /// <summary>
+    /// Derives the 64-bit discovery mask from the canonical ordered list. Ids at or above 64 are
+    /// ordered companion events with no mask bit and are ignored. Paired with
+    /// <see cref="LegacyOrder"/> so the mask can never drift from the order.
+    /// </summary>
+    public static StoryDiscoveries MaskFromOrder(IReadOnlyList<byte> order)
+    {
+        var mask = StoryDiscoveries.None;
+        if (order == null)
+            return mask;
+        for (int i = 0; i < order.Count; i++)
+            if (order[i] < 64)
+                mask |= (StoryDiscoveries)(1UL << order[i]);
+        return mask;
+    }
+
+    /// <summary>
+    /// Ensures every id present in <paramref name="mask"/> has an entry in the canonical ordered
+    /// list, appending any missing ids in ascending order. Repairs legacy or partially migrated
+    /// saves so deriving the mask from the order cannot lose a discovery.
+    /// </summary>
+    public static void ReconcileOrder(List<byte> order, StoryDiscoveries mask)
+    {
+        for (ulong bits = (ulong)mask; bits != 0; bits &= bits - 1)
+        {
+            byte bit = (byte)BitOperations.TrailingZeroCount(bits);
+            if (!order.Contains(bit))
+                order.Add(bit);
+        }
     }
 
     private static int Rank(byte bit, IReadOnlyList<byte> order)

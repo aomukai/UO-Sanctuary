@@ -245,6 +245,8 @@ internal static partial class NpcUoCombat
 
     private static bool CanArmStance(BaseCreature source, NpcUoAbility ability) =>
         ability.Effect is not (NpcUoEffect.Evasion or NpcUoEffect.CounterAttack or NpcUoEffect.Confidence)
+        || ability.Effect == NpcUoEffect.Evasion && source is HiryuEncounter { Dungeon.Id: HiryuEncounter.Lesser }
+        || source is TokunoOutdoorEncounter encounter && encounter.UsesInnateStance(ability.Effect)
         || source.FindItemOnLayer(Layer.TwoHanded) is BaseShield || HasMeleeWeapon(source);
 
     private static bool HasMeleeWeapon(BaseCreature source) =>

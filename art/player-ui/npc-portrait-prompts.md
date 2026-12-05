@@ -15,6 +15,12 @@ The market catalog checks that every trainer has a distinct portrait ID. Trainer
 atlas files use six columns and six rows. Number sheets from zero and append a
 sheet by updating `TrainerPortraitSheets` in `PortraitProtocol.cs`.
 
+## The unassuming traveler
+
+Built-in ImageGen painted the Bake Kitsune’s human guise. The client uses [the standalone portrait](portrait-npc-bakekitsune.png) with each name drawn for the dialogue.
+
+> Use case: stylized-concept. Paint one original square, full-bleed dialogue portrait for Sanctuary, a grounded dark fantasy RPG, in tactile hand-painted late-1990s CRPG oil and gouache. A young adult Japanese woman in the human guise of a Bake Kitsune, wearing a muted indigo period robe. She faces the player and holds an ivory fox mask with subdued red markings upright over exactly half her face. Her visible eye looks directly at the viewer with a calm, guarded expression. Keep the eye and the fox-mask silhouette readable at 100 pixels. Tight centered head-and-shoulders crop with the hairline fully in frame, warm amber sidelight, softly painted dark umber backdrop, natural features and textured brushwork. One person, one portrait, no lettering, border, frame or watermark.
+
 ## Portrait audit
 
 ### Merydwen’s personal quest

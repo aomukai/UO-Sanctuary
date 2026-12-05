@@ -391,8 +391,10 @@ public sealed class CharacterProfiles : GenericPersistence
 
     internal void SetIoloCompanion(Serial serial, Serial companion) => _characters[serial].IoloCompanion = companion;
 
+    // The ordered list is canonical (save v17+); the 64-bit mask is derived from it so the two can
+    // never drift. Ids at or above 64 are ordered companion events and carry no mask bit.
     internal StoryDiscoveries Discoveries(Serial serial) => _characters.TryGetValue(serial, out var character)
-        ? character.BritainDiscoveries | (character.MetIolo ? StoryDiscoveries.UnexpectedSummons : StoryDiscoveries.None)
+        ? StoryJournal.MaskFromOrder(character.DiscoveryOrder) | (character.MetIolo ? StoryDiscoveries.UnexpectedSummons : StoryDiscoveries.None)
         : StoryDiscoveries.None;
 
     internal IReadOnlyList<byte> DiscoveryOrder(Serial serial) =>
@@ -428,8 +430,19 @@ public sealed class CharacterProfiles : GenericPersistence
 
     internal void ForgetDiscovery(Serial serial, StoryDiscoveries discovery)
     {
-        if (_characters.TryGetValue(serial, out var character))
-            character.BritainDiscoveries &= ~discovery;
+        if (!_characters.TryGetValue(serial, out var character))
+            return;
+        character.BritainDiscoveries &= ~discovery;
+        // Keep the canonical ordered list in step with the mask: a forgotten discovery must not
+        // linger in the order, or it would resurface through DiscoveryOrder and Rank.
+        if (character.DiscoveryOrder == null)
+            return;
+        for (int i = character.DiscoveryOrder.Count - 1; i >= 0; i--)
+        {
+            int bit = character.DiscoveryOrder[i];
+            if (bit < 64 && ((ulong)discovery & (1UL << bit)) != 0)
+                character.DiscoveryOrder.RemoveAt(i);
+        }
     }
 
     internal bool HasVisitedMerchant(Serial serial, MerchantVisits merchant) =>
@@ -813,6 +826,9 @@ public sealed class CharacterProfiles : GenericPersistence
                 }
                 else if (character.BritainDiscoveries != StoryDiscoveries.None)
                     character.DiscoveryOrder = StoryJournal.LegacyOrder(character.BritainDiscoveries);
+                // The ordered list is canonical; repair legacy or partially migrated saves so a mask
+                // bit is never lost once the mask is derived from the order.
+                StoryJournal.ReconcileOrder(character.DiscoveryOrder ??= [], character.BritainDiscoveries);
                 int classes = reader.ReadInt();
                 if (classes < 1 || classes > Enum.GetValues<DiabloClass>().Length) { throw new InvalidDataException("Invalid class history count."); }
                 for (int j = 0; j < classes; j++)

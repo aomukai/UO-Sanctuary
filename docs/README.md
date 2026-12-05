@@ -15,6 +15,7 @@
 | Follow or build the Britannia campaign | [Campaign](campaign.md) |
 | Find a recipe system, loot rule, or profession | [Items and crafting](items-and-crafting.md) |
 | Build, test, or update the game | [Local development](local-development.md) |
+| Understand the load-order and discovery contracts | [Architecture contracts](architecture-contracts.md) |
 | Check what remains and what has shipped | [Roadmap](roadmap.md) |
 
 The handbook describes current source behavior. The roadmap tracks unfinished work and decisions still open. Links to code and data identify where exact values, placement lists, and tables are maintained. The installed game and a saved world may reflect an earlier build or contain manual GM placements.

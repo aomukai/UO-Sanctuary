@@ -60,6 +60,10 @@ Enter a placement command and target a walkable tile. Each post keeps one creatu
 | `[Add NinjaHigh` | Nightmare | Players 3 | [Higher ninja pool](#higher-ninja-pool) |
 | `[Add RoninHigh` | Nightmare | Players 3 | [Higher ronin pool](#higher-ronin-pool) |
 | `[Add Tsuki` | Nightmare | Players 3 | [Tsuki pool](#tsuki-pool) |
+| `[Add HiryuSpawner` | Nightmare | Players 3 | [Hiryu pool](#hiryu-pool) for Homare-Jima |
+| `[Add TokunoSpider` | Nightmare | Players 3 | [Tokuno spider pool](#tokuno-spider-pool) |
+| `[Add TokunoUndead` | Nightmare | Players 3 | [Tokuno undead pool](#tokuno-undead-pool) |
+| `[Add TokunoSwamp` | Nightmare | Players 3 | [Tokuno swamp pool](#tokuno-swamp-pool) |
 | `[Add CitadelLow` | Hell | Players 5 | [Lower ronin pool](#lower-ronin-pool) for the Citadel checkpoints |
 | `[Add CitadelHigh` | Hell | Players 5 | [Higher ronin pool](#higher-ronin-pool) for the Citadel clan hall |
 | `[Add DojoLow` | Hell | Players 5 | [Lower ninja pool](#lower-ninja-pool) for Fan Dancer’s Dojo |
@@ -153,6 +157,53 @@ The dokyuu ashigaru can fire bolts, pierce armour and dismount a target from up 
 | Kappa | 20% | 70–72 | Kappa body. Poison, Poison Strike, Infectious Strike. Its melee strike delivers innate venom. |
 
 [Tsuki spawn sheet](../tsuki.md) · [Encounter code](../src/Sanctuary.Content/Tsuki.cs)
+
+#### Hiryu pool
+
+| Creature | Chance | Level | Appearance and abilities |
+| --- | ---: | ---: | --- |
+| Hiryu | 45% | 80–82 | Momentum Strike, Bleed Attack and Crushing Blow. |
+| Lesser Hiryu | 35% | 75–77 | Evasion and Bleed Attack. |
+| Hiryu Fledgeling | 10% | 70–72 | A neutral mount that requires 110 Animal Taming. |
+| Bake Kitsune | 10% | 75–77 | Appears as “an unassuming traveler,” a friendly woman with a fox mask. In fox form she uses Curse, Flamestrike, Lightning and Nerve Strike. |
+
+The traveler draws a name from a pool each time dialogue opens and uses it throughout that conversation. She answers questions about Homare-Jima’s werewolves, ronin, undead and Yomotsu. Each question has a 50% chance to make her warn the player to back off. Ending the conversation clears the warning. Asking another question after the warning makes her turn into a fox and attack.
+
+If Red Moon is accompanying the player, she and the traveler exchange a brief glance without addressing each other. The traveler answers the player’s questions without warning or attacking them. [Hiryu spawn sheet](../Hiryu.md) · [Spawner code](../src/Sanctuary.Content/HiryuSpawner.cs) · [Traveler dialogue](../src/Sanctuary.Content/HiryuKitsune.cs) · [Dialogue portrait](../art/player-ui/portrait-npc-bakekitsune.png)
+
+#### Tokuno spider pool
+
+| Creature | Chance | Level | Abilities |
+| --- | ---: | ---: | --- |
+| Dread Spider | 50% | 72–74 | Poison, Poison Strike and Infectious Strike. |
+| Giant Black Widow | 30% | 74–76 | Mana Vampire, Mass Curse, Poison and Mind Rot. |
+| Rune Beetle | 20% | 76–78 | Flamestrike, Lightning, Death Strike and Bleed Attack. |
+
+[Spider spawn sheet](../tokunospider.md) · [Spawner code](../src/Sanctuary.Content/TokunoOutdoorSpawners.cs)
+
+#### Tokuno undead pool
+
+| Creature | Chance | Level | Abilities |
+| --- | ---: | ---: | --- |
+| Flesh Beast | 20% | 60–62 | Corpse Skin and Crushing Blow. |
+| Bone Knight | 20% | 62–64 | Block, Defense Mastery and Paralyzing Blow. |
+| Bone Magi | 20% | 64–66 | Energy Bolt, Explosion, Mana Drain and Paralyze. |
+| Risen Victim | 20% | 63–65 | Double Strike. |
+| Poisonous Corpse | 20% | 66–68 | Evasion, Block and Defense Mastery. Every landed melee hit applies Greater Poison to the attacker, subject to the usual poison defenses. |
+
+[Undead spawn sheet](../TokunoUndead.md) · [Spawner code](../src/Sanctuary.Content/TokunoOutdoorSpawners.cs)
+
+#### Tokuno swamp pool
+
+| Creature | Chance | Level | Abilities |
+| --- | ---: | ---: | --- |
+| Swamp Tentacle | 20% | 65–67 | Concussion Blow and Crushing Blow. |
+| Venomous Frog | 20% | 67–69 | Poison Strike and Double Strike. |
+| Slime | 20% | 71–73 | Bleed Attack, Infectious Strike and Paralyzing Blow. |
+| Blighted Slime | 20% | 71–73 | Curse, Harm, Pain Spike and Feint. |
+| Bog Thing | 20% | 73–75 | Confidence. A hit it survives has a 10% chance to spawn a Bogling nearby. |
+
+Each Bog Thing can spawn up to 10 Boglings in its lifetime and keep up to five alive at once. Boglings are level 60, use Nightmare Players 3 scaling and have only normal attacks. [Swamp spawn sheet](../TokunoSwamp.md) · [Spawner code](../src/Sanctuary.Content/TokunoOutdoorSpawners.cs)
 
 ### Hythloth spawners
 

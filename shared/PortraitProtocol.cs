@@ -135,7 +135,8 @@ public enum NpcPortrait : ushort
     LongWinfeng,
     HavenStylist, Fujimoto, RedMoon, Zevior,
     OdeliaFerris, TomasVell, NellCopperby, BramRusk, MinaSen,
-    EdrinVale, AnwenPike, OswinReed, IdraWren, PerritGrey, Harunobu, Merryn, Vareth, Sayaka, Julia, BessWren, WolfgangVeteran, Thaelion, Eranil
+    EdrinVale, AnwenPike, OswinReed, IdraWren, PerritGrey, Harunobu, Merryn, Vareth, Sayaka, Julia, BessWren, WolfgangVeteran, Thaelion, Eranil,
+    BakeKitsune
 }
 
 public enum MerydwenStage : byte

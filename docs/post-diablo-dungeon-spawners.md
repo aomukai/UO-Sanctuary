@@ -45,7 +45,7 @@ A route has two ends. Put the first pool near a settlement's outskirts and the s
 
 **Three factions make two different dungeons.** Zento collects taxes and controls the port. The Iron Reed samurai of the Citadel claim the right to govern Isamu-Jima and collect openly at checkpoints. The Folded Fan clan of the dojo moves people and stolen goods through the Demon House. Both prey on the city's interests and fight each other for the same toll road. Zento patrols are neutral to the player. A ransacked government wagon outside each stronghold can tell the story without committing either clan to a quest. The Yomotsu have their own business underground.
 
-The stock dojo supplies fan dancers, ronin and an oni. The hole at the far end of the third level leads to the Demon House. Replace its headless ones, hellcats and hellhounds with equipped human ninjas in black hoods, jackets, hakama and tabi. The Citadel traditionally houses several assassin groups and Travesty. Giving its halls to a samurai clan is the deliberate departure here. Use lacquered armour and visible clan colours so the player can tell who holds each room. [Dojo residents](https://www.uoguide.com/Fan_Dancer_Dojo) · [Citadel layout and route](https://uo.com/wiki/ultima-online-wiki/gameplay/quests/peerless-quests/the-citadel-route-finder/) · [Tokuno stock tables](../upstream/ModernUO/Distribution/Data/Spawns/shared/tokuno)
+The stock dojo supplies fan dancers, ronin and an oni. The third-floor passage continues into the Demon House caverns. Replace their headless ones, hellcats and hellhounds with equipped human ninjas in black hoods, jackets, hakama and tabi. The Citadel traditionally houses several assassin groups and Travesty. Giving its halls to a samurai clan is the deliberate departure here. Use lacquered armour and visible clan colours so the player can tell who holds each room. [Dojo layout and residents](https://uo.com/wiki/ultima-online-wiki/world/dungeons/fan-dancer-dojo/) · [Citadel layout and route](https://uo.com/wiki/ultima-online-wiki/gameplay/quests/peerless-quests/the-citadel-route-finder/) · [Tokuno stock tables](../upstream/ModernUO/Distribution/Data/Spawns/shared/tokuno)
 
 | Place | Spawner | Weighted residents · level (moves) | Placement |
 | --- | --- | --- | --- |
@@ -57,17 +57,39 @@ The stock dojo supplies fan dancers, ronin and an oni. The hole at the far end o
 | Dojo, third-floor master | `[add DojoLastLantern` | 100% SU Last Lantern 90 (Mirror Image, Focus Attack, three-tile sidestep, Blade Sentinel, Blade Shield) | Installed at 110, 649, −1 on the dojo’s third floor. A hit has a 10% chance to make her sidestep. Bring the companion whose investigation you want to advance. |
 | Citadel, outer checkpoints | `[add CitadelLow` | Hell, Players 5. Equal chances for kensai (74–76), yari ashigaru (75–77), kyuudouka (75–77), warrior monk (75–77) and ninja scout (78–80). | Put the archer down the length of a hall and the footman at its bend. |
 | Citadel, clan hall | `[add CitadelHigh` | Hell, Players 5. 20% each nodachi kenshi (86–88), naginata ashigaru (88–90) and dokyuu ashigaru (90–92). 5% each kogashira (92–94) and kumigashira (93–95). 30% Tetsubo Oni (90–92). | Keep the room wide enough to spread out during Momentum Strike. |
-| Citadel, audience chamber | `[add CitadelEmptySeat` | 100% SU Iron Reed daimyo 90 (two-handed Parry, Lightning Strike, Counter Attack, Confidence, Momentum Strike, Honorable Execution) | Installed at 80, 1875, 0. At half life he takes daemon form, heals to full and keeps his Bushido kit. |
+| Citadel, final arena | `[add CitadelEmptySeat` | 100% SU Iron Reed daimyo 90 (two-handed Parry, Lightning Strike, Counter Attack, Confidence, Momentum Strike, Honorable Execution) | Installed at 86, 1955, 0. At half life he takes daemon form, heals to full and keeps his Bushido kit. |
 | Yomotsu Mines | `[add Yomotsu` | Hell, Players 5. Miners (40%), warriors (20%), priests (15%), elders (15%) and fire beetles (10%), level 65–75. [Yomotsu Mines pool](worldbuilding.md#yomotsu-mines-pool) | Keep neighboring posts within five tiles where beetles and mining crews can support one another. |
 | Yomotsu Mines, seam | `[add YomoDeepElder` | 100% SU Elder of the Last Seam 94 (Earthquake, Confidence) | A hammer strike on the floor announces the quake. Turn the corner behind a buttress before it lands. |
+| Homare-Jima, outdoors | `[add HiryuSpawner` | Nightmare, Players 3. Hiryu 80–82 (45%), Lesser Hiryu 75–77 (35%), Hiryu Fledgeling 70–72 (10%), and Bake Kitsune 75–77 (10%). | The fledgeling is a neutral mount that requires 110 Animal Taming. The kitsune appears as “an unassuming traveler” and draws a name when dialogue opens. Bring Red Moon to keep the conversation peaceful. |
+| Tokuno, outdoors | `[add TokunoSpider` | Nightmare, Players 3. Dread Spider 72–74 (50%), Giant Black Widow 74–76 (30%), and Rune Beetle 76–78 (20%). | [Tokuno spider pool](worldbuilding.md#tokuno-spider-pool) |
+| Tokuno, outdoors | `[add TokunoUndead` | Nightmare, Players 3. Five equally weighted undead at 60–68. | The Poisonous Corpse poisons attackers who land melee hits. [Tokuno undead pool](worldbuilding.md#tokuno-undead-pool) |
+| Tokuno, swamp | `[add TokunoSwamp` | Nightmare, Players 3. Five equally weighted swamp residents at 65–75. | Leave room for the Bog Thing’s reinforcements. [Tokuno swamp pool](worldbuilding.md#tokuno-swamp-pool) |
 
 **Finger exchange.** Credited wild ninja and ronin kills award one finger outdoors and in dungeons. Fan dancers have a 50% chance in Tokuno, Fan Dancer’s Dojo and Yomotsu Mines. Shigemori pays 200 gold each and unlocks level 60–99 gambling at 50 lifetime fingers. [Current kill and region checks](../src/Sanctuary.Content/RegionalGambling.cs)
 
-**Access.** The fisherman’s hut on Isamu has a passage to the Citadel at (1349, 769, 14). The return pad is at (106, 1884, 0). The dojo and mines use their walk-in approaches. The original Sleeping Dragon champion site on Isamu can have an outdoor capstone in the following pool. [Champion sites](https://uo.com/wiki/ultima-online-wiki/combat/champion-spawns/)
+**Access.** The Citadel entrance on Tokuno at (320, 408, 32) leads to (101, 1884, 0) in Malas. The return pad at (106, 1884, 0) in Malas lands beside the entrance at (320, 409, 32). The original Sleeping Dragon champion site on Isamu can have an outdoor capstone in the following pool. [Champion sites](https://uo.com/wiki/ultima-online-wiki/combat/champion-spawns/)
+
+The Fan Dancer’s Dojo entrance pads span the stair around (987, 196, 12) on Tokuno and lead to (67, 337, −1) on Malas. The first-floor return stair leads to (983, 195, 24) on Tokuno. Both indoor stairways have walk-on pads across their full width in both directions. [Passage setup](../src/Sanctuary.Content/PactDungeonPassage.cs)
+
+The Yomotsu Mines entrance pads span the mouth of the mine around (259, 784, 63) on Tokuno and lead to (5, 127, −1) on Malas. Step south onto the return pads at (3–8, 128, −1) to exit at (259, 785, 64) on Tokuno. [Passage setup](../src/Sanctuary.Content/PactDungeonPassage.cs)
 
 | Place | Spawner | Resident · level (moves) | Placement |
 | --- | --- | --- | --- |
 | Isamu, Sleeping Dragon site | `[add TokuSleepingRidge` | 100% SU Stormcrest Hiryu 80 (bite, Lightning) | Nightmare lightning resistance. Its silhouette announces a swoop over the ridge. |
+
+### Citadel routes from the garden
+
+At each hidden door, double-click the clay wall panel from up to two tiles away, or step on the sparkle directly in front of it. Both lead to the same room. The opposite doorway works the same way. [Travesty guide and numbered map](https://uodemiseguide.spokland.com/mobile/peerless/travesty)
+
+| From the garden | Route |
+| --- | --- |
+| Northwest garden, north wall. Pad at (77, 1872, 0) | Climb the stairs, then use the hidden door at the far end of the inner passage to reach the Master Thief hall. The northwest corner has a return pad to the garden. |
+| Southwest garden, west wall. Pad at (72, 1890, 0) | Follow the hall south and east to the fork. The descending stairs lead to the Executioner hall. The ascending stairs lead to the long corridor. The tile between the flights returns to the garden. |
+| Southeast garden, east wall. Pad at (102, 1891, 0) | Climb the east stairwell for a second entrance to the long corridor. The corridor also has a chute to the Executioner hall. |
+| Long corridor to the Grand Mage hall | Take the south-wall passage at (156, 1873, 0). Cross the upper gallery and descend at (123, 1877, −11). On the middle landing, the southern flight continues down to the Grand Mage hall and the northern flight goes back up. |
+| Grand Mage hall to the arena | Take the east-wall passage at (143, 1950, 0), follow the garden passage and climb the stairs at (181, 1932, 12). The arena pad in the garden chamber is at (91, 1883, 0). It leads to (111, 1955, 0). |
+
+The garden-house shortcut at (83, 1870, 0) also leads into the garden chamber. From there, (83, 1885, 0) enters the lower passage and (85, 1880, 0) returns to the main garden. To leave the arena, take the pad at (114, 1955, 0) back to the entrance house.
 
 ## Ilshenar
 

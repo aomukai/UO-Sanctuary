@@ -30,6 +30,7 @@ internal static class WorldChestSpawnLevels
 
             int level = typeof(EncounterCreature).IsAssignableFrom(type)
                 ? EncounterLevel(type, entry.Parameters)
+                : type == typeof(HiryuFledgeling) ? Midpoint(HiryuFledgeling.Species)
                 : CreatureProfiles.WorldChestSpawnLevel(type, difficulty);
             if (level > 0)
             {
@@ -75,6 +76,8 @@ internal static class WorldChestSpawnLevels
             : type == typeof(HedgeEncounter) ? HedgeEncounter.FindSpecies(role)
             : type == typeof(RoninLowEncounter) ? RoninLowEncounter.FindSpecies(role)
             : type == typeof(TsukiEncounter) ? TsukiEncounter.FindSpecies(role)
+            : typeof(HiryuEncounter).IsAssignableFrom(type) ? HiryuEncounter.FindSpecies(role)
+            : type == typeof(TokunoOutdoorEncounter) ? TokunoOutdoorRoster.Find(role)?.Profile
             : type == typeof(RoninHighEncounter) ? RoninHighEncounter.FindSpecies(role)
             : type == typeof(NinjaLowEncounter) ? NinjaLowEncounter.FindSpecies(role)
             : type == typeof(NinjaHighEncounter) ? NinjaHighEncounter.FindSpecies(role)

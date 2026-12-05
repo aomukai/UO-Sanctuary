@@ -31,7 +31,7 @@ internal static partial class NpcUoCombat
 
     internal static NpcUoAbilityUse[] Loadout(BaseCreature actor) => actor is EncounterCreature encounter
         ? encounter.Dungeon.UoAbilities ?? CreatureProfiles.UoLoadout(actor)
-        : CreatureProfiles.UoLoadout(actor);
+        : actor is HiryuFledgeling ? HiryuFledgeling.Species.UoAbilities : CreatureProfiles.UoLoadout(actor);
 
     internal static bool HasLoadout(BaseCreature source) => Loadout(source) is { Length: > 0 };
     internal static bool OwnsAction(BaseCreature source) => source.Spell is BankCast

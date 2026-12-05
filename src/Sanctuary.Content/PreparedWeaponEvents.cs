@@ -27,6 +27,8 @@ internal static class PreparedWeaponEvents
         // Callers without an eligible Ward registration supply null.
         ward?.Deliver(attacker,defender,ranged,TimedEffects.Now);
         ClayGolemSlow.Incoming(attacker,defender,ranged,TimedEffects.Now);
+        if (!ranged && defender is TokunoOutdoorEncounter tokuno)
+            tokuno.RetaliateWithPoison(attacker);
         // Frozen Armor's incoming physical event belongs before HP/death, and
         // accepts positive fractional damage. Keep the existing other-event
         // order; exact source sibling-registration order remains separate.

@@ -66,7 +66,8 @@ public sealed partial class FoxPactEncounter : EncounterCreature
         PactDungeonPassage.Install();
         ZentoSuccession.Install();
         EnsureSpawner<DojoLookoutPost>(Map.Malas, ZentoSuccession.Lookout);
-        EnsureSpawner<CitadelEmptySeat>(Map.Malas, new(80, 1875, 0));
+        CitadelEmptySeat.MoveGardenEncounter();
+        EnsureSpawner<CitadelEmptySeat>(Map.Malas, CitadelEmptySeat.Arena);
         EnsureSpawner<DojoLastLantern>(Map.Malas, new(110, 649, -1));
         EnsureSpawner<BloodIncubus>(Map.Ilshenar, new(2113, 1017, -30));
     };

@@ -143,6 +143,8 @@ internal static class PreparedMonsterDamage
                 packet=Checked(services.TookDamage(packet));
                 NpcItemProcs.Received("damagedinmelee",attacker,target,packet,at,incoming);
                 ClayGolemSlow.Incoming(attacker,target,false,at);
+                if (!statusOnly && packet.Total256 > 0 && target is TokunoOutdoorEncounter tokuno)
+                    tokuno.RetaliateWithPoison(attacker);
                 NecromancerEffects.LifeTap(attacker,target,packet.Physical256);
             }
         }

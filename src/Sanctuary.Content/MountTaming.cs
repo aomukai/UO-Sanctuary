@@ -41,6 +41,11 @@ internal static class MountTaming
     {
         if (!CanUse(mobile))
             return false;
+        if (creature is HiryuFledgeling && mobile.Skills.AnimalTaming.Value < HiryuFledgeling.TamingSkill)
+        {
+            mobile.SendMessage("You need 110 Animal Taming to tame a hiryu fledgeling.");
+            return false;
+        }
         if (creature is PolarBear && mobile.Skills.AnimalTaming.Base < RequiredSkill(creature))
         {
             mobile.SendMessage("You need 100 Animal Taming to tame a polar bear.");
