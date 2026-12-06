@@ -38,11 +38,13 @@ internal static class PreparedMonsterNativeDamage
         bool boundIdentity=controlledIdentity&&BoundDemonHosts.Active(target)&&target.BonusPetDamageScalar==1.0;
         // Shame's Damage override only guards pirate expedition participation.
         bool ordinaryShame=method==typeof(ShameEncounter)&&target is ShameEncounter{IsExpeditionActor:false};
-        // The outdoor Tokuno roles take the base damage path through EncounterCreature.
-        bool tokunoOutdoor = method == typeof(EncounterCreature) && target is TokunoOutdoorEncounter;
+        // EncounterCreature's override only adds the ninja link split; every
+        // other encounter role - the outdoor Tokuno included - takes the plain
+        // base damage path through it. The linked pair still needs its adapter.
+        bool encounterBase=method==typeof(EncounterCreature)&&target is not (NinjaLowEncounter or NinjaHighEncounter);
         if(target.GetSkillMod("EvilOmen")!=null||source!=null&&BloodOathSpell.GetBloodOath(source)==target
             ||target.Controlled&&!target.Summoned&&!incoming&&!boundIdentity
-            ||target.SubdueBeforeTame||method!=typeof(BaseCreature)&&!demonGuard&&!ordinaryShame&&!tokunoOutdoor)
+            ||target.SubdueBeforeTame||method!=typeof(BaseCreature)&&!demonGuard&&!ordinaryShame&&!encounterBase)
         {throw new NotSupportedException("This recipient's native incoming damage modifier needs an ordered adapter.");}
         if(target.IsParagon){throw new NotSupportedException("Paragon damage/recovery needs its ordered actor adapter.");}
     }

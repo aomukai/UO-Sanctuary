@@ -40,6 +40,7 @@ internal static class TalentDetails
             CombatAbility.SummonSpiritWolf => "10 hard points   Open Wounds on every eligible hit\n20 hard points   At least 100% cold resistance",
             CombatAbility.SummonDireWolf => "10 hard points   Extra Fast\n20 hard points   Extra Strong",
             CombatAbility.SummonGrizzly => "10 hard points   Can stun on hit\n20 hard points   10% chance of Crushing Blow",
+            CombatAbility.SummonTainted => "10 hard points   Frostfire. An additional 50% of the Fire Ball damage is added as cold\n20 hard points   Spell penetration. Fire Balls hit as if the target's fire resistance were 25% lower",
             _ => ""
         };
         if (milestones.Length == 0)
