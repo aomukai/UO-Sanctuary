@@ -36,7 +36,20 @@ internal static class GenericPetTargetCommand
         if(type is not(1 or 2)){return 0;}
         if(game==0){throw new NotSupportedException("Current command lookup requires a game for player/monster targets");}
         ArgumentNullException.ThrowIfNull(resolve);
-        return resolve(game,type-1,unit.Data.Target48);
+        // A stored command can outlive its target: the unit dies between the
+        // selection and this read. Native world identity refuses to project a
+        // dead actor (its corpse GUID lives in a different registry), which is
+        // correct for loot/corpse callers but must not fault a controller that
+        // is only reading its current target. Treat an unreadable target as no
+        // target so the pet AI re-acquires instead of going inert.
+        try
+        {
+            return resolve(game,type-1,unit.Data.Target48);
+        }
+        catch(NotSupportedException)
+        {
+            return 0;
+        }
     }
     internal static GenericPetOwnerSurveyServices Bind(GenericPetOwnerSurveyServices services,int game,
         Func<int,GenericPetCommandUnit> unit,Func<int,int,int,int> resolve)
