@@ -1,0 +1,59 @@
+diff --git a/src/ClassicUO.Client/Game/UI/Gumps/ClassSkillBarGump.cs b/src/ClassicUO.Client/Game/UI/Gumps/ClassSkillBarGump.cs
+--- a/src/ClassicUO.Client/Game/UI/Gumps/ClassSkillBarGump.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/ClassSkillBarGump.cs
+@@ -51,6 +51,9 @@
+     private DockCell _experienceTrack;
+     private Line _experienceFill;
+     private (uint Total, uint Start, uint Next)? _lastExperience;
++    private DockCell _weightCell;
++    private Label _weightLabel;
++    private (ushort Weight, ushort Max)? _lastWeight;
+ 
+     // Each string draws one row of a bronze pixel icon at 2x scale.
+     private static readonly (string Name, SanctuaryWindow? Window, string[] Glyph)[] Menu =
+@@ -90,6 +93,7 @@
+         if (UIManager.DraggingControl != this)
+             PositionDock(profile.CombatDockOffset);
+         RefreshExperience();
++        RefreshWeight();
+     }
+ 
+     private Point DefaultPosition => new(
+@@ -188,9 +192,15 @@
+             cell.Icon(glyph);
+         }
+ 
++        const int weightWidth = 60;
++        _weightCell = Add(new DockCell(Width - 8 - weightWidth, y + 49, weightWidth, 24, CellFill, "Carried weight"));
++        _weightLabel = _weightCell.Add(new Label("--/--", true, 0x0035, font: 1) { Y = 4 });
++        _weightLabel.X = (_weightCell.Width - _weightLabel.Width) / 2;
++
+         _experienceTrack = Add(new DockCell(9, y + 77, Width - 18, 5, 0xFF211A1C, "Experience"));
+         _experienceFill = _experienceTrack.Add(new Line(0, 0, 0, 5, 0xFF639AD0) { AcceptMouseInput = false });
+         _lastExperience = null;
++        _lastWeight = null;
+     }
+ 
+     private void Plate(int x, int y, int width, int height)
+@@ -285,6 +295,21 @@
+         _experienceTrack.SetTooltip(maximum ? $"{xp.Total:N0} XP · Maximum level" : $"{xp.Total:N0} / {xp.Next:N0} XP");
+     }
+ 
++    private void RefreshWeight()
++    {
++        var weight = (Weight: World.Player.Weight, Max: World.Player.WeightMax);
++        if (_weightCell == null || _lastWeight == weight)
++            return;
++        _lastWeight = weight;
++        bool full = weight.Max != 0 && weight.Weight >= weight.Max;
++        _weightLabel.Text = weight.Max == 0 ? "--/--" : $"{weight.Weight}/{weight.Max}";
++        _weightLabel.X = (_weightCell.Width - _weightLabel.Width) / 2;
++        _weightLabel.Hue = full ? (ushort)0x0021 : (ushort)0x0035;
++        _weightCell.SetTooltip(full
++            ? $"Carried weight · {weight.Weight} / {weight.Max}\nHeavier items cannot be picked up."
++            : $"Carried weight · {weight.Weight} / {weight.Max}");
++    }
++
+     private void OpenMenu(string name, SanctuaryWindow? window)
+     {
+         if (window is { } destination)
