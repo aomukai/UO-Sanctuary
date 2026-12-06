@@ -3,6 +3,10 @@
 __pycache__/
 *.pyc
 .DS_Store
+
+# zvec-grep local code-search index (regenerable, machine-local — not source)
+.zvec-grep/
+
 src/**/bin/
 src/**/obj/
 tests/**/bin/

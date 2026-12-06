@@ -8,6 +8,6 @@ namespace Sanctuary;
 internal static class NpcFireSpellHit
 {
     internal static PreparedMonsterDamageResult Deliver(BaseCreature emitter, PlayerMobile owner, BaseCreature target,
-        int fire256, DateTime at, string kind, uint hitFlags = 0, int hitClass = 0)
-        => NpcElementSpellHit.Deliver(emitter,owner,target,"fire",fire256,0,at,kind,hitFlags,hitClass);
+        int fire256, DateTime at, string kind, uint hitFlags = 0, int hitClass = 0, int cold256 = 0, Func<string,int> skillResistanceCut = null)
+        => NpcElementSpellHit.Deliver(emitter,owner,target,"fire",fire256,0,at,kind,hitFlags,hitClass,cold256:cold256,skillResistanceCut:skillResistanceCut);
 }

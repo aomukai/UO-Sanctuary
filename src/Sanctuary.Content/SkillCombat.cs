@@ -236,13 +236,13 @@ public static class SkillCombat
         if(healing256>0){SkillHealth.Heal(target,healing256);}
         return parts;
     }
-    internal static GearDamage MitigatePrepared(Mobile source,Mobile target,GearDamage damage,out int absorbed256,int damageRate=0,Func<string,int?> pierceOverride=null,Func<string,int> skillResistanceDelta=null, bool melee = false)
+    internal static GearDamage MitigatePrepared(Mobile source,Mobile target,GearDamage damage,out int absorbed256,int damageRate=0,Func<string,int?> pierceOverride=null,Func<string,int> skillResistanceDelta=null,Func<string,int> skillResistanceCut=null, bool melee = false)
     {
         var raw = DefensiveArmors.Absorb(target, damage, source, melee);
         long healing256=0;
         double Channel(double value,string element)
         {
-            var result=NamedElements.Resolve256(source,target,NamedElements.To256(value),element,enhance:false,damageRate:damageRate,pierceOverride:pierceOverride?.Invoke(element),skillResistanceDelta:skillResistanceDelta?.Invoke(element)??0);
+            var result=NamedElements.Resolve256(source,target,NamedElements.To256(value),element,enhance:false,damageRate:damageRate,pierceOverride:pierceOverride?.Invoke(element),skillResistanceDelta:skillResistanceDelta?.Invoke(element)??0,skillResistanceCut:skillResistanceCut?.Invoke(element)??0);
             healing256+=result.Absorbed256;return result.Damage256/256.0;
         }
         var parts=raw with

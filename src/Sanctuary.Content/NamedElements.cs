@@ -39,7 +39,7 @@ public static class NamedElements
     public static int Resistance(Mobile source, Mobile target, string element, int resistance, int? pierceOverride = null,int skillResistanceDelta=0)
         => (int)ResistanceExact(source, target, element, resistance, pierceOverride, skillResistanceDelta);
 
-    private static double ResistanceExact(Mobile source, Mobile target, string element, int resistance, int? pierceOverride, int skillResistanceDelta)
+    private static double ResistanceExact(Mobile source, Mobile target, string element, int resistance, int? pierceOverride, int skillResistanceDelta, int skillResistanceCut=0)
     {
         ResistanceType type=element switch {"fire"=>ResistanceType.Fire,"cold"=>ResistanceType.Cold,"ltng"=>ResistanceType.Energy,"pois"=>ResistanceType.Poison,_=>ResistanceType.Physical};
         if (element != "mag" && target is ArchbishopLazarus lazarus && lazarus.Warded(type)) return 100;
@@ -74,6 +74,10 @@ public static class NamedElements
         // A per-hit skill reduction sees the existing aggregate skill/aura
         // pool and can break immunity before ordinary item pierce is tested.
         if(skillResistanceDelta!=0){resistance+=PaladinConviction.ImmunityDelta(target,resistance,skillResistanceDelta);}
+        // A spell-penetration cut takes a percentage off the aggregate value
+        // itself. It never raises resistance and never turns a resisting
+        // target into a literal negative-resistance bonus.
+        if(skillResistanceCut!=0){resistance=Math.Min(resistance,resistance*(100-skillResistanceCut)/100);}
         if (element == "cold" && source is PlayerMobile caster && (target is not BaseCreature || resistance < 100))
         {
             int mastery=SorceressCombat.Passive(caster,CombatAbility.ColdMastery);
@@ -126,7 +130,7 @@ public static class NamedElements
         long flat=Math.Min(value-percent,Math.Max(0,absorbFlat256));
         return new((int)Math.Clamp(value-percent-flat,0,int.MaxValue),(int)Math.Clamp(percent+flat,0,int.MaxValue));
     }
-    internal static ElementReduction Resolve256(Mobile source,Mobile target,int damage256,string element,int? resistance=null,bool enhance=true,int damageRate=0,int? pierceOverride=null,int skillResistanceDelta=0)
+    internal static ElementReduction Resolve256(Mobile source,Mobile target,int damage256,string element,int? resistance=null,bool enhance=true,int damageRate=0,int? pierceOverride=null,int skillResistanceDelta=0,int skillResistanceCut=0)
     {
         if(damage256<=0){return default;}
         if(enhance){damage256=(int)Math.Clamp((long)damage256*Math.Max(0,100+MasteryPercent(source,element))/100,0,int.MaxValue);}
@@ -136,7 +140,7 @@ public static class NamedElements
             "ltng" => target is BaseCreature creature ? TokunoSpawnLightning.EnergyResistance(creature) : target.EnergyResistance,
             "pois" => target.PoisonResistance, "mag" => MagicResistance(target), _ => target.PhysicalResistance
         };
-        double effectiveResist = ResistanceExact(source, target, element, resist, pierceOverride,skillResistanceDelta);
+        double effectiveResist = ResistanceExact(source, target, element, resist, pierceOverride,skillResistanceDelta,skillResistanceCut);
         int reduction = element == "pois" ? 0 : element == "physical"
             ? GemCombat.PhysicalReduction(target) : GemCombat.Reduction(target);
         int scaledReduction=GemCombat.Reduction256(reduction,damageRate);

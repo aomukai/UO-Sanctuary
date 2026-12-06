@@ -105,6 +105,7 @@ public partial class WarlockTaintedBody : SkeletonGuardian, ISourceLifeMaximum
         {
             body.RestorePrepared(state); body.Initialize(owner, capture.Birth.Suppliers.Rank, 0); body.SetResistances();
             if (!body.SetControlMaster(owner)) { throw new InvalidOperationException("Tainted control master refused"); }
+            SummonUpgradeSnapshots.Capture(owner,body,CombatAbility.SummonTainted,ClassCreation.Profiles.GetRank(owner.Serial,"warlock.summontainted"));
             BattleCommand.Track(body); PersistentMinions.Profiles.Track(body); body.MoveToWorld(point, owner.Map);
             body.AIObject?.AITimer.Stop(); SkillHealth.SetBalance256(body, body.MaximumLife256); TaintedResistFire.Select(body,at); startup?.RegisterNew(body); return body;
         }

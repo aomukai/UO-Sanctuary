@@ -29,6 +29,9 @@ internal static class TaintedFireBallHit
         // The source packet can predate later gear/rank changes. Its endpoints
         // are supplied by the eventual saved missile, never recaptured here.
         var damage = NpcEquipmentCritical.ApplyIntrinsic(0, new(0, copiedRaw256 / 256.0, 0, 0, 0), new(0, 0), intrinsicCritical);
-        return NpcFireSpellHit.Deliver(body, owner, target, NamedElements.To256(damage.Elements.Fire), at, "Tainted Fire Ball", route.HitFlags, damage.HitClass);
+        int fire256 = NamedElements.To256(damage.Elements.Fire);
+        int penetration = TaintedUpgrades.FirePenetration(body);
+        return NpcFireSpellHit.Deliver(body, owner, target, fire256, at, "Tainted Fire Ball", route.HitFlags, damage.HitClass,
+            TaintedUpgrades.Frostfire(body) ? fire256 / 2 : 0, penetration > 0 ? element => element == "fire" ? penetration : 0 : null);
     }
 }
