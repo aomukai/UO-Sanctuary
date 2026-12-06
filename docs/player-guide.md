@@ -34,7 +34,7 @@ Level 99 is the class cap. Cumulative XP requirements are half the previous curv
 
 Change shortcuts under **Options → Hotkeys**. Running trades defence for speed. Bows, crossbows, and gargoyle throwing weapons use ranged attacks without ammunition management. The throwing weapons behave like bows and retain their race requirement. Restricted gear shows the required race in the tooltip. [Classes and talents](classes.md) · [Gargoyle weapons](../src/Sanctuary.Content/GargoyleBows.cs)
 
-The starter belt holds one row. A dose removed by its hotkey frees that position. Multi-row belts hold more doses per column, and manual potion kegs provide storage between fights. The loot window saves its position between logins.
+The starter belt holds one row. A dose removed by its hotkey frees that position. Multi-row belts hold more doses per column, and manual potion kegs provide storage between fights. The loot window saves its position between logins. Carried weight appears at the lower-right of the hotkey bar and turns red at your carrying limit.
 
 ## Travel and recovery
 
