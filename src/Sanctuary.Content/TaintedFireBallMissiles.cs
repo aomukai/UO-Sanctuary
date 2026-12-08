@@ -133,7 +133,15 @@ internal static class TaintedFireBallMissiles
     internal static bool TryRequireOrdinaryRecipient(PlayerMobile owner, Mobile candidate)
     {
         try { RequireOrdinaryRecipient(owner, candidate); return true; }
-        catch (NotSupportedException) { return false; }
+        catch (NotSupportedException e)
+        {
+            // A skipped recipient takes no blast damage, so this must never be a
+            // silent zero. An unmodelled type belongs in RequireBaseModifiers'
+            // named guards, not here.
+            Log.Warning("Tainted Fire Ball skipped recipient {Serial} ({Type}): {Reason}",
+                candidate.Serial.Value, candidate.GetType().Name, e.Message);
+            return false;
+        }
     }
 
     private static void Explode(WarlockTaintedBody actor, PlayerMobile owner, TaintedFireBallFlight state)

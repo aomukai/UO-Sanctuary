@@ -50,9 +50,20 @@ internal static class PreparedMonsterNativeDamage
         // which is Blessed and already excluded from hostile-area selection;
         // every other role takes the plain EncounterCreature pass-through.
         bool wrongEncounter=method==typeof(WrongEncounter)&&target is WrongEncounter{WaitingMage:false};
+        // A living cultist only layers its transform on the plain base amount, and
+        // the ordered path still runs that transform from OnBeforeDeath, so it
+        // needs only the plain path here. The citadel daimyo and the story
+        // vampires stay refused: their native return traits are unconfigured, so
+        // their recipient path is not modelled past this guard.
+        bool yewEncounter=method==typeof(YewEncounter)&&target is YewEncounter;
+        // A Deceit slave clamps incoming damage to its capture threshold and
+        // keeps its ordered adapter; every other living role takes the plain
+        // path, and a freed resident ignores damage in the override itself.
+        bool deceitRole=method==typeof(DeceitEncounter)&&target is DeceitEncounter{Role:not DeceitRole.Slave,Freed:false};
         if(target.GetSkillMod("EvilOmen")!=null||source!=null&&BloodOathSpell.GetBloodOath(source)==target
             ||target.Controlled&&!target.Summoned&&!incoming&&!boundIdentity
-            ||target.SubdueBeforeTame||method!=typeof(BaseCreature)&&!demonGuard&&!ordinaryShame&&!encounterBase&&!expeditionShame&&!wrongEncounter)
+            ||target.SubdueBeforeTame||method!=typeof(BaseCreature)&&!demonGuard&&!ordinaryShame&&!encounterBase&&!expeditionShame&&!wrongEncounter
+            &&!yewEncounter&&!deceitRole)
         {throw new NotSupportedException("This recipient's native incoming damage modifier needs an ordered adapter.");}
         if(target.IsParagon){throw new NotSupportedException("Paragon damage/recovery needs its ordered actor adapter.");}
     }
