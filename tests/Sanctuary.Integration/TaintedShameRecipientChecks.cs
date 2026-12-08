@@ -33,6 +33,7 @@ public static class TaintedShameRecipientChecks
         FixtureSpace.Corridor(p,6560,28,3660);
         DateTime at=TimedEffects.Now;
         WarlockTaintedBody b=null;GoatmanNpcContactChecks.Recipient victim=null;WrongEncounter dungeon=null;DeceitEncounter bystander=null;
+        YewEncounter cultist=null;DeceitEncounter deceit=null;
         try
         {
             b=WarlockTaintedBody.CreatePrepared(p,new(p.X+1,p.Y,p.Z),at,new(1,TaintedGroundMovementChecks.PathFor));
@@ -44,17 +45,32 @@ public static class TaintedShameRecipientChecks
             // Blessed sealed-mage role, so it takes the plain EncounterCreature path.
             dungeon=new WrongEncounter("Thug"){NoKillAwards=true,Frozen=true,CantWalk=true};dungeon.SetHits(50000);dungeon.Hits=dungeon.HitsMax;
             dungeon.MoveToWorld(new(b.X+5,b.Y,b.Z),b.Map);dungeon.AIObject?.AITimer.Stop();
-            // A genuinely unadapted hostile role (a threshold encounter) must be
-            // refused without denying the blast its admitted recipients.
-            bystander=new DeceitEncounter("DemonicTaskmaster"){NoKillAwards=true,Frozen=true,CantWalk=true};bystander.SetHits(50000);bystander.Hits=bystander.HitsMax;
+            // A genuinely unadapted hostile role (a capture slave clamps incoming
+            // damage to its capture threshold) must be refused without denying
+            // the blast its admitted recipients.
+            bystander=new DeceitEncounter(DeceitRole.Slave){NoKillAwards=true,Frozen=true,CantWalk=true};bystander.SetHits(50000);bystander.Hits=bystander.HitsMax;
             bystander.MoveToWorld(new(b.X+7,b.Y,b.Z),b.Map);bystander.AIObject?.AITimer.Stop();
+            // Ordinary hostile encounter roles whose own override only layers a
+            // story transition, a capture-free step, or a story-visibility gate
+            // on the plain amount are admitted like the dungeon role, and still
+            // take the blast.
+            // Kept off the missile's flight lane so the blast still detonates on the
+            // dungeon recipient's hitbox, with every fixture inside its 2-tile radius.
+            deceit=new DeceitEncounter("DemonicTaskmaster"){NoKillAwards=true,Frozen=true,CantWalk=true};deceit.SetHits(50000);deceit.Hits=deceit.HitsMax;
+            deceit.MoveToWorld(new(b.X+6,b.Y+1,b.Z),b.Map);deceit.AIObject?.AITimer.Stop();
+            cultist=new YewEncounter{NoKillAwards=true,Frozen=true,CantWalk=true};cultist.SetHits(50000);cultist.Hits=cultist.HitsMax;
+            cultist.MoveToWorld(new(b.X+5,b.Y-1,b.Z),b.Map);cultist.AIObject?.AITimer.Stop();
             Require(ClassCombat.IsHostile(p,dungeon),"Ordinary dungeon recipient is not a hostile candidate");
             Require(ClassCombat.IsHostile(p,bystander),"Unadapted blast bystander is not a hostile candidate");
+            Require(ClassCombat.IsHostile(p,deceit),"Ordinary Deceit recipient is not a hostile candidate");
+            Require(ClassCombat.IsHostile(p,cultist),"Yew encounter recipient is not a hostile candidate");
             TaintedFireBallMissiles.RequireOrdinaryRecipient(p,dungeon);
-            bool refused=false;
-            try{TaintedFireBallMissiles.RequireOrdinaryRecipient(p,bystander);}catch(NotSupportedException){refused=true;}
-            Require(refused,"The unadapted bystander stopped needing its ordered recipient adapter");
+            TaintedFireBallMissiles.RequireOrdinaryRecipient(p,deceit);
+            TaintedFireBallMissiles.RequireOrdinaryRecipient(p,cultist);
+            Require(!TaintedFireBallMissiles.TryRequireOrdinaryRecipient(p,bystander),
+                "The unadapted bystander stopped needing its ordered recipient adapter");
             int life=SkillHealth.Balance256(victim),dungeonLife=SkillHealth.Balance256(dungeon);
+            int cultistLife=SkillHealth.Balance256(cultist),deceitLife=SkillHealth.Balance256(deceit);
             long id=TaintedFireBallMissiles.LaunchPrepared(b,victim.Location,6,TaintedNpcSkills.FireBall(b.Prepared.Snapshot.Birth.Suppliers with{FireBallRank=6}),at);
             for(int i=0;i<200;i++)
             {
@@ -68,11 +84,15 @@ public static class TaintedShameRecipientChecks
             Require(SkillHealth.Balance256(dungeon)<dungeonLife,"Ordinary dungeon recipient took no blast damage");
             Require(MonsterUninterruptibles.State(victim)?.LastAttacker==b.Serial.Value,"Admitted victim lost its NPC damage credit");
             Require(MonsterUninterruptibles.State(dungeon)?.LastAttacker==b.Serial.Value,"Ordinary dungeon recipient lost its NPC damage credit");
-            Log.Information("Tainted blast:ordinary dungeon recipient admitted and damaged;unadapted bystander refused alone;flight drained without a fault and admitted recipients kept NPC credit");
+            Require(SkillHealth.Balance256(deceit)<deceitLife,"Ordinary Deceit recipient took no blast damage");
+            Require(SkillHealth.Balance256(cultist)<cultistLife,"Yew encounter recipient took no blast damage");
+            Require(MonsterUninterruptibles.State(deceit)?.LastAttacker==b.Serial.Value,"Ordinary Deceit recipient lost its NPC damage credit");
+            Require(MonsterUninterruptibles.State(cultist)?.LastAttacker==b.Serial.Value,"Yew encounter recipient lost its NPC damage credit");
+            Log.Information("Tainted blast:ordinary dungeon and story encounter recipients admitted and damaged;unadapted bystander refused alone;flight drained without a fault and admitted recipients kept NPC credit");
         }
         finally
         {
-            TaintedFireBallMissiles.Cancel(b);victim?.Delete();dungeon?.Delete();bystander?.Delete();b?.Delete();p.Delete();
+            TaintedFireBallMissiles.Cancel(b);victim?.Delete();dungeon?.Delete();bystander?.Delete();cultist?.Delete();deceit?.Delete();b?.Delete();p.Delete();
         }
     }
 
