@@ -58,7 +58,7 @@ public partial class WrongEncounter : EncounterCreature
     internal static DungeonProfile FindSpecies(string id) => _roles.TryGetValue(id, out var role) ? _roster[role] : null;
     internal WrongRole Role => _roles.GetValueOrDefault(Dungeon.Id);
     internal bool IsGuard => Role is WrongRole.Xoldred or WrongRole.Suldri;
-    private bool WaitingMage => Role == WrongRole.Goegork && _site is { MageReleased: false };
+    internal bool WaitingMage => Role == WrongRole.Goegork && _site is { MageReleased: false };
     private bool Cook => Role is >= WrongRole.Wonk and <= WrongRole.Glokurg;
     protected override bool Caster => Role != WrongRole.Goegork && base.Caster;
     protected override bool BusyWithSpecial => _special.Running || SpellInProgress;

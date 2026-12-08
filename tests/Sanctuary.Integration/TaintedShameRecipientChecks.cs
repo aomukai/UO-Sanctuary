@@ -32,20 +32,29 @@ public static class TaintedShameRecipientChecks
         ClassSkillChecks.Train(p,"warlock.summontainted",6);ClassSkillChecks.Train(p,"warlock.demonicmastery",16);ClassSkillChecks.Train(p,"warlock.bloodboil",1);
         FixtureSpace.Corridor(p,6560,28,3660);
         DateTime at=TimedEffects.Now;
-        WarlockTaintedBody b=null;GoatmanNpcContactChecks.Recipient victim=null;WrongEncounter bystander=null;
+        WarlockTaintedBody b=null;GoatmanNpcContactChecks.Recipient victim=null;WrongEncounter dungeon=null;DeceitEncounter bystander=null;
         try
         {
             b=WarlockTaintedBody.CreatePrepared(p,new(p.X+1,p.Y,p.Z),at,new(1,TaintedGroundMovementChecks.PathFor));
             NpcEquipmentRandom.Set(b,SourceRandom.InitLow(743));
             victim=new(){NoKillAwards=true,Frozen=true,CantWalk=true};victim.SetHits(50000);victim.Hits=victim.HitsMax;
             victim.MoveToWorld(new(b.X+6,b.Y,b.Z),b.Map);victim.AIObject?.AITimer.Stop();
-            bystander=new WrongEncounter("Thug"){NoKillAwards=true,Frozen=true,CantWalk=true};bystander.SetHits(50000);bystander.Hits=bystander.HitsMax;
+            // An ordinary dungeon encounter role (the Wrong-dungeon ogre) must be
+            // an admitted blast recipient: its Damage override only re-suppresses a
+            // Blessed sealed-mage role, so it takes the plain EncounterCreature path.
+            dungeon=new WrongEncounter("Thug"){NoKillAwards=true,Frozen=true,CantWalk=true};dungeon.SetHits(50000);dungeon.Hits=dungeon.HitsMax;
+            dungeon.MoveToWorld(new(b.X+5,b.Y,b.Z),b.Map);dungeon.AIObject?.AITimer.Stop();
+            // A genuinely unadapted hostile role (a threshold encounter) must be
+            // refused without denying the blast its admitted recipients.
+            bystander=new DeceitEncounter("DemonicTaskmaster"){NoKillAwards=true,Frozen=true,CantWalk=true};bystander.SetHits(50000);bystander.Hits=bystander.HitsMax;
             bystander.MoveToWorld(new(b.X+7,b.Y,b.Z),b.Map);bystander.AIObject?.AITimer.Stop();
+            Require(ClassCombat.IsHostile(p,dungeon),"Ordinary dungeon recipient is not a hostile candidate");
             Require(ClassCombat.IsHostile(p,bystander),"Unadapted blast bystander is not a hostile candidate");
+            TaintedFireBallMissiles.RequireOrdinaryRecipient(p,dungeon);
             bool refused=false;
             try{TaintedFireBallMissiles.RequireOrdinaryRecipient(p,bystander);}catch(NotSupportedException){refused=true;}
-            Require(refused,"The linked bystander stopped needing its ordered recipient adapter");
-            int life=SkillHealth.Balance256(victim);
+            Require(refused,"The unadapted bystander stopped needing its ordered recipient adapter");
+            int life=SkillHealth.Balance256(victim),dungeonLife=SkillHealth.Balance256(dungeon);
             long id=TaintedFireBallMissiles.LaunchPrepared(b,victim.Location,6,TaintedNpcSkills.FireBall(b.Prepared.Snapshot.Birth.Suppliers with{FireBallRank=6}),at);
             for(int i=0;i<200;i++)
             {
@@ -56,12 +65,14 @@ public static class TaintedShameRecipientChecks
             var last=TaintedFireBallMissiles.Snapshot().Flights.FirstOrDefault(f=>f.Id==id);
             Require(last==null,"Fire ball stayed suspended over an unadapted bystander: "+last?.Fault);
             Require(SkillHealth.Balance256(victim)<life,"Admitted victim lost the ordered hit");
+            Require(SkillHealth.Balance256(dungeon)<dungeonLife,"Ordinary dungeon recipient took no blast damage");
             Require(MonsterUninterruptibles.State(victim)?.LastAttacker==b.Serial.Value,"Admitted victim lost its NPC damage credit");
-            Log.Information("Tainted blast:unadapted bystander refused alone;flight drained without a fault and its admitted victim kept NPC credit");
+            Require(MonsterUninterruptibles.State(dungeon)?.LastAttacker==b.Serial.Value,"Ordinary dungeon recipient lost its NPC damage credit");
+            Log.Information("Tainted blast:ordinary dungeon recipient admitted and damaged;unadapted bystander refused alone;flight drained without a fault and admitted recipients kept NPC credit");
         }
         finally
         {
-            TaintedFireBallMissiles.Cancel(b);victim?.Delete();bystander?.Delete();b?.Delete();p.Delete();
+            TaintedFireBallMissiles.Cancel(b);victim?.Delete();dungeon?.Delete();bystander?.Delete();b?.Delete();p.Delete();
         }
     }
 
