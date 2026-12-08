@@ -69,8 +69,8 @@ public partial class FrontierEncounter : EncounterCreature
         [DespiseStoneHarpy] = Species(DespiseStoneHarpy, "a stone harpy", MonsterArchetype.Tank, 26, 30, 73, 402, new(Physical: 45)),
         [CampOgreId] = _ogre with { Id = CampOgreId, MinimumLevel = 24, MaximumLevel = 28 },
         // Paragons at level 28 still need a base profile at level 26.
-        [DespiseOgreLord] = Species(DespiseOgreLord, "an ogre lord", MonsterArchetype.Tank, 26, 32, 83, 427, new(Physical: 20)),
-        [DespiseOgreMage] = Species(DespiseOgreMage, "an ogre mage", MonsterArchetype.Caster, 28, 32, 83, 427, new(Physical: 15)),
+        [DespiseOgreLord] = Species(DespiseOgreLord, "an ogre lord", MonsterArchetype.Tank, 26, 32, MonsterVariants.FindAppearance("ogre-warrior").Body, 427, new(Physical: 20)),
+        [DespiseOgreMage] = Species(DespiseOgreMage, "an ogre mage", MonsterArchetype.Caster, 28, 32, MonsterVariants.FindAppearance("ogre-caster").Body, 427, new(Physical: 15)),
         [Drake] = Species(Drake, "a drake", MonsterArchetype.Caster, 16, 28, 61, 362, new(Fire: 20)),
         [Wyvern] = Species(Wyvern, "a wyvern", MonsterArchetype.Melee, 16, 28, 62, 362, new(Poison: 70)),
         [Lizardman] = Species(Lizardman, "a lizardman", MonsterArchetype.Melee, 15, 25, 35, 417, new(Poison: 20)),
@@ -150,8 +150,6 @@ public partial class FrontierEncounter : EncounterCreature
                 Hue = Utility.RandomSnakeHue();
             else if (id == VesperSeaSerpent)
                 Hue = Utility.Random(0x530, 9);
-            else if (id == DespiseOgreMage)
-                Hue = 0x048D;
         }
         if (id == Lich)
             CantWalk = true;
