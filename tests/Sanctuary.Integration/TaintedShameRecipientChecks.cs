@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System;
+using System.Linq;
+using Server;
+using Server.Items;
+using Server.Logging;
+using Server.Mobiles;
+namespace Sanctuary.Integration;
+
+// Throwaway probe for the live Tainted Fire Ball suspension: a blast carrying an
+// unadapted bystander must still resolve its admitted recipients, and a Shame
+// pirate expedition crew member whose own participation guard admits the owner
+// must be an ordinary ordered area recipient.
+public static class TaintedShameRecipientChecks
+{
+    private static readonly ILogger Log=LogFactory.GetLogger(typeof(TaintedShameRecipientChecks));
+    public static void Configure()=>ConsoleInputHandler.RegisterCommand("tainted-shame-recipient-check",
+        "Tainted blast bystander survival and expedition crew recipient admission",_=>Core.LoopContext.Post(()=>
+    {try{Check();Log.Information("tainted-shame-recipient-check: passed");}catch(Exception e){Log.Error(e,"tainted-shame-recipient-check: failed");}}));
+    private static void Require(bool ok,string why){if(!ok){throw new InvalidOperationException(why);}}
+
+    private static void Check()
+    {
+        Flight();
+        Expedition();
+    }
+
+    private static void Flight()
+    {
+        var p=ClassSkillChecks.Player(DiabloClass.Warlock);p.Name="TaintedShameRecipientChecks";p.AddItem(new Backpack());
+        ClassCreation.Profiles.AdvanceLevel(p,47);
+        ClassSkillChecks.Train(p,"warlock.summontainted",6);ClassSkillChecks.Train(p,"warlock.demonicmastery",16);ClassSkillChecks.Train(p,"warlock.bloodboil",1);
+        FixtureSpace.Corridor(p,6560,28,3660);
+        DateTime at=TimedEffects.Now;
+        WarlockTaintedBody b=null;GoatmanNpcContactChecks.Recipient victim=null;WrongEncounter bystander=null;
+        try
+        {
+            b=WarlockTaintedBody.CreatePrepared(p,new(p.X+1,p.Y,p.Z),at,new(1,TaintedGroundMovementChecks.PathFor));
+            NpcEquipmentRandom.Set(b,SourceRandom.InitLow(743));
+            victim=new(){NoKillAwards=true,Frozen=true,CantWalk=true};victim.SetHits(50000);victim.Hits=victim.HitsMax;
+            victim.MoveToWorld(new(b.X+6,b.Y,b.Z),b.Map);victim.AIObject?.AITimer.Stop();
+            bystander=new WrongEncounter("Thug"){NoKillAwards=true,Frozen=true,CantWalk=true};bystander.SetHits(50000);bystander.Hits=bystander.HitsMax;
+            bystander.MoveToWorld(new(b.X+7,b.Y,b.Z),b.Map);bystander.AIObject?.AITimer.Stop();
+            Require(ClassCombat.IsHostile(p,bystander),"Unadapted blast bystander is not a hostile candidate");
+            bool refused=false;
+            try{TaintedFireBallMissiles.RequireOrdinaryRecipient(p,bystander);}catch(NotSupportedException){refused=true;}
+            Require(refused,"The linked bystander stopped needing its ordered recipient adapter");
+            int life=SkillHealth.Balance256(victim);
+            long id=TaintedFireBallMissiles.LaunchPrepared(b,victim.Location,6,TaintedNpcSkills.FireBall(b.Prepared.Snapshot.Birth.Suppliers with{FireBallRank=6}),at);
+            for(int i=0;i<200;i++)
+            {
+                var flight=TaintedFireBallMissiles.Snapshot().Flights.FirstOrDefault(f=>f.Id==id);
+                if(flight==null){break;}
+                TaintedFireBallMissiles.Tick(flight.NextUtc,true,id);
+            }
+            var last=TaintedFireBallMissiles.Snapshot().Flights.FirstOrDefault(f=>f.Id==id);
+            Require(last==null,"Fire ball stayed suspended over an unadapted bystander: "+last?.Fault);
+            Require(SkillHealth.Balance256(victim)<life,"Admitted victim lost the ordered hit");
+            Require(MonsterUninterruptibles.State(victim)?.LastAttacker==b.Serial.Value,"Admitted victim lost its NPC damage credit");
+            Log.Information("Tainted blast:unadapted bystander refused alone;flight drained without a fault and its admitted victim kept NPC credit");
+        }
+        finally
+        {
+            TaintedFireBallMissiles.Cancel(b);victim?.Delete();bystander?.Delete();b?.Delete();p.Delete();
+        }
+    }
+
+    private static void Expedition()
+    {
+        ShameExpedition.Install(Map.Trammel,ShamePopulation.Wheel);
+        ShameExpedition.ShoreElementalDied(null);
+        var owner=new PlayerMobile{Body=0x190,Player=true,Name="TaintedShameRecipientCrew"};
+        ClassCreation.Profiles.Assign(owner,DiabloClass.Warlock);
+        var wheel=new ShameExpedition();
+        var crew=new ShameEncounter(ShameRole.Deckhand,wheel);
+        try
+        {
+            var bank=Bank();
+            owner.MoveToWorld(bank,Map.Trammel);
+            crew.Home=bank;crew.HomeMap=Map.Trammel;crew.MoveToWorld(bank,Map.Trammel);
+            Require(ShameExpedition.AllowsCombat(crew,owner),"Expedition crew window never opened for the fixture");
+            TaintedFireBallMissiles.RequireOrdinaryRecipient(owner,crew);
+            int life=SkillHealth.Balance256(crew);
+            crew.Damage(64,owner);
+            Require(SkillHealth.Balance256(crew)<life,"Admitted expedition crew did not take the plain base path");
+            crew.Home=Point3D.Zero;crew.HomeMap=Map.Internal;
+            Require(!ShameExpedition.AllowsCombat(crew,owner),"Expedition crew window never closed for the fixture");
+            bool refused=false;
+            try{TaintedFireBallMissiles.RequireOrdinaryRecipient(owner,crew);}catch(NotSupportedException){refused=true;}
+            Require(refused,"Closed expedition window lost its participation refusal");
+            Log.Information("Expedition crew:admitted recipient passed the ordered policy and took plain base damage;closed window still refused");
+        }
+        finally{crew.Delete();wheel.Delete();owner.Delete();}
+    }
+
+    private static Point3D Bank()
+    {
+        for(int x=ShamePopulation.BoardingShore.X-1;x<=ShamePopulation.BoardingShore.X+12;x++)
+            for(int y=ShamePopulation.BoardingShore.Y-12;y<=ShamePopulation.BoardingShore.Y+12;y++)
+            {
+                var point=new Point3D(x,y,ShamePopulation.BoardingShore.Z);
+                if(ShamePopulation.OnBoardingBank(point,Map.Trammel)){return point;}
+            }
+        throw new InvalidOperationException("No shore landing on the Trammel boarding bank");
+    }
+}

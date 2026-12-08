@@ -128,6 +128,14 @@ internal static class TaintedFireBallMissiles
         { throw new NotSupportedException("Tainted copied-area recipient needs its source return/mode adapter"); }
     }
 
+    // One unadapted bystander must not deny the blast's admitted recipients.
+    // Every direct and preflight boundary keeps the loud refusal.
+    internal static bool TryRequireOrdinaryRecipient(PlayerMobile owner, Mobile candidate)
+    {
+        try { RequireOrdinaryRecipient(owner, candidate); return true; }
+        catch (NotSupportedException) { return false; }
+    }
+
     private static void Explode(WarlockTaintedBody actor, PlayerMobile owner, TaintedFireBallFlight state)
     {
         int x = (int)Math.Floor(state.X * 2 + .5), y = (int)Math.Floor(state.Y * 2 + .5);
@@ -136,7 +144,7 @@ internal static class TaintedFireBallMissiles
         foreach (var target in actor.Map.GetMobilesInRange<Mobile>(center, 3))
         {
             if (!Candidate(actor, owner, target, state.Z) || !DruidTornado.InPulse(x, y, target.X * 2, target.Y * 2, state.Packet.Radius)) { continue; }
-            RequireOrdinaryRecipient(owner, target);
+            if (!TryRequireOrdinaryRecipient(owner, target)) { continue; }
             if (SourceDamageAreas.Recipient(owner, (BaseCreature)target, state.Map, x, y, state.Z, state.Packet.Radius)) { recipients.Add((BaseCreature)target); }
         }
         // Roll the original missile once; each callback gets a fresh copy.
