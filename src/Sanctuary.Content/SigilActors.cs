@@ -87,28 +87,28 @@ internal static class SigilActors
         if(frame is <1 or >int.MaxValue-32767){throw new NotSupportedException("Sigil owner clock is outside the qualified frame domain");}
         return(int)frame;
     }
-    private static bool Cell(PlayerMobile owner,Map map,Point3D point)=>map!=null&&map!=Map.Internal&&point.X>=0&&point.Y>=0
+    private static bool Cell(PlayerMobile owner,Map map,Point3D point,bool los=true)=>map!=null&&map!=Map.Internal&&point.X>=0&&point.Y>=0
         &&point.X<map.Width&&point.Y<map.Height&&point.Z is >=-128 and <=127&&!SpellHelper.IsTown(point,owner)
-        &&map.CanFit(point,1,true,false,true)&&owner.InLOS(point);
-    internal static bool Ground(PlayerMobile owner,Map map,Point3D requested,out Point3D ground)
+        &&map.CanFit(point,1,true,false,true)&&(!los||owner.InLOS(point));
+    internal static bool Ground(PlayerMobile owner,Map map,Point3D requested,out Point3D ground,bool los=true)
     {
         // Current size1/mask5 placement checks terrain,not occupying actors.
         // Reuse native floor/static projection without leap's travel/multi or
         // mobile-occupancy restrictions,which do not belong to this spell.
-        ground=requested;if(Cell(owner,map,ground)){return true;}
+        ground=requested;if(Cell(owner,map,ground,los)){return true;}
         if(map==null||map==Map.Internal||requested.X<0||requested.Y<0||requested.X>=map.Width||requested.Y>=map.Height){return false;}
-        ground=new(requested.X,requested.Y,map.GetAverageZ(requested.X,requested.Y));if(Cell(owner,map,ground)){return true;}
+        ground=new(requested.X,requested.Y,map.GetAverageZ(requested.X,requested.Y));if(Cell(owner,map,ground,los)){return true;}
         foreach(var tile in map.Tiles.GetStaticAndMultiTiles(requested.X,requested.Y))
         {
             var data=TileData.ItemTable[tile.ID&TileData.MaxItemValue];
-            if(data.Surface&&!data.Impassable){ground=new(requested.X,requested.Y,tile.Z+data.CalcHeight);if(Cell(owner,map,ground)){return true;}}
+            if(data.Surface&&!data.Impassable){ground=new(requested.X,requested.Y,tile.Z+data.CalcHeight);if(Cell(owner,map,ground,los)){return true;}}
         }
         return false;
     }
-    internal static bool TargetPoint(PlayerMobile owner,Point3D requested,out Point3D point)
+    internal static bool TargetPoint(PlayerMobile owner,Point3D requested,out Point3D point,bool los=true)
     {
         point=requested;return owner is{Alive:true,Deleted:false,Map:not null}&&owner.Map!=Map.Internal&&!MinionSafeAreas.Contains(owner)
-            &&owner.InRange(requested,50)&&Ground(owner,owner.Map,requested,out point)
+            &&owner.InRange(requested,50)&&Ground(owner,owner.Map,requested,out point,los)
             &&SkillGeometry.SourceDistance((point.X-owner.X)*2,(point.Y-owner.Y)*2)<=100;
     }
     internal static SigilActor CreatePrepared(PlayerMobile owner,SkillValues values,Point3D point,DateTime at)=>Create(owner,values,point,at,null);

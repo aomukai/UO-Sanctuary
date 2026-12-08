@@ -24,7 +24,7 @@ internal static class DeathMarkBoundWorld
         bool Fit(int x,int y)
         {
             var tile=new Point3D((x+1)/2,(y+1)/2,body.Z);
-            return SigilActors.Ground(owner,map,tile,out landing)&&Teleportation.Space(map,landing,body,allowAllies:true);
+            return SigilActors.Ground(owner,map,tile,out landing,false)&&Teleportation.Space(map,landing,body,allowAllies:true);
         }
         var search=new GenericPetNearbyServices((_,x,y)=>x>0&&y>0&&x<map.Width*2&&y<map.Height*2?1:0,
             r=>Fit(r.X,r.Y)?0:1);

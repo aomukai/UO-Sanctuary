@@ -11,7 +11,7 @@ internal sealed record DeathMarkNativeResult(int Result,bool ServerDoRan,int Eli
 
 // Proposed native-world bridge;no learned handler is enabled. Source table
 // selectors/counts and castid stay explicit in the qualified cast context.
-// Native safety/floor/LOS and saved summon order replace unavailable D2 room
+// Native safety/floor and saved summon order replace unavailable D2 room
 // flags/list ordering only under the separately documented adaptation.
 internal static class DeathMarkNativeRelease
 {
@@ -44,13 +44,13 @@ internal static class DeathMarkNativeRelease
         var entity=World.FindEntity(selected);
         if(entity is{Deleted:false}&&entity!=owner)
         {
-            if(entity.Map!=owner.Map||entity is not Mobile mobile||!owner.CanSee(mobile)){return false;}
+            if(entity.Map!=owner.Map||entity is not Mobile mobile){return false;}
             target=mobile;requested=mobile.Location;
         }
         // The shared current destination helper uses a live non-self path
         // target,otherwise the requested path destination. Reuse the Sigil
-        // host's floor/static/LOS projection,then do155's own38unit range gate.
-        return SigilActors.TargetPoint(owner,requested,out ground)&&ground.X!=0&&ground.Y!=0;
+        // host's floor/static projection without LOS,then do155's own38unit range gate.
+        return SigilActors.TargetPoint(owner,requested,out ground,false)&&ground.X!=0&&ground.Y!=0;
     }
     internal static DeathMarkNativeResult RunPrepared(PlayerMobile owner,DeathMarkCastContext qualified,Serial selected,Point3D requested,DateTime at)
     {
