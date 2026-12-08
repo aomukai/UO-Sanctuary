@@ -46,9 +46,13 @@ internal static class PreparedMonsterNativeDamage
         // other encounter role - the outdoor Tokuno included - takes the plain
         // base damage path through it. The linked pair still needs its adapter.
         bool encounterBase=method==typeof(EncounterCreature)&&target is not (NinjaLowEncounter or NinjaHighEncounter);
+        // WrongEncounter's override only re-suppresses its sealed-mage role,
+        // which is Blessed and already excluded from hostile-area selection;
+        // every other role takes the plain EncounterCreature pass-through.
+        bool wrongEncounter=method==typeof(WrongEncounter)&&target is WrongEncounter{WaitingMage:false};
         if(target.GetSkillMod("EvilOmen")!=null||source!=null&&BloodOathSpell.GetBloodOath(source)==target
             ||target.Controlled&&!target.Summoned&&!incoming&&!boundIdentity
-            ||target.SubdueBeforeTame||method!=typeof(BaseCreature)&&!demonGuard&&!ordinaryShame&&!encounterBase&&!expeditionShame)
+            ||target.SubdueBeforeTame||method!=typeof(BaseCreature)&&!demonGuard&&!ordinaryShame&&!encounterBase&&!expeditionShame&&!wrongEncounter)
         {throw new NotSupportedException("This recipient's native incoming damage modifier needs an ordered adapter.");}
         if(target.IsParagon){throw new NotSupportedException("Paragon damage/recovery needs its ordered actor adapter.");}
     }
