@@ -10,7 +10,11 @@ using Server.Network;
 
 namespace Sanctuary;
 
-public sealed record PotionBeltBase(string Type, string Code, int Rows);
+public sealed record PotionBeltBase(string Type, string Code, int Rows, int[] TierRows = null)
+{
+    // Tiered belts grow their potion rows with the gear tier carried by the item.
+    public int RowsFor(GearTier tier) => TierRows is { } ladder ? ladder[(int)tier] : Rows;
+}
 public sealed record RestorationBase(RestorationKind Kind, int Tier, string Name, int Amount, int DurationMs, int Graphic, int Hue);
 public static class PotionBeltCatalog
 {
@@ -18,6 +22,11 @@ public static class PotionBeltCatalog
     private static readonly Dictionary<(RestorationKind, int), RestorationBase> _potions = new();
     internal static IEnumerable<PotionBeltBase> Belts => _belts.Values;
     public static PotionBeltBase Belt(Item item) => item == null ? null : _belts.GetValueOrDefault(item.GetType().Name);
+    public static int BeltRows(Item item)
+    {
+        var belt = Belt(item);
+        return belt == null ? 1 : belt.RowsFor(ClassGear.State(item)?.Tier ?? GearTier.Normal);
+    }
     public static RestorationBase Potion(RestorationKind kind, int tier) => _potions.TryGetValue((kind, tier), out var row)
         ? row : throw new ArgumentOutOfRangeException(nameof(tier));
     public static void Load()
@@ -26,12 +35,14 @@ public static class PotionBeltCatalog
         _potions.Clear();
         foreach (var row in BalanceCatalog.Read<PotionBeltBase>("potion-belts"))
         {
-            if (row.Rows is < 2 or > 4 || EquipmentBalance.Base(row.Code).Type != "belt")
+            if (row.Rows is < 2 or > 4 || EquipmentBalance.Base(row.Code).Type != "belt"
+                || row.TierRows is { } ladder && (ladder.Length != 3 || ladder[0] != row.Rows || ladder[1] is < 2 or > 4 || ladder[2] is < 2 or > 4))
             {
                 throw new InvalidDataException("Invalid potion belt base.");
             }
             _belts.Add(row.Type, row);
-            EquipmentBalance.AddProjectBelt(row.Type, row.Code);
+            // Native gear such as the woodland waist belt keeps its own classification; project tabards register here.
+            if (!EquipmentBalance.HasType(row.Type)) { EquipmentBalance.AddProjectBelt(row.Type, row.Code); }
         }
         foreach (var row in BalanceCatalog.Read<RestorationBase>("restoration-potions"))
         {
@@ -44,7 +55,7 @@ public static class PotionBeltCatalog
             }
             _potions.Add((row.Kind, row.Tier), row);
         }
-        if (_belts.Count != 8 || _potions.Count != 19)
+        if (_belts.Count != 9 || _potions.Count != 19)
         {
             throw new InvalidDataException("Potion belt catalog is incomplete.");
         }
