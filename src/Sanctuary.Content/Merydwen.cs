@@ -31,7 +31,8 @@ public partial class Merydwen : ConversationNpc, IClassCompanion
 
     private static readonly ScriptedDialogue.Reply[] _innTopics =
     [
-        new("Work", 1), new("Join me", 0, (player, speaker) => ((Merydwen)speaker).Offer(player))
+        new("Work", 1), new("Join me", 0, (player, speaker) => ((Merydwen)speaker).Offer(player)),
+        new("The Den", 6), new("Stories", 7)
     ];
 
     private static readonly ScriptedDialogue.Node[] _inn =
@@ -42,12 +43,14 @@ public partial class Merydwen : ConversationNpc, IClassCompanion
             [new("Pay 5,000 gold", 0, (player, speaker) => ((Merydwen)speaker).Accept(player)), ScriptedDialogue.Later]),
         new("I don't like big crews anymore. Why? You don't know me well enough to ask that. Come back when you're on your own.", []),
         new("Five thousand, darling. Come see me when you've got the coin.", _innTopics),
-        new("Let's try that again when we've got a little room to move.", _innTopics)
+        new("Let's try that again when we've got a little room to move.", _innTopics),
+        new("The Den suits me. No harbour master, no crown tax, and a dartboard I've beaten three crews straight. What it hasn't got is honest work. That's why you're still standing here.", _innTopics),
+        new("I've stories. Half of them end with somebody owing me a drink, and the other half end with somebody not owing me one, which is worse. You'll have to buy the first one yourself.", _innTopics)
     ];
 
     private static readonly ScriptedDialogue.Reply[] _companyTopics =
     [
-        new("Work", 1), new("Bow", 2), new("Equipment", 0, (player, speaker) =>
+        new("Work", 1), new("Bow", 2), new("The road", 3), new("Equipment", 0, (player, speaker) =>
         {
             if (speaker.CanPaperdollBeOpenedBy(player))
                 speaker.DisplayPaperdollTo(player);
@@ -58,7 +61,8 @@ public partial class Merydwen : ConversationNpc, IClassCompanion
     [
         new("Right, captain. You've bought yourself a bow. Where are we taking it?", _companyTopics),
         new("You pay, I shoot. If we both keep our end of that bargain, I expect we'll get on splendidly.", _companyTopics),
-        new("Give me room to draw and I'll find them. Give me a whole crowd and I'll find something to do with the rest of my arrows.", _companyTopics)
+        new("Give me room to draw and I'll find them. Give me a whole crowd and I'll find something to do with the rest of my arrows.", _companyTopics),
+        new("You walk like a person who's never been paid to walk. Give it a week. You'll match my pace, complain about my pace, then defend my pace to strangers. It's a lovely little cycle.", _companyTopics)
     ];
 
     public new static void Configure() => EventSink.ServerStarted += Install;

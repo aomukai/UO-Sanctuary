@@ -19,9 +19,10 @@ internal static partial class MerydwenQuest
                 ScriptedDialogue.Show(player, merydwen,
                 [
                     new("You ever wonder how I came to be stranded in Buccaneer’s Den? The captain I sailed with sold us out.", [new("What happened?", 1)]),
-                    new("Another ship was racing us for a very fat merchantman. We sank her, but of four hundred aboard when we started, scarcely forty of us made it. We still caught the merchant. We did the impossible, and every one of us had earned a share worth retiring on.", [new("What did the captain do?", 2)]),
+                    new("Another ship was racing us for a very fat merchantman. We sank her, but of four hundred aboard when we started, scarcely forty of us made it. We still caught the merchant. We did the impossible, and every one of us had earned a share worth retiring on.", [new("What did the captain do?", 2), new("What about the rest of them?", 4)]),
                     new("Shore leave while the ship was repaired. He bought rum for the whole crew the first night. By morning the old ship had been sold and Edgar Derane was gone. He left us with sore heads and empty pockets.", [new("Where do we start?", 3)]),
-                    new("I know where we berthed. The shipbroker who lives up by the dry dock might know where Derane went. Come with me and we’ll ask him.", [new("Let’s find him", 0, (owner, _) => Advance(owner, MerydwenStage.Invitation, MerydwenStage.Broker)), new("Later", 0, (owner, _) => merydwen.OpenCompany(owner))])
+                    new("I know where we berthed. The shipbroker who lives up by the dry dock might know where Derane went. Come with me and we’ll ask him.", [new("Let’s find him", 0, (owner, _) => Advance(owner, MerydwenStage.Invitation, MerydwenStage.Broker)), new("Later", 0, (owner, _) => merydwen.OpenCompany(owner))]),
+                    new("Forty of four hundred. That’s the count I kept. The rest are in the water, on the reef, or in the ground of some port that took them in. I didn’t stop to bury them. You don’t stop for funerals when you’re the one doing the sinking.", [new("And the captain?", 2), new("Where do we start?", 3)])
                 ]);
                 return;
             case MerydwenStage.Broker:
@@ -47,17 +48,23 @@ internal static partial class MerydwenQuest
                 OpenDecision(player, merydwen);
                 return;
             case MerydwenStage.Complete:
+                ScriptedDialogue.Reply[] topics =
+                [
+                    new("Derane", 1), new("What was in the bag?", 2), new("What now?", 3),
+                    new("Equipment", 0, (owner, speaker) =>
+                    {
+                        if (speaker.CanPaperdollBeOpenedBy(owner))
+                            speaker.DisplayPaperdollTo(owner);
+                    }),
+                    new("Work", 0, (owner, _) => merydwen.OpenCompany(owner))
+                ];
                 ScriptedDialogue.Show(player, merydwen,
                 [
-                    new("Where to, darling? I’m ready for whatever comes next, as long as it isn’t boring.",
-                        [new("Derane", 1), new("What was in the bag?", 2), new("Equipment", 0, (owner, speaker) =>
-                        {
-                            if (speaker.CanPaperdollBeOpenedBy(owner))
-                                speaker.DisplayPaperdollTo(owner);
-                        }), new("Work", 0, (owner, _) => merydwen.OpenCompany(owner))]),
+                    new("Where to, darling? I’m ready for whatever comes next, as long as it isn’t boring.", topics),
                     new("He’s paid what he owed me. That’s the last thing he’ll ever be to me — a settled account.",
                         [new("Back", 0, (owner, _) => OpenCompanion(owner, merydwen))]),
-                    new("A few gold pieces, some gems. And this.", [new("Look at the medallion", 0, OpenMedallion)])
+                    new("A few gold pieces, some gems. And this.", [new("Look at the medallion", 0, OpenMedallion)]),
+                    new("Somewhere with a horizon and a wind at our backs. You keep finding things worth shooting at, darling. I keep finding it profitable to stand beside you.", topics)
                 ]);
                 return;
         }
@@ -88,9 +95,10 @@ internal static partial class MerydwenQuest
         [
             new("Derane? I bought his ship. He took an unusually low price, on condition I pay him then and there. He asked which ships were leaving for Nujel’m.", [new("Continue", 1)]),
             new("He haggled over every rotten biscuit we brought aboard. But he sold his ship cheap?", [new("Continue", 2)], _merydwen),
-            new("A man buying haste seldom gets a bargain.", [new("Ask Merydwen", 3)]),
+            new("A man buying haste seldom gets a bargain.", [new("Ask Merydwen", 3), new("One more thing", 4)]),
             new("He’ll never crew a pirate ship again after what he did. Nujel’m, though? A rich man can buy his way into the slave trade there. It would suit him. Let’s try Captain Mara Vale on the main pier.", [new("Find passage to Nujel’m", 0, (owner, _) =>
-                Advance(owner, MerydwenStage.Broker, MerydwenStage.Passage))], _merydwen)
+                Advance(owner, MerydwenStage.Broker, MerydwenStage.Passage))], _merydwen),
+            new("He wouldn’t take a bill of exchange. Coin only, counted, then and there. A man who won’t trust a promise isn’t planning to keep one. That, at least, was consistent of him.", [new("Ask Merydwen", 3)])
         ], canReply: ValidScene);
 
     private const string NujelmCrossing = "Nujel’m looks white as a gull’s breast from out here. The first things you can make out are the marble steps. By the time you can see who is down on their knees scrubbing them, we are nearly alongside.", DenCrossing = "I know the Den by the smell of pitch. Half my passengers on that run owe somebody money. They always want to know which side we are tying up on before they show their faces.";
@@ -224,13 +232,14 @@ internal static partial class MerydwenQuest
             new("Silas Venn? At least he remembered my name. Why do you want to know about Edgar Derane?", [new("Let Merydwen answer", 2)]),
             new("I have business with the man. It’d be better for you if you didn’t know the details.", [new("Hear Ovummutt out", 3)], _merydwen),
             new("I understand. Derane bought a house on the north-eastern edge of town. He’s hired thugs and slave hunters. I helped carry his furniture and chests into the house.", [new("How do you know it was him?", 4)]),
-            new("They spoke freely while we carried the chests. Men who buy people seldom wonder whether we have ears.", [new("What happened to the old owner?", 5)]),
+            new("They spoke freely while we carried the chests. Men who buy people seldom wonder whether we have ears.", [new("What happened to the old owner?", 5), new("Did you ever try to stop it?", 6)]),
             new("He had debts. They say Derane paid them off and bought the house for a pittance. The old man disappeared suddenly. I knew him, and I’m glad he’s gone.", [new("Speak to Merydwen", 0, (owner, _) =>
             {
                 if (Advance(owner, MerydwenStage.Witness, MerydwenStage.Decision) && Present(owner) is { } companion
                     && ScriptedDialogue.CanTalk(owner, companion))
                     OpenDecision(owner, companion);
-            })])
+            })]),
+            new("Stop it? A gargoyle in the pens stops nothing. But I remember. Every chest I carried, every name on every manifest, every word they spent in front of me. That much they cannot take from me.", [new("What happened to the old owner?", 5)])
         ], canReply: ValidScene);
 
     private static void OpenDecision(PlayerMobile player, Mobile speaker)
