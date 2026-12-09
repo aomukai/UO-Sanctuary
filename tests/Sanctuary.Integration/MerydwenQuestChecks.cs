@@ -195,7 +195,7 @@ public static class MerydwenQuestChecks
         if (Session(player) == null || Page(player).Line != "I want to confront Derane. Will you come with me?")
         {
             Open(player, companion, companion);
-            Reply(player, 3);
+            Reply(player, 5);
         }
         Reply(player, 1);
         Require(MerydwenQuest.Stage(player) == MerydwenStage.Deferred && MerydwenQuest.Present(player) == companion,
@@ -215,7 +215,7 @@ public static class MerydwenQuestChecks
         companion.MoveToWorld(corridor, derane.Map);
         Open(player, companion, companion);
         Require(!player.CanSee(derane), "Derane was visible at his house before the meeting was unlocked.");
-        Reply(player, 3);
+        Reply(player, 5);
         Reply(player, 0);
         Require(MerydwenQuest.Stage(player) == MerydwenStage.Confront && player.CanSee(derane),
             "Accepting the confrontation did not reveal Derane.");
@@ -277,7 +277,7 @@ public static class MerydwenQuestChecks
 
         SetProgress(player, "Stage", MerydwenStage.Deferred);
         Open(player, companion, companion);
-        Reply(player, 3);
+        Reply(player, 5);
         Reply(player, 3);
         Require(MerydwenQuest.Stage(player) == MerydwenStage.Deferred, "Refusal dismissed her before confirmation.");
         Reply(player, 2);

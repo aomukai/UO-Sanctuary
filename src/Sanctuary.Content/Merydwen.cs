@@ -31,7 +31,8 @@ public partial class Merydwen : ConversationNpc, IClassCompanion
 
     private static readonly ScriptedDialogue.Reply[] _innTopics =
     [
-        new("Work", 1), new("Join me", 0, (player, speaker) => ((Merydwen)speaker).Offer(player))
+        new("Work", 1), new("Join me", 0, (player, speaker) => ((Merydwen)speaker).Offer(player)),
+        new("About you", 6), new("The Den", 7)
     ];
 
     private static readonly ScriptedDialogue.Node[] _inn =
@@ -42,7 +43,9 @@ public partial class Merydwen : ConversationNpc, IClassCompanion
             [new("Pay 5,000 gold", 0, (player, speaker) => ((Merydwen)speaker).Accept(player)), ScriptedDialogue.Later]),
         new("I don't like big crews anymore. Why? You don't know me well enough to ask that. Come back when you're on your own.", []),
         new("Five thousand, darling. Come see me when you've got the coin.", _innTopics),
-        new("Let's try that again when we've got a little room to move.", _innTopics)
+        new("Let's try that again when we've got a little room to move.", _innTopics),
+        new("Born to the water and raised on it. I've sailed under nine flags and I'm still here, which puts me ahead of most of my crew. The rest is tavern talk, and the tavern charges for that.", _innTopics),
+        new("The Den? Pitch, rope and rum, with a view of the sea that never asks where you've been. It's grown on me. A body needs somewhere to spend five thousand gold.", _innTopics)
     ];
 
     private static readonly ScriptedDialogue.Reply[] _companyTopics =
@@ -51,14 +54,16 @@ public partial class Merydwen : ConversationNpc, IClassCompanion
         {
             if (speaker.CanPaperdollBeOpenedBy(player))
                 speaker.DisplayPaperdollTo(player);
-        })
+        }), new("Talk", 3), new("The road", 4)
     ];
 
     private static readonly ScriptedDialogue.Node[] _company =
     [
         new("Right, captain. You've bought yourself a bow. Where are we taking it?", _companyTopics),
         new("You pay, I shoot. If we both keep our end of that bargain, I expect we'll get on splendidly.", _companyTopics),
-        new("Give me room to draw and I'll find them. Give me a whole crowd and I'll find something to do with the rest of my arrows.", _companyTopics)
+        new("Give me room to draw and I'll find them. Give me a whole crowd and I'll find something to do with the rest of my arrows.", _companyTopics),
+        new("You want my opinion? It's free for now. A bow's the honest weapon. It puts distance between you and the decision, and leaves you time to commit to it or find your courage somewhere else.", _companyTopics),
+        new("The road's lighter with a full quiver and someone worth arguing with. I've got the quiver. Don't worry about the arguing. I'm good at it, and you paid for a companion, not a mirror.", _companyTopics)
     ];
 
     public new static void Configure() => EventSink.ServerStarted += Install;

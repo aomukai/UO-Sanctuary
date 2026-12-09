@@ -25,13 +25,31 @@ internal static partial class MerydwenQuest
                 ]);
                 return;
             case MerydwenStage.Broker:
-                Show(player, merydwen, "The broker lives in the house above the dry dock in Buccaneer’s Den. That’s where we start.");
+                ScriptedDialogue.Show(player, merydwen,
+                [
+                    new("The broker lives in the house above the dry dock in Buccaneer’s Den. That’s where we start.",
+                        [new("Why would Derane run to Nujel’m?", 1), new("Back", 0, (owner, _) => OpenCompanion(owner, merydwen))]),
+                    new("Because Nujel’m is where a man with a ship and no crew can buy respectability. Or slavery. Derane never could choose the honest option.",
+                        [new("Back", 0, (owner, _) => OpenCompanion(owner, merydwen))])
+                ]);
                 return;
             case MerydwenStage.Passage:
-                Show(player, merydwen, "Derane ran for Nujel’m. There’s a captain at the docks who can take us there.");
+                ScriptedDialogue.Show(player, merydwen,
+                [
+                    new("Derane ran for Nujel’m. There’s a captain at the docks who can take us there.",
+                        [new("Which captain?", 1), new("Back", 0, (owner, _) => OpenCompanion(owner, merydwen))]),
+                    new("Captain Mara Vale. She runs the crossing between the Den and Nujel’m and has never once asked what her passengers were running from. That’s half her charm.",
+                        [new("Back", 0, (owner, _) => OpenCompanion(owner, merydwen))])
+                ]);
                 return;
             case MerydwenStage.Tavern:
-                Show(player, merydwen, "Let’s try the eastern tavern in Nujel’m. Someone will know the name Edgar ‘Deceiver’ Derane. In hindsight, he earned it.");
+                ScriptedDialogue.Show(player, merydwen,
+                [
+                    new("Let’s try the eastern tavern in Nujel’m. Someone will know the name Edgar ‘Deceiver’ Derane. In hindsight, he earned it.",
+                        [new("Who would know him there?", 1), new("Back", 0, (owner, _) => OpenCompanion(owner, merydwen))]),
+                    new("The tavern keeps a ledger of who asks after whom. Someone in there has either done business with Derane or buried someone he wronged. Either way, they’ll talk.",
+                        [new("Back", 0, (owner, _) => OpenCompanion(owner, merydwen))])
+                ]);
                 return;
             case MerydwenStage.Waiting:
                 Show(player, merydwen, SilasReady(player, DateTime.UtcNow)
@@ -39,7 +57,13 @@ internal static partial class MerydwenQuest
                     : "Silas said he’d ask around. I’ve put the time in your journal.");
                 return;
             case MerydwenStage.Witness:
-                Show(player, merydwen, "Ovummutt. Silas said he lives in the pens in the slave quarter. Let’s find him.");
+                ScriptedDialogue.Show(player, merydwen,
+                [
+                    new("Ovummutt. Silas said he lives in the pens in the slave quarter. Let’s find him.",
+                        [new("A gargoyle in the pens?", 1), new("Back", 0, (owner, _) => OpenCompanion(owner, merydwen))]),
+                    new("Silas vouched for him. Ovummutt was near Derane’s operation and saw enough to be worth hearing. In the pens, that counts as a recommendation.",
+                        [new("Back", 0, (owner, _) => OpenCompanion(owner, merydwen))])
+                ]);
                 return;
             case MerydwenStage.Decision:
             case MerydwenStage.Deferred:
@@ -94,6 +118,7 @@ internal static partial class MerydwenQuest
         ], canReply: ValidScene);
 
     private const string NujelmCrossing = "Nujel’m looks white as a gull’s breast from out here. The first things you can make out are the marble steps. By the time you can see who is down on their knees scrubbing them, we are nearly alongside.", DenCrossing = "I know the Den by the smell of pitch. Half my passengers on that run owe somebody money. They always want to know which side we are tying up on before they show their faces.";
+    private const string NujelmWhat = "White stone, white sails, white heat. The marble steps go down to water that isn’t always clean. Mind your purse and your questions. The tavern knows who’s asking after whom.";
 
     private static void OpenPassage(PlayerMobile player, MerydwenStoryNpc captain)
     {
@@ -103,8 +128,9 @@ internal static partial class MerydwenQuest
             ScriptedDialogue.Show(player, captain,
             [
                 new("Your fare is paid. I make the crossing whenever you need me.",
-                    [new(returnTrip ? "Sail to Buccaneer’s Den" : "Sail to Nujel’m", 0, (owner, _) => Sail(owner, returnTrip)), ScriptedDialogue.Later, new("What is the crossing like?", 1)]),
-                new(returnTrip ? DenCrossing : NujelmCrossing, [new("Back to passage", 0)])
+                    [new(returnTrip ? "Sail to Buccaneer’s Den" : "Sail to Nujel’m", 0, (owner, _) => Sail(owner, returnTrip)), ScriptedDialogue.Later, new("What is the crossing like?", 1), new("What’s Nujel’m like?", 2)]),
+                new(returnTrip ? DenCrossing : NujelmCrossing, [new("Back to passage", 0)]),
+                new(NujelmWhat, [new("Back to passage", 0)])
             ]);
             return;
         }
@@ -126,8 +152,9 @@ internal static partial class MerydwenQuest
                     SendJournal(owner);
                     owner.SendMessage("Permanent round-trip passage between Buccaneer’s Den and Nujel’m unlocked.");
                     Sail(owner, false);
-                }), ScriptedDialogue.Later, new("What is the crossing like?", 1)]),
-            new(NujelmCrossing, [new("Back to passage", 0)])
+                }), ScriptedDialogue.Later, new("What is the crossing like?", 1), new("What’s Nujel’m like?", 2)]),
+            new(NujelmCrossing, [new("Back to passage", 0)]),
+            new(NujelmWhat, [new("Back to passage", 0)])
         ], canReply: ValidScene);
     }
 
@@ -148,7 +175,10 @@ internal static partial class MerydwenQuest
                 new("Edgar ‘Deceiver’ Derane. A fitting name, now I think on it. Has anyone here heard of him?", [new("Hear Silas out", 1)], _merydwen),
                 new("I can ask around. Two hundred and fifty gold up front, then come back in an hour.",
                     [new("Pay 250 gold", 0, (owner, npc) => PayDeposit(owner, npc, pay: true)),
-                        new("Let Merydwen pay", 0, (owner, npc) => PayDeposit(owner, npc, pay: false)), ScriptedDialogue.Later])
+                        new("Let Merydwen pay", 0, (owner, npc) => PayDeposit(owner, npc, pay: false)),
+                        new("Who are you?", 2), new("What will you ask around about?", 3), ScriptedDialogue.Later]),
+                new("Silas Venn. I keep a ledger of who owes whom in this city. Ships, debts, grudges. You pay, I ask, you get a direction. That’s the whole trade.", [new("Back", 1)]),
+                new("Whatever name you bring me. I know every barkeeper, dockhand and fence from here to the slave quarter. An hour and a coin buys you a direction.", [new("Back", 1)])
             ], canReply: ValidScene);
             return;
         }
@@ -249,7 +279,7 @@ internal static partial class MerydwenQuest
                 if (expected == MerydwenStage.Deferred || Advance(owner, expected, MerydwenStage.Deferred))
                     Show(owner, npc, "All right. Just don’t make me wait forever.", _merydwen);
             }),
-            new("What about his guards?", 1), new("I won’t go with you", 4)
+            new("What about his guards?", 1), new("I won’t go with you", 4), new("Why does it matter so much?", 5)
         };
         ScriptedDialogue.Show(player, speaker,
         [
@@ -260,7 +290,8 @@ internal static partial class MerydwenQuest
             new("Are you sure? If you give up on this, I’ll go alone. You won’t see me again.",
                 [new("Keep helping", 0, (owner, npc) => OpenDecision(owner, npc)),
                     new("Later", 0, choices[1].Select), new("Leave her to it permanently", 0, (owner, npc) =>
-                       ConfirmDeparture(owner, npc, expected))], _merydwen)
+                       ConfirmDeparture(owner, npc, expected))], _merydwen),
+            new("Because I’m tired of being the one who got away. Derane took our ship and our share and left us with sore heads and empty pockets. He slept soundly afterward. I’d like to watch his face when he understands I’m not losing any more sleep over him.", [new("Back", 0)], _merydwen)
         ], canReply: ValidScene);
     }
 
