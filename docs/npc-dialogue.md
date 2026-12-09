@@ -1070,20 +1070,23 @@ Script · [Merydwen.cs](../src/Sanctuary.Content/Merydwen.cs)
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Merydwen** · You look like someone with a job. Please tell me it pays better than sitting here. | Work → p. 1<br>Join me → Offer |
-| 1 | **Merydwen** · I'm looking for work. I can put an arrow through a sail rope in a stiff wind. Mind you, I'd rather the next job kept my boots dry. | Work → p. 1<br>Join me → Offer |
+| 0 | **Merydwen** · You look like someone with a job. Please tell me it pays better than sitting here. | Work → p. 1<br>Join me → Offer<br>The Den → p. 6<br>Stories → p. 7 |
+| 1 | **Merydwen** · I'm looking for work. I can put an arrow through a sail rope in a stiff wind. Mind you, I'd rather the next job kept my boots dry. | Work → p. 1<br>Join me → Offer<br>The Den → p. 6<br>Stories → p. 7 |
 | 2 | **Merydwen** · Five thousand gold up front and I'll come with you. We can argue over who buys the drinks later. | Pay 5,000 gold → Accept<br>Later → Close |
 | 3 | **Merydwen** · I don't like big crews anymore. Why? You don't know me well enough to ask that. Come back when you're on your own. | Leave |
-| 4 | **Merydwen** · Five thousand, darling. Come see me when you've got the coin. | Work → p. 1<br>Join me → Offer |
-| 5 | **Merydwen** · Let's try that again when we've got a little room to move. | Work → p. 1<br>Join me → Offer |
+| 4 | **Merydwen** · Five thousand, darling. Come see me when you've got the coin. | Work → p. 1<br>Join me → Offer<br>The Den → p. 6<br>Stories → p. 7 |
+| 5 | **Merydwen** · Let's try that again when we've got a little room to move. | Work → p. 1<br>Join me → Offer<br>The Den → p. 6<br>Stories → p. 7 |
+| 6 | **Merydwen** · The Den suits me. No harbour master, no crown tax, and a dartboard I've beaten three crews straight. What it hasn't got is honest work. That's why you're still standing here. | Work → p. 1<br>Join me → Offer<br>The Den → p. 6<br>Stories → p. 7 |
+| 7 | **Merydwen** · I've stories. Half of them end with somebody owing me a drink, and the other half end with somebody not owing me one, which is worse. You'll have to buy the first one yourself. | Work → p. 1<br>Join me → Offer<br>The Den → p. 6<br>Stories → p. 7 |
 
 **Company**
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Merydwen** · Right, captain. You've bought yourself a bow. Where are we taking it? | Work → p. 1<br>Bow → p. 2<br>Equipment → Open equipment<br>Our business → Open Merydwen’s current quest scene |
-| 1 | **Merydwen** · You pay, I shoot. If we both keep our end of that bargain, I expect we'll get on splendidly. | Work → p. 1<br>Bow → p. 2<br>Equipment → Open equipment<br>Our business → Open Merydwen’s current quest scene |
-| 2 | **Merydwen** · Give me room to draw and I'll find them. Give me a whole crowd and I'll find something to do with the rest of my arrows. | Work → p. 1<br>Bow → p. 2<br>Equipment → Open equipment<br>Our business → Open Merydwen’s current quest scene |
+| 0 | **Merydwen** · Right, captain. You've bought yourself a bow. Where are we taking it? | Work → p. 1<br>Bow → p. 2<br>The road → p. 3<br>Equipment → Open equipment<br>Our business → Open Merydwen’s current quest scene |
+| 1 | **Merydwen** · You pay, I shoot. If we both keep our end of that bargain, I expect we'll get on splendidly. | Work → p. 1<br>Bow → p. 2<br>The road → p. 3<br>Equipment → Open equipment<br>Our business → Open Merydwen’s current quest scene |
+| 2 | **Merydwen** · Give me room to draw and I'll find them. Give me a whole crowd and I'll find something to do with the rest of my arrows. | Work → p. 1<br>Bow → p. 2<br>The road → p. 3<br>Equipment → Open equipment<br>Our business → Open Merydwen’s current quest scene |
+| 3 | **Merydwen** · You walk like a person who's never been paid to walk. Give it a week. You'll match my pace, complain about my pace, then defend my pace to strangers. It's a lovely little cycle. | Work → p. 1<br>Bow → p. 2<br>The road → p. 3<br>Equipment → Open equipment<br>Our business → Open Merydwen’s current quest scene |
 
 ### Merydwen’s search for Edgar Derane
 
@@ -1096,17 +1099,19 @@ Script · [MerydwenQuestDialogue.cs](../src/Sanctuary.Content/MerydwenQuestDialo
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
 | 0 | **Merydwen** · You ever wonder how I came to be stranded in Buccaneer’s Den? The captain I sailed with sold us out. | What happened? → p. 1 |
-| 1 | **Merydwen** · Another ship was racing us for a very fat merchantman. We sank her, but of four hundred aboard when we started, scarcely forty of us made it. We still caught the merchant. We did the impossible, and every one of us had earned a share worth retiring on. | What did the captain do? → p. 2 |
+| 1 | **Merydwen** · Another ship was racing us for a very fat merchantman. We sank her, but of four hundred aboard when we started, scarcely forty of us made it. We still caught the merchant. We did the impossible, and every one of us had earned a share worth retiring on. | What did the captain do? → p. 2<br>What about the rest of them? → p. 4 |
 | 2 | **Merydwen** · Shore leave while the ship was repaired. He bought rum for the whole crew the first night. By morning the old ship had been sold and Edgar Derane was gone. He left us with sore heads and empty pockets. | Where do we start? → p. 3 |
 | 3 | **Merydwen** · I know where we berthed. The shipbroker who lives up by the dry dock might know where Derane went. Come with me and we’ll ask him. | Let’s find him → Advance to broker<br>Later → Open company |
+| 4 | **Merydwen** · Forty of four hundred. That’s the count I kept. The rest are in the water, on the reef, or in the ground of some port that took them in. I didn’t stop to bury them. You don’t stop for funerals when you’re the one doing the sinking. | And the captain? → p. 2<br>Where do we start? → p. 3 |
 
 **After confronting Derane**
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Merydwen** · Where to, darling? I’m ready for whatever comes next, as long as it isn’t boring. | Derane → p. 1<br>What was in the bag? → p. 2<br>Equipment → Open equipment<br>Work → Open company |
+| 0 | **Merydwen** · Where to, darling? I’m ready for whatever comes next, as long as it isn’t boring. | Derane → p. 1<br>What was in the bag? → p. 2<br>What now? → p. 3<br>Equipment → Open equipment<br>Work → Open company |
 | 1 | **Merydwen** · He’s paid what he owed me. That’s the last thing he’ll ever be to me — a settled account. | Back → Open companion |
 | 2 | **Merydwen** · A few gold pieces, some gems. And this. | Look at the medallion → Open medallion |
+| 3 | **Merydwen** · Somewhere with a horizon and a wind at our backs. You keep finding things worth shooting at, darling. I keep finding it profitable to stand beside you. | Derane → p. 1<br>What was in the bag? → p. 2<br>What now? → p. 3<br>Equipment → Open equipment<br>Work → Open company |
 
 **Broker · follow-up**
 
@@ -1204,8 +1209,9 @@ Script · [MerydwenQuestDialogue.cs](../src/Sanctuary.Content/MerydwenQuestDialo
 | --- | --- | --- |
 | 0 | **Shipbroker** · Derane? I bought his ship. He took an unusually low price, on condition I pay him then and there. He asked which ships were leaving for Nujel’m. | Continue → p. 1 |
 | 1 | **Merydwen** · He haggled over every rotten biscuit we brought aboard. But he sold his ship cheap? | Continue → p. 2 |
-| 2 | **Shipbroker** · A man buying haste seldom gets a bargain. | Ask Merydwen → p. 3 |
+| 2 | **Shipbroker** · A man buying haste seldom gets a bargain. | Ask Merydwen → p. 3<br>One more thing → p. 4 |
 | 3 | **Merydwen** · He’ll never crew a pirate ship again after what he did. Nujel’m, though? A rich man can buy his way into the slave trade there. It would suit him. Let’s try Captain Mara Vale on the main pier. | Find passage to Nujel’m → Advance to passage |
+| 4 | **Shipbroker** · He wouldn’t take a bill of exchange. Coin only, counted, then and there. A man who won’t trust a promise isn’t planning to keep one. That, at least, was consistent of him. | Ask Merydwen → p. 3 |
 
 **Returning to Captain Mara Vale with passage paid**
 
@@ -1266,8 +1272,9 @@ Script · [MerydwenQuestDialogue.cs](../src/Sanctuary.Content/MerydwenQuestDialo
 | 1 | **Ovummutt** · Silas Venn? At least he remembered my name. Why do you want to know about Edgar Derane? | Let Merydwen answer → p. 2 |
 | 2 | **Merydwen** · I have business with the man. It’d be better for you if you didn’t know the details. | Hear Ovummutt out → p. 3 |
 | 3 | **Ovummutt** · I understand. Derane bought a house on the north-eastern edge of town. He’s hired thugs and slave hunters. I helped carry his furniture and chests into the house. | How do you know it was him? → p. 4 |
-| 4 | **Ovummutt** · They spoke freely while we carried the chests. Men who buy people seldom wonder whether we have ears. | What happened to the old owner? → p. 5 |
+| 4 | **Ovummutt** · They spoke freely while we carried the chests. Men who buy people seldom wonder whether we have ears. | What happened to the old owner? → p. 5<br>Did you ever try to stop it? → p. 6 |
 | 5 | **Ovummutt** · He had debts. They say Derane paid them off and bought the house for a pittance. The old man disappeared suddenly. I knew him, and I’m glad he’s gone. | Speak to Merydwen → Advance to decision |
+| 6 | **Ovummutt** · Stop it? A gargoyle in the pens stops nothing. But I remember. Every chest I carried, every name on every manifest, every word they spent in front of me. That much they cannot take from me. | What happened to the old owner? → p. 5 |
 
 **Deciding whether to confront Derane**
 
