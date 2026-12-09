@@ -61,16 +61,25 @@ internal static class InsuranceClerks
         var anchor = banker.Spawner is BaseSpawner spawner && spawner.Map == map ? spawner.Location
             : banker.Home != Point3D.Zero && banker.HomeMap == map ? banker.Home : banker.Location;
         var bankRegion = Region.Find(anchor, map);
+        // The Britain bank keeps its clerk at the desk behind the banking floor.
+        var desk = map == Map.Trammel && Math.Abs(anchor.X - 1425) <= 2 && Math.Abs(anchor.Y - 1690) <= 2
+            ? new Point3D(1433, 1684, 0)
+            : (Point3D?)null;
         foreach (var clerk in map.GetMobilesInRange<InsuranceClerk>(anchor, BankRadius))
         {
             if (clerk.Alive && Math.Abs(clerk.Z - anchor.Z) < 8 && clerk.Region == bankRegion)
             {
                 if (map == Map.Tokuno && bankRegion.IsPartOf("Zento")) clerk.Name = "Tadashi";
+                if (desk is { } seat && clerk.Location != seat)
+                {
+                    clerk.MoveToWorld(seat, map);
+                    clerk.Home = seat;
+                }
                 return;
             }
         }
 
-        if (FindPost(map, anchor, bankRegion) is not { } post)
+        if ((desk ?? FindPost(map, anchor, bankRegion)) is not { } post)
         {
             _logger.Warning("No insurance clerk floor near bank at {Location} on {Facet}", anchor, map.Name);
             return;

@@ -41,6 +41,9 @@ public static class BritainStory
                 guard => guard.Female == (post == 1));
         }
 
+        // A decorative city guard stands watch at the Britain bank.
+        Place<BritainGuard>(new(1424, 1691, 0), () => new BritainGuard());
+
         PlaceSign(SignType.ArmamentsGuild, new(1345, 1743, 33), "Britain City Guard Headquarters");
         PlaceSign(SignType.BardicGuild, new(1437, 1560, 43), "Britain Bard's College");
         PlaceProp(0x0EB5, new(1437, 1551, 32));
@@ -149,6 +152,27 @@ public partial class BritainSentry : BaseCreature
         CantWalk = true;
         Blessed = true;
         Direction = Direction.North;
+        AddItem(new RingmailChest());
+        AddItem(new Bascinet());
+        AddItem(new Halberd());
+        AddItem(new Boots());
+    }
+}
+
+[SerializationGenerator(0)]
+public partial class BritainGuard : BaseCreature
+{
+    [Constructible]
+    public BritainGuard() : base(AIType.AI_Vendor, FightMode.None, 10, 1)
+    {
+        Name = "Morwen";
+        Title = "the Britain guard";
+        Female = true;
+        Body = 0x191;
+        Hue = 0x83EF;
+        CantWalk = true;
+        Blessed = true;
+        Direction = Direction.East;
         AddItem(new RingmailChest());
         AddItem(new Bascinet());
         AddItem(new Halberd());
