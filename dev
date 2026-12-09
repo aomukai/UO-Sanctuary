@@ -510,6 +510,7 @@ def main():
     commands.add_parser("client", help="Run the desktop client")
     commands.add_parser("launcher", help="Play and save the configured local game from a desktop window")
     commands.add_parser("mob-creator", help="Bake monster stats and save a Markdown spawn plan")
+    commands.add_parser("catalog-check", help="Validate Sanctuary data catalogs against the staged build without client data")
     commands.add_parser("doctor", help="Report source, SDK, native libraries, build, and config readiness")
     args = parser.parse_args()
     try:
@@ -533,6 +534,8 @@ def main():
             launch(args.command, installed=getattr(args, "installed", False))
         elif args.command == "mob-creator":
             run([sys.executable, ROOT / "tools/mob_creator.py"])
+        elif args.command == "catalog-check":
+            run([DOTNET, "run", "--project", ROOT / "tools/catalog-check", "--", str(ROOT)])
         elif args.command == "launcher":
             from tools.launcher_config import LauncherConfig, read_json, write_private_json
             from tools.local_launcher import run_launcher
