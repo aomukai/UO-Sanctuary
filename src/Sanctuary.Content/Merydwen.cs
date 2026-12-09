@@ -182,8 +182,13 @@ public partial class Merydwen : ConversationNpc, IClassCompanion
 
     internal void OpenCompany(PlayerMobile player)
     {
-        var business = new ScriptedDialogue.Reply("Our business", 0, (owner, _) => MerydwenQuest.OpenCompanion(owner, this));
-        ScriptedDialogue.Show(player, this, _company.Select(node => node with { Replies = [.. node.Replies, business] }).ToArray());
+        // Mid-quest the reminder takes the work slot; a page may carry no more than four replies.
+        ScriptedDialogue.Show(player, this, MerydwenQuest.Stage(player) is MerydwenStage.None or MerydwenStage.Invitation or MerydwenStage.Complete
+            ? _company
+            : _company.Select(node => node with
+            {
+                Replies = [new("Our business", 0, (owner, _) => MerydwenQuest.OpenCompanion(owner, this)), ..node.Replies[1..]]
+            }).ToArray());
     }
 
     private bool CanHandleGear(Mobile from) => OwnedBy(from) && from.Alive && Alive && !IsDeadPet

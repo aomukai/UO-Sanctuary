@@ -192,12 +192,14 @@ Script · [Iolo.cs](../src/Sanctuary.Content/Iolo.cs)
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Iolo** · Avatar! 'Twas I who summoned thee. There are signs of danger in Britannia, but thou lookest a little rusty. Get thy bearings while I finish my business. There is an old graveyard northeast of town where thou canst test thy mettle. Come back to the inn when thou feelest ready. | Summons → p. 1<br>Danger → p. 2<br>Graveyard → p. 3 |
-| 1 | **Iolo** · Aye, 'twas I who summoned thee. I would scarce have called thee from thy own world had I thought Britannia could weather this alone. | Summons → p. 1<br>Danger → p. 2<br>Graveyard → p. 3 |
-| 2 | **Iolo** · There are signs of trouble in the dark places of Britannia. Reports speak of danger coming from the eight dungeons tied to the Anti-Virtues. They agree on little save that the trouble grows. I would have thee find thy footing before we go looking for its source. | Summons → p. 1<br>Danger → p. 2<br>Graveyard → p. 3 |
-| 3 | **Iolo** · There is an old graveyard northeast of town. The dead there have grown restless. Test thy mettle there if thou wilt, while I finish my business in New Haven. Come find me here at the inn when thou art ready. | Summons → p. 1<br>Danger → p. 2<br>Graveyard → p. 3 |
-| 4 | **Iolo** · Keep at it, friend. I have business yet to finish here. Come and see me at the inn when thou hast found thy footing again. | Summons → p. 1<br>Danger → p. 2<br>Graveyard → p. 3 |
+| 0 | **Iolo** · Avatar! 'Twas I who summoned thee. There are signs of danger in Britannia, but thou lookest a little rusty. Get thy bearings while I finish my business. There is an old graveyard northeast of town where thou canst test thy mettle. Come back to the inn when thou feelest ready. | Summons → p. 1<br>Danger → p. 2<br>Graveyard → p. 3<br>The roads → p. 6 |
+| 1 | **Iolo** · Aye, 'twas I who summoned thee. I would scarce have called thee from thy own world had I thought Britannia could weather this alone. | Summons → p. 1<br>Danger → p. 2<br>Graveyard → p. 3<br>The roads → p. 6 |
+| 2 | **Iolo** · There are signs of trouble in the dark places of Britannia. Reports speak of danger coming from the eight dungeons tied to the Anti-Virtues. They agree on little save that the trouble grows. I would have thee find thy footing before we go looking for its source. | Summons → p. 1<br>Danger → p. 2<br>Graveyard → p. 3<br>The roads → p. 6 |
+| 3 | **Iolo** · There is an old graveyard northeast of town. The dead there have grown restless. Test thy mettle there if thou wilt, while I finish my business in New Haven. Come find me here at the inn when thou art ready. | Summons → p. 1<br>Danger → p. 2<br>Graveyard → p. 3<br>The roads → p. 6 |
+| 4 | **Iolo** · Keep at it, friend. I have business yet to finish here. Come and see me at the inn when thou hast found thy footing again. | Summons → p. 1<br>Danger → p. 2<br>Graveyard → p. 3<br>The roads → p. 6 |
 | 5 | **Iolo** · We are already companions, my friend. Speak to me on the road if thou wouldst look over my kit. | Leave |
+| 6 | **Iolo** · The east road runs first to Cove and its fish market, then on to Minoc, and at last to Vesper, the largest harbour in Britannia. Cove sells cheaper fish than Vesper does and keeps worse roads; Vesper's quays are busy at dawn even when the town is dear. Half the songs I know were carried home by sailors from those three ports. | Summons → p. 1<br>Danger → p. 2<br>Graveyard → p. 3<br>The roads → p. 6 |
+| 7 | **Iolo** · South lies the fen and the swamp, if thou hast a taste for foul water and poison. West, past the desert, stands the Shrine of Compassion. And watch the mountains beside the Vesper road: a cave there opens into Covetous. I have sung of those places more often than I have walked them. | Summons → p. 1<br>Danger → p. 2<br>Graveyard → p. 3<br>The roads → p. 6 |
 
 **Offer**
 
@@ -215,10 +217,12 @@ Script · [Iolo.cs](../src/Sanctuary.Content/Iolo.cs)
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Iolo** · What is it, my friend? I've time for a word before we go on. | Summons → p. 1<br>Danger → p. 2<br>Equipment → Open equipment |
-| 1 | **Iolo** · Aye, 'twas I who summoned thee. I would scarce have called thee from thy own world had I thought Britannia could weather this alone. | Summons → p. 1<br>Danger → p. 2<br>Equipment → Open equipment |
-| 2 | **Iolo** · The reports come from all across Britannia, and they grow worse by the day. I have yet to learn what ties them together. Reports speak of danger coming from the eight dungeons tied to the Anti-Virtues. They agree on little save that the trouble grows. | Summons → p. 1<br>Danger → p. 2<br>Equipment → Open equipment |
-| 3 | **Iolo** · Come, let us go together. | Summons → p. 1<br>Danger → p. 2<br>Equipment → Open equipment |
+| 0 | **Iolo** · What is it, my friend? I've time for a word before we go on. | Summons → p. 1<br>Danger → p. 2<br>Equipment → Open equipment<br>The roads → p. 4 |
+| 1 | **Iolo** · Aye, 'twas I who summoned thee. I would scarce have called thee from thy own world had I thought Britannia could weather this alone. | Summons → p. 1<br>Danger → p. 2<br>Equipment → Open equipment<br>The roads → p. 4 |
+| 2 | **Iolo** · The reports come from all across Britannia, and they grow worse by the day. I have yet to learn what ties them together. Reports speak of danger coming from the eight dungeons tied to the Anti-Virtues. They agree on little save that the trouble grows. | Summons → p. 1<br>Danger → p. 2<br>Equipment → Open equipment<br>The roads → p. 4 |
+| 3 | **Iolo** · Come, let us go together. | Summons → p. 1<br>Danger → p. 2<br>Equipment → Open equipment<br>The roads → p. 4 |
+| 4 | **Iolo** · The east road runs first to Cove and its fish market, then on to Minoc, and at last to Vesper, the largest harbour in Britannia. Cove sells cheaper fish than Vesper does and keeps worse roads; Vesper's quays are busy at dawn even when the town is dear. Half the songs I know were carried home by sailors from those three ports. | Summons → p. 1<br>Danger → p. 2<br>Equipment → Open equipment<br>The roads → p. 4 |
+| 5 | **Iolo** · South lies the fen and the swamp, if thou hast a taste for foul water and poison. West, past the desert, stands the Shrine of Compassion. And watch the mountains beside the Vesper road: a cave there opens into Covetous. I have sung of those places more often than I have walked them. | Summons → p. 1<br>Danger → p. 2<br>Equipment → Open equipment<br>The roads → p. 4 |
 
 **Travelling together · Iolo witnessed the ogre**
 
@@ -622,8 +626,9 @@ On accepting, Fujimoto says “Let me take my sword from its stand. There. For t
 
 | Page | Line | Player replies |
 | --- | --- | --- |
-| 0 | I used to wait at this hour for the sound of his sandals in the corridor. It does me good to be on the road. | Your oath → 1; Equipment → companion sheet |
-| 1 | I promised him I would live. I intend to keep my word. I also intend to learn who paid for his death. | Leave |
+| 0 | I used to wait at this hour for the sound of his sandals in the corridor. It does me good to be on the road. | Your oath → 1; Equipment → companion sheet; Zento → 2 |
+| 1 | I promised him I would live. I intend to keep my word. I also intend to learn who paid for his death. | Your oath → 1; Equipment → companion sheet; Zento → 2 |
+| 2 | Isamu-Jima is a small island and the bay keeps its own weather. Across the water Zento rings its bells on the hour, and I once knew every one of them by what it was calling me to do. Now the sound carries over the water and belongs to neither of us. It is quieter here, and I am not sure I trust quieter. | Your oath → 1; Equipment → companion sheet; Zento → 2 |
 
 | Fujimoto’s cue | Lines |
 | --- | --- |
@@ -697,8 +702,9 @@ On joining she says, “Good. You can start by taking your foot off my scarf.”
 
 | While travelling | Replies |
 | --- | --- |
-| “Something on your mind? Walk while you tell me.” | The investigation → her childhood memory or latest discovery<br>Equipment → companion sheet |
-| “When I was small you could hear the whole hillside ringing on a windy day. These days you can walk right up to the dojo in silence. I want to ask the woman who used to hang those bells what happened.” | Leave |
+| “Something on your mind? Walk while you tell me.” | The investigation → her childhood memory or latest discovery<br>Equipment → companion sheet<br>The island → p. 2 |
+| “When I was small you could hear the whole hillside ringing on a windy day. These days you can walk right up to the dojo in silence. I want to ask the woman who used to hang those bells what happened.” | The investigation → her childhood memory or latest discovery<br>Equipment → companion sheet<br>The island → p. 2 |
+| “The foxes on Isamu-Jima mind their own business better than any clan does. We hung bells on the snares so the kits would learn the round of them and steer around trouble. Now the hillside is quiet and the snares still catch, which tells you everything about what changed.” | The investigation → her childhood memory or latest discovery<br>Equipment → companion sheet<br>The island → p. 2 |
 
 | Cue | Lines |
 | --- | --- |
@@ -772,10 +778,11 @@ Treatment restores Zevior’s health before page 3 opens. Speak to him later to 
 
 | Page | Line | Player replies |
 | --- | --- | --- |
-| 0 | “Merryn took one look at that leaf and put it on her highest shelf. She’s been doing that with my things since Ter Mur. I suppose it can stay there until we find the binding.” | You could have mentioned the wing before the book. → 1<br>Why this particular book? → 2 |
-| 1 | “The wing was rather obvious. You hadn’t seen the book.” | Why this particular book? → 2 |
-| 2 | “There’s a little place where the engraver’s tool slipped. Beside it someone else has scratched a tiny hand pointing back to the right line. I spent years in Ter Mur copying fair versions of other people’s journeys. Things like that disappear in a fair copy. I should like to spend an evening with the people who made the mistakes.” | Leave |
-| 3 | Zevior opens his wing a little. “It doesn't catch any more.” He looks up. “Thank you, Merryn.” For once he leaves the page on the shelf. | You could have mentioned the wing before the book. → 1<br>Why this particular book? → 2 |
+| 0 | “Merryn took one look at that leaf and put it on her highest shelf. She’s been doing that with my things since Ter Mur. I suppose it can stay there until we find the binding.” | You could have mentioned the wing before the book. → 1<br>Why this particular book? → 2<br>Ter Mur → 4 |
+| 1 | “The wing was rather obvious. You hadn’t seen the book.” | You could have mentioned the wing before the book. → 1<br>Why this particular book? → 2<br>Ter Mur → 4 |
+| 2 | “There’s a little place where the engraver’s tool slipped. Beside it someone else has scratched a tiny hand pointing back to the right line. I spent years in Ter Mur copying fair versions of other people’s journeys. Things like that disappear in a fair copy. I should like to spend an evening with the people who made the mistakes.” | You could have mentioned the wing before the book. → 1<br>Why this particular book? → 2<br>Ter Mur → 4 |
+| 3 | Zevior opens his wing a little. “It doesn't catch any more.” He looks up. “Thank you, Merryn.” For once he leaves the page on the shelf. | You could have mentioned the wing before the book. → 1<br>Why this particular book? → 2<br>Ter Mur → 4 |
+| 4 | “Ter Mur kept me copying for years: other people's journeys in a hand so fair that the mistakes vanished into it. The roof that let me go was less ruinous than that. What came after — Merryn setting my wing by touch with every lamp blown out — handed me back to the unfinished parts of my life.” | You could have mentioned the wing before the book. → 1<br>Why this particular book? → 2<br>Ter Mur → 4 |
 
 | Cue | Lines |
 | --- | --- |
@@ -807,7 +814,9 @@ Script · [Celeste.cs](../src/Sanctuary.Content/Celeste.cs), [CelesteDeparture.c
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Celeste** · My father's shield is back where it belongs. I'm ready when thou art. | Equipment → Open equipment |
+| 0 | **Celeste** · My father's shield is back where it belongs. I'm ready when thou art. | Equipment → Open equipment<br>Covetous → p. 1<br>Trinsic → p. 2 |
+| 1 | **Celeste** · Covetous keeps its own hours. I went in believing a drake no worse than any beast on a patrol road, and it answered with magic I had no answer for. The torture chamber next door is where they dragged the prisoner from my cell. Ask me to go back and I will go; ask me to pretend I know the deeper passages and I will not. | Equipment → Open equipment<br>Covetous → p. 1<br>Trinsic → p. 2 |
+| 2 | **Celeste** · The paladins of Trinsic keep their own discipline, or are supposed to. My father was captain of them, and half the city said every place I earned on a patrol was put there by his name. I came to Covetous to prove otherwise, badly and at short notice. The keep's bell still calls me to hours I no longer answer. | Equipment → Open equipment<br>Covetous → p. 1<br>Trinsic → p. 2 |
 
 **Ready**
 
@@ -861,9 +870,10 @@ Script · [GrindHrodisson.cs](../src/Sanctuary.Content/GrindHrodisson.cs)
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Grind Hrodisson** · What do you want? If the watch sent you to preach, save your breath. I started a brawl at the Keg and Anchor. Now I'm here. | What happened at the inn? → p. 1<br>Go back to the guards → Leave jail |
-| 1 | **Grind Hrodisson** · I struck him. I struck his hired men. And when the watch laid hands on me, I struck one of them too. You needn’t dress it up. | Would you do it again? → p. 2<br>Go back to the guards → Leave jail |
+| 0 | **Grind Hrodisson** · What do you want? If the watch sent you to preach, save your breath. I started a brawl at the Keg and Anchor. Now I'm here. | What happened at the inn? → p. 1<br>Trinsic → p. 3<br>Go back to the guards → Leave jail |
+| 1 | **Grind Hrodisson** · I struck him. I struck his hired men. And when the watch laid hands on me, I struck one of them too. You needn’t dress it up. | Would you do it again? → p. 2<br>Trinsic → p. 3<br>Go back to the guards → Leave jail |
 | 2 | **Grind Hrodisson** · I’d ask the serving woman to stand farther back. | Go back to the guards → Leave jail |
+| 3 | **Grind Hrodisson** · Trinsic keeps its laws clean and its ledgers cleaner. The watch writes down every fine, the council fathers protect their sons, and the city’s only complaint box is a tavern keeper’s barred door. I brawled at the Keg and Anchor, so believe it when I say the city earned none of my respect. | What happened at the inn? → p. 1<br>Trinsic → p. 3<br>Go back to the guards → Leave jail |
 
 **Company**
 
@@ -1083,10 +1093,10 @@ Script · [Merydwen.cs](../src/Sanctuary.Content/Merydwen.cs)
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Merydwen** · Right, captain. You've bought yourself a bow. Where are we taking it? | Work → p. 1<br>Bow → p. 2<br>The road → p. 3<br>Equipment → Open equipment<br>Our business → Open Merydwen’s current quest scene |
-| 1 | **Merydwen** · You pay, I shoot. If we both keep our end of that bargain, I expect we'll get on splendidly. | Work → p. 1<br>Bow → p. 2<br>The road → p. 3<br>Equipment → Open equipment<br>Our business → Open Merydwen’s current quest scene |
-| 2 | **Merydwen** · Give me room to draw and I'll find them. Give me a whole crowd and I'll find something to do with the rest of my arrows. | Work → p. 1<br>Bow → p. 2<br>The road → p. 3<br>Equipment → Open equipment<br>Our business → Open Merydwen’s current quest scene |
-| 3 | **Merydwen** · You walk like a person who's never been paid to walk. Give it a week. You'll match my pace, complain about my pace, then defend my pace to strangers. It's a lovely little cycle. | Work → p. 1<br>Bow → p. 2<br>The road → p. 3<br>Equipment → Open equipment<br>Our business → Open Merydwen’s current quest scene |
+| 0 | **Merydwen** · Right, captain. You've bought yourself a bow. Where are we taking it? | Work → p. 1 [mid-quest this slot becomes Our business → Open Merydwen’s current quest scene]<br>Bow → p. 2<br>The road → p. 3<br>Equipment → Open equipment |
+| 1 | **Merydwen** · You pay, I shoot. If we both keep our end of that bargain, I expect we'll get on splendidly. | Work → p. 1 [mid-quest this slot becomes Our business → Open Merydwen’s current quest scene]<br>Bow → p. 2<br>The road → p. 3<br>Equipment → Open equipment |
+| 2 | **Merydwen** · Give me room to draw and I'll find them. Give me a whole crowd and I'll find something to do with the rest of my arrows. | Work → p. 1 [mid-quest this slot becomes Our business → Open Merydwen’s current quest scene]<br>Bow → p. 2<br>The road → p. 3<br>Equipment → Open equipment |
+| 3 | **Merydwen** · You walk like a person who's never been paid to walk. Give it a week. You'll match my pace, complain about my pace, then defend my pace to strangers. It's a lovely little cycle. | Work → p. 1 [mid-quest this slot becomes Our business → Open Merydwen’s current quest scene]<br>Bow → p. 2<br>The road → p. 3<br>Equipment → Open equipment |
 
 ### Merydwen’s search for Edgar Derane
 
@@ -1108,10 +1118,10 @@ Script · [MerydwenQuestDialogue.cs](../src/Sanctuary.Content/MerydwenQuestDialo
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Merydwen** · Where to, darling? I’m ready for whatever comes next, as long as it isn’t boring. | Derane → p. 1<br>What was in the bag? → p. 2<br>What now? → p. 3<br>Equipment → Open equipment<br>Work → Open company |
+| 0 | **Merydwen** · Where to, darling? I’m ready for whatever comes next, as long as it isn’t boring. | Derane → p. 1<br>What was in the bag? → p. 2<br>What now? → p. 3<br>Work → Open company |
 | 1 | **Merydwen** · He’s paid what he owed me. That’s the last thing he’ll ever be to me — a settled account. | Back → Open companion |
 | 2 | **Merydwen** · A few gold pieces, some gems. And this. | Look at the medallion → Open medallion |
-| 3 | **Merydwen** · Somewhere with a horizon and a wind at our backs. You keep finding things worth shooting at, darling. I keep finding it profitable to stand beside you. | Derane → p. 1<br>What was in the bag? → p. 2<br>What now? → p. 3<br>Equipment → Open equipment<br>Work → Open company |
+| 3 | **Merydwen** · Somewhere with a horizon and a wind at our backs. You keep finding things worth shooting at, darling. I keep finding it profitable to stand beside you. | Derane → p. 1<br>What was in the bag? → p. 2<br>What now? → p. 3<br>Work → Open company |
 
 **Broker · follow-up**
 
@@ -1209,9 +1219,10 @@ Script · [MerydwenQuestDialogue.cs](../src/Sanctuary.Content/MerydwenQuestDialo
 | --- | --- | --- |
 | 0 | **Shipbroker** · Derane? I bought his ship. He took an unusually low price, on condition I pay him then and there. He asked which ships were leaving for Nujel’m. | Continue → p. 1 |
 | 1 | **Merydwen** · He haggled over every rotten biscuit we brought aboard. But he sold his ship cheap? | Continue → p. 2 |
-| 2 | **Shipbroker** · A man buying haste seldom gets a bargain. | Ask Merydwen → p. 3<br>One more thing → p. 4 |
+| 2 | **Shipbroker** · A man buying haste seldom gets a bargain. | Ask Merydwen → p. 3<br>One more thing → p. 4<br>Any word from the ports? → p. 5 |
 | 3 | **Merydwen** · He’ll never crew a pirate ship again after what he did. Nujel’m, though? A rich man can buy his way into the slave trade there. It would suit him. Let’s try Captain Mara Vale on the main pier. | Find passage to Nujel’m → Advance to passage |
 | 4 | **Shipbroker** · He wouldn’t take a bill of exchange. Coin only, counted, then and there. A man who won’t trust a promise isn’t planning to keep one. That, at least, was consistent of him. | Ask Merydwen → p. 3 |
+| 5 | **Merydwen** · Vesper is the largest harbour in Britannia and the dearest. Its quays are busy at dawn, and every merchant on them knows it. Cove sells cheaper fish and keeps worse roads; the Den charges no harbour master at all, which is why I keep sliding back to it. | Ask Merydwen → p. 3<br>One more thing → p. 4 |
 
 **Returning to Captain Mara Vale with passage paid**
 
@@ -1325,13 +1336,14 @@ Script · [Nightwind.cs](../src/Sanctuary.Content/Nightwind.cs)
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Nightwind** · I shall keep watch ahead. If I see a scout, I can put an arrow at their feet before they get far. | Equipment → Open equipment |
+| 0 | **Nightwind** · I shall keep watch ahead. If I see a scout, I can put an arrow at their feet before they get far. | Equipment → Open equipment<br>The roads → p. 1 |
+| 1 | **Nightwind** · The roads through these woods keep their own weather and their own sounds. I read them the way other folk read a face: a snapped twig ahead of me is news, and a bird that will not sing is louder than any scout. Heartwood taught me that listening is a kind of travel. | Equipment → Open equipment<br>The roads → p. 1 |
 
 **Nightwind as a companion before the taming lesson**
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Nightwind** · I shall keep watch ahead. If I see a scout, I can put an arrow at their feet before they get far. | Equipment → Open equipment<br>Animal Taming → Teach |
+| 0 | **Nightwind** · I shall keep watch ahead. If I see a scout, I can put an arrow at their feet before they get far. | Equipment → Open equipment<br>Animal Taming → Teach<br>The roads → p. 1 |
 
 **Showing Nightwind her father’s ring**
 
@@ -1424,9 +1436,10 @@ Script · [Wolfgang.cs](../src/Sanctuary.Content/Wolfgang.cs)
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Wolfgang** · I am ready when thou art, Avatar. At least, I think I am. | Training → p. 1<br>Justice → p. 2<br>Equipment → Open equipment |
-| 1 | **Wolfgang** · Captain Geoffrey put me on shield drill all winter. If something comes at us, let me take the first blow. That part I know. | Training → p. 1<br>Justice → p. 2<br>Equipment → Open equipment |
-| 2 | **Wolfgang** · If a man is about to hurt someone, I'll kick his knee out and answer for it after. The captain says I ought to learn to tell when someone is about to hurt a soul and when he is merely loud. I think I understand. In the yard, anyway. | Training → p. 1<br>Justice → p. 2<br>Equipment → Open equipment |
+| 0 | **Wolfgang** · I am ready when thou art, Avatar. At least, I think I am. | Training → p. 1<br>Justice → p. 2<br>Equipment → Open equipment<br>The City → p. 3 |
+| 1 | **Wolfgang** · Captain Geoffrey put me on shield drill all winter. If something comes at us, let me take the first blow. That part I know. | Training → p. 1<br>Justice → p. 2<br>Equipment → Open equipment<br>The City → p. 3 |
+| 2 | **Wolfgang** · If a man is about to hurt someone, I'll kick his knee out and answer for it after. The captain says I ought to learn to tell when someone is about to hurt a soul and when he is merely loud. I think I understand. In the yard, anyway. | Training → p. 1<br>Justice → p. 2<br>Equipment → Open equipment<br>The City → p. 3 |
+| 3 | **Wolfgang** · Britain rings by its bells and answers by its gates. I know the castle yard where Captain Geoffrey drilled me all winter, the market steps where the watch buys its bread, and the streets I walk now as a guard are the ones I walked as a boy stealing bread. Same city either way. Different man on the pavement. | Training → p. 1<br>Justice → p. 2<br>Equipment → Open equipment<br>The City → p. 3 |
 
 **Trusted dialogue**
 

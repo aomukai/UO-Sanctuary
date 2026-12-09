@@ -41,7 +41,7 @@ public partial class Iolo : ConversationNpc, IClassCompanion
     private const string Ready = "Thou art finding thy footing again, I see. My business here is concluded—and this old crossbow has gathered quite enough dust.";
 
     private static readonly ScriptedDialogue.Reply[] _topics =
-        [new("Summons", 1), new("Danger", 2, Learns: StoryDiscoveries.IoloDungeonReports), new("Graveyard", 3)];
+        [new("Summons", 1), new("Danger", 2, Learns: StoryDiscoveries.IoloDungeonReports), new("Graveyard", 3), new("The roads", 6)];
     private static readonly ScriptedDialogue.Reply _join = new("Travel Together", 0, AcceptCompany);
     private static readonly ScriptedDialogue.Reply[] _invitation = [_join, new("Travel Alone", 1), new("Summons", 2), new("Graveyard", 4)];
     private static readonly ScriptedDialogue.Reply[] _readyTopics =
@@ -52,7 +52,8 @@ public partial class Iolo : ConversationNpc, IClassCompanion
         new("Avatar! 'Twas I who summoned thee. There are signs of danger in Britannia, but thou lookest a little rusty. Get thy bearings while I finish my business. There is an old graveyard northeast of town where thou canst test thy mettle. Come back to the inn when thou feelest ready.", _topics),
         new(Summons, _topics), new(Danger, _topics), new(Graveyard, _topics),
         new("Keep at it, friend. I have business yet to finish here. Come and see me at the inn when thou hast found thy footing again.", _topics),
-        new("We are already companions, my friend. Speak to me on the road if thou wouldst look over my kit.", [])
+        new("We are already companions, my friend. Speak to me on the road if thou wouldst look over my kit.", []),
+        ..RoadPages(_topics)
     ];
 
     private static readonly ScriptedDialogue.Node[] _offer =
@@ -77,7 +78,7 @@ public partial class Iolo : ConversationNpc, IClassCompanion
     {
         var reports = new ScriptedDialogue.Reply("Danger", 2, Learns: StoryDiscoveries.IoloDungeonReports);
         ScriptedDialogue.Reply[] topics = ogre == null
-            ? [new("Summons", 1), reports, new("Equipment", 0, OpenEquipment)]
+            ? [new("Summons", 1), reports, new("Equipment", 0, OpenEquipment), new("The roads", 4)]
             : [new("Summons", 1), reports, new("Equipment", 0, OpenEquipment), new("Ogre", 4)];
         ScriptedDialogue.Node[] nodes =
         [
@@ -85,8 +86,14 @@ public partial class Iolo : ConversationNpc, IClassCompanion
             new(Summons, topics), new(danger + " " + DungeonReports, topics),
             new("Come, let us go together.", topics)
         ];
-        return ogre == null ? nodes : [..nodes, new(ogre, topics)];
+        return ogre == null ? [..nodes, ..RoadPages(topics)] : [..nodes, new(ogre, topics)];
     }
+
+    private static ScriptedDialogue.Node[] RoadPages(ScriptedDialogue.Reply[] topics) =>
+    [
+        new("The east road runs first to Cove and its fish market, then on to Minoc, and at last to Vesper, the largest harbour in Britannia. Cove sells cheaper fish than Vesper does and keeps worse roads; Vesper's quays are busy at dawn even when the town is dear. Half the songs I know were carried home by sailors from those three ports.", topics),
+        new("South lies the fen and the swamp, if thou hast a taste for foul water and poison. West, past the desert, stands the Shrine of Compassion. And watch the mountains beside the Vesper road: a cave there opens into Covetous. I have sung of those places more often than I have walked them.", topics)
+    ];
 
     internal IReadOnlyList<ScriptedDialogue.Node> CompanyFor(PlayerMobile player)
     {

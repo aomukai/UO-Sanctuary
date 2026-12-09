@@ -99,6 +99,17 @@ public partial class Wolfgang : ConversationNpc, IClassCompanion
         new("If a man is about to hurt someone, I'll kick his knee out and answer for it after. The captain says I ought to learn to tell when someone is about to hurt a soul and when he is merely loud. I think I understand. In the yard, anyway.", _topics)
     ];
 
+    private static readonly ScriptedDialogue.Reply[] _cityTopics =
+        [.._topics, new("The City", 3)];
+
+    private static readonly ScriptedDialogue.Node[] _companyCity =
+    [
+        _company[0] with { Replies = _cityTopics },
+        _company[1] with { Replies = _cityTopics },
+        _company[2] with { Replies = _cityTopics },
+        new("Britain rings by its bells and answers by its gates. I know the castle yard where Captain Geoffrey drilled me all winter, the market steps where the watch buys its bread, and the streets I walk now as a guard are the ones I walked as a boy stealing bread. Same city either way. Different man on the pavement.", _cityTopics)
+    ];
+
     private static readonly ScriptedDialogue.Node[] _trusted = TrustedDialogue();
 
     private static ScriptedDialogue.Node[] TrustedDialogue()
@@ -128,8 +139,8 @@ public partial class Wolfgang : ConversationNpc, IClassCompanion
 
     private void OrdinaryConversation(PlayerMobile player)
     {
-        ScriptedDialogue.Show(player, this, AtPeace ? _veteran :
-            Recruited && ClassCreation.Profiles.WolfgangOpenedUp(player.Serial) ? _trusted : Script);
+        ScriptedDialogue.Show(player, this, AtPeace ? _veteran : !Recruited ? Script :
+            ClassCreation.Profiles.WolfgangOpenedUp(player.Serial) ? _trusted : _companyCity);
     }
 
     private static readonly ScriptedDialogue.Node[] _veteran =

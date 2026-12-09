@@ -38,11 +38,14 @@ public partial class RedMoon
             [new("Agreed. Let's go.", 0, (p, s) => ((RedMoon)s).Recruit(p)), new("Some other time.", 5)]),
         new("She wraps the bell in a scrap of cloth and goes back to the lining of his coat.", [], ScriptedDialogue.Voice.Narration((ushort)NpcPortrait.RedMoon))
     ];
+    private static readonly ScriptedDialogue.Reply[] _companyTopics =
+        [new("The investigation", 0, (p, s) => ((RedMoon)s).RecountInvestigation(p)), new("Equipment", 0,
+            (p, s) => { if (s.CanPaperdollBeOpenedBy(p)) s.DisplayPaperdollTo(p); }), new("The island", 2)];
     private static readonly ScriptedDialogue.Node[] Company =
     [
-        new("“Something on your mind? Walk while you tell me.”", [new("The investigation", 0, (p, s) => ((RedMoon)s).RecountInvestigation(p)), new("Equipment", 0,
-            (p, s) => { if (s.CanPaperdollBeOpenedBy(p)) s.DisplayPaperdollTo(p); })]),
-        new("“When I was small you could hear the whole hillside ringing on a windy day. These days you can walk right up to the dojo in silence. I want to ask the woman who used to hang those bells what happened.”", [])
+        new("“Something on your mind? Walk while you tell me.”", _companyTopics),
+        new("“When I was small you could hear the whole hillside ringing on a windy day. These days you can walk right up to the dojo in silence. I want to ask the woman who used to hang those bells what happened.”", _companyTopics),
+        new("“The foxes on Isamu-Jima mind their own business better than any clan does. We hung bells on the snares so the kits would learn the round of them and steer around trouble. Now the hillside is quiet and the snares still catch, which tells you everything about what changed.”", _companyTopics)
     ];
 
     public override void OnMovement(Mobile mobile, Point3D oldLocation)

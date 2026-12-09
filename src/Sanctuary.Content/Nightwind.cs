@@ -93,7 +93,12 @@ public partial class Nightwind : Merydwen
                 topics.Add(new("Animal Taming", 0, (player, _) => Teach(player)));
             if (NightwindStory.FamilyTopic(owner) is { } family)
                 topics.Add(family);
-            ScriptedDialogue.Show(owner, this, [_travelling[0] with { Replies = [.. topics] }]);
+            topics.Add(new("The roads", 1));
+            ScriptedDialogue.Show(owner, this,
+            [
+                _travelling[0] with { Replies = [.. topics] },
+                new("The roads through these woods keep their own weather and their own sounds. I read them the way other folk read a face: a snapped twig ahead of me is news, and a bird that will not sing is louder than any scout. Heartwood taught me that listening is a kind of travel.", [.. topics])
+            ]);
         }
         else if (YewStory.Has(owner, YewProgress.ReturnedRing))
             Offer(owner, "I keep Father's ring with me now. I had wondered about setting out beyond these woods myself.");

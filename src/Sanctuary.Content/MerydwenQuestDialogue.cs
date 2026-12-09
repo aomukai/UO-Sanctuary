@@ -51,11 +51,6 @@ internal static partial class MerydwenQuest
                 ScriptedDialogue.Reply[] topics =
                 [
                     new("Derane", 1), new("What was in the bag?", 2), new("What now?", 3),
-                    new("Equipment", 0, (owner, speaker) =>
-                    {
-                        if (speaker.CanPaperdollBeOpenedBy(owner))
-                            speaker.DisplayPaperdollTo(owner);
-                    }),
                     new("Work", 0, (owner, _) => merydwen.OpenCompany(owner))
                 ];
                 ScriptedDialogue.Show(player, merydwen,
@@ -95,10 +90,11 @@ internal static partial class MerydwenQuest
         [
             new("Derane? I bought his ship. He took an unusually low price, on condition I pay him then and there. He asked which ships were leaving for Nujel’m.", [new("Continue", 1)]),
             new("He haggled over every rotten biscuit we brought aboard. But he sold his ship cheap?", [new("Continue", 2)], _merydwen),
-            new("A man buying haste seldom gets a bargain.", [new("Ask Merydwen", 3), new("One more thing", 4)]),
+            new("A man buying haste seldom gets a bargain.", [new("Ask Merydwen", 3), new("One more thing", 4), new("Any word from the ports?", 5)]),
             new("He’ll never crew a pirate ship again after what he did. Nujel’m, though? A rich man can buy his way into the slave trade there. It would suit him. Let’s try Captain Mara Vale on the main pier.", [new("Find passage to Nujel’m", 0, (owner, _) =>
                 Advance(owner, MerydwenStage.Broker, MerydwenStage.Passage))], _merydwen),
-            new("He wouldn’t take a bill of exchange. Coin only, counted, then and there. A man who won’t trust a promise isn’t planning to keep one. That, at least, was consistent of him.", [new("Ask Merydwen", 3)])
+            new("He wouldn’t take a bill of exchange. Coin only, counted, then and there. A man who won’t trust a promise isn’t planning to keep one. That, at least, was consistent of him.", [new("Ask Merydwen", 3)]),
+            new("Vesper is the largest harbour in Britannia and the dearest. Its quays are busy at dawn, and every merchant on them knows it. Cove sells cheaper fish and keeps worse roads; the Den charges no harbour master at all, which is why I keep sliding back to it.", [new("Ask Merydwen", 3), new("One more thing", 4)])
         ], canReply: ValidScene);
 
     private const string NujelmCrossing = "Nujel’m looks white as a gull’s breast from out here. The first things you can make out are the marble steps. By the time you can see who is down on their knees scrubbing them, we are nearly alongside.", DenCrossing = "I know the Den by the smell of pitch. Half my passengers on that run owe somebody money. They always want to know which side we are tying up on before they show their faces.";
