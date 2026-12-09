@@ -6588,5 +6588,65 @@
     "exceptional": "zvb",
     "elite": "uvc",
     "stack": 1
+  },
+  {
+    "code": "iwnd",
+    "level": 2,
+    "cost": 205,
+    "gambleCost": 3910,
+    "normal": "iwnd",
+    "exceptional": null,
+    "elite": null,
+    "stack": 1
+  },
+  {
+    "code": "ietm",
+    "level": 2,
+    "cost": 205,
+    "gambleCost": 3910,
+    "normal": "ietm",
+    "exceptional": null,
+    "elite": null,
+    "stack": 1
+  },
+  {
+    "code": "ngmd",
+    "level": 2,
+    "cost": 205,
+    "gambleCost": 3910,
+    "normal": "ngmd",
+    "exceptional": null,
+    "elite": null,
+    "stack": 1
+  },
+  {
+    "code": "iledg",
+    "level": 1,
+    "cost": 68,
+    "gambleCost": 3017,
+    "normal": "iledg",
+    "exceptional": null,
+    "elite": null,
+    "stack": 1
+  },
+  {
+    "code": "etom",
+    "level": 1,
+    "cost": 68,
+    "gambleCost": 3017,
+    "normal": "etom",
+    "exceptional": null,
+    "elite": null,
+    "stack": 1
+  },
+  {
+    "code": "ntgr",
+    "level": 1,
+    "cost": 68,
+    "gambleCost": 3017,
+    "normal": "ntgr",
+    "exceptional": null,
+    "elite": null,
+    "stack": 1
   }
 ]

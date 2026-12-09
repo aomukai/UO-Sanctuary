@@ -1,0 +1,32 @@
+[
+  {
+    "item": "InfernalWand",
+    "characterClass": "Warlock",
+    "craft": "Carpentry"
+  },
+  {
+    "item": "ElementalWand",
+    "characterClass": "Sorceress",
+    "craft": "Carpentry"
+  },
+  {
+    "item": "NecroticWand",
+    "characterClass": "Necromancer",
+    "craft": "Carpentry"
+  },
+  {
+    "item": "InfernalLedger",
+    "characterClass": "Warlock",
+    "craft": "Scribes"
+  },
+  {
+    "item": "ElementalTome",
+    "characterClass": "Sorceress",
+    "craft": "Scribes"
+  },
+  {
+    "item": "NecroticGrimoire",
+    "characterClass": "Necromancer",
+    "craft": "Scribes"
+  }
+]

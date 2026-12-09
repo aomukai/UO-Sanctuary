@@ -298,5 +298,59 @@
         "Amount": 10
       }
     ]
+  },
+  {
+    "Id": "InfernalLedger",
+    "Type": "InfernalLedger",
+    "Name": "Infernal Ledger",
+    "Category": "Tomes",
+    "Skill": 50,
+    "Charges": 1,
+    "Ingredients": [
+      {
+        "Type": "Leather",
+        "Amount": 2
+      },
+      {
+        "Type": "BlankScroll",
+        "Amount": 3
+      }
+    ]
+  },
+  {
+    "Id": "ElementalTome",
+    "Type": "ElementalTome",
+    "Name": "Elemental Tome",
+    "Category": "Tomes",
+    "Skill": 50,
+    "Charges": 1,
+    "Ingredients": [
+      {
+        "Type": "Leather",
+        "Amount": 2
+      },
+      {
+        "Type": "BlankScroll",
+        "Amount": 3
+      }
+    ]
+  },
+  {
+    "Id": "NecroticGrimoire",
+    "Type": "NecroticGrimoire",
+    "Name": "Necrotic Grimoire",
+    "Category": "Tomes",
+    "Skill": 50,
+    "Charges": 1,
+    "Ingredients": [
+      {
+        "Type": "Leather",
+        "Amount": 2
+      },
+      {
+        "Type": "BlankScroll",
+        "Amount": 3
+      }
+    ]
   }
 ]

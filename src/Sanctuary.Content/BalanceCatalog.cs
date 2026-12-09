@@ -33,6 +33,7 @@ public static class BalanceCatalog
         AlchemyRestoratives.Load();
         Meals.Load();
         EquipmentCrafting.Load();
+        ClassItemGrants.Load();
         CarpentryCrafting.Load();
         InscriptionCrafting.Load();
         MapSurveys.Load();

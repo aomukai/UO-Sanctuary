@@ -41,7 +41,7 @@ public sealed class CarpentryRequest
 public static class CarpentryCrafting
 {
     public static CarpentryRecipe[] Recipes { get; private set; } = [];
-    public static readonly string[] Categories = ["Parts", "Seating", "Tables", "Storage", "Household", "Stations"];
+    public static readonly string[] Categories = ["Parts", "Seating", "Tables", "Storage", "Household", "Stations", "Weapons"];
     private static readonly HashSet<Type> _outputs = new();
     private static readonly Dictionary<Serial, long> _sessions = new();
     private static readonly Dictionary<CraftItem, CarpentryRequest> _starting = new();
@@ -55,7 +55,7 @@ public static class CarpentryCrafting
         foreach (var r in Recipes)
         {
             var type = EquipmentCrafting.Resolve(r.Type);
-            if (!_outputs.Add(type) || !typeof(Item).IsAssignableFrom(type) || EquipmentCrafting.IsOutput(type)
+            if (!_outputs.Add(type) || !typeof(Item).IsAssignableFrom(type) || (EquipmentCrafting.IsOutput(type) && !ClassItemGrants.IsGrant(type))
                 || typeof(BaseTool).IsAssignableFrom(type) || r.Skill is < 0 or > 115 || Array.IndexOf(Categories, r.Category) < 0
                 || r.Name is not { Length: > 0 and <= 45 } || r.Ingredients is not { Length: >= 1 and <= 4 })
             { throw new InvalidDataException("Invalid Carpentry recipe."); }
@@ -148,6 +148,7 @@ public static class CarpentryCrafting
         var output = ItemOrigins.Create(ItemOrigin.Crafted, () => q.Recipe.ItemType.CreateInstance<Item>());
         if (output == null) { End(q); return false; }
         output.PlayerConstructed = true;
+        ClassItemGrants.FinishCrafted(output);
         var consumes = new List<(Item Item, int Amount)>();
         foreach (var input in q.Inputs) { consumes.Add((input.Item, input.Take)); }
         var delivery = MarketDelivery.Create(q.Owner, consumes, [output]);

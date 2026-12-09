@@ -1282,5 +1282,41 @@
     "material": "Leather",
     "source": "Leather-backed cloth body sash; shares the potion tabard belt slot",
     "excludedReason": null
+  },
+  {
+    "type": "InfernalWand",
+    "material": "Unknown",
+    "source": "Carpentry-crafted class wand; inherent class grant via ClassItemGrants; excluded from the ordinary equipment ladder",
+    "excludedReason": "Crafted through Carpentry or Scribes workshop recipes; class grant is inherent"
+  },
+  {
+    "type": "ElementalWand",
+    "material": "Unknown",
+    "source": "Carpentry-crafted class wand; inherent class grant via ClassItemGrants; excluded from the ordinary equipment ladder",
+    "excludedReason": "Crafted through Carpentry or Scribes workshop recipes; class grant is inherent"
+  },
+  {
+    "type": "NecroticWand",
+    "material": "Unknown",
+    "source": "Carpentry-crafted class wand; inherent class grant via ClassItemGrants; excluded from the ordinary equipment ladder",
+    "excludedReason": "Crafted through Carpentry or Scribes workshop recipes; class grant is inherent"
+  },
+  {
+    "type": "InfernalLedger",
+    "material": "Unknown",
+    "source": "Scribes-crafted off-hand book; inherent class grant via ClassItemGrants; excluded from the ordinary equipment ladder",
+    "excludedReason": "Crafted through Carpentry or Scribes workshop recipes; class grant is inherent"
+  },
+  {
+    "type": "ElementalTome",
+    "material": "Unknown",
+    "source": "Scribes-crafted off-hand book; inherent class grant via ClassItemGrants; excluded from the ordinary equipment ladder",
+    "excludedReason": "Crafted through Carpentry or Scribes workshop recipes; class grant is inherent"
+  },
+  {
+    "type": "NecroticGrimoire",
+    "material": "Unknown",
+    "source": "Scribes-crafted off-hand book; inherent class grant via ClassItemGrants; excluded from the ordinary equipment ladder",
+    "excludedReason": "Crafted through Carpentry or Scribes workshop recipes; class grant is inherent"
   }
 ]

@@ -77,8 +77,8 @@ public static class NamedSkills
         else
             baseline = 0;
         var weapon = CombatTiming.Equipped(player);
-        int direct = oskill + (native && ClassEquipment.StarterClass(weapon) == profile.Class && ClassGear.Active(player, weapon)
-            && ClassAbilities.Find(ClassEquipment.StarterAbility(profile.Class))?.TalentId == talentId ? 1 : 0);
+        int direct = oskill + (native && ClassGear.Active(player, weapon)
+            && ClassEquipment.GrantedTalents(weapon, profile.Class).Contains(talentId) ? 1 : 0);
         int general = 0;
         foreach (var value in NamedGear.ActiveProperties(player))
         {

@@ -154,7 +154,7 @@ public static class EquipmentRepairs
     });
     internal static IEnumerable<RepairCharge> ChargePools(Item item)
     {
-        if (item is BaseWand wand)
+        if (item is BaseWand wand && ClassItemGrants.ClassOf(item) == null)
             yield return new(null, "Spell", wand.Charges, Capacity(wand));
         else
         {
