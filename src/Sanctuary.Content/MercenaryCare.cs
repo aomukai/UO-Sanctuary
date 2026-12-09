@@ -345,8 +345,8 @@ public static class MercenaryCare
     private static bool OnOwnersSide(PlayerMobile owner, Mobile actor) =>
         actor == owner || actor is BaseCreature creature && creature.GetMaster() == owner;
 
-    private static bool Near(Mobile first, Mobile second, int range = 3) => first.Map != Map.Internal && first.Map == second.Map
-        && first.InRange(second, range) && Math.Abs(first.Z - second.Z) < 16 && first.InLOS(second);
+    private static bool Near(Mobile first, Mobile second, int range = PortraitProtocol.NpcInteractionRange) => first.Map != Map.Internal && first.Map == second.Map
+        && first.InRange(second, range) && Math.Abs(first.Z - second.Z) < 16;
     public static bool Deposit(PlayerMobile owner, BaseCreature mercenary, RestorationPotion potion)
     {
         if (!Owned(owner, mercenary, out var state) || !owner.Alive || !Near(owner, mercenary)
@@ -543,8 +543,8 @@ public static class MercenaryCare
     {
         bool freeAtMerryn = healer is NewHavenHealer && mercenary is { IsDeadPet: true };
         if (!ClassProfessions.Ready(owner) || !Owned(owner, mercenary, out var state) || !Provider(healer)
-            || healer is not { Deleted: false, Alive: true } || !Near(owner, healer, freeAtMerryn ? 4 : 3)
-            || !(freeAtMerryn ? Near(owner, mercenary, 4) : Near(mercenary, healer))
+            || healer is not { Deleted: false, Alive: true } || !Near(owner, healer)
+            || !(freeAtMerryn ? Near(owner, mercenary) : Near(mercenary, healer))
             || !Peaceful(owner) || !Peaceful(mercenary) || !Peaceful(healer)
             || healer is BaseHealer native && !native.CheckResurrect(owner)
             || mercenary.IsDeadPet && !mercenary.Map.CanFit(mercenary.Location, 16, false, false)

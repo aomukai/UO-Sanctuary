@@ -217,7 +217,7 @@ public partial class GrindHrodisson : ConversationNpc, IClassCompanion
 
     private bool CanHandleGear(Mobile from) => OwnedBy(from) && from.Alive && Alive && !IsDeadPet
         && from.Map == Map && Math.Abs(from.Z - Z) < 16 && from.InRange(this, PortraitProtocol.NpcInteractionRange)
-        && from.CanSee(this) && from.InLOS(this);
+        && from.CanSee(this);
 
     public override bool CanPaperdollBeOpenedBy(Mobile from) => CanHandleGear(from);
     public override bool AllowEquipFrom(Mobile from) => CanHandleGear(from);

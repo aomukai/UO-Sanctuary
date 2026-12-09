@@ -189,7 +189,7 @@ public partial class Wolfgang : ConversationNpc, IClassCompanion
         Recruited ? OwnedBy(player) : BritainStory.MobileVisible(player, this);
     private bool CanHandleGear(Mobile from) => GuardKit == null && OwnedBy(from) && from.Alive && Alive && !IsDeadPet
         && from.Map == Map && Math.Abs(from.Z - Z) < 16 && from.InRange(this, PortraitProtocol.NpcInteractionRange)
-        && from.CanSee(this) && from.InLOS(this);
+        && from.CanSee(this);
 
     internal void PrepareForDuty()
     {

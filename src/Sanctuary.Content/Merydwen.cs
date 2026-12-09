@@ -188,7 +188,7 @@ public partial class Merydwen : ConversationNpc, IClassCompanion
 
     private bool CanHandleGear(Mobile from) => OwnedBy(from) && from.Alive && Alive && !IsDeadPet
         && from.Map == Map && from.InRange(this, PortraitProtocol.NpcInteractionRange)
-        && Math.Abs(from.Z - Z) < 16 && from.CanSee(this) && from.InLOS(this);
+        && Math.Abs(from.Z - Z) < 16 && from.CanSee(this);
 
     public override bool CanPaperdollBeOpenedBy(Mobile from) => CanHandleGear(from);
     public override bool AllowEquipFrom(Mobile from) => CanHandleGear(from);

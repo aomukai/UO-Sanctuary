@@ -20,7 +20,7 @@ internal static class CorpseSummoning
         player is { Deleted: false, Alive: true, Criminal: false, Map: { } map } && map != Map.Internal
         && clerk is { Deleted: false, Alive: true } && map == clerk.Map
         && player.InRange(clerk, PortraitProtocol.NpcInteractionRange) && Math.Abs(player.Z - clerk.Z) < 16
-        && player.CanSee(clerk) && player.InLOS(clerk) && ServerFeatureFlags.BankAccess;
+        && player.CanSee(clerk) && ServerFeatureFlags.BankAccess;
 
     internal static CorpseSummonQuote[] Quotes(PlayerMobile player, InsuranceClerk clerk)
     {

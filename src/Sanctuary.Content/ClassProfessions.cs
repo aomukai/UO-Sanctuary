@@ -107,7 +107,7 @@ public static class ClassProfessions
         && (tool != null ? tool is { Deleted: false } && (tool.IsChildOf(from.Backpack) || tool.Parent == from)
             && (tool is not BaseTool craftTool || craftTool.UsesRemaining > 0 && craftTool.CraftSystem.MainSkill == skill)
             : trainer is { Deleted: false, Alive: true, CanTeach: true } && from.Map == trainer.Map
-                && from.InRange(trainer.Location, 3) && from.InLOS(trainer) && trainer.Skills[skill].Base >= 30);
+                && from.InRange(trainer.Location, PortraitProtocol.NpcInteractionRange) && trainer.Skills[skill].Base >= 30);
     public static bool Request(Mobile from, SkillName skill, Item source = null, bool prompt = false)
     {
         if (!Affected(from)) { return true; }

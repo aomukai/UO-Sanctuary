@@ -102,7 +102,7 @@ public static class CorpseEscrow
     }
     public static bool CanUse(PlayerMobile p, Banker banker) => p is { Deleted: false, Alive: true, Criminal: false }
         && banker is { Deleted: false, Alive: true } && p.Map != Map.Internal && p.Map == banker.Map
-        && p.InRange(banker, 3) && p.CanSee(banker) && p.InLOS(banker) && ServerFeatureFlags.BankAccess;
+        && p.InRange(banker, PortraitProtocol.NpcInteractionRange) && p.CanSee(banker) && ServerFeatureFlags.BankAccess;
     public static CorpseClaim[] Claims(PlayerMobile owner) => Profiles.All
         .Where(c => c.Owner == owner.Serial && c.Storage.Value != 0).OrderBy(c => c.Death).ToArray();
     public static EscrowQuote Quote(PlayerMobile owner, CorpseClaim claim)

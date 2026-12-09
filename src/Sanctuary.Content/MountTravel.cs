@@ -238,9 +238,9 @@ public static class MountTravel
         MountTaming.CheckUnlock(owner);
     }
 
-    internal static bool Nearby(PlayerMobile owner, Mobile actor, int distance = 3) =>
+    internal static bool Nearby(PlayerMobile owner, Mobile actor, int distance = PortraitProtocol.NpcInteractionRange) =>
         owner.Alive && actor is { Deleted: false } && owner.Map == actor.Map && owner.Map != Map.Internal
-        && owner.InRange(actor, distance) && owner.CanSee(actor) && owner.InLOS(actor);
+        && owner.InRange(actor, distance) && owner.CanSee(actor);
 
     internal static bool StableInteraction(Mobile from, BaseCreature stablehand)
     {
