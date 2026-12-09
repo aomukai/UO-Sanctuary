@@ -300,7 +300,7 @@ public static class EquipmentCrafting
         var basis = WearableSlots.Basis(item, EquipmentBalance.Base(row.BaseCode));
         int level = ItemLevel(row.Tier);
         bool masterwork = maker.Skills[row.Skill].Base >= 100;
-        int durability = masterwork && item is not (SanctuaryQuiver or PotionTabard) ? random.Next(10, 21) : 0;
+        int durability = masterwork && item is not SanctuaryQuiver && PotionBeltCatalog.Belt(item) == null ? random.Next(10, 21) : 0;
         var roll = new GearRoll(GearRarity.Normal, level, AffixBalance.Level(level, basis.QualityLevel, basis.MagicLevel),
             Math.Max(EquipFloor(row.Tier), basis.RequiredLevel), []);
         var state = new GearState(row.BaseCode, random.Next(basis.MinDefense, basis.MaxDefense + 1), false, roll)

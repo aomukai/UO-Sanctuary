@@ -64,6 +64,7 @@ public static class EquipmentBalance
         => tier is GearTier.Exceptional or GearTier.Elite && TryGet(type, out var gear) && gear.NormalDrop && gear.AllowsAffixes
             && gear.BaseCode == normal && _sourceFamilies.TryGetValue(normal, out var row)
             && (tier == GearTier.Exceptional ? row.Exceptional : row.Elite) == code && Base(code).Tier == tier.ToString();
+    internal static bool HasType(string type) => _gear.ContainsKey(type);
     internal static void AddProjectBelt(string type, string code) => _gear.Add(type,
         new(type, "Clothing", "belt", GearWeight.None, "Normal", false, null,
             "src/Sanctuary.Content/PotionTabards.cs", null, GearSlot.Belt, code, true));

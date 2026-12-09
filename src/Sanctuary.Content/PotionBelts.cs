@@ -12,7 +12,14 @@ namespace Sanctuary;
 public static class PotionBelts
 {
     public static void Configure() => CommandSystem.Register("PotionBeltTest", AccessLevel.GameMaster, TestKit);
-    public static int Rows(PlayerMobile player) => PotionBeltCatalog.Belt(player.FindItemOnLayer(Layer.MiddleTorso))?.Rows ?? 1;
+    public static int Rows(PlayerMobile player) => PotionBeltCatalog.BeltRows(Worn(player));
+
+    // Tabards take precedence over waist belts, mirroring the belt-slot stat rules.
+    private static Item Worn(PlayerMobile player)
+    {
+        var torso = player.FindItemOnLayer(Layer.MiddleTorso);
+        return PotionBeltCatalog.Belt(torso) != null ? torso : player.FindItemOnLayer(Layer.Waist);
+    }
     public static PotionBeltStorage Storage(PlayerMobile player, bool create = false)
     {
         foreach (var item in player.Items)

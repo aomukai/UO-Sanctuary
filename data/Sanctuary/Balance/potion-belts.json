@@ -38,5 +38,11 @@
     "type": "HeavyPotionBodySash",
     "code": "hbl",
     "rows": 4
+  },
+  {
+    "type": "WoodlandBelt",
+    "code": "lbl",
+    "rows": 2,
+    "tierRows": [2, 3, 4]
   }
 ]

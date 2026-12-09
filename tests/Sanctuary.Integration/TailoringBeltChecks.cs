@@ -80,7 +80,7 @@ public static class TailoringBeltChecks
                 Require(state.Roll.Rarity == GearRarity.Normal && state.Roll.Affixes.Length == 0 && state.MaterialRolls.Length == 0
                     && state.SocketCount == 0 && state.DurabilityPercent == 0 && !GearDetails.Socketable(item), $"Modified white belt {row.Id}");
                 Require(ClassGear.Stat(item, ClassGearStat.StrengthRequirement) == EquipmentBalance.Base(row.BaseCode).Strength
-                    && player.EquipItem(item) && PotionBelts.Rows(player) == belt.Rows, $"Belt requirements or capacity wrong for {row.Id}");
+                    && player.EquipItem(item) && PotionBelts.Rows(player) == belt.RowsFor(tier), $"Belt requirements or capacity wrong for {row.Id}");
                 player.Backpack.DropItem(item);
                 ClassProfessions.Profiles.Select(player, SkillName.Tinkering);
                 Require(TinkeringSockets.Quote(player, tinker, item) == null, $"Tinkering offered sockets for {row.Id}");
@@ -90,7 +90,7 @@ public static class TailoringBeltChecks
                 player.Backpack.DropItem(new Gold(TieredImbuing.Cost(item).Gold));
                 player.Backpack.DropItem(new MagicEssence(TieredImbuing.Cost(item).Essence));
                 Require(EquipmentEconomy.Commit(player, quote, out _) && ClassGear.State(item).Roll.Affixes.Length > 0
-                    && ClassGear.State(item).BaseCode == row.BaseCode && PotionBeltCatalog.Belt(item).Rows == belt.Rows,
+                    && ClassGear.State(item).BaseCode == row.BaseCode && PotionBeltCatalog.Belt(item).RowsFor(ClassGear.State(item).Tier) == belt.RowsFor(tier),
                     $"Imbuing failed for {row.Id}");
                 item.Delete();
             }

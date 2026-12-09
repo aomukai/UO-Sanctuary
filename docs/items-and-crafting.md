@@ -35,6 +35,8 @@ Potion body sashes use cloth and your choice of regular, spined, horned or barbe
 | Reinforced | 8 | 12 | 25 | 58 | 106 |
 | Heavy | 12 | 16 | 60 | 110 | 185 |
 
+The woodland belt is a potion belt too, and its rows scale with tier: Normal holds two rows of four potions, Exceptional three and Elite four — one, two and three rows beyond the single default row every character carries without a potion belt. It shares the tabard slot, starts white, can be imbued, and has no sockets.
+
 For a first stack of plain leather, skin a wild cow’s corpse. Open **S**, hover over **Skinning**, and press **F1–F12** to bind it. Press the bound key and select a corpse within two tiles. Skinning checks your hands first, then your backpack and bags for a blade. A cow yields 12 regular hides before harvesting bonuses. Move the hides to your backpack and cut them with scissors. Each hide makes one piece of plain leather.
 
 Basic resource processing can be performed without choosing its associated crafting job. Native equipment requirements still apply, such as a forge for smelting and a loom for cloth. Many gathering yields can be used in crafting or sold. Town vendors supply tools, reagents, bottles and selected consumables. [Stations](../src/Sanctuary.Content/CraftFacilities.cs) · [Town markets](../data/Sanctuary/Balance/town-markets.json)
