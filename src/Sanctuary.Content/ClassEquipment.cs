@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using Server;
@@ -92,6 +93,23 @@ public static class ClassEquipment
         : null;
 
     public static bool IsStarter(Item item) => StarterClass(item).HasValue;
+
+    // Shared grant seam consumed by NamedSkills: a starter dagger grants its one signature talent;
+    // crafted class equipment (wands and off-hand books now) grants its class's talents up to the item level.
+    public static IReadOnlyCollection<string> GrantedTalents(Item item, DiabloClass characterClass)
+    {
+        if (item == null)
+        {
+            return [];
+        }
+        if (ClassItemGrants.ClassOf(item) is { } granted)
+        {
+            return granted == characterClass ? ClassItemGrants.Talents(granted) : [];
+        }
+        return StarterClass(item) == characterClass && ClassAbilities.Find(StarterAbility(characterClass)) is { } starter
+            ? [starter.TalentId]
+            : [];
+    }
     public static void Prepare(PlayerMobile mobile, bool creating = false)
     {
         if (mobile == null || !ClassCreation.Profiles.TryGet(mobile.Serial, out var profile))

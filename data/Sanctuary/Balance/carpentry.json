@@ -1010,5 +1010,41 @@
         "amount": 1
       }
     ]
+  },
+  {
+    "type": "InfernalWand",
+    "name": "Infernal Wand",
+    "category": "Weapons",
+    "skill": 45.0,
+    "ingredients": [
+      {
+        "type": "Board",
+        "amount": 2
+      }
+    ]
+  },
+  {
+    "type": "ElementalWand",
+    "name": "Elemental Wand",
+    "category": "Weapons",
+    "skill": 45.0,
+    "ingredients": [
+      {
+        "type": "Board",
+        "amount": 2
+      }
+    ]
+  },
+  {
+    "type": "NecroticWand",
+    "name": "Necrotic Wand",
+    "category": "Weapons",
+    "skill": 45.0,
+    "ingredients": [
+      {
+        "type": "Board",
+        "amount": 2
+      }
+    ]
   }
 ]

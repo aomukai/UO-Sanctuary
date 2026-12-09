@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Server;
 using Server.Items;
 using Server.Mobiles;
@@ -483,6 +484,14 @@ public static class ClassGear
         if (Stat(item, ClassGearStat.StrengthRequirement) is > 0 and var strength) { requirements.Add($"Strength {strength}"); }
         if (Stat(item, ClassGearStat.DexterityRequirement) is > 0 and var dexterity) { requirements.Add($"Dexterity {dexterity}"); }
         if (requirements.Count > 0) { list.Add("Requires " + string.Join(", ", requirements)); }
+        if (ClassItemGrants.ClassOf(item) is { } grantClass)
+        {
+            var grants = ClassItemGrants.Talents(grantClass);
+            int total = TalentCatalog.ForClass(grantClass).Trees.Sum(tree => tree.Skills.Length);
+            string display = DiabloClasses.DisplayName(grantClass, false);
+            list.Add(grants.Count == total ? $"+1 to all {display} talents ({display} only)"
+                : $"+1 to {grants.Count} {display} talents ({display} only)");
+        }
 
         if (saved?.NamedItemId != null) { NamedGear.Properties(item, saved, list); }
         GrimoireEquipment.AddProperties(item,list);

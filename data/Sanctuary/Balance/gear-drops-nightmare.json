@@ -316,6 +316,18 @@
         {
           "code": "lbl",
           "weight": 3
+        },
+        {
+          "code": "iledg",
+          "weight": 2
+        },
+        {
+          "code": "etom",
+          "weight": 2
+        },
+        {
+          "code": "ntgr",
+          "weight": 2
         }
       ]
     },
@@ -1320,6 +1332,18 @@
         },
         {
           "code": "ob1",
+          "weight": 1
+        },
+        {
+          "code": "iwnd",
+          "weight": 1
+        },
+        {
+          "code": "ietm",
+          "weight": 1
+        },
+        {
+          "code": "ngmd",
           "weight": 1
         }
       ]
@@ -9499,6 +9523,96 @@
       "rare": true,
       "variants": [],
       "excludedReason": "No current usable UO gear mapping; no reroll"
+    },
+    {
+      "code": "iwnd",
+      "qualityLevel": 2,
+      "tier": "Normal",
+      "classSpecific": false,
+      "alwaysMagic": false,
+      "rare": true,
+      "variants": [
+        {
+          "type": "InfernalWand",
+          "name": "Infernal Wand"
+        }
+      ],
+      "excludedReason": null
+    },
+    {
+      "code": "ietm",
+      "qualityLevel": 2,
+      "tier": "Normal",
+      "classSpecific": false,
+      "alwaysMagic": false,
+      "rare": true,
+      "variants": [
+        {
+          "type": "ElementalWand",
+          "name": "Elemental Wand"
+        }
+      ],
+      "excludedReason": null
+    },
+    {
+      "code": "ngmd",
+      "qualityLevel": 2,
+      "tier": "Normal",
+      "classSpecific": false,
+      "alwaysMagic": false,
+      "rare": true,
+      "variants": [
+        {
+          "type": "NecroticWand",
+          "name": "Necrotic Wand"
+        }
+      ],
+      "excludedReason": null
+    },
+    {
+      "code": "iledg",
+      "qualityLevel": 1,
+      "tier": "Normal",
+      "classSpecific": false,
+      "alwaysMagic": false,
+      "rare": true,
+      "variants": [
+        {
+          "type": "InfernalLedger",
+          "name": "Infernal Ledger"
+        }
+      ],
+      "excludedReason": null
+    },
+    {
+      "code": "etom",
+      "qualityLevel": 1,
+      "tier": "Normal",
+      "classSpecific": false,
+      "alwaysMagic": false,
+      "rare": true,
+      "variants": [
+        {
+          "type": "ElementalTome",
+          "name": "Elemental Tome"
+        }
+      ],
+      "excludedReason": null
+    },
+    {
+      "code": "ntgr",
+      "qualityLevel": 1,
+      "tier": "Normal",
+      "classSpecific": false,
+      "alwaysMagic": false,
+      "rare": true,
+      "variants": [
+        {
+          "type": "NecroticGrimoire",
+          "name": "Necrotic Grimoire"
+        }
+      ],
+      "excludedReason": null
     }
   ],
   "excludedLeaves": [

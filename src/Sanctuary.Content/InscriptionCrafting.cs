@@ -32,7 +32,7 @@ public sealed class InscriptionRequest
 public static class InscriptionCrafting
 {
     public static InscriptionRecipe[] Recipes { get; private set; } = [];
-    public static readonly string[] Categories = ["Identify", "Town Portal"];
+    public static readonly string[] Categories = ["Identify", "Town Portal", "Tomes"];
     private static readonly Dictionary<Serial, long> _sessions = new();
     private static readonly Dictionary<CraftItem, InscriptionRequest> _starting = new();
     private static readonly Dictionary<Serial, InscriptionRequest> _quotes = new();
@@ -49,10 +49,10 @@ public static class InscriptionCrafting
             foreach (var i in r.Ingredients)
             { if (i.Amount is < 1 or > 10 || EquipmentCrafting.Resolve(i.Type) is not { } type || !typeof(Item).IsAssignableFrom(type)) { throw new InvalidDataException("Invalid Inscription input."); } }
         }
-        if (Recipes.Length != 14) { throw new InvalidDataException("Incomplete scroll/tome ladder."); }
+        if (Recipes.Length != 17) { throw new InvalidDataException("Incomplete scroll/tome ladder."); }
     }
     public static void Configure() => EventSink.Disconnected += Invalidate;
-    public static bool IsOutput(Type type) => type == typeof(IdentifyScroll) || type == typeof(TownPortalScroll) || type == typeof(IdentifyTome) || type == typeof(TownPortalTome);
+    public static bool IsOutput(Type type) => type == typeof(IdentifyScroll) || type == typeof(TownPortalScroll) || type == typeof(IdentifyTome) || type == typeof(TownPortalTome) || ClassItemGrants.IsScribeOutput(type);
     public static bool Supports(BaseTool tool) => tool is ScribesPen;
     internal static void Invalidate(Mobile owner) { _sessions.Remove(owner.Serial); _quotes.Remove(owner.Serial); }
     internal static void End(InscriptionRequest q)
@@ -104,6 +104,7 @@ public static class InscriptionCrafting
         var output = ItemOrigins.Create(ItemOrigin.Crafted, () => q.Recipe.ItemType.CreateInstance<Item>());
         if (output == null) { End(q); return false; }
         output.PlayerConstructed = true;
+        ClassItemGrants.FinishCrafted(output);
         var bonus = q.Row.Skill == 100 && q.Row.Charges == 10 ? ItemOrigins.Create(ItemOrigin.Crafted, () => new TeleportScroll { PlayerConstructed = true }) : null;
         var consumes = new List<(Item Item, int Amount)>();
         foreach (var input in q.Inputs) { consumes.Add((input.Item, input.Take)); }
