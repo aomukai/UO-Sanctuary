@@ -484,13 +484,15 @@ public static class ClassGear
         if (Stat(item, ClassGearStat.StrengthRequirement) is > 0 and var strength) { requirements.Add($"Strength {strength}"); }
         if (Stat(item, ClassGearStat.DexterityRequirement) is > 0 and var dexterity) { requirements.Add($"Dexterity {dexterity}"); }
         if (requirements.Count > 0) { list.Add("Requires " + string.Join(", ", requirements)); }
-        if (ClassItemGrants.ClassOf(item) is { } grantClass)
+        if (ClassItemGrants.ClassOf(item) is { } grantClass && saved?.ClassSkills is { Length: > 0 } grants)
         {
-            var grants = ClassItemGrants.Talents(grantClass);
-            int total = TalentCatalog.ForClass(grantClass).Trees.Sum(tree => tree.Skills.Length);
             string display = DiabloClasses.DisplayName(grantClass, false);
-            list.Add(grants.Count == total ? $"+1 to all {display} talents ({display} only)"
-                : $"+1 to {grants.Count} {display} talents ({display} only)");
+            foreach (var grant in grants)
+            {
+                string talent = TalentCatalog.TryGet(grantClass, grant.TalentId, out var definition)
+                    ? definition.Name : grant.TalentId;
+                list.Add($"+{grant.Rank} to {talent} ({display} only)");
+            }
         }
 
         if (saved?.NamedItemId != null) { NamedGear.Properties(item, saved, list); }

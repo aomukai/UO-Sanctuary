@@ -13,6 +13,7 @@ public enum GearTier : byte { Normal, Exceptional, Elite }
 public enum CraftQuality : byte { Average, HighQuality, Superior }
 
 public sealed record MaterialRoll(string Code, int Value);
+public sealed record ClassSkillRoll(string TalentId, int Rank);
 
 public sealed record GearState(string BaseCode, int Defense, bool StarterTeeth, GearRoll Roll)
 {
@@ -34,6 +35,7 @@ public sealed record GearState(string BaseCode, int Defense, bool StarterTeeth, 
     public NamedPropertyRoll[] NamedProperties { get; init; } = [];
     public int NamedSockets { get; init; }
     public DiabloClass? StarterClass { get; init; }
+    public ClassSkillRoll[] ClassSkills { get; init; } = [];
     public bool Starter => StarterTeeth || StarterClass.HasValue;
     public int SocketCount => NativeSockets + TinkerSockets + NamedSockets;
 }
@@ -56,7 +58,7 @@ public sealed class GearProfiles : GenericPersistence
         {
             return saved;
         }
-        var state = DefaultState(item);
+        var state = ClassItemGrants.Grant(item, DefaultState(item), Random.Shared);
         Store(item, state);
         return state;
     }
@@ -99,7 +101,7 @@ public sealed class GearProfiles : GenericPersistence
             var affix = state.Roll.Affixes[i];
             affixes[i] = new(affix.Definition, (RolledModifier[])affix.Modifiers.Clone());
         }
-        Store(destination, state with { Roll = state.Roll with { Affixes = affixes }, MaterialRolls = (MaterialRoll[])state.MaterialRolls.Clone(), Runes = (InstalledRune[])state.Runes.Clone(), Gems = GemSockets.Copy(state.Gems), NamedProperties = (NamedPropertyRoll[])state.NamedProperties.Clone() }, state.SocketCount);
+        Store(destination, state with { Roll = state.Roll with { Affixes = affixes }, MaterialRolls = (MaterialRoll[])state.MaterialRolls.Clone(), Runes = (InstalledRune[])state.Runes.Clone(), Gems = GemSockets.Copy(state.Gems), NamedProperties = (NamedPropertyRoll[])state.NamedProperties.Clone(), ClassSkills = (ClassSkillRoll[])state.ClassSkills.Clone() }, state.SocketCount);
         NamedAmmunition.Copy(source, destination); NamedMaintenance.Copy(source, destination);
     }
     public GearState Convert(Item item, int itemLevel = 1, GearRarity rarity = GearRarity.Normal, Random random = null)
@@ -121,7 +123,7 @@ public sealed class GearProfiles : GenericPersistence
         int defense = basis == null ? 0 : random.Next(basis.MinDefense, basis.MaxDefense + 1);
         var before = Find(item.Serial) ?? new GearState(definition.BaseCode, defense, false, roll);
         roll = roll with { RequiredLevel = Math.Max(EquipmentCrafting.EquipFloor(before.Tier), roll.RequiredLevel) };
-        var state = before with { Defense = defense, Roll = roll };
+        var state = ClassItemGrants.Grant(item, before with { Defense = defense, Roll = roll }, random);
         Validate(item, state);
         var resources=NpcEquipmentResources.BeforeChange(item);
         BattleOrders.PrepareRegeneration(item);
@@ -154,8 +156,8 @@ public sealed class GearProfiles : GenericPersistence
         var basis = WearableSlots.Basis(item, EquipmentBalance.Base(baseCode)); random ??= Random.Shared;
         var roll = AffixBalance.Roll(basis, monsterLevel, rarity, random, ClassGear.Implemented);
         roll = roll with { RequiredLevel = Math.Max(EquipmentCrafting.EquipFloor(tier), roll.RequiredLevel) };
-        var state = new GearState(baseCode, random.Next(basis.MinDefense, basis.MaxDefense + 1), false, roll)
-        { Tier = tier, Identified = rarity == GearRarity.Normal };
+        var state = ClassItemGrants.Grant(item, new GearState(baseCode, random.Next(basis.MinDefense, basis.MaxDefense + 1), false, roll)
+        { Tier = tier, Identified = rarity == GearRarity.Normal }, random);
         Store(item, state); return state;
     }
     internal GearState PrepareImbue(Item item, GearRarity rarity, Random random, AffixDefinition guaranteed = null)
@@ -174,7 +176,7 @@ public sealed class GearProfiles : GenericPersistence
             return null;
         }
         roll = roll with { RequiredLevel = Math.Max(before?.Roll.RequiredLevel ?? EquipmentCrafting.EquipFloor(GearTier.Normal), roll.RequiredLevel) };
-        var state = (before ?? DefaultState(item)) with { Roll = roll, Identified = true };
+        var state = ClassItemGrants.Grant(item, (before ?? DefaultState(item)) with { Roll = roll, Identified = true }, random);
         Validate(item, state);
         return state;
     }
@@ -216,7 +218,7 @@ public sealed class GearProfiles : GenericPersistence
         GrimoireEquipment.Validate(item,state);
         var definition = NamedGear.Definition(item, state) ?? ClassGear.Definition(item)
             ?? throw new InvalidDataException("Unknown saved gear type.");
-        if (state == null || state.Roll == null || !Enum.IsDefined(state.Tier) || !Enum.IsDefined(state.Quality)
+        if (state == null || state.Roll == null || state.ClassSkills == null || !Enum.IsDefined(state.Tier) || !Enum.IsDefined(state.Quality)
             || state.NativeSockets < 0 || state.TinkerSockets < 0 || state.NativeSockets > 2
             // Older helmets can have four or five sockets, including installed gems and runes.
             || state.NamedSockets < 0 || state.NamedSockets > 5 || state.TinkerSockets > 5
@@ -245,6 +247,7 @@ public sealed class GearProfiles : GenericPersistence
         {
             throw new InvalidDataException("Invalid converted equipment identity or level.");
         }
+        ClassItemGrants.Validate(item, state);
         if (ClassGear.Slot(item) == GearSlot.Cosmetic && (!ClassGear.CosmeticClothing(item) || definition.BaseCode == null))
         {
             if (state.Defense != 0 || state.Roll.Rarity != GearRarity.Normal || state.Roll.Affixes.Length != 0)
@@ -309,7 +312,7 @@ public sealed class GearProfiles : GenericPersistence
     private static bool ValidOffer(int offer) => offer is >= 1 and <= 60000;
     public override void Serialize(IGenericWriter writer)
     {
-        writer.Write(9);
+        writer.Write(10);
         writer.Write(_starterMigrations.Count);
         foreach (var serial in _starterMigrations)
         {
@@ -359,12 +362,14 @@ public sealed class GearProfiles : GenericPersistence
             }
             writer.Write(state.StarterClass is { } starter ? (byte)starter : (byte)0);
             writer.Write(state.Gambled);
+            writer.Write(state.ClassSkills.Length);
+            foreach (var roll in state.ClassSkills) { writer.Write(roll.TalentId); writer.Write(roll.Rank); }
         }
     }
     public override void Deserialize(IGenericReader reader)
     {
         int version = reader.ReadInt();
-        if (version is < 0 or > 9)
+        if (version is < 0 or > 10)
         {
             throw new InvalidDataException("Unsupported equipment persistence version.");
         }
@@ -459,6 +464,14 @@ public sealed class GearProfiles : GenericPersistence
             }
             if (version >= 9 && reader.ReadBool())
                 state = state with { Gambled = true };
+            if (version >= 10)
+            {
+                int skills = reader.ReadInt();
+                if (skills is < 0 or > 5) { throw new InvalidDataException("Invalid saved class-skill count."); }
+                var classSkills = new ClassSkillRoll[skills];
+                for (int n = 0; n < classSkills.Length; n++) { classSkills[n] = new(reader.ReadString(), reader.ReadInt()); }
+                state = state with { ClassSkills = classSkills };
+            }
             _items.Add(serial, state);
         }
     }
@@ -468,18 +481,23 @@ public sealed class GearProfiles : GenericPersistence
         foreach (var (serial, state) in _items)
         {
             var item = World.FindItem(serial);
-            if (state.BaseCode == null && EquipmentBalance.TryGet(item, out var gear) && WearableSlots.Extended(gear.Slot))
+            var current = state;
+            if (current.BaseCode == null && EquipmentBalance.TryGet(item, out var gear) && WearableSlots.Extended(gear.Slot))
             {
                 // Pre-conversion cosmetic items kept their serial, provenance and sale quote.
                 var basis = WearableSlots.Basis(item, EquipmentBalance.Base(gear.BaseCode));
-                var updated = state with { BaseCode = basis.Code,
+                current = current with { BaseCode = basis.Code,
                     Defense = basis.MinDefense + (int)(serial.Value % (uint)(basis.MaxDefense - basis.MinDefense + 1)),
-                    Roll = state.Roll with { AffixLevel = AffixBalance.Level(state.Roll.ItemLevel, basis.QualityLevel, basis.MagicLevel),
+                    Roll = current.Roll with { AffixLevel = AffixBalance.Level(current.Roll.ItemLevel, basis.QualityLevel, basis.MagicLevel),
                         RequiredLevel = basis.RequiredLevel } };
-                Validate(item, updated);
-                _items[serial] = updated;
             }
-            else Validate(item, state);
+            // Worlds saved before class-skill itemization carry no rolled grant on class equipment.
+            if (ClassItemGrants.ClassOf(item) != null && current.ClassSkills.Length == 0)
+            {
+                current = ClassItemGrants.Grant(item, current, Random.Shared);
+            }
+            Validate(item, current);
+            _items[serial] = current;
             NamedMaintenance.Track(World.FindItem(serial));
         }
     }

@@ -10,47 +10,185 @@ namespace Sanctuary;
 
 public sealed record ClassItemGrant(string Item, DiabloClass CharacterClass, string Craft);
 
+// Per-rarity skill itemization for class equipment: how many talents an item of that rarity
+// carries, the rank each may reach, and — when Points is non-zero — the exact total the rolled
+// ranks must sum to (a shared budget instead of independent rolls).
+public sealed record ClassSkillRule(GearRarity Rarity, int MinSkills, int MaxSkills, int MinRank, int MaxRank, int Points);
+
 // Shared class-keyed grant seam: which class crafted equipment belongs to and what it grants.
 // Starter daggers keep their single signature talent in ClassEquipment; class equipment made
-// through a trade skill (wands and off-hand books now; shields and bows later) joins through
-// data rows here, so a new item needs catalog rows, not a new grant code path. The inherent
-// grant lives outside the gear roll, so Imbuing adds to it instead of replacing it.
+// through a trade skill (wands and off-hand books now; bows and helms later) joins through data
+// rows here, so a new item needs catalog rows, not a new grant code path. The grant lives in the
+// gear state, outside the affix roll, so Imbuing re-rolls it at the new rarity instead of
+// stacking with it.
 public static class ClassItemGrants
 {
-    private const string Carpentry = "Carpentry";
     private const string Scribes = "Scribes";
     private static readonly Dictionary<string, ClassItemGrant> _items = new(StringComparer.Ordinal);
-    private static readonly Dictionary<DiabloClass, IReadOnlyList<string>> _talents = new();
+    private static readonly Dictionary<GearRarity, ClassSkillRule> _rules = new();
+    private static readonly Dictionary<DiabloClass, TalentDefinition[]> _ordered = new();
 
     public static void Load()
     {
         _items.Clear();
-        _talents.Clear();
+        _rules.Clear();
+        _ordered.Clear();
         foreach (var row in BalanceCatalog.Read<ClassItemGrant>("class-item-grants"))
         {
-            if (!_items.TryAdd(row.Item, row) || row.Craft is not (Carpentry or Scribes)
+            // Craft is the owning workshop's tag (Scribes gates the Inscription recipe book);
+            // any named workshop may host a class item, so only an empty tag is rejected.
+            if (!_items.TryAdd(row.Item, row) || string.IsNullOrEmpty(row.Craft)
                 || !EquipmentBalance.TryGet(EquipmentCrafting.Resolve(row.Item), out _))
             {
                 throw new InvalidDataException("Invalid class item grant: " + row.Item);
             }
+        }
+        foreach (var rule in BalanceCatalog.Read<ClassSkillRule>("class-item-skills"))
+        {
+            // A point budget must fit one skill (Points <= MaxRank) and the widest roll
+            // (Points >= MaxSkills * MinRank), so every legal count can spend it exactly.
+            if (_rules.ContainsKey(rule.Rarity) || rule.MinSkills < 1 || rule.MaxSkills < rule.MinSkills
+                || rule.MinRank < 1 || rule.MaxRank < rule.MinRank
+                || rule.Points != 0 && (rule.Points > rule.MaxRank || rule.Points < rule.MaxSkills * rule.MinRank))
+            {
+                throw new InvalidDataException("Invalid class skill rule: " + rule.Rarity);
+            }
+            _rules.Add(rule.Rarity, rule);
         }
     }
     internal static bool IsGrant(Type type) => _items.ContainsKey(type.Name);
     public static DiabloClass? ClassOf(Item item) => item == null ? null
         : _items.TryGetValue(item.GetType().Name, out var row) ? row.CharacterClass : null;
     internal static bool IsScribeOutput(Type type) => _items.TryGetValue(type.Name, out var row) && row.Craft == Scribes;
-    // White class equipment is crafted at the Normal tier, so it grants at that tier's item level.
+    // White class equipment is crafted at the Normal tier, so it is rolled at that tier's item level.
     public static int Level => EquipmentCrafting.ItemLevel(GearTier.Normal);
-    // Talents whose first point can be taken at or below the grant level, one rank each.
-    public static IReadOnlyList<string> Talents(DiabloClass characterClass) => _talents.TryGetValue(characterClass, out var talents)
+
+    // Talents whose first point can be taken at or below the item level, in grant order.
+    private static TalentDefinition[] Ordered(DiabloClass characterClass) => _ordered.TryGetValue(characterClass, out var talents)
         ? talents
-        : _talents[characterClass] = TalentCatalog.ForClass(characterClass).Trees
+        : _ordered[characterClass] = TalentCatalog.ForClass(characterClass).Trees
             .SelectMany(tree => tree.Skills)
-            .Where(skill => skill.RequiredLevel <= Level)
             .OrderBy(skill => skill.RequiredLevel)
             .ThenBy(skill => skill.Name, StringComparer.Ordinal)
-            .Select(skill => skill.Id)
             .ToArray();
+    private static int EligibleCount(DiabloClass characterClass, int itemLevel)
+    {
+        var talents = Ordered(characterClass);
+        int count = 0;
+        while (count < talents.Length && talents[count].RequiredLevel <= itemLevel) { count++; }
+        return count;
+    }
+    // Legal skill counts for a rarity at an item level: the rarity's range, narrowed to the
+    // eligible pool and to counts that can spend a point budget exactly.
+    private static (int Low, int High) CountRange(ClassSkillRule rule, int eligible)
+    {
+        int low = rule.Points == 0 ? rule.MinSkills : Math.Max(rule.MinSkills, (rule.Points + rule.MaxRank - 1) / rule.MaxRank);
+        int high = Math.Min(rule.MaxSkills, eligible);
+        if (rule.Points > 0) { high = Math.Min(high, rule.Points / rule.MinRank); }
+        return (Math.Min(low, high), high);
+    }
+    internal static ClassSkillRoll[] Roll(DiabloClass characterClass, int itemLevel, GearRarity rarity, Random random)
+    {
+        if (!_rules.TryGetValue(rarity, out var rule))
+        {
+            return [];
+        }
+        int eligible = EligibleCount(characterClass, itemLevel);
+        var (low, high) = CountRange(rule, eligible);
+        if (high < 1)
+        {
+            return [];
+        }
+        int count = random.Next(low, high + 1);
+        // Distinct eligible talents by partial Fisher-Yates; the sorted picks keep a stable order.
+        var pool = new int[eligible];
+        for (int i = 0; i < pool.Length; i++) { pool[i] = i; }
+        var chosen = new int[count];
+        for (int i = 0; i < count; i++)
+        {
+            int pick = random.Next(i, pool.Length);
+            (pool[i], pool[pick]) = (pool[pick], pool[i]);
+            chosen[i] = pool[i];
+        }
+        Array.Sort(chosen);
+        var talents = Ordered(characterClass);
+        var ranks = new int[count];
+        if (rule.Points == 0)
+        {
+            for (int i = 0; i < count; i++) { ranks[i] = random.Next(rule.MinRank, rule.MaxRank + 1); }
+        }
+        else
+        {
+            for (int i = 0; i < count; i++) { ranks[i] = rule.MinRank; }
+            for (int remaining = rule.Points - count * rule.MinRank; remaining > 0;)
+            {
+                int i = random.Next(count);
+                if (ranks[i] >= rule.MaxRank) { continue; }
+                ranks[i]++;
+                remaining--;
+            }
+        }
+        var rolls = new ClassSkillRoll[count];
+        for (int i = 0; i < count; i++) { rolls[i] = new(talents[chosen[i]].Id, ranks[i]); }
+        return rolls;
+    }
+    // Rolls a class item's inherent grant at its current rarity and item level; other gear is untouched.
+    internal static GearState Grant(Item item, GearState state, Random random) => ClassOf(item) is { } characterClass
+        ? state with { ClassSkills = Roll(characterClass, state.Roll.ItemLevel, state.Roll.Rarity, random) }
+        : state;
+    // Ranks this class item grants the talent, or zero when it grants none.
+    public static int Rank(Item item, DiabloClass characterClass, string talentId)
+    {
+        if (ClassOf(item) != characterClass)
+        {
+            return 0;
+        }
+        // A class item that was never converted (admin-spawned) carries no rolled grant yet.
+        foreach (var roll in ClassGear.State(item)?.ClassSkills ?? [])
+        {
+            if (roll.TalentId == talentId) { return roll.Rank; }
+        }
+        return 0;
+    }
+    internal static void Validate(Item item, GearState state)
+    {
+        var rolls = state.ClassSkills;
+        if (ClassOf(item) is not { } characterClass)
+        {
+            if (rolls.Length != 0) { throw new InvalidDataException("Non-class equipment carries class-skill ranks."); }
+            return;
+        }
+        int eligible = EligibleCount(characterClass, state.Roll.ItemLevel);
+        int low = 0, high = 0;
+        ClassSkillRule rule = null;
+        if (_rules.TryGetValue(state.Roll.Rarity, out var found)) { rule = found; (low, high) = CountRange(rule, eligible); }
+        if (rolls.Length < low || rolls.Length > high)
+        {
+            throw new InvalidDataException("Class equipment carries the wrong number of class skills.");
+        }
+        if (rule == null || rolls.Length == 0)
+        {
+            return;
+        }
+        var talents = Ordered(characterClass);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        int total = 0;
+        foreach (var roll in rolls)
+        {
+            int index = 0;
+            while (index < eligible && talents[index].Id != roll.TalentId) { index++; }
+            if (!seen.Add(roll.TalentId) || index >= eligible
+                || roll.Rank < rule.MinRank || roll.Rank > rule.MaxRank)
+            {
+                throw new InvalidDataException("Illegal saved class-skill rank.");
+            }
+            total += roll.Rank;
+        }
+        if (rule.Points > 0 && total != rule.Points)
+        {
+            throw new InvalidDataException("Saved class-skill ranks escaped their point budget.");
+        }
+    }
     // Crafted class equipment receives its gear state like other crafted equipment: converted,
     // marked as crafted gear, white (no rolled affixes — the grant is inherent and Imbuing adds).
     internal static void FinishCrafted(Item item)

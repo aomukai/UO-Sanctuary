@@ -174,7 +174,7 @@ public static class NamedGear
                     AffixBalance.Level(level, basis.QualityLevel, basis.MagicLevel),
                     Math.Max(Catalog.SourceRequiredLevel(id), EquipmentCrafting.EquipFloor(tier)), []))
             { NamedItemId = id, NamedProperties = rolls, NamedSockets = sockets, Tier = tier, Identified = identified };
-            ClassGear.Profiles.Store(item, state);
+            ClassGear.Profiles.Store(item, ClassItemGrants.Grant(item, state, random));
             int extraDurability = FixedValue(state, "dur");
             if (extraDurability > 0)
             {
