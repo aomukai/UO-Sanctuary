@@ -86,6 +86,7 @@ public static class ClassGear
     }
     public static bool Active(PlayerMobile player, Item item)
     {
+        if (item is null) { return false; }
         var slot = Slot(item);
         if (item.Parent != player || !GargoyleBows.CanUse(item, player) || slot == GearSlot.Cosmetic || Broken(item) || State(item) is { Identified: false })
         {
