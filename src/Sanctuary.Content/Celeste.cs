@@ -48,14 +48,21 @@ public partial class Celeste : ConversationNpc, IClassCompanion
     [
         new("They carried my kit into the torture chamber next door. I'll keep close until we find it.", [])
     ];
+    private static readonly ScriptedDialogue.Reply[] _armedTopics =
+    [
+        new("Equipment", 0, (player, speaker) =>
+        {
+            if (speaker.CanPaperdollBeOpenedBy(player))
+                speaker.DisplayPaperdollTo(player);
+        }),
+        new("Covetous", 1), new("Trinsic", 2)
+    ];
+
     private static readonly ScriptedDialogue.Node[] _armed =
     [
-        new("My father's shield is back where it belongs. I'm ready when thou art.",
-            [new("Equipment", 0, (player, speaker) =>
-            {
-                if (speaker.CanPaperdollBeOpenedBy(player))
-                    speaker.DisplayPaperdollTo(player);
-            })])
+        new("My father's shield is back where it belongs. I'm ready when thou art.", _armedTopics),
+        new("Covetous keeps its own hours. I went in believing a drake no worse than any beast on a patrol road, and it answered with magic I had no answer for. The torture chamber next door is where they dragged the prisoner from my cell. Ask me to go back and I will go; ask me to pretend I know the deeper passages and I will not.", _armedTopics),
+        new("The paladins of Trinsic keep their own discipline, or are supposed to. My father was captain of them, and half the city said every place I earned on a patrol was put there by his name. I came to Covetous to prove otherwise, badly and at short notice. The keep's bell still calls me to hours I no longer answer.", _armedTopics)
     ];
     private static readonly ScriptedDialogue.Node[] _ready =
     [

@@ -26,10 +26,12 @@ public partial class GrindHrodisson : ConversationNpc, IClassCompanion
     private static readonly ScriptedDialogue.Node[] _cell =
     [
         new("What do you want? If the watch sent you to preach, save your breath. I started a brawl at the Keg and Anchor. Now I'm here.",
-            [new("What happened at the inn?", 1), _leaveJail]),
+            [new("What happened at the inn?", 1), new("Trinsic", 3), _leaveJail]),
         new("I struck him. I struck his hired men. And when the watch laid hands on me, I struck one of them too. You needn’t dress it up.",
-            [new("Would you do it again?", 2), _leaveJail]),
-        new("I’d ask the serving woman to stand farther back.", [_leaveJail])
+            [new("Would you do it again?", 2), new("Trinsic", 3), _leaveJail]),
+        new("I’d ask the serving woman to stand farther back.", [_leaveJail]),
+        new("Trinsic keeps its laws clean and its ledgers cleaner. The watch writes down every fine, the council fathers protect their sons, and the city’s only complaint box is a tavern keeper’s barred door. I brawled at the Keg and Anchor, so believe it when I say the city earned none of my respect.",
+            [new("What happened at the inn?", 1), new("Trinsic", 3), _leaveJail])
     ];
     private static readonly ScriptedDialogue.Reply[] _topics =
     [

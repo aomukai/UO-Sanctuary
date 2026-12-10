@@ -23,11 +23,13 @@ public partial class Fujimoto
             [new("Travel with me", 0, (player, speaker) => ((Fujimoto)speaker).Recruit(player)), new("I need time", 4)]),
         new("Then keep the letter. My door will be open.", [])
     ];
+    private static readonly ScriptedDialogue.Reply[] _companyTopics =
+        [new("Your oath", 1), new("Equipment", 0, (p, s) => { if (s.CanPaperdollBeOpenedBy(p)) s.DisplayPaperdollTo(p); }), new("Zento", 2)];
     private static readonly ScriptedDialogue.Node[] _company =
     [
-        new("I used to wait at this hour for the sound of his sandals in the corridor. It does me good to be on the road.",
-            [new("Your oath", 1), new("Equipment", 0, (p, s) => { if (s.CanPaperdollBeOpenedBy(p)) s.DisplayPaperdollTo(p); })]),
-        new("I promised him I would live. I intend to keep my word. I also intend to learn who paid for his death.", [])
+        new("I used to wait at this hour for the sound of his sandals in the corridor. It does me good to be on the road.", _companyTopics),
+        new("I promised him I would live. I intend to keep my word. I also intend to learn who paid for his death.", _companyTopics),
+        new("Isamu-Jima is a small island and the bay keeps its own weather. Across the water Zento rings its bells on the hour, and I once knew every one of them by what it was calling me to do. Now the sound carries over the water and belongs to neither of us. It is quieter here, and I am not sure I trust quieter.", _companyTopics)
     ];
 
     private bool Eligible(PlayerMobile player) => !Recruited && ClassCreation.Profiles.TryGet(player.Serial, out _)
@@ -43,7 +45,7 @@ public partial class Fujimoto
         {
             ScriptedDialogue.Show(player, this, [
                 _company[0] with { Replies = [.. _company[0].Replies, new("The lord at the Citadel", 0, (p, s) => ScriptedDialogue.Show(p, s, Aftermath, 1))] },
-                _company[1]]);
+                _company[1], _company[2]]);
             return;
         }
         ScriptedDialogue.Show(player, this, Eligible(player) ? _introduction : Script);
