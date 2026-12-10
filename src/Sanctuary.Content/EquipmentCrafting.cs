@@ -309,7 +309,7 @@ public static class EquipmentCrafting
             NativeSockets = maker.Skills[row.Skill].Base >= 100 && GearDetails.Socketable(item) ? (int)quality : 0,
             MaterialRolls = RollMaterial(item, resource, random)
         };
-        ClassGear.Profiles.Store(item, state);
+        ClassGear.Profiles.Store(item, ClassItemGrants.Grant(item, state, random));
         int maximum = (int)Math.Ceiling((original.MaximumDurability ?? 0) * (100 + durability) / 100.0);
         string name = masterwork ? maker.RawName : null;
         switch (item)

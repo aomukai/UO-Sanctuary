@@ -94,22 +94,12 @@ public static class ClassEquipment
 
     public static bool IsStarter(Item item) => StarterClass(item).HasValue;
 
-    // Shared grant seam consumed by NamedSkills: a starter dagger grants its one signature talent;
-    // crafted class equipment (wands and off-hand books now) grants its class's talents up to the item level.
+    // Shared grant seam consumed by NamedSkills: a starter dagger grants its one signature talent.
+    // Crafted class equipment grants rolled class-skill ranks instead; see ClassItemGrants.
     public static IReadOnlyCollection<string> GrantedTalents(Item item, DiabloClass characterClass)
-    {
-        if (item == null)
-        {
-            return [];
-        }
-        if (ClassItemGrants.ClassOf(item) is { } granted)
-        {
-            return granted == characterClass ? ClassItemGrants.Talents(granted) : [];
-        }
-        return StarterClass(item) == characterClass && ClassAbilities.Find(StarterAbility(characterClass)) is { } starter
+        => item != null && StarterClass(item) == characterClass && ClassAbilities.Find(StarterAbility(characterClass)) is { } starter
             ? [starter.TalentId]
             : [];
-    }
     public static void Prepare(PlayerMobile mobile, bool creating = false)
     {
         if (mobile == null || !ClassCreation.Profiles.TryGet(mobile.Serial, out var profile))

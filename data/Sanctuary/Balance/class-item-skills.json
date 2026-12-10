@@ -1,0 +1,34 @@
+[
+  {
+    "rarity": "Normal",
+    "minSkills": 1,
+    "maxSkills": 3,
+    "minRank": 1,
+    "maxRank": 3,
+    "points": 3
+  },
+  {
+    "rarity": "Magic",
+    "minSkills": 3,
+    "maxSkills": 3,
+    "minRank": 1,
+    "maxRank": 3,
+    "points": 0
+  },
+  {
+    "rarity": "Rare",
+    "minSkills": 2,
+    "maxSkills": 2,
+    "minRank": 1,
+    "maxRank": 2,
+    "points": 0
+  },
+  {
+    "rarity": "Unique",
+    "minSkills": 1,
+    "maxSkills": 5,
+    "minRank": 1,
+    "maxRank": 5,
+    "points": 0
+  }
+]
