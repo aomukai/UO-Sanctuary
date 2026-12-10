@@ -38,7 +38,7 @@ public partial class NewHavenHealer : BaseHealer
 
     public override void OnDoubleClick(Mobile from)
     {
-        if (from is not PlayerMobile player || player.Map != Map || !InRange(player, 4) || !InLOS(player))
+        if (from is not PlayerMobile player || player.Map != Map || !InRange(player, PortraitProtocol.NpcInteractionRange))
             return;
         if (!player.Alive)
         {

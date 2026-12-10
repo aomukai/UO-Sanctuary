@@ -108,7 +108,7 @@ public sealed class StylistMirrorGump : DynamicGump
         companion is { Deleted: false, Alive: true, IsDeadPet: false } && !companion.IsBodyMod
         && MercenaryCare.IsCompanion(owner, companion) && companion.Map == stylist.Map
         && companion.InRange(stylist, PortraitProtocol.NpcInteractionRange) && Math.Abs(companion.Z - stylist.Z) < 16
-        && stylist.InLOS(companion) && StylistCatalogue.TryCompanion(companion.Portrait, out _);
+        && StylistCatalogue.TryCompanion(companion.Portrait, out _);
 
     private static bool TrySubject(PlayerMobile owner, HavenHairStylist stylist, ConversationNpc companion, out AppearanceTemplate look)
     {

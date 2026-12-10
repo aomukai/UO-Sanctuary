@@ -94,7 +94,7 @@ public partial class SocketArtisan : BaseCreature, IScriptedSpeaker
 
     private bool Available(PlayerMobile player) => EquipmentRepairs.Ready(player) && Alive && !Deleted
         && Map != Map.Internal && player.Map == Map && player.InRange(this, PortraitProtocol.NpcInteractionRange)
-        && player.CanSee(this) && player.InLOS(this);
+        && player.CanSee(this);
 
     internal Order Quote(PlayerMobile player, Item item)
     {

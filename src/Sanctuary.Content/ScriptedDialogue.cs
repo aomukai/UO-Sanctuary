@@ -179,7 +179,7 @@ public static class ScriptedDialogue
         && player.Map == speaker.Map && player.InRange(speaker, PortraitProtocol.NpcInteractionRange)
         && (speaker is IScriptedSpeaker dialogue && dialogue.CanTalkTo(player)
             || speaker is Banker banker && CorpseEscrow.CanUse(player, banker))
-        && player.CanSee(speaker) && player.InLOS(speaker);
+        && player.CanSee(speaker);
 
     private static void Receive(NetState state, SpanReader reader)
     {
@@ -279,7 +279,7 @@ public static class ScriptedDialogue
 
         if ((!player.Alive && npc is not (ArrivalGuard or NewHavenHealer)) || !npc.Alive || Core.TickCount < player.NextActionTime)
             return;
-        if (!player.InRange(npc, PortraitProtocol.NpcInteractionRange) || !player.InLOS(npc))
+        if (!player.InRange(npc, PortraitProtocol.NpcInteractionRange))
         {
             player.SendMessage("You need to be closer to interact.");
             return;

@@ -115,7 +115,7 @@ internal static class RegionalGambling
         shop != null && For(npc) == shop && shop.Unlocked(player) && ClassProfessions.Ready(player)
         && Gambling.Level(player) is >= 1 and <= 99 && npc is { Alive: true, Deleted: false }
         && player.Map == npc.Map && player.InRange(npc, PortraitProtocol.NpcInteractionRange)
-        && npc.CanTalkTo(player) && player.CanSee(npc) && player.InLOS(npc);
+        && npc.CanTalkTo(player) && player.CanSee(npc);
 
     internal static string LockedMessage(PlayerMobile player, RegionalGambleShop shop) =>
         $"The gear exchange opens after {UnlockCount} {shop.Trophies} have been turned in. So far, thou hast brought me {shop.TurnIns(player):N0}.";

@@ -71,7 +71,7 @@ public partial class JensWon : ConversationNpc
     private void Buy(PlayerMobile player, int quotedPrice)
     {
         if (!player.Alive || player.Map != Map || !player.InRange(this, PortraitProtocol.NpcInteractionRange)
-            || !player.CanSee(this) || !player.InLOS(this) || player.Backpack is not { } pack)
+            || !player.CanSee(this) || player.Backpack is not { } pack)
             return;
 
         DateTime now = Core.Now;

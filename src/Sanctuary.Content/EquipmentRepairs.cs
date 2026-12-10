@@ -123,7 +123,7 @@ public static class EquipmentRepairs
         && player.CanBeginAction<CraftSystem>();
     public static bool ServiceReady(PlayerMobile player, BaseVendor vendor) => Ready(player)
         && vendor is { Deleted: false, Alive: true, IsActiveVendor: true } && OffersService(vendor)
-        && player.Map == vendor.Map && player.InRange(vendor, 3) && player.InLOS(vendor) && vendor.CheckVendorAccess(player);
+        && player.Map == vendor.Map && player.InRange(vendor, PortraitProtocol.NpcInteractionRange) && vendor.CheckVendorAccess(player);
     private static bool ItemReady(PlayerMobile player, Item item) => Ready(player)
         && item is { Deleted: false, Movable: true, Amount: 1, IsLockedDown: false, IsSecure: false }
         && item.IsChildOf(player.Backpack) && item.IsAccessibleTo(player) && item.VerifyMove(player)

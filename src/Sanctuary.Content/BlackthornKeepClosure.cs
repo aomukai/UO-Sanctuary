@@ -119,8 +119,8 @@ public partial class BlackthornBridgeGuard : BaseCreature
 
     public override void OnDoubleClick(Mobile from)
     {
-        if (from is PlayerMobile player && player.Map == Map && player.InRange(this, 3)
-            && player.CanSee(this) && player.InLOS(this))
+        if (from is PlayerMobile player && player.Map == Map && player.InRange(this, PortraitProtocol.NpcInteractionRange)
+            && player.CanSee(this))
             Warn(player);
     }
 

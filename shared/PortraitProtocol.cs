@@ -244,7 +244,7 @@ public static class PortraitProtocol
     public const int ReplyPacketLength = 11;
     public const int InteractPacketLength = 10;
     public const int ShopTabPacketLength = 12;
-    public const int NpcInteractionRange = 3;
+    public const int NpcInteractionRange = 5;
     public const int MaxTextBytes = 512;
     private const int ExtendedCreation = 0xA0, ClassCount = 8;
 

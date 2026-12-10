@@ -47,7 +47,7 @@ public abstract class StoryCombatCompanion : UnplacedCompanion
 
     private bool CanHandleGear(Mobile from) => from is PlayerMobile owner && MercenaryCare.IsCompanion(owner, this)
         && owner.Alive && Alive && !IsDeadPet && owner.Map == Map && Math.Abs(owner.Z - Z) < 16
-        && owner.InRange(this, PortraitProtocol.NpcInteractionRange) && owner.CanSee(this) && owner.InLOS(this);
+        && owner.InRange(this, PortraitProtocol.NpcInteractionRange) && owner.CanSee(this);
     public override bool CanPaperdollBeOpenedBy(Mobile from) => CanHandleGear(from);
     public override bool AllowEquipFrom(Mobile from) => CanHandleGear(from);
     public override bool CheckItemUse(Mobile from, Item item) => CanHandleGear(from);

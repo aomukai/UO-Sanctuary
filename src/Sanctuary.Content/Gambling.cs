@@ -47,7 +47,7 @@ public static partial class Gambling
     public static bool CanUse(PlayerMobile p, TavernGambler npc) => ClassProfessions.Enabled
         && p is { Alive: true, Deleted: false, Backpack: not null, Holding: null }
         && npc is { Alive: true, Deleted: false } && Level(p) is >= 1 and <= 99
-        && AlliedOverlap.Allowed(p) && p.Map == npc.Map && p.InRange(npc, 3) && p.InLOS(npc) && npc.CheckVendorAccess(p);
+        && AlliedOverlap.Allowed(p) && p.Map == npc.Map && p.InRange(npc, PortraitProtocol.NpcInteractionRange) && npc.CheckVendorAccess(p);
     internal static GambleResult Buy(PlayerMobile p, TavernGambler npc, GambleOffer offer, int quotedLevel, Random random)
     {
         if (!CanUse(p, npc) || Level(p) != quotedLevel || !_bases.TryGetValue(offer.Code, out var basis)

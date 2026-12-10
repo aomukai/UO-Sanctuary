@@ -104,7 +104,7 @@ public static partial class TownRecognition
         var wardrobe = PublicWardrobe(id);
         return registrar is { Deleted: false, Alive: true, CantWalk: true } && registrar.Site == id && registrar.Map == player.Map
                 && Math.Abs(registrar.X - hall.X) <= 8 && Math.Abs(registrar.Y - hall.Y) <= 8
-                && player.InRange(registrar, 3) && Math.Abs(player.Z - registrar.Z) < 16 && player.InLOS(registrar)
+                && player.InRange(registrar, PortraitProtocol.NpcInteractionRange) && Math.Abs(player.Z - registrar.Z) < 16
             || wardrobe is { Deleted: false, Parent: null, Movable: false } && wardrobe.Site == id && wardrobe.Map == player.Map
                 && Math.Abs(wardrobe.X - hall.X) <= 18 && Math.Abs(wardrobe.Y - hall.Y) <= 18
                 && player.InRange(wardrobe, 2) && Math.Abs(player.Z - wardrobe.Z) < 16 && player.InLOS(wardrobe);
