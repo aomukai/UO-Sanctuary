@@ -12,7 +12,8 @@ public class LeashedMeleeAI : MeleeAI
 {
     public const int HomeRadius = 24;
     public const int ChaseTimeoutMs = 12000;
-    private long _lastContact, _returnStarted, _homeReached;
+    public const int ReorientMs = 3000;
+    private long _lastContact, _returnStarted, _homeReached, _reorientUntil;
     private bool _engaged;
     private Serial _approachTarget;
     private long _approachUntil = Core.TickCount, _scanAfter = Core.TickCount;
@@ -23,6 +24,7 @@ public class LeashedMeleeAI : MeleeAI
     private bool UsesSpecies => Mobile is GraveyardUndead { NormalStats: not null, Controlled: false, Summoned: false };
     private IPoint3D _homeGoal;
     public bool ReturningHome { get; private set; }
+    public bool Reorienting => _reorientUntil != 0 && !ReturningHome;
     public override double FleeChance => Mobile is GraveyardUndead { NormalStats: not null } ? 0 : base.FleeChance;
     public LeashedMeleeAI(GraveyardUndead mobile) : base(mobile) { }
 
@@ -56,32 +58,45 @@ public class LeashedMeleeAI : MeleeAI
             {
                 _lastContact = now;
             }
-            if (!Mobile.InRange(Mobile.Home, ((GraveyardUndead)Mobile).HomeLeashRadius) || Mobile.Map != Mobile.HomeMap
-                || _engaged && (!valid || now - _lastContact >= ChaseTimeoutMs) && !UnderPetPressure(now))
+            bool outsideTerritory = !Mobile.InRange(Mobile.Home, ((GraveyardUndead)Mobile).HomeLeashRadius)
+                || Mobile.Map != Mobile.HomeMap;
+            bool lostTarget = _engaged && (!valid || now - _lastContact >= ChaseTimeoutMs) && !UnderPetPressure(now);
+            if (outsideTerritory)
             {
-                ReturningHome = true;
-                ResetSpecies(now);
-                ApproachPhase = MonsterApproachPhase.Returning;
-                _returnStarted = now;
-                _homeReached = 0;
-                _homeGoal = Mobile.Home;
-                ((GraveyardUndead)Mobile).StopCombatActions();
-                ResetApproachState();
-                Path = null;
-                Action = ActionType.Wander;
+                // Anti-kiting: straying from home territory commits the walk home at once.
+                BeginReturn(now);
+            }
+            else if (lostTarget)
+            {
+                // Losing the active target holds position for a reorient window before any
+                // commitment to walk home; the mob stays attackable throughout.
+                if (_reorientUntil == 0)
+                {
+                    _reorientUntil = now + ReorientMs;
+                }
+                if (!TryReorient(now) && now >= _reorientUntil)
+                {
+                    BeginReturn(now);
+                }
+            }
+            else
+            {
+                _reorientUntil = 0;
             }
         }
         if (ReturningHome)
         {
-            Mobile.Combatant = null;
-            Mobile.FocusMob = null;
-            Mobile.Warmode = false;
+            // Walk home but stay in the threat model: combatant, focus and war mode survive
+            // the retreat so pets and players can keep hitting the mob while it leaves.
             if (Mobile.Map == Mobile.HomeMap && Mobile.InRange(Mobile.Home, 1))
             {
                 _homeReached = _homeReached == 0 ? now : _homeReached;
                 if (now - _homeReached >= 3000)
                 {
                     ReturningHome = false;
+                    Mobile.Combatant = null;
+                    Mobile.FocusMob = null;
+                    Mobile.Warmode = false;
                     ResetSpecies(now);
                     _engaged = false;
                     ResetApproachState();
@@ -90,7 +105,7 @@ public class LeashedMeleeAI : MeleeAI
                 }
             }
         }
-        return ReturningHome;
+        return ReturningHome || Reorienting;
     }
 
     private bool UnderPetPressure(long now)
@@ -114,10 +129,41 @@ public class LeashedMeleeAI : MeleeAI
         return false;
     }
 
+    private bool TryReorient(long now)
+    {
+        // Hold-position re-scan: acquiring a target resumes the fight instead of walking home.
+        if (!CanScanAt(now) || !AcquireFocusMob(Mobile.RangePerception, Mobile.FightMode, false, false, true))
+        {
+            return false;
+        }
+        Mobile.Combatant = Mobile.FocusMob;
+        Action = ActionType.Combat;
+        _engaged = true;
+        _lastContact = now;
+        _reorientUntil = 0;
+        AITimer.Prod();
+        return true;
+    }
+
+    private void BeginReturn(long now)
+    {
+        ReturningHome = true;
+        ResetSpecies(now);
+        ApproachPhase = MonsterApproachPhase.Returning;
+        _returnStarted = now;
+        _homeReached = 0;
+        _homeGoal = Mobile.Home;
+        ((GraveyardUndead)Mobile).StopCombatActions();
+        ResetApproachState();
+        Path = null;
+        Action = ActionType.Wander;
+    }
+
     private void ResetSpecies(long now)
     {
         _approachTarget = Serial.Zero;
         _approachUntil = _scanAfter = now;
+        _reorientUntil = 0;
         ApproachPhase = MonsterApproachPhase.Idle;
         ResetApproachState();
     }
@@ -291,6 +337,14 @@ public class LeashedMeleeAI : MeleeAI
             return base.Think();
         }
         Mobile.CurrentSpeed = Mobile.ActiveSpeed;
+        if (Reorienting)
+        {
+            // Reorient window: hold position while re-scanning instead of moving home or
+            // fighting a stale target.
+            ClearMoveIntent();
+            return true;
+        }
+
         // A blocked route must not strand the mob indefinitely. Never heal on reset.
         if (now - _returnStarted >= 60000 && !Mobile.DisallowAllMoves
             && Mobile.HomeMap?.CanSpawnMobile(Mobile.Home) == true)
