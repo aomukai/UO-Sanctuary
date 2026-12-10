@@ -336,7 +336,7 @@ public static class MercenaryCare
             if (!aggression.Expired && OnOwnersSide(owner, aggression.Attacker))
                 return true;
 
-        if (companion is Wolfgang or Celeste or GrindHrodisson or StoryCombatCompanion && owner.InRange(target, 8) && owner.InLOS(target))
+        if (companion is Wolfgang or Merydwen or Celeste or GrindHrodisson or StoryCombatCompanion && owner.InRange(target, 8) && owner.InLOS(target))
             return true;
 
         return null;
