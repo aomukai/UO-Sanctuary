@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using ModernUO.Serialization;
 using Server;
 using Server.Items;
+using Server.Logging;
 using Server.Mobiles;
 
 namespace Sanctuary;
@@ -11,6 +12,7 @@ namespace Sanctuary;
 public partial class RedMoon
 {
     internal const int FoxBody = 246;
+    private static readonly ILogger Log = LogFactory.GetLogger(typeof(RedMoon));
     private static readonly ConditionalWeakTable<Mobile, Exposure> Exposures = new();
     private sealed class Exposure { public long Until; }
     internal static bool Exposed(Mobile target) => target != null && Exposures.TryGetValue(target, out var e) && Core.TickCount < e.Until;
@@ -87,7 +89,7 @@ public partial class RedMoon
             MaintainImage();
             return;
         }
-        if (!InRange(foe, 7)) return;
+        if (!InRange(foe, MercenaryCare.CompanionCombatRange)) return;
         if (_smoke.Running || _vanished) return;
         if (_openedOn != foe && Core.TickCount >= _nextSmoke)
         {
@@ -183,7 +185,7 @@ public partial class RedMoon
 
     private void Ambush(PlayerMobile owner, Mobile foe, Map originMap)
     {
-        bool jump = _vanished && Hidden && Map == originMap && MayAct && MayFight(owner, foe) && InRange(foe, 7);
+        bool jump = _vanished && Hidden && Map == originMap && MayAct && MayFight(owner, foe) && InRange(foe, MercenaryCare.CompanionCombatRange);
         RevealFromSmoke();
         if (!jump) return;
         if (PersistentMinions.FindPosition(Map, foe.Location, at => foe.InRange(at, 1) && foe.InLOS(at) && InLOS(at)
@@ -218,6 +220,9 @@ public partial class RedMoon
     private void MaintainImage()
     {
         if (Core.TickCount < _nextImage) return;
+        // The mirror is a melee decoy: never spend a fresh cast beyond swing range, but keep an existing image following her.
+        var foe = Combatant;
+        if (!NpcUoCombat.HasFoxImage(this) && (foe == null || !InRange(foe, 1))) return;
         if (NpcUoCombat.MaintainFoxImage(this, MercenaryCare.CompanionLevel(this) ?? 1))
             _nextImage = Core.TickCount + 1500;
     }

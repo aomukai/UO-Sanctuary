@@ -336,7 +336,8 @@ public static class MercenaryCare
             if (!aggression.Expired && OnOwnersSide(owner, aggression.Attacker))
                 return true;
 
-        if (companion is Wolfgang or Merydwen or Celeste or GrindHrodisson or StoryCombatCompanion && owner.InRange(target, 8) && owner.InLOS(target))
+        // Red Moon watches the whole fight inside her leash; she opens from there with smoke and shadow step.
+        if (companion is Wolfgang or Merydwen or Celeste or GrindHrodisson or StoryCombatCompanion && owner.InRange(target, companion is RedMoon ? CompanionCombatRange : 8) && owner.InLOS(target))
             return true;
 
         return null;
@@ -430,8 +431,7 @@ public static class MercenaryCare
         ClearCompanionCombat(companion);
         if (companion.ControlOrder == OrderType.Attack)
             companion.IssueOrder(CompanionOrder(companion), null, owner);
-        if (catchUp)
-            companion.MoveToWorld(spot, map);
+        if (catchUp) companion.MoveToWorld(spot, map);
     }
 
     private static void ClearCompanionCombat(BaseCreature companion)

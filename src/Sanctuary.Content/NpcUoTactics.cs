@@ -200,6 +200,9 @@ internal static partial class NpcUoCombat
         PresentEffect(source, ability);
     }
 
+    internal static bool HasFoxImage(RedMoon source) =>
+        _actors.TryGetValue(source, out var actor) && actor.Image is { Deleted: false };
+
     internal static bool MaintainFoxImage(RedMoon source, int level)
     {
         if (_actors.TryGetValue(source, out var actor))
