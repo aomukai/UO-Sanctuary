@@ -168,6 +168,7 @@ public sealed partial class RoninHighEncounter : EncounterCreature
     protected override int[] AdjustResistances(int[] resistances) => TokunoSpawnLightning.AdjustOutdoor(resistances, Basis.Level, IsCitadel);
     protected override bool BasisIncludesDifficulty => FindSpecies(Dungeon.Id) != null;
     public override OppositionGroup OppositionGroup => null;
+    public override bool AlwaysMurderer => true;
     public override string CorpseName => IsRonin ? "a ronin corpse" : "an oni corpse";
     protected override bool UsesBuiltInRangedAttack => IsCrossbowman;
     protected override int EncounterBoltRange => ShotRange;
