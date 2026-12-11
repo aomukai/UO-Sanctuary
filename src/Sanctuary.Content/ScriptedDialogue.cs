@@ -270,7 +270,7 @@ public static class ScriptedDialogue
         if (tab != VendorShopTabs.None && (npc is not BaseVendor requestedVendor || (AvailableShopTabs(requestedVendor) & tab) == 0))
             return;
 
-        if (npc is not (IScriptedSpeaker or NewHavenHealer or Banker or InsuranceClerk
+        if (npc is not (IScriptedSpeaker or NewHavenHealer or Banker or InsuranceClerk or CivicRegistrar
             or AnimalTrainer or BaseHealer or BaseVendor { IsActiveSeller: true } or BaseVendor { IsActiveBuyer: true }))
         {
             ContextMenuSystem.ContextMenuRequest(state, targetReader);
@@ -302,6 +302,9 @@ public static class ScriptedDialogue
                     CorpseEscrowGump.DisplayTo(player, banker);
                 else
                     OpenBank(player);
+                break;
+            case CivicRegistrar registrar:
+                registrar.OnDoubleClick(player);
                 break;
             case InsuranceClerk clerk:
                 CorpseSummonGump.Open(player, clerk);
