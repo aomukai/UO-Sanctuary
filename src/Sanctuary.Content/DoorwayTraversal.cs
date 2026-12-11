@@ -42,7 +42,8 @@ internal static class DoorwayTraversal
         if (BlocksMountedTravel(player, door))
             return false;
 
-        if ((door.Locked || !doubleClick && door.KeyValue != 0) && !AssassinLockpicking.CanPick(player, door))
+        if (!door.Open && !AssassinLockpicking.CanPick(player, door) && !HouseAccessOpens(player, door)
+            && (door.Locked || !doubleClick && door.KeyValue != 0))
         {
             return false;
         }
@@ -71,7 +72,7 @@ internal static class DoorwayTraversal
         {
             if (!player.InLOS(door) || door.UseChainedFunctionality
                 || door.Link is { Deleted: false } linked
-                && ((linked.Locked || !doubleClick && linked.KeyValue != 0) && !AssassinLockpicking.CanPick(player, linked)
+                && ((linked.Locked || !doubleClick && linked.KeyValue != 0) && !AssassinLockpicking.CanPick(player, linked) && !HouseAccessOpens(player, linked)
                     || linked is BaseHouseDoor linkedHouse && (!doubleClick || !linkedHouse.CheckAccess(player))))
             {
                 return false;
@@ -191,4 +192,9 @@ internal static class DoorwayTraversal
         var offset = door.Open ? door.Offset : default;
         return new(door.X - offset.X, door.Y - offset.Y, door.Z - offset.Z);
     }
+
+    // Keys never spawn on this server, so locked house doors follow the house access list
+    // (owner, co-owners, friends) instead of lockpicking or a key in the backpack.
+    internal static bool HouseAccessOpens(Mobile from, Item item) =>
+        item is BaseHouseDoor house && house.FindHouse()?.HasAccess(from) == true;
 }
