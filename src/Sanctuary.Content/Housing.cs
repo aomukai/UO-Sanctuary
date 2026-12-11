@@ -37,6 +37,9 @@ public static class Housing
         HousingContentHooks.OwnershipChanged = (house, previous) =>
         {
             if (house is TownHouse town) { town.ChangedOwner(previous); }
+            // Passing from no one to someone is when the doorstep rune appears. Constructor-assigned
+            // owners raise nothing, so classic placement waits for GrantOnDoorOpen instead.
+            if (previous == null) { HouseRunes.GrantOnAcquisition(house); }
         };
         HousingContentHooks.DemolitionRequested = (from, house) =>
         {

@@ -78,6 +78,9 @@ internal static class DoorwayTraversal
                 return false;
             }
             player.Use(door);
+            // Opening one's own door is when a missing house rune is noticed: it appears at the
+            // doorstep, covering classic placement and houses that predate runes.
+            if (door is BaseHouseDoor opened) { HouseRunes.GrantOnDoorOpen(player, opened); }
         }
         int stepZ = origin.Z;
         if (!door.Open || door.Deleted || player.Map != map || player.Location != origin
