@@ -115,6 +115,7 @@ public sealed partial class FoxPactEncounter : EncounterCreature
     }
 
     protected override byte MeleeAnimation => Dungeon.Id == Lantern ? (byte)4 : Dungeon.Id == Incubus ? (byte)9 : (byte)10;
+    public override bool AlwaysMurderer => true;
 
     protected override int EncounterLevel(int baseLevel) => baseLevel;
 

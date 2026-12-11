@@ -87,6 +87,7 @@ public sealed partial class CitadelDaimyo : EncounterCreature
 
     protected override int EncounterLevel(int baseLevel) => baseLevel;
     protected override byte MeleeAnimation => HumanForm ? (byte)12 : (byte)4;
+    public override bool AlwaysMurderer => true;
     protected override int[] AdjustResistances(int[] values)
     {
         if (Leader) values[SecondImmunity] = 100;

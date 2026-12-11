@@ -94,6 +94,7 @@ public sealed partial class NinjaLowEncounter : EncounterCreature
     internal override int EncounterPlayers => IsDojo ? 5 : 3;
     protected override int[] AdjustResistances(int[] resistances) => TokunoSpawnLightning.AdjustOutdoor(resistances, Basis.Level, IsDojo);
     public override OppositionGroup OppositionGroup => null;
+    public override bool AlwaysMurderer => true;
     public override string CorpseName => "a ninja corpse";
     protected override BaseAI ForcedAI => new NinjaLowAI(this);
     protected override bool BusyWithSpecial => SmokeActive || NinjaEmergencyEscape.Active(this);
