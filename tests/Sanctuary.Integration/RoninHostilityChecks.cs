@@ -63,6 +63,17 @@ public static class RoninHostilityChecks
             }
             Probe(owner, companion, YomotsuEncounter.Warrior, () => new YomotsuEncounter(YomotsuEncounter.Warrior));
             Probe(owner, companion, YomotsuEncounter.FireBeetle, () => new YomotsuEncounter(YomotsuEncounter.FireBeetle));
+            // #37 convention applied to RoninHighEncounter: every species must be harmable and proactively engaged.
+            foreach (var id in new[] { "ronin-high-kenshi", "ronin-high-naginata", "ronin-high-dokyuu",
+                "ronin-high-kogashira", "ronin-high-kumigashira", "ronin-high-oni" })
+            {
+                var (hostile, initiates) = Probe(owner, companion, id, () => new RoninHighEncounter(id));
+                Require(hostile, $"{id}: hostility predicate still refuses a merely hostile ronin");
+                Require(initiates, $"{id}: companion did not proactively engage the hostile ronin");
+            }
+            // The Citadel spawn maps RoninHigh.Species through CitadelRonin.Profile; same class, Hell tier.
+            var (citadelHostile, citadelInitiates) = Probe(owner, companion, "citadel-high-kenshi", () => new RoninHighEncounter("citadel-high-kenshi"));
+            Require(citadelHostile && citadelInitiates, "citadel-high-kenshi: citadel ronin spawn is not hostility-clean");
             // Suspect families: human-bodied encounter mobs that may lack the AlwaysMurderer override.
             TryProbe(owner, companion, "ninja-low-spy", () => new NinjaLowEncounter("ninja-low-spy"));
             TryProbe(owner, companion, "ninja-high-machibuse", () => new NinjaHighEncounter(NinjaHighEncounter.Machibuse));
@@ -86,7 +97,7 @@ public static class RoninHostilityChecks
         }
     }
 
-    private static void Probe(PlayerMobile owner, BaseCreature companion, string source, Func<BaseCreature> create)
+    private static (bool Hostile, bool Initiates) Probe(PlayerMobile owner, BaseCreature companion, string source, Func<BaseCreature> create)
     {
         var mob = create();
         try
@@ -124,6 +135,8 @@ public static class RoninHostilityChecks
 
             Log.Information("ronin-hostility-check: {Source} guard={Guard2} retaliation={Retaliation} initiates={Initiates}", source,
                 passive?.ToString() ?? "null", retaliates, initiates);
+
+            return (hostile, initiates);
         }
         finally
         {
