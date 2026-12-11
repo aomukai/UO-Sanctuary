@@ -42,7 +42,9 @@ internal static class IronGolemContact
         if(requireFrozen&&ReviveNativeActivation.State(target)is{Setup.EquipmentLifeProfile:not null})
         {throw new NotSupportedException("Frozen recipient needs explicit registered-event admission");}
         if(NpcEquipmentCombat.Context(target) is{} item){return new(item);}
-        if(target.Items.Any(i=>i.Layer is not(Layer.Invalid or Layer.Backpack or Layer.Hair or Layer.FacialHair or Layer.Mount)&&ClassGear.Converted(i)))
+        // Static fixture regalia (Movable=false boss gear) is neither lootable nor equipable, so it
+        // carries no equipment behavior to adapt; the recipient's configured profile owns its combat identity.
+        if(target.Items.Any(i=>i.Layer is not(Layer.Invalid or Layer.Backpack or Layer.Hair or Layer.FacialHair or Layer.Mount)&&ClassGear.Converted(i)&&i.Movable))
         {throw new NotSupportedException("Recipient converted equipment needs its NPC combat-event adapter");}
         return NpcCombatEvents.Empty;
     }

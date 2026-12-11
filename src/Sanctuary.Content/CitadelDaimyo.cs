@@ -94,7 +94,7 @@ public sealed partial class CitadelDaimyo : EncounterCreature
         return values;
     }
     protected override CreatureTraits EncounterTraits(DungeonProfile p) => new(p.Family, Undead: false, Demon: p.Id == Daemon,
-        Boss: true, Revivable: false, LeavesCorpse: true, Size: p.Id == Daemon ? 3 : 1, DrainEffectiveness: 100);
+        Boss: true, Revivable: false, LeavesCorpse: true, Size: p.Id == Daemon ? 3 : 1, DrainEffectiveness: 100, BlockChance: 0);
 
     public override NormalMonsterStats NormalStats
     {
