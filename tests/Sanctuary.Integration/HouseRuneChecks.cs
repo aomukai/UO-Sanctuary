@@ -96,6 +96,36 @@ public static class HouseRuneChecks
             Require(BoundRunes(house).Count(r => !before.Contains(r.Serial.Value)) == created.Count,
                 $"acquisition was not idempotent for {label}");
 
+            // A world-bound rune off the doorstep suppresses grants where nobody can see it; a door
+            // opening must walk it to the anchor instead of leaving the house stuck.
+            if (before.Count > 0 && owner is PlayerMobile opener)
+            {
+                var buried = BoundRunes(house).FirstOrDefault(r => r.Parent is null);
+                var door = house.Doors?.OfType<BaseHouseDoor>().FirstOrDefault();
+
+                if (buried is not null && door != null)
+                {
+                    var locate = Find("TryFindDoorstep");
+                    var args = new object[] { house, default(Point3D) };
+                    Require((bool)locate.Invoke(null, args), $"no doorstep anchor for {label}");
+                    var target = (Point3D)args[1];
+
+                    openDoor.Invoke(null, new object[] { opener, door });
+                    Require(BoundRunes(house).Count == before.Count, $"relocated rune duplicated for {label}");
+                    var moved = BoundRunes(house).Single(r => r.Serial.Value == buried.Serial.Value);
+
+                    if (target == buried.Location)
+                    {
+                        Require(moved.Location == target, $"door opening moved the placed rune of {label} off its anchor");
+                    }
+                    else
+                    {
+                        Require(moved.Location == target, $"misplaced rune of {label} was not walked to the doorstep");
+                        Verify(moved, house);
+                    }
+                }
+            }
+
             // The door entry point only has something to grant while no rune is bound, so clear what
             // acquisition made first.
             foreach (var rune in created) { rune.Delete(); }

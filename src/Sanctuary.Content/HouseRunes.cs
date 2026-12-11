@@ -63,14 +63,52 @@ internal static class HouseRunes
 
     /// <summary>
     /// Opening a closed door of one's own house is when a missing rune is noticed, and the moment a
-    /// house placed before runes existed first receives one.
+    /// house placed before runes existed first receives one. A world-bound rune not sitting at the
+    /// doorstep walks back out there on that same opening instead of suppressing grants forever.
     /// </summary>
     internal static void GrantOnDoorOpen(PlayerMobile player, BaseHouseDoor door)
     {
-        if (door.FindHouse() is { Deleted: false } house && house.IsOwner(player) && !HasBoundRune(house))
+        if (door.FindHouse() is not { Deleted: false } house || !house.IsOwner(player))
+        {
+            return;
+        }
+
+        if (!HasBoundRune(house))
         {
             Create(house);
+            return;
         }
+
+        RelocateMisplacedRune(house, player);
+    }
+
+    // A world-bound rune off the doorstep -- a grant from before the anchor, or a spot an owner lifted
+    // it back up onto -- stays bound while nobody can see it; a door opening walks it to the front step.
+    private static void RelocateMisplacedRune(BaseHouse house, PlayerMobile player)
+    {
+        HouseRune rune = null;
+
+        if (house.Map is { } map && map != Map.Internal)
+        {
+            var bounds = new Rectangle2D(house.X - ScanRadius, house.Y - ScanRadius, ScanRadius * 2 + 1, ScanRadius * 2 + 1);
+
+            foreach (var candidate in map.GetItemsInBounds<HouseRune>(bounds))
+            {
+                if (!candidate.Deleted && candidate.Parent == null && candidate.House?.Serial == house.Serial)
+                {
+                    rune = candidate;
+                    break;
+                }
+            }
+        }
+
+        if (rune is null || !TryFindDoorstep(house, out var doorstep) || doorstep == rune.Location)
+        {
+            return;
+        }
+
+        rune.MoveToWorld(doorstep, house.Map);
+        player.SendMessage("The house rune for thy home waits at its doorstep.");
     }
 
     private static void Create(BaseHouse house)
