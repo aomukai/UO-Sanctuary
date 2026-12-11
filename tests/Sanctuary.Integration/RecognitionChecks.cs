@@ -1,5 +1,10 @@
 using System;
+using System.Buffers;
+using System.Buffers.Binary;
 using System.IO;
+using System.Reflection;
+using Server.Gumps;
+using Server.Network;
 using System.Linq;
 using System.Text.Json;
 using Server;
@@ -21,6 +26,50 @@ public static class RecognitionChecks
     {
         Register("recognition-check", Check);
         Register("recognition-reload-check", Reload);
+        ConsoleInputHandler.RegisterCommand("civic-registrar-check", "Exercise the Yew registrar through the NPC interaction packet",
+            _ => Core.LoopContext.Post(() => FixtureNetwork.Connected("civic-registrar-check", CheckRegistrar)));
+    }
+
+    private delegate void ReceivePacket(NetState state, SpanReader reader);
+    private static ReceivePacket Receiver(Type type) => type.GetMethod("Receive", BindingFlags.Static | BindingFlags.NonPublic)
+        .CreateDelegate<ReceivePacket>();
+
+    private static void CheckRegistrar(NetState network)
+    {
+        const string site = "Trammel/Yew";
+        var player = new PlayerMobile { Player = true, Body = 0x191, Name = "Yew recognition fixture" };
+        ClassCreation.Profiles.Assign(player, DiabloClass.Necromancer);
+        player.AddItem(new Backpack());
+        var registrar = TownRecognition.Registrar(site);
+        var account = FixtureNetwork.Authenticate(network, player, "civic-registrar-");
+        try
+        {
+            player.MoveToWorld(new Point3D(611, 980, 0), registrar.Map);
+            ProclaimHero(player);
+            Require(TownRecognition.HasAccess(player) && TownRecognition.AtOffice(player, site), "Yew hero fixture cannot use the office");
+            Receiver(typeof(StatNetwork))(network, new SpanReader([StatProtocol.Version, 0, 0, 0, 0, 1]));
+            var interact = Receiver(typeof(ScriptedDialogue));
+            byte[] payload = new byte[PortraitProtocol.InteractPacketLength - 5];
+            payload[0] = PortraitProtocol.Version;
+            BinaryPrimitives.WriteUInt32BigEndian(payload.AsSpan(1), registrar.Serial.Value);
+            interact(network, new SpanReader(payload));
+            Require(network.GetGumps().Has<RecognitionGump>(), "Adjacent Yew hero did not get Civic Recognition from the NPC interaction packet");
+            player.CloseGump<RecognitionGump>();
+            player.NextActionTime = 0;
+            player.MoveToWorld(new Point3D(631, 980, 0), registrar.Map);
+            interact(network, new SpanReader(payload));
+            Require(!network.GetGumps().Has<RecognitionGump>(), "Remote registrar interaction opened Civic Recognition");
+            _logger.Information("{Command}: passed", "civic-registrar-check");
+        }
+        finally
+        {
+            network.Mobile = null;
+            player.NetState = null;
+            account[0] = null;
+            network.Account = null;
+            account.Delete();
+            Delete(player);
+        }
     }
     private static void Register(string command, Action action) => ConsoleInputHandler.RegisterCommand(command,
         "Disposable recognition and active-class respec checks", _ => Core.LoopContext.Post(() =>
