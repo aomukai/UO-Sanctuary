@@ -381,6 +381,9 @@ public partial class NightwindVampire : EncounterCreature
     internal override bool IsEnemyIgnoringLeash(Mobile target) => CanFight(target) && base.IsEnemyIgnoringLeash(target);
     public override bool CanBeHarmful(Mobile target, bool message, bool ignoreOurBlessedness) =>
         CanFight(target) && base.CanBeHarmful(target, message, ignoreOurBlessedness);
+    // Story-gated duel NPC (#37): only the story avatar may fight it. The opt-out keeps the derived base
+    // rule from red-naming and marking harmable an NPC outside its scene.
+    public override bool AlwaysMurderer => false;
     public override void Damage(int amount, Mobile from = null, bool informMount = true, bool ignoreEvilOmen = false)
     {
         if (CanFight(from)) base.Damage(amount, from, informMount, ignoreEvilOmen);

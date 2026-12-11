@@ -13,6 +13,8 @@ namespace Sanctuary.Integration;
 /// Nightwind species companion engages it. The pet/minion engagement gate shares
 /// ClassCombat.IsHostile as its only family-dependent clause, so this locates the
 /// boundary of the "pets will not attack roninlow" defect.
+/// Coverage now spans the humanoid-hostility sweep (#37 convention): hostile humanoids are asserted
+/// harmable and engaged, while beetles, the disguised kitsune and the gated vampire pin the opt-outs.
 /// </summary>
 public static class RoninHostilityChecks
 {
@@ -74,6 +76,48 @@ public static class RoninHostilityChecks
             // The Citadel spawn maps RoninHigh.Species through CitadelRonin.Profile; same class, Hell tier.
             var (citadelHostile, citadelInitiates) = Probe(owner, companion, "citadel-high-kenshi", () => new RoninHighEncounter("citadel-high-kenshi"));
             Require(citadelHostile && citadelInitiates, "citadel-high-kenshi: citadel ronin spawn is not hostility-clean");
+            // Humanoid-hostility sweep: the derived base rule must flag every merely hostile humanoid
+            // encounter (players AND pets engage proactively) without touching passive or gated forms.
+            foreach (var id in new[] { YewEncounter.BlackCultist, YewEncounter.RedCultist })
+            {
+                var (hostile, initiates) = Probe(owner, companion, id, () => new YewEncounter(id));
+                Require(hostile, $"{id}: hostility predicate still refuses a merely hostile humanoid cultist");
+                Require(initiates, $"{id}: companion did not proactively engage the hostile cultist");
+            }
+            var (mageHostile, mageInitiates) = Probe(owner, companion, "hedge-evil-mage", () => new HedgeEncounter("hedge-evil-mage"));
+            Require(mageHostile && mageInitiates, "hedge-evil-mage: humanoid hedge mage is not hostility-clean");
+            // Grey/passive control: the derived rule must never flag non-humanoid or Aggressor beetles.
+            var beetle = new YomotsuEncounter(YomotsuEncounter.FireBeetle);
+            try
+            {
+                Require(!beetle.AlwaysMurderer, "yomotsu-fire-beetle: passive fire beetle was flagged (over-flagging)");
+            }
+            finally
+            {
+                beetle.Delete();
+            }
+            // Disguised story mobs follow #39 stealth semantics: un-harmable until revealed, harmable once hostile.
+            var kitsune = new HiryuKitsune(HiryuEncounter.Kitsune);
+            try
+            {
+                Require(!kitsune.AlwaysMurderer, "hiryu-kitsune: disguised kitsune must stay un-flagged (FightMode.None)");
+                kitsune.FightMode = FightMode.Closest; // RevealTo's engagement flip; body stays 0x191 until ChangeForm.
+                Require(kitsune.AlwaysMurderer, "hiryu-kitsune: revealed humanoid kitsune must derive harmable");
+            }
+            finally
+            {
+                kitsune.Delete();
+            }
+            // Story-gated duel NPC (#37): the opt-out keeps the derived rule off it outside its scene.
+            var nightwind = new NightwindVampire();
+            try
+            {
+                Require(!nightwind.AlwaysMurderer, "nightwind-vampire: story gate leaked - derived rule flagged a gated duel NPC");
+            }
+            finally
+            {
+                nightwind.Delete();
+            }
             // Suspect families: human-bodied encounter mobs that may lack the AlwaysMurderer override.
             TryProbe(owner, companion, "ninja-low-spy", () => new NinjaLowEncounter("ninja-low-spy"));
             TryProbe(owner, companion, "ninja-high-machibuse", () => new NinjaHighEncounter(NinjaHighEncounter.Machibuse));

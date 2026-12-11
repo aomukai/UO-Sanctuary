@@ -201,6 +201,18 @@ public partial class EncounterCreature : GraveyardUndead
     protected virtual bool IsRefuge(Point3D point) => AnkhRefuges.Contains(Map, point);
     internal bool RepelledByRefuge(Point3D point) => !Controlled && !Summoned && IsRefuge(point);
 
+    /// <summary>
+    /// Human-body wild encounters resolve to Innocent notoriety without this flag (#37): notoriety only
+    /// grants CanBeAttacked to non-humanoid bodies, so an unflagged humanoid encounter cannot be harmed by
+    /// players or pets - they may only retaliate. Derive the #37 convention from role instead of hand-flagging
+    /// each class, mirroring ClassCombat.HostileMonster: a humanoid encounter that is not story-innocent and
+    /// proactively aggressive (anything but None, Aggressor or Evil) must be harmable. Passive forms opt out
+    /// through their own FightMode (Yomotsu/Solen fire beetles, the disguised Hiryu kitsune); story-gated duel
+    /// NPCs opt out with an explicit override (NightwindVampire). Existing subclass overrides still win.
+    /// </summary>
+    public override bool AlwaysMurderer => Body.IsHuman && !InitialInnocent
+        && FightMode is not (FightMode.None or FightMode.Aggressor or FightMode.Evil);
+
     internal override bool IsEnemyIgnoringLeash(Mobile mobile) =>
         mobile != null && !RepelledByRefuge(mobile.Location) && base.IsEnemyIgnoringLeash(mobile);
 
