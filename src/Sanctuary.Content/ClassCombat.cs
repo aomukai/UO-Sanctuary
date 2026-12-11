@@ -126,7 +126,7 @@ public static class ClassCombat
         ClassCombatHooks.Friendly = Friendly;
         ClassCombatHooks.AttackRequested = (from, target) => Begin(from, target);
         ClassCombatHooks.Moved = ClassMovement.Moved;
-        ClassCombatHooks.BypassKey = AssassinLockpicking.CanPick;
+        ClassCombatHooks.BypassKey = (from, item) => AssassinLockpicking.CanPick(from, item) || DoorwayTraversal.HouseAccessOpens(from, item);
         ClassCombatHooks.CreatureMovementAllowed = creature => !NinjaHighCombat.Rooted(creature);
         ClassCombatHooks.MovementAllowed = from => !NinjaHighCombat.Rooted(from) && !ShameCombat.Rooted(from) && (ChargeMotion.Active(from)
             || !HitRecovery.Active(from,Core.TickCount) && !AmazonStrafe.Locked(from,Core.TickCount) && !AmazonFend.Locked(from,Core.TickCount) && !AmazonImpale.Locked(from,Core.TickCount) && !AmazonJab.Locked(from,Core.TickCount) && !PaladinZeal.Locked(from,Core.TickCount) && !PaladinCharge.Locked(from,Core.TickCount) && !BarbarianConcentrate.Locked(from,Core.TickCount) && !BarbarianLeap.Locked(from) && !BarbarianWhirlwind.Locked(from));
