@@ -45,6 +45,17 @@ public partial class EarnedWardrobe : Item
         list.Add($"{"Awarded to"}\t{_recipientName}");
         list.Add($"{"Earned wardrobe access remains with the character."}");
     }
+    // House regions deny locked-down non-container items to everyone but staff ("You are not
+    // allowed to access this"), so locking the wardrobe down would lock its recipient out.
+    public override bool IsAccessibleTo(Mobile check)
+    {
+        if (IsLockedDown && check is PlayerMobile player && player.Serial.Value == _recipient)
+        {
+            return true;
+        }
+
+        return base.IsAccessibleTo(check);
+    }
     public override void OnDoubleClick(Mobile from)
     {
         if (from is not PlayerMobile player || player.Serial.Value != _recipient || !TownRecognition.HasAccess(player))
