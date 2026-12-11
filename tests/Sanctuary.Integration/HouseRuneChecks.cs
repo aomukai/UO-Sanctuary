@@ -178,7 +178,16 @@ public static class HouseRuneChecks
             var nearSign = house.Sign is { } sign && !sign.Deleted &&
                 Math.Abs(rune.Z - sign.Z) <= 4 &&
                 Math.Abs(rune.X - sign.X) + Math.Abs(rune.Y - sign.Y) <= 8;
-            Require(nearBan || nearSign, "granted rune landed away from the front of the house");
+            var nearDoor = false;
+            foreach (var door in house.Doors?.OfType<BaseHouseDoor>() ?? Enumerable.Empty<BaseHouseDoor>())
+            {
+                if (Math.Abs(rune.Z - door.Z) <= 4 && Math.Abs(rune.X - door.X) + Math.Abs(rune.Y - door.Y) <= 6)
+                {
+                    nearDoor = true;
+                    break;
+                }
+            }
+            Require(nearBan || nearSign || nearDoor, "granted rune landed away from the front of the house");
 
             var stranger = new PlayerMobile { Name = "HouseRuneCheck", Body = 0x190 };
             try

@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
+using System.Linq;
 using ModernUO.Serialization;
 using Server;
 using Server.Items;
 using Server.Mobiles;
 using Server.Multis;
 using Server.Network;
+using CalcMoves = Server.Movement.Movement;
 
 namespace Sanctuary;
 
@@ -41,6 +43,8 @@ public partial class HouseRune : RecallRune
 internal static class HouseRunes
 {
     private const int ScanRadius = 14;
+
+    private static readonly Direction[] DoorDirections = { Direction.North, Direction.South, Direction.East, Direction.West };
 
     /// <summary>
     /// Raises when a house passes from no one to someone: a town-house purchase, a transfer into
@@ -98,7 +102,32 @@ internal static class HouseRunes
 
     private static bool TryFindDoorstep(BaseHouse house, out Point3D doorstep)
     {
-        // RecallRune.Mark convention: the tile just outside the door, one step past the threshold.
+        // RecallRune.Mark convention: the tile just outside a door of the house, one step past the threshold.
+        if (house.Map is { } map && map != Map.Internal)
+        {
+            foreach (var door in house.Doors?.OfType<BaseHouseDoor>() ?? Enumerable.Empty<BaseHouseDoor>())
+            {
+                var threshold = DoorwayTraversal.DoorThreshold(door);
+
+                foreach (var direction in DoorDirections)
+                {
+                    if (!DoorwayTraversal.LeadsOutdoors(map, threshold, direction))
+                    {
+                        continue;
+                    }
+
+                    var step = threshold;
+                    CalcMoves.Offset(direction, ref step);
+
+                    if (TrySpot(step, house, out doorstep, radius: 2))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        // Houses whose doors face away from open ground keep the ring around their ban tile.
         var ban = house.BanLocation;
         if (TrySpot(new Point3D(ban.X, ban.Y + 2, ban.Z), house, out doorstep))
         {

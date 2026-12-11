@@ -15,7 +15,7 @@ internal static class DoorwayTraversal
 
     internal static bool TryDoubleClick(PlayerMobile player, BaseDoor door)
     {
-        var threshold = Threshold(door);
+        var threshold = DoorThreshold(door);
         var direction = (threshold.X - player.X, threshold.Y - player.Y) switch
         {
             (0, -1) => Direction.North,
@@ -56,7 +56,7 @@ internal static class DoorwayTraversal
             return false;
         }
 
-        var threshold = Threshold(door);
+        var threshold = DoorThreshold(door);
         var origin = player.Location;
         var ahead = origin;
         CalcMoves.Offset(direction, ref ahead);
@@ -139,13 +139,13 @@ internal static class DoorwayTraversal
         if (door.Map is not { } map || map == Map.Internal || door.Parent != null)
             return false;
 
-        var threshold = Threshold(door);
+        var threshold = DoorThreshold(door);
         int facing = DoorwayArt.Facing(door.ClosedId, out _);
         return (facing >= 4 || LeadsOutdoors(map, threshold, Direction.North) && LeadsOutdoors(map, threshold, Direction.South))
             && (facing is >= 0 and < 4 || LeadsOutdoors(map, threshold, Direction.East) && LeadsOutdoors(map, threshold, Direction.West));
     }
 
-    private static bool LeadsOutdoors(Map map, Point3D point, Direction direction)
+    internal static bool LeadsOutdoors(Map map, Point3D point, Direction direction)
     {
         // A short roofed passage can connect outdoor areas, as at Cove's guardhouse.
         for (int distance = 1; distance <= OutdoorApproachTiles; distance++)
@@ -190,7 +190,7 @@ internal static class DoorwayTraversal
         return false;
     }
 
-    private static Point3D Threshold(BaseDoor door)
+    internal static Point3D DoorThreshold(BaseDoor door)
     {
         var offset = door.Open ? door.Offset : default;
         return new(door.X - offset.X, door.Y - offset.Y, door.Z - offset.Z);
