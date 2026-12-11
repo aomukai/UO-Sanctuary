@@ -18,6 +18,7 @@ public static class RoninLowChecks
         Register("tsuki-check", CheckTsuki);
         Register("ronin-high-check", () => CheckHigh(citadel: false));
         Register("citadel-ronin-check", CheckCitadel);
+        Register("ronin-death-check", CheckDeath);
     }
 
     private static void Register(string name, Action check) => ConsoleInputHandler.RegisterCommand(name, "Tokuno spawn pool and levels",
@@ -86,6 +87,42 @@ public static class RoninLowChecks
         finally
         {
             spawner.Delete();
+            player.Delete();
+        }
+    }
+
+    // Every role's native death must complete and retain its original: the
+    // monk/scout hakama carry no quality base code; projecting them used to fault
+    // the kill inside FrozenEquipmentCombat.Capture before the mob could die.
+    private static void CheckDeath()
+    {
+        var player = RecyclerVineChecks.Fresh();
+        try
+        {
+            FixtureSpace.Corridor(player, 6790, 25, 2400);
+            var tile = new Point3D(player.X + 2, player.Y, player.Z);
+            foreach (var role in RoninLowEncounter.Species)
+            {
+                var enemy = new RoninLowEncounter(role.Id, new LevelRoll(0));
+                try
+                {
+                    enemy.MoveToWorld(tile, player.Map);
+                    enemy.Kill();
+                    Require(enemy.Deleted || !enemy.Alive, $"{role.Id} survived its own death");
+                    var row=ReviveOriginals.Snapshot().FirstOrDefault(r=>r.Actor==enemy.Serial.Value);
+                    Require(row!=null&&row.BeforeDeathJson!=null&&row.BeforeDeathIssue==null,$"{role.Id} did not retain its before-death original");
+                }
+                finally
+                {
+                    if (!enemy.Deleted)
+                    {
+                        enemy.Delete();
+                    }
+                }
+            }
+        }
+        finally
+        {
             player.Delete();
         }
     }

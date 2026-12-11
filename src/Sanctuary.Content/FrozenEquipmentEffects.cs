@@ -27,6 +27,10 @@ internal static class FrozenEquipmentEffects
         var state=ClassGear.State(item);
         if(!ClassGear.Converted(item))
         {return new(0,item.Serial.Value,item.GetType().FullName,(int)item.Layer,item.ItemID,item.Hue,null,null,"[]","[]","[]","Native item combat effects have no converted equipment supplier");}
+        // Catalogued cosmetic variants convert without a quality base; they have no supplier to project.
+        string baseCode=state?.BaseCode??ClassGear.Definition(item)?.BaseCode;
+        if(baseCode==null)
+        {return new(0,item.Serial.Value,item.GetType().FullName,(int)item.Layer,item.ItemID,item.Hue,null,null,"[]","[]","[]","[]","Converted item carries no quality base code");}
         bool active=ClassGear.Slot(item)!=GearSlot.Cosmetic&&!ClassGear.Broken(item)&&state is{Identified:true};
         var properties=active?EquipmentIntrinsicProperties.For(item).Select(p=>new FrozenProperty(p.Property,p.Roll)).ToArray():[];
         var fixedBonuses=new List<FrozenBonus>();
@@ -46,7 +50,7 @@ internal static class FrozenEquipmentEffects
             return new FrozenEquipmentLevel(level,context.Defense,damage.Min,damage.Max,context.LifeBonus256,context.ManaBonus256);
         }).ToArray();
         var snapshot=new FrozenEquipmentSnapshot(0,item.Serial.Value,item.GetType().FullName,(int)item.Layer,item.ItemID,item.Hue,
-            state?.BaseCode??ClassGear.Definition(item)?.BaseCode,state==null?null:JsonSerializer.Serialize(state),JsonSerializer.Serialize(properties),JsonSerializer.Serialize(fixedBonuses),JsonSerializer.Serialize(levels),
+            baseCode,state==null?null:JsonSerializer.Serialize(state),JsonSerializer.Serialize(properties),JsonSerializer.Serialize(fixedBonuses),JsonSerializer.Serialize(levels),
             CombatJson:JsonSerializer.Serialize(FrozenEquipmentCombat.Capture(item)));
         Validate(snapshot);return snapshot;
     }
