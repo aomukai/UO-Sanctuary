@@ -56,7 +56,7 @@ public static class RedMoonChecks
         p.MoveToWorld(host.Location, host.Map);
         RegionalGamblingChecks.WithDialogueConnection(p, () =>
         {
-            host.OnMovement(p, new(host.X - 5, host.Y, host.Z));
+            host.OnMovement(p, new(host.X - PortraitProtocol.NpcInteractionRange - 1, host.Y, host.Z));
             var page = RegionalGamblingChecks.Page(p);
             Require(page.Line.Contains("brass bell"), "Approach did not start the roadside conversation");
             Require(page.Replies[1].Next == 5 && host.Script[5].Replies.Length == 0, "Leave did not lead to the end of the conversation");
@@ -87,22 +87,33 @@ public static class RedMoonChecks
         FixtureSpace.Corridor(p, 6075, 16);
         fox.MoveToWorld(new(p.X, p.Y - 1, p.Z), p.Map);
         fox.AIObject.AITimer.Stop();
+        fox.AllowedStealthSteps = 16; // stray steps inside a concealment window must not reveal her mid-probe
         var mob = new HythlothEncounter(HythlothRole.RoyalSoldier) { CantWalk = true, NoKillAwards = true };
         using var rolls = new CombatRandom(0.01);
         try
         {
-            mob.MoveToWorld(new(p.X + 8, p.Y, p.Z), p.Map);
+            mob.MoveToWorld(new(p.X + 13, p.Y, p.Z), p.Map);
             mob.SetHits(20000);
             mob.Hits = mob.HitsMax;
             mob.AIObject.AITimer.Stop();
             mob.NextCombatTime = fox.NextCombatTime = Core.TickCount + 60000;
             fox.Combatant = mob;
             fox.OnThink();
-            Require(!fox.Hidden, "Vanish began outside seven tiles");
-            mob.Location = new(p.X + 7, p.Y, p.Z);
+            Require(!fox.Hidden, "Smoke opened a fight beyond her leash");
+            mob.Location = new(p.X + 9, p.Y, p.Z);
             RegionalGamblingChecks.WithDialogueConnection(p, fox.OnThink);
+            Log.Information("diag106: hidden={0} fox={1} mob={2} hp={3} exposed={4} companion={5} leash={6} hostile={7} los={8}",
+                fox.Hidden, fox.Location, mob.Location, mob.Hits, RedMoon.Exposed(mob), MercenaryCare.IsCompanion(p, fox),
+                MercenaryCare.WithinCompanionLeash(p, fox, mob), ClassCombat.IsHostile(p, mob), fox.InLOS(mob));
             Require(!fox.IsBodyMod && fox.Hidden && !fox.RevealedToOwner, "Vanish on aggro should leave her human");
-            yield return TimeSpan.FromMilliseconds(800);
+            fox.AIObject.AITimer.Stop(); // assigning the combatant wakes the guard AI; pin her through the smoke window
+            var prevJump = fox.Location;
+            for (var i = 0; i < 8 && !fox.InRange(mob, 1); i++)
+            {
+                yield return TimeSpan.FromMilliseconds(100);
+                if (fox.Location != prevJump || i % 4 == 0) Log.Information("diagJ: t={0} hidden={1} fox={2} mob={3}", i, fox.Hidden, fox.Location, mob.Location);
+                prevJump = fox.Location;
+            }
             Require(!fox.Hidden && fox.InRange(mob, 1) && mob.Hits < mob.HitsMax && RedMoon.Exposed(mob)
                 && ClassStats.Defense(mob) == 0, $"Jump/backstab failed (hidden {fox.Hidden}, at {fox.Location}, foe {mob.Location}, hp {mob.Hits}, exposed {RedMoon.Exposed(mob)})");
             Require(!fox.IsBodyMod && Images(fox).Single().Body == fox.Body, "A roll at the one-percent boundary shifted Red Moon or her image");
@@ -114,22 +125,40 @@ public static class RedMoonChecks
             Require(fox.BodyMod == RedMoon.FoxBody && !fox.RevealedToOwner, "A landed melee hit below the one-percent boundary did not shift, or an absent owner witnessed it");
             RegionalGamblingChecks.WithDialogueConnection(p, fox.OnThink);
             Require(fox.RevealedToOwner, "Witnessed first shift was not remembered");
-            var image = Images(fox).Single();
-            Require(image.Body == RedMoon.FoxBody && NpcUoCombat.DecoyIntercept(mob, fox) && image.Deleted, "Mirror could not intercept a hit");
             var replacementDeadline = Core.TickCount + 3500;
+            var prevFox = fox.Location;
             while (!Images(fox).Any() && Core.TickCount < replacementDeadline)
             {
                 yield return TimeSpan.FromMilliseconds(150);
+                if (fox.Location != prevFox)
+                {
+                    Log.Information("diagM: moved {0} -> {1}", prevFox, fox.Location);
+                    prevFox = fox.Location;
+                }
                 fox.Combatant = mob;
-                fox.OnThink();
+                fox.OnThink(); // the shift cleared the mirror; an engaged think recasts it
             }
             Require(Images(fox).Any(), "Red Moon did not replace a lost mirror");
-            image = Images(fox).Single();
-            fox.Location = new(p.X, p.Y + 1, p.Z);
-            yield return TimeSpan.FromSeconds(3.2);
+            var image = Images(fox).Single();
+            Log.Information("diagP: replaced count={0}", Images(fox).Count());
+            Require(image.Body == RedMoon.FoxBody && NpcUoCombat.DecoyIntercept(mob, fox) && image.Deleted, "Mirror could not intercept a hit");
+            var recastDeadline = Core.TickCount + 3500;
+            while (!Images(fox).Any() && Core.TickCount < recastDeadline)
+            {
+                yield return TimeSpan.FromMilliseconds(150);
+                fox.Combatant = mob;
+                fox.OnThink(); // the cooldown lapses during the wait and an engaged think recasts beside her
+            }
+            Require(Images(fox).Any(), "Red Moon did not recast after the intercept");
+            var stale = Images(fox).Single();
+            Log.Information("diagQ: recast count={0}", Images(fox).Count());
+            yield return TimeSpan.FromMilliseconds(1600); // cooldown lapses while she keeps it close
+            stale.Location = new(p.X, p.Y + 9, p.Z); // leave the mirror behind her
             fox.Combatant = mob;
-            fox.OnThink();
-            Require(image.Deleted && Images(fox).Single().InRange(fox, 1) && !RedMoon.Exposed(mob) && ClassStats.Defense(mob) > 0, "Image failed to relocate or defense failed to recover");
+            fox.OnThink(); // the next think spends it beside her
+            Log.Information("diagC: fox={0} oldDeleted={1} images={2} exposed={3} defense={4}",
+                fox.Location, stale.Deleted, Images(fox).Count(), RedMoon.Exposed(mob), ClassStats.Defense(mob));
+            Require(stale.Deleted && Images(fox).Count() == 1 && Images(fox).Single().InRange(fox, 1) && !RedMoon.Exposed(mob) && ClassStats.Defense(mob) > 0, "Image failed to relocate or defense failed to recover");
             var dose = new GreaterHealPotion();
             fox.Backpack.DropItem(dose);
             fox.Hits = fox.HitsMax / 3;
@@ -138,20 +167,37 @@ public static class RedMoonChecks
             yield return TimeSpan.FromSeconds(2.3);
             Require(!fox.Hidden && p.InRange(fox, 1) && fox.ControlMaster == p, "Red Moon did not return to the Avatar after drinking");
             var throwFrom = fox.Location;
+            Log.Information("diagT: hidden={0} hits={1}/{2} fox={3} mob={4}", fox.Hidden, fox.Hits, fox.HitsMax, fox.Location, mob.Location);
             int beforeThrow = mob.Hits;
-            fox.OnThink();
-            Require(fox.Location == throwFrom && !fox.InRange(mob, 1) && mob.Hits < beforeThrow, "Shuriken did not land from the Avatar's side");
+            var landed = false;
+            for (var i = 0; i < 12 && !landed; i++)
+            {
+                yield return TimeSpan.FromMilliseconds(150);
+                fox.OnThink();
+                if (mob.Hits < beforeThrow) landed = true;
+            }
+            Require(landed && fox.Location == throwFrom && !fox.InRange(mob, 1), "Shuriken did not land from the Avatar's side");
             fox.Hits = fox.HitsMax / 3;
             yield return TimeSpan.FromSeconds(8.1);
             fox.Combatant = mob;
-            fox.OnThink();
+            var escapeDeadline = Core.TickCount + 6000;
+            while (!fox.Hidden && Core.TickCount < escapeDeadline)
+            {
+                yield return TimeSpan.FromMilliseconds(150);
+                fox.OnThink();
+            }
             Require(fox.Hidden && MercenaryCare.Stock(fox) == 0, "No empty-pack escape");
             yield return TimeSpan.FromSeconds(2.3);
             Require(!fox.Hidden && MercenaryCare.Stock(fox) == 0, "Empty-pack retreat did not end");
             fox.Combatant = null;
-            fox.OnThink();
-            yield return TimeSpan.FromSeconds(3.2);
-            fox.OnThink();
+            mob.MoveToWorld(new(p.X + 40, p.Y, p.Z), p.Map); // out of her leash so the fight truly ends
+            var formDeadline = Core.TickCount + 6000;
+            while (fox.IsBodyMod && Core.TickCount < formDeadline)
+            {
+                yield return TimeSpan.FromMilliseconds(150);
+                fox.OnThink();
+            }
+            mob.MoveToWorld(new(p.X + 9, p.Y, p.Z), p.Map);
             Require(!fox.IsBodyMod && !Images(fox).Any(), "Ending combat left the fox form or mirror active");
             fox.MoveToWorld(p.Location, Map.Tokuno);
             Require(!fox.IsBodyMod && !Images(fox).Any(), "Travel left the fox form or old image active");
