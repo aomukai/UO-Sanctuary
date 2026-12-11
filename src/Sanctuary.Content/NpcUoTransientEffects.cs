@@ -15,7 +15,16 @@ public sealed class NpcUoTransientEffects : GenericPersistence
     private static readonly HashSet<Serial> _images = [];
 
     public NpcUoTransientEffects() : base("SanctuaryNpcUoTransientEffects", 266) { }
-    public static void Configure() => _ = new NpcUoTransientEffects();
+    public static void Configure()
+    {
+        _ = new NpcUoTransientEffects();
+        Mobile.StealthTracked = IsStealthTracked;
+    }
+
+    // Combat models keep tracking registered stealth: hidden NPCs stay valid targets
+    // (visibility, control orders, threat model) while the damage layer refuses harm
+    // until they reveal.
+    internal static bool IsStealthTracked(Mobile m) => m is BaseCreature { Deleted: false } && _hidden.Contains(m.Serial);
     internal static void Hide(BaseCreature creature) => _hidden.Add(creature.Serial);
     internal static bool Reveal(BaseCreature creature) => _hidden.Remove(creature.Serial);
     internal static void Track(Clone image) => _images.Add(image.Serial);
