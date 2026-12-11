@@ -1,0 +1,54 @@
+diff --git a/Projects/Server/Mobiles/Mobile.cs b/Projects/Server/Mobiles/Mobile.cs
+index 835385e..f8de50c 100644
+--- a/Projects/Server/Mobiles/Mobile.cs
++++ b/Projects/Server/Mobiles/Mobile.cs
+@@ -1790,6 +1790,10 @@ public bool CanHearGhosts
+ 
+     public static Func<Mobile, bool> StaminaRegenOverride { get; set; }
+ 
++    // Content hook: true for hidden actors that combat models keep tracking
++    // (registered NPC stealth). They stay target-visible; harm is refused until reveal.
++    public static Func<Mobile, bool> StealthTracked { get; set; }
++
+     public static TimeSpan DefaultStamRate { get; set; }
+ 
+     public static RegenRateHandler ManaRegenRateHandler { get; set; }
+@@ -7219,7 +7223,7 @@ public virtual bool CanSee(Mobile m)
+         }
+ 
+         return this == m || m.m_Map == m_Map &&
+-            (!m.Hidden || m_AccessLevel != AccessLevel.Player &&
++            (!m.Hidden || StealthTracked?.Invoke(m) == true || m_AccessLevel != AccessLevel.Player &&
+                 (m_AccessLevel >= m.AccessLevel || m_AccessLevel >= AccessLevel.Administrator)) &&
+             (m.Alive || Core.SE && Skills.SpiritSpeak.Value >= 100.0 || !Alive ||
+              m_AccessLevel > AccessLevel.Player || m.Warmode);
+diff --git a/Projects/UOContent/Misc/AOS.cs b/Projects/UOContent/Misc/AOS.cs
+index 63b3be9..f9fcc42 100644
+--- a/Projects/UOContent/Misc/AOS.cs
++++ b/Projects/UOContent/Misc/AOS.cs
+@@ -60,6 +60,12 @@ bool keepAlive
+                 return 0;
+             }
+ 
++            // Stealth-tracked NPCs stay in combat models but cannot be harmed while hidden.
++            if (m is BaseCreature { Hidden: true } stealthTracked && Mobile.StealthTracked?.Invoke(stealthTracked) == true)
++            {
++                return 0;
++            }
++
+             if (archer)
+             {
+                 ClassCombatHooks.SkillMissileHit?.Invoke(from, m, "arrow");
+diff --git a/Projects/UOContent/Mobiles/AI/BaseAI/PetOrders.cs b/Projects/UOContent/Mobiles/AI/BaseAI/PetOrders.cs
+index 3ff1fde..61ed068 100644
+--- a/Projects/UOContent/Mobiles/AI/BaseAI/PetOrders.cs
++++ b/Projects/UOContent/Mobiles/AI/BaseAI/PetOrders.cs
+@@ -750,7 +750,7 @@ public virtual bool DoOrderAttack()
+     }
+ 
+     private bool IsInvalidControlTarget(Mobile target) => target?.Deleted != false || target.Map != Mobile.Map
+-        || !target.Alive || target.IsDeadBondedPet || target.Hidden;
++        || !target.Alive || target.IsDeadBondedPet || (target.Hidden && Server.Mobile.StealthTracked?.Invoke(target) != true);
+ 
+     private void HandleInvalidControlTarget()
+     {
