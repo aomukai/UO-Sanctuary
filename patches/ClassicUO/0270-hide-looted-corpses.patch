@@ -1,0 +1,54 @@
+diff --git a/src/ClassicUO.Client/Configuration/Profile.cs b/src/ClassicUO.Client/Configuration/Profile.cs
+--- a/src/ClassicUO.Client/Configuration/Profile.cs
++++ b/src/ClassicUO.Client/Configuration/Profile.cs
+@@ -207,6 +207,7 @@ namespace ClassicUO.Configuration
+         public int AutoOpenCorpseRange { get; set; } = 2;
+         public int CorpseOpenOptions { get; set; } = 3;
+         public bool SkipEmptyCorpse { get; set; }
++        public bool HideLootedCorpses { get; set; }
+         public bool DisableArrowBtn { get; set; }
+         public bool DisableTabBtn { get; set; }
+         public bool DisableCtrlQWBtn { get; set; }
+diff --git a/src/ClassicUO.Client/Game/GameObjects/Views/ItemView.cs b/src/ClassicUO.Client/Game/GameObjects/Views/ItemView.cs
+--- a/src/ClassicUO.Client/Game/GameObjects/Views/ItemView.cs
++++ b/src/ClassicUO.Client/Game/GameObjects/Views/ItemView.cs
+@@ -217,6 +217,11 @@ namespace ClassicUO.Game.GameObjects
+                 return false;
+             }
+ 
++            if (ProfileManager.CurrentProfile.HideLootedCorpses && ClassLootClient.IsEmpty(Serial))
++            {
++                return false;
++            }
++
+             posX += 22;
+             posY += 22;
+ 
+diff --git a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryOptionsGump.cs b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryOptionsGump.cs
+--- a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryOptionsGump.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryOptionsGump.cs
+@@ -27,7 +27,7 @@ internal sealed class SanctuaryOptionsGump : Gump
+     private bool _borderless, _drawRoofs, _highlightObjects, _transparency;
+     private DialogueTypeface _dialogueFont = Settings.GlobalSettings.DialogueFont;
+     private bool _sound, _footsteps, _music, _combatMusic, _loginMusic;
+-    private bool _speech, _backgroundAudio, _autoOpenCorpses;
++    private bool _speech, _backgroundAudio, _autoOpenCorpses, _hideLootedCorpses;
+     private bool _classicMidi = Settings.GlobalSettings.SanctuaryClassicMidi;
+     private readonly ValueSlider _fps, _speechDelay, _worldZoom, _screenScale, _soundsVolume, _speechVolume, _musicVolume, _loginVolume;
+ 
+@@ -77,6 +77,7 @@ internal sealed class SanctuaryOptionsGump : Gump
+         AddToggle("Audio in background", Sound, 5, _profile.ReproduceSoundsInBackground, value => _backgroundAudio = value);
+         AddToggle("Open nearby corpses", Gameplay, 0, _profile.AutoOpenCorpses, value => _autoOpenCorpses = value);
+         _speechDelay = AddSlider("Overhead text duration", Gameplay, 1, 10, 1000, _profile.SpeechDelay, "%");
++        AddToggle("Hide looted corpses", Gameplay, 2, _profile.HideLootedCorpses, value => _hideLootedCorpses = value);
+ 
+         AddToggle("Game music", Music, 0, _profile.EnableMusic, value => _music = value);
+         _musicVolume = AddSlider("Music volume", Music, 1, 0, 100, _profile.MusicVolume, "%");
+@@ -296,6 +297,7 @@ internal sealed class SanctuaryOptionsGump : Gump
+             game.ScreenScale = settings.ScreenScale = _screenScale.Value / 100f;
+ 
+         _profile.AutoOpenCorpses = _autoOpenCorpses;
++        _profile.HideLootedCorpses = _hideLootedCorpses;
+         if (_speechDelay.Changed)
+         {
+             _profile.ScaleSpeechDelay = true;

@@ -27,7 +27,7 @@ The stock ClassicUO Options window and its three unused controls are excluded fr
 | --- | --- |
 | Graphics | Borderless window, frame limit, world zoom, interface scale, roofs, hover highlighting, circle of transparency, dialogue font |
 | Sound and Music | Effects, footsteps, speech, background audio, game and login music, combat music, soundtrack and volume controls |
-| Hotkeys and Gameplay | Menu bindings, Force Move, automatic corpse opening and overhead text duration |
+| Hotkeys and Gameplay | Menu bindings, Force Move, automatic corpse opening, hiding looted corpses and overhead text duration |
 | World map context menu | Map orientation, coordinate display, marker icons and labels, and marker files |
 | Spellbooks and spell buttons | With `fast_spells_assign` enabled in the profile, Ctrl+Alt+click a spell to assign a shortcut or create a macro button. Saved buttons resolve their macro by name. |
 | Character profile | Tooltip size (`tooltip_display_zoom`), hover delay (`tooltip_delay_before_display`), tooltip background opacity (`tooltip_background_opacity`) and frame-rate reduction in the background (`reduce_fps_when_inactive`) still have runtime consumers. |
@@ -36,7 +36,7 @@ When loading an older character or its shared `default.json`, the client preserv
 
 ## Authored dialogue and reading
 
-Choose **English**, **Deutsch**, or **日本語** in the launcher before starting the client. The launcher passes this language to ClassicUO when it opens the game. In game, **Options → Sound** controls background audio, speech playback, and speech volume. **Options → Gameplay** controls overhead text duration and whether nearby corpses open automatically. Fresh profiles use manual corpse opening.
+Choose **English**, **Deutsch**, or **日本語** in the launcher before starting the client. The launcher passes this language to ClassicUO when it opens the game. In game, **Options → Sound** controls background audio, speech playback, and speech volume. **Options → Gameplay** controls overhead text duration and whether nearby corpses open automatically or fully looted ones stay hidden. Fresh profiles use manual corpse opening and keep looted corpses tinted grey rather than hidden.
 
 ### Launcher configuration and AI practice
 
