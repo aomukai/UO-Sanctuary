@@ -71,7 +71,7 @@ public static class LootUiChecks
 
             Require(ClassLoot.CanOpen(_player, _first) && ClassLoot.CanOpen(_player, _second), "Fixture corpses are not lootable");
         });
-        Register("opened", () => Require(ClassLoot.IsOpen(_player), "Single corpse click did not open AoE loot"));
+        Register("opened", () => Require(ClassLoot.IsOpen(_player), "Nearby loot grid did not auto-open within reach of a corpse"));
         Register("first-taken", () => Require((_one.IsChildOf(_player.Backpack) ? 1 : 0) + (_two.IsChildOf(_player.Backpack) ? 1 : 0) == 1,
             "First grid click did not take exactly one item"));
         Register("both-taken", () => Require(_one.IsChildOf(_player.Backpack) && _two.IsChildOf(_player.Backpack)
@@ -86,13 +86,14 @@ public static class LootUiChecks
         });
         Register("harvested", () => Require(_first.SanctuaryHarvested && ClassLoot.HasContents(_first) && !_first.Deleted,
             "Bladed target did not leave harvested materials inside the body"));
+        Register("harvest-state", () => { });
         Register("harvest-looted", () => Require(_first.Deleted && !_second.Deleted,
             "Harvested corpse survived final pickup, or an unharvested body disappeared"));
-        Register("closed", () => Require(!ClassLoot.IsOpen(_player), "Closing the nearby grid left server loot session open"));
+        Register("persists", () => Require(ClassLoot.IsOpen(_player), "The nearby grid closed while corpses remain within reach"));
         Register("final", () =>
         {
             Require(_first.Deleted && !_second.Deleted && _one.IsChildOf(_player.Backpack) && _two.IsChildOf(_player.Backpack),
-                "Loot state changed after closing");
+                "Loot state changed after the grid persisted");
             _second.SanctuaryHarvested = true;
             _second.DropItem(new Dagger { Name = "HarvestPersistenceItem" });
             _second.Name = "HarvestPersistenceCorpse";

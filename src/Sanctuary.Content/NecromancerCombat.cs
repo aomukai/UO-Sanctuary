@@ -58,6 +58,8 @@ public static class NecromancerCombat
         if(ability==CombatAbility.PoisonDagger){return PoisonDaggerCombat.Begin(owner,selected,point,now);}
         if(ability==CombatAbility.IronGolem)
         {if(!IronGolemCasting.Plan(owner,World.FindItem(selected),out _,out var itemIssue)){owner.SendMessage(0x22,itemIssue??"Select a supported metal item.");return false;}point=World.FindItem(selected).Location;}
+        if(ability==CombatAbility.Revive&&selected==Serial.Zero)
+        {if(CorpseGroundAcquisition.Acquire(owner,ability,point) is not{} corpse){return false;}selected=corpse.Serial;point=corpse.Location;}
         if(ability==CombatAbility.Revive&&!ReviveCasts.Plan(owner,World.FindItem(selected) as Corpse,out _,out _,out var issue))
         {owner.SendMessage(0x22,issue);return false;}
         if(ability==CombatAbility.RaiseSkeletalMage)
