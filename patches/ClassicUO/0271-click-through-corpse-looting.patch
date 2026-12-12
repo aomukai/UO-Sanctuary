@@ -1,0 +1,148 @@
+diff --git a/src/ClassicUO.Client/Game/ClassCombatClient.cs b/src/ClassicUO.Client/Game/ClassCombatClient.cs
+index 3bcdaea..b6b11e8 100644
+--- a/src/ClassicUO.Client/Game/ClassCombatClient.cs
++++ b/src/ClassicUO.Client/Game/ClassCombatClient.cs
+@@ -190,7 +190,7 @@ internal static partial class ClassCombatClient
+     }
+     public static void ConsiderCorpseFallback(Item corpse, Microsoft.Xna.Framework.Rectangle bounds)
+     {
+-        if (Enabled && corpse.IsCorpse && !corpse.World.TargetManager.IsTargeting
++        if (Enabled && corpse.IsCorpse && corpse.World.TargetManager.IsTargeting
+             && corpse.World.CustomHouseManager == null && !Client.Game.UO.GameCursor.ItemHold.Enabled)
+         {
+             ConsiderBodyFallback(corpse, bounds);
+@@ -413,7 +413,6 @@ internal static partial class ClassCombatClient
+         if (!Enabled || world.Player.IsDead || MovementOnly || Recovering || (!UIManager.IsMouseOverWorld && !SkillBindingProtocol.IsUtility(ability))
+             || UIManager.IsDragging || world.TargetManager.IsTargeting || world.CustomHouseManager != null
+             || Client.Game.UO.GameCursor.ItemHold.Enabled
+-            || ability is not (CombatAbility.CorpseExplosion or CombatAbility.PoisonExplosion or CombatAbility.FindItem) && ClassAbilities.CorpseTarget(ability) && SelectedObject.Object is not Item { IsCorpse: true }
+             || ClassAbilities.ItemTarget(ability) && SelectedObject.Object is not Item { IsCorpse: false }) { return false; }
+         if (SkillBindingProtocol.IsUtility(ability))
+         {
+@@ -431,7 +430,7 @@ internal static partial class ClassCombatClient
+             return true;
+         if (!ClassBeltClient.TryAim(world, out var x, out var y, out var z)) { return false; }
+         uint target = ClassAbilities.DemonSummon(ability)
+-            || ability is CombatAbility.CorpseExplosion or CombatAbility.PoisonExplosion or CombatAbility.FindItem
++            || ability is CombatAbility.CorpseExplosion or CombatAbility.PoisonExplosion or CombatAbility.FindItem or CombatAbility.Revive or CombatAbility.FindPotion or CombatAbility.GrimWard or CombatAbility.Engorge
+             || ability == CombatAbility.BonePrison && SelectedObject.Object is not Mobile
+             || ability == CombatAbility.Raven && (SelectedObject.Object is not Mobile ravenTarget || !SpellTarget(ability, ravenTarget))
+             ? 0 : SelectedObject.Object is Entity entity ? entity.Serial : 0;
+@@ -495,7 +494,9 @@ internal static partial class ClassCombatClient
+             Send(CombatRequest.HoldAttack, ability: Left);
+             return true;
+         }
+-        if (obj is Item { IsCorpse: true } corpse)
++        // Monster corpses are click-through; loot arrives via the nearby grid.
++        // Only your own corpse keeps its recovery trigger outside targeting.
++        if (obj is Item { IsCorpse: true } corpse && corpse.Serial == ClassLootClient.OwnCorpse)
+         {
+             Stop(world);
+             ClassLootClient.OpenCorpse(corpse.Serial);
+@@ -976,7 +977,8 @@ internal static partial class ClassCombatClient
+         }
+         if (ClassAbilities.CorpseTarget(_heldAbility))
+         {
+-            if (SelectedObject.Object is Item { IsCorpse: true } corpse) { Send(CombatRequest.HoldCast, corpse.Serial, _heldAbility, corpse.X, corpse.Y, corpse.Z); }
++            // The server resolves the nearest usable corpse at the aim point.
++            SendPointAim(world, CombatRequest.HoldCast, _heldAbility);
+             return;
+         }
+         if (_heldUnit != 0)
+diff --git a/src/ClassicUO.Client/Game/ClassLootClient.cs b/src/ClassicUO.Client/Game/ClassLootClient.cs
+index 9b7c1ca..6407928 100644
+--- a/src/ClassicUO.Client/Game/ClassLootClient.cs
++++ b/src/ClassicUO.Client/Game/ClassLootClient.cs
+@@ -16,12 +16,14 @@ internal static class ClassLootClient
+     private static uint _nextPoll;
+     public static IReadOnlyList<uint> Items => _items;
+     public static bool Open { get; private set; }
++    public static uint OwnCorpse { get; private set; }
+     public static void Reset()
+     {
+         _empty.Clear();
+         _cryptChests.Clear();
+         _items.Clear();
+         Open = false;
++        OwnCorpse = 0;
+         _nextPoll = Time.Ticks;
+     }
+     public static bool IsEmpty(uint serial) => ClassCombatClient.Enabled && _empty.Contains(serial);
+@@ -44,14 +46,6 @@ internal static class ClassLootClient
+         Send(LootRequest.TakeChestGold, item);
+         return true;
+     }
+-    public static void Close()
+-    {
+-        if (Open)
+-        {
+-            Open = false;
+-            Send(LootRequest.Close);
+-        }
+-    }
+     public static void Receive(World world, ref StackDataReader reader)
+     {
+         if (!world.InGame || reader.Remaining < LootProtocol.ChestAnnouncementLength || reader.ReadUInt8() != LootProtocol.Version)
+@@ -71,10 +65,12 @@ internal static class ClassLootClient
+         uint anchor = reader.ReadUInt32BE();
+         int count = reader.ReadUInt8();
+         int itemCount = reader.ReadUInt16BE();
+-        if (count > LootProtocol.MaxCorpses || itemCount > LootProtocol.MaxItems || reader.Remaining != count * 5 + itemCount * 4)
++        uint own = reader.ReadUInt32BE();
++        if (count > LootProtocol.MaxCorpses || itemCount > LootProtocol.MaxItems || reader.Remaining != count * 5 + itemCount * 4)
+         {
+             return;
+         }
++        OwnCorpse = own;
+         _empty.Clear();
+         for (var i = 0; i < count; i++)
+         {
+diff --git a/src/ClassicUO.Client/Game/GameActions.cs b/src/ClassicUO.Client/Game/GameActions.cs
+index 035d6bc..56d5e9d 100644
+--- a/src/ClassicUO.Client/Game/GameActions.cs
++++ b/src/ClassicUO.Client/Game/GameActions.cs
+@@ -221,6 +221,13 @@ namespace ClassicUO.Game
+                 return false;
+             }
+ 
++            // Corpses are click-through in class mode; loot arrives via the nearby grid
++            // and only your own corpse still answers gump clicks for recovery.
++            if (ClassCombatClient.Enabled && item.Serial != ClassLootClient.OwnCorpse)
++            {
++                return true;
++            }
++
+             world.Player.ManualOpenedCorpses.Add(serial);
+             DoubleClick(world, serial);
+ 
+diff --git a/src/ClassicUO.Client/Game/SelectedObject.cs b/src/ClassicUO.Client/Game/SelectedObject.cs
+index 7664a31..65f51d7 100644
+--- a/src/ClassicUO.Client/Game/SelectedObject.cs
++++ b/src/ClassicUO.Client/Game/SelectedObject.cs
+@@ -21,6 +21,11 @@ namespace ClassicUO.Game
+ 
+         public static void Select(GameObject obj)
+         {
++            // Corpses are click-through unless the player is targeting one with a corpse skill
++            // or hovering their own corpse to trigger recovery.
++            if (obj is Item { IsCorpse: true } corpse && ClassCombatClient.Enabled && !corpse.World.TargetManager.IsTargeting
++                && corpse.Serial != ClassLootClient.OwnCorpse)
++                return;
+             float depth = obj.CalculateDepthZ();
+             if (Object is not GameObject previous || depth >= previous.CalculateDepthZ())
+                 Object = obj;
+diff --git a/src/ClassicUO.Client/Game/UI/Gumps/GridLootGump.cs b/src/ClassicUO.Client/Game/UI/Gumps/GridLootGump.cs
+index 5c23f07..f572593 100644
+--- a/src/ClassicUO.Client/Game/UI/Gumps/GridLootGump.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/GridLootGump.cs
+@@ -268,10 +268,6 @@ namespace ClassicUO.Game.UI.Gumps
+ 
+         public override void Dispose()
+         {
+-            if (_nearby)
+-            {
+-                ClassLootClient.Close();
+-            }
+             if (_corpse != null)
+             {
+                 if (_corpse == SelectedObject.CorpseObject)

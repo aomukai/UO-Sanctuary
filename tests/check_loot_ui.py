@@ -34,7 +34,6 @@ def exercise(window, click, capture):
         return (center_x + 22 * (b["x"] - a["x"] - b["y"] + a["y"]),
                 center_y + 22 * (b["x"] - a["x"] + b["y"] - a["y"]) - 4 * (b["z"] - a["z"]))
     capture("loot-bodies-full.png")
-    click(*body_point("second"))
     command("opened")
     time.sleep(0.7)
     capture("loot-nearby-grid.png")
@@ -58,15 +57,16 @@ def exercise(window, click, capture):
     state = command("harvested")
     time.sleep(0.7)
     capture("loot-harvest-materials.png")
-    # Chicken harvesting produces meat and feathers (both whole-stack pickups).
-    click(145, 180)
-    time.sleep(0.6)
-    click(145, 180)
-    time.sleep(0.6)
+    # Bladed carving leaves one stack per material (feathers, meat and carved
+    # hides); each click empties the first cell until the body is gone.
+    for _ in range(6):
+        if state["firstDeleted"]:
+            break
+        click(145, 180)
+        time.sleep(0.6)
+        state = command("harvest-state")
     command("harvest-looted")
     capture("loot-harvested-body-removed.png")
-    subprocess.run(["xdotool", "mousemove", "--window", window, "110", "110", "click", "3"], check=True)
-    time.sleep(0.3)
-    command("closed")
+    command("persists")
     command("final")
-    print("Actual client: five-tile combined grid, manual generated-gold and whole-stack transfer, grey empty usable bodies, bladed harvesting, delete only after final harvested item, and grid close passed.", flush=True)
+    print("Actual client: five-tile combined grid, manual generated-gold and whole-stack transfer, grey empty usable bodies, bladed harvesting, delete only after final harvested item, and the persistent grid passed.", flush=True)

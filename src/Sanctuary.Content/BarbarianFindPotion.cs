@@ -82,6 +82,7 @@ public static class BarbarianFindPotion
     }
     public static bool Begin(PlayerMobile owner,Serial selected,Point3D point,long now)
     {
+        if (selected == Serial.Zero && CorpseGroundAcquisition.Acquire(owner, CombatAbility.FindPotion, point) is Corpse corpse) { selected = corpse.Serial; point = corpse.Location; }
         if (!ValidTarget(owner,selected) || !SkillCombat.Begin(owner,CombatAbility.FindPotion,selected,
             ((Corpse)World.FindItem(selected)).Location,now,(p,_,id,_) => ValidTarget(p,id))) { return false; }
         if (NecromancerEffects.Pay(owner,SkillMechanics.Values(owner,CombatAbility.FindPotion).Mana256))

@@ -191,6 +191,27 @@ public static class ClassLoot
         {
             session.Open = false;
         }
+        else
+        {
+            // The nearby grid is always on while a lootable corpse is within reach.
+            long best = long.MaxValue;
+            foreach (var corpse in from.Map.GetItemsInRange<Corpse>(from.Location, LootProtocol.Range))
+            {
+                if (!CanOpen(from, corpse))
+                {
+                    continue;
+                }
+                var dx = corpse.X - from.X;
+                var dy = corpse.Y - from.Y;
+                var squared = (long)dx * dx + (long)dy * dy;
+                if (squared < best)
+                {
+                    best = squared;
+                    session.Anchor = corpse.Serial;
+                }
+            }
+            session.Open = best < long.MaxValue;
+        }
         Span<uint> corpses = stackalloc uint[LootProtocol.MaxCorpses];
         Span<byte> empty = stackalloc byte[LootProtocol.MaxCorpses];
         Span<uint> items = stackalloc uint[LootProtocol.MaxItems];
@@ -219,7 +240,13 @@ public static class ClassLoot
                 }
             }
         }
-        var length = 14 + count * 5 + itemCount * 4;
+        uint own = 0;
+        if (from.Corpse is Corpse { Deleted: false, Parent: null } body && body.Owner == from
+            && !body.OwnerWasBaseCreature && body.Map == from.Map)
+        {
+            own = body.Serial.Value;
+        }
+        var length = 18 + count * 5 + itemCount * 4;
         Span<byte> data = stackalloc byte[length];
         var writer = new SpanWriter(data);
         writer.Write((byte)0xBF);
@@ -230,6 +257,7 @@ public static class ClassLoot
         writer.Write(session.Anchor.Value);
         writer.Write((byte)count);
         writer.Write((ushort)itemCount);
+        writer.Write(own);
         for (var i = 0; i < count; i++)
         {
             writer.Write(corpses[i]);
