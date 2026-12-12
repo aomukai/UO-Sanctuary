@@ -74,6 +74,12 @@ internal static class NamedChargeSpells
 
     private static bool Use(Mobile from, Item item)
     {
+        if (from is PlayerMobile player && item is Server.Multis.HouseSign sign)
+        {
+            HomeRunebook.OnSignUse(player, sign);
+            return false; // Keep the normal house management/purchase window.
+        }
+
         if (from is not PlayerMobile owner || item.RootParent != owner)
             return false;
 
