@@ -1,14 +1,15 @@
 # Agent instructions — UO-Sanctuary
 
-## Workflow: every task is landable the moment it reports done
+## Fixes and features: push → merge → deploy locally in one task
 
-The failure mode (seen 2026-12-11): tasks pile up as branches + loose uncommitted WIP + a stale play shard, so nothing is deployable until a manual merge/build tangle — and an uncommitted fix (the monk gear null-guard) nearly got lost.
+**A request to fix or implement something includes merging and deploying that change.** This applies to Ninereeds, Hermes and other agents. Do not stop at an open PR, wait for a separate merge/deploy request, or call a branch build done. Respect explicit instructions to investigate only, hold deployment, or leave a PR for review.
 
-1. **One task = one branch off `main` = one PR.** Branch from `main`; never stack on an unmerged branch unless it is a *declared* dependency (say so in the report and the PR). Push the branch and open the PR **before** reporting done.
-2. **"Done" = committed + PR open + `./dev build server` clean + effect probe green.** No task is done on a self-report alone: (a) everything committed — no loose WIP; (b) branch pushed + PR opened; (c) `./dev build server` = 0 warnings / 0 errors; (d) the task's effect probe passes; (e) the report names the **PR link + probe command/output + the exact affected file/mob set**. A build-clean commit that leaves the working tree dirty is *not* done.
-3. **Never end a turn/task with a dirty working tree.** Half-finished work goes to a `wip/` branch or a draft PR — on-disk-only edits are one fault from gone. Commit as reflex; a WIP branch is fine, a dirty tree is not.
-4. **Leave `main` deployable.** The play shard builds from `main`; return the repo to `main` after a task instead of camping on a WIP branch, and don't disturb the tree the shard is built from.
-5. **Land in one action.** When PRs are green, a single step merges → `main` → builds → installs (server content installs on the next `./dev server` launch). Prefer that over manual branch juggling at playtest time.
+1. **Start from current GitHub `main`.** One task, one branch, one PR. Declare any dependency; do not silently stack changes. Keep unrelated edits, engine submodule changes and player saves untouched.
+2. **Verify the fix.** Build the affected components with zero warnings/errors and test the actual effect on fresh artifacts in an isolated environment. For persistence fixes, save and reload. Commit the task files only; push the branch to GitHub and open the PR against `main`.
+3. **Merge that PR yourself** once the effect test and required checks pass. Use a merge commit (`gh pr merge <number> --merge --match-head-commit <tested-head-sha>`). Verify GitHub reports it merged. Never bypass checks or approvals, or merge unrelated PRs.
+4. **Update the actual play checkout**, not just a temporary worktree. Return it to `main`, fetch and fast-forward only. Verify local `HEAD` equals GitHub `main` and includes the merge. Never reset or discard other work to make this succeed.
+5. **Deploy from that updated local `main`.** With the affected game processes stopped, run `./dev build server`, `./dev build client`, or `./dev build all` as appropriate. Verify the launcher will use the new artifacts and repeat the effect check against the final build. Distinguish staged for next launch from already running. Do not interrupt a running game or launch a play session unasked. Documentation-only changes need a verified local sync, not a game rebuild.
+6. **Report done only after verification.** Include the PR, merged/local revision, affected files or mobs, build and probe results, and what Andi can test. If blocked by permissions, checks, conflicts, an active game or a failed build, report the exact unfinished step and what is actually installed. Preserve unfinished work on a WIP branch or draft PR. Never report a pending deployment as complete.
 
 ## NPC dialogue portraits
 
