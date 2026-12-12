@@ -354,16 +354,14 @@ public partial class CollegeIolo : ConversationNpc
     internal override bool CanTalkTo(PlayerMobile player) => BritainStory.MobileVisible(player, this);
     private static readonly ScriptedDialogue.Reply _identify = new("Identify Pack", 0, IdentifyPack);
     private static readonly ScriptedDialogue.Reply _recover = new("Recover Gear", 0, RecoverGear);
-    private static readonly ScriptedDialogue.Reply _reports = new("Dungeon Reports", 4, Learns: StoryDiscoveries.IoloDungeonReports);
-    private static readonly ScriptedDialogue.Reply[] _topics = [new("Runes", 1), _identify, _recover, _reports];
-    private const byte GearRecoveryPage = 5;
+    private static readonly ScriptedDialogue.Reply[] _topics = [new("Runes", 1), _identify, _recover];
+    private const byte GearRecoveryPage = 4;
     private static readonly ScriptedDialogue.Node[] _college =
     [
         new("My first class knew every tune and none of the words. We shall get there. If thou hast something mysterious in thy pack, let me look it over. For thee, there is no charge.", _topics),
         new("There may be more travel runes out there. If thou findest one already marked, slip it into the book. An old road is worth keeping, even when thou hast no plans to take it.", _topics),
         new("Here is my runebook. I've put a rune to this college inside it. More marked runes may be out there for thee to find. And shouldst thou find something thou canst not identify, bring it here. An old friend pays nothing.", _topics),
-        new("I have the runebook here. Make a little room in thy pack, and I shall give it to thee.", [_identify, _recover, _reports]),
-        new(Iolo.DungeonReports, _topics),
+        new("I have the runebook here. Make a little room in thy pack, and I shall give it to thee.", [_identify, _recover]),
         new("Thy pack has all it could hold. If there is aught left, I shall keep it here for thee.", _topics)
     ];
     private static readonly ScriptedDialogue.Node[] _solo =
