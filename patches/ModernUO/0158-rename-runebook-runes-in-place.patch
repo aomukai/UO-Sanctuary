@@ -1,0 +1,109 @@
+--- a/Projects/UOContent/Gumps/RunebookGump.Sanctuary.cs
++++ b/Projects/UOContent/Gumps/RunebookGump.Sanctuary.cs
+@@ -1,5 +1,8 @@
++using System;
++using Server.Multis;
+ using Server.Items;
+ using Server.Mobiles;
++using Server.Prompts;
+ 
+ namespace Server.Gumps;
+ 
+@@ -18,7 +21,7 @@
+     private enum RuneAction
+     {
+         Travel,
+-        Drop,
++        Rename,
+         Details,
+         MoveUp,
+         MoveDown
+@@ -111,8 +114,8 @@
+ 
+         builder.AddButton(339, 102, 2103, 2104, RuneButton(_detail, RuneAction.Travel));
+         builder.AddHtml(358, 98, 165, 20, "Travel", Ink);
+-        builder.AddButton(339, 126, 2437, 2438, RuneButton(_detail, RuneAction.Drop));
+-        builder.AddHtmlLocalized(358, 125, 165, 20, 1011298); // Drop rune
++        builder.AddButton(339, 126, 2437, 2438, RuneButton(_detail, RuneAction.Rename));
++        builder.AddHtml(358, 125, 165, 20, "Rename Rune", Ink);
+     }
+ 
+     private void RespondToSanctuaryEntry(Mobile from, int slot, int index, RuneAction action)
+@@ -131,12 +134,16 @@
+             case RuneAction.Details when _detail < 0:
+                 _book.SendGumpTo(from, _index, slot);
+                 break;
+-            case RuneAction.Drop when _detail == slot:
++            case RuneAction.Rename when _detail == slot:
+                 if (CanEditRunes(from))
+                 {
+-                    _book.DropRune(from, entry, index);
++                    from.SendMessage("Enter a new name for this rune (up to 60 characters):");
++                    from.Prompt = new RuneRenamePrompt(this, entry, index, slot);
+                 }
+-                _book.SendGumpTo(from, _index);
++                else
++                {
++                    _book.SendGumpTo(from, _index, slot);
++                }
+                 break;
+             case RuneAction.MoveUp when _detail < 0:
+                 MoveRune(from, index, -1, slot > 0 ? _entries[slot - 1] : _beforeSpread);
+@@ -144,6 +151,46 @@
+             case RuneAction.MoveDown when _detail < 0:
+                 MoveRune(from, index, 1, slot + 1 < _entries.Length ? _entries[slot + 1] : _afterSpread);
+                 break;
++        }
++    }
++
++    private sealed class RuneRenamePrompt(RunebookGump gump, RunebookEntry entry, int index, int slot) : Prompt
++    {
++        private bool CanReturn(Mobile from) => gump._book is { Deleted: false } book && from.Alive
++            && from.Map == book.Map && from.InRange(book.GetWorldLocation(), Core.ML ? 3 : 1)
++            && from.CanSee(book) && book.CheckAccess(from) && DesignContext.Check(from);
++
++        private bool SameEntry => index < gump._book.Entries.Count && gump._book.Entries[index] == entry;
++
++        public override void OnResponse(Mobile from, string text)
++        {
++            if (!CanReturn(from) || !gump.CanEditRunes(from))
++                return;
++
++            var name = text?.Trim() ?? "";
++            if (!SameEntry)
++            {
++                from.SendMessage("The runebook has changed. Select the rune again.");
++            }
++            else if (name.Length == 0 || name.Length > 60 || Array.Exists(name.ToCharArray(), char.IsControl))
++            {
++                from.SendMessage("Enter a rune name with 1 to 60 characters and no line breaks.");
++            }
++            else
++            {
++                entry.Description = name.FixHtml();
++                gump._book.MarkDirty();
++                gump._book.InvalidateProperties();
++                from.SendMessage("The rune has been renamed.");
++            }
++
++            gump._book.SendGumpTo(from, gump._index, SameEntry ? slot : -1);
++        }
++
++        public override void OnCancel(Mobile from)
++        {
++            if (CanReturn(from))
++                gump._book.SendGumpTo(from, gump._index, SameEntry ? slot : -1);
+         }
+     }
+ 
+--- a/Projects/UOContent/Items/Skill Items/Magical/Runebook.cs
++++ b/Projects/UOContent/Items/Skill Items/Magical/Runebook.cs
+@@ -413,7 +413,7 @@
+     [SaveFlag(nameof(ShouldSerializeDesc))]
+     private string _description;
+ 
+-    public bool ShouldSerializeDesc() => _house?.Deleted != false;
++    public bool ShouldSerializeDesc() => _house?.Deleted != false || !string.IsNullOrEmpty(_description);
+ 
+     [SerializableField(4)]
+     [SaveFlag(nameof(HasMountedTravel))]
