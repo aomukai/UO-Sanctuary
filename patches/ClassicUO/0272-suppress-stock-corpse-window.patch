@@ -1,0 +1,33 @@
+diff --git a/src/ClassicUO.Client/Network/PacketHandlers.cs b/src/ClassicUO.Client/Network/PacketHandlers.cs
+index adb9e8f..ecc776a 100644
+--- a/src/ClassicUO.Client/Network/PacketHandlers.cs
++++ b/src/ClassicUO.Client/Network/PacketHandlers.cs
+@@ -1405,22 +1405,14 @@ namespace ClassicUO.Network
+ 
+                 if (item != null)
+                 {
+-                    if (
+-                        item.IsCorpse
+-                        && (
+-                            ProfileManager.CurrentProfile.GridLootType == 1
+-                            || ProfileManager.CurrentProfile.GridLootType == 2
+-                        )
+-                    )
++                    if (item.IsCorpse)
+                     {
+-                        //UIManager.GetGump<GridLootGump>(serial)?.Dispose();
+-                        //UIManager.Add(new GridLootGump(serial));
+-                        _requestedGridLoot = serial;
++                        // Sanctuary loots through the server-driven nearby grid, so a corpse
++                        // never opens the stock container window. Mark it opened exactly like
++                        // the shared tail below does for corpses, then skip gump creation.
++                        item.Opened = true;
+ 
+-                        if (ProfileManager.CurrentProfile.GridLootType == 1)
+-                        {
+-                            return;
+-                        }
++                        return;
+                     }
+ 
+                     ContainerGump container = UIManager.GetGump<ContainerGump>(serial);
