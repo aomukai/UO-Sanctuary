@@ -62,6 +62,7 @@ internal static partial class WorkshopRecipes
         TradeSkillHooks.CatalogueHistory = (owner, item) => !ClassProfessions.Affected(owner) ? null
             : EquipmentCrafting.SelectedRow(item) is { } row ? EquipmentItems.GetValueOrDefault(row)
             : UtilityItems.GetValueOrDefault((item.ItemType, item.NameString ?? ""));
+        TradeSkillHooks.CraftBulk = CraftBulk;
     }
 
     internal static EquipmentRecipe EquipmentRow(CraftItem item) => EquipmentRows.GetValueOrDefault(item);

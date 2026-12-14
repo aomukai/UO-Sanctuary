@@ -1,0 +1,91 @@
+diff --git a/Projects/UOContent/Engines/Craft/Core/CraftGumpItem.cs b/Projects/UOContent/Engines/Craft/Core/CraftGumpItem.cs
+index c7f8769..9483538 100644
+--- a/Projects/UOContent/Engines/Craft/Core/CraftGumpItem.cs
++++ b/Projects/UOContent/Engines/Craft/Core/CraftGumpItem.cs
+@@ -11,6 +11,10 @@ public class CraftGumpItem : DynamicGump
+ {
+     private const int LabelHue = 0x480; // 0x384
+     private const int RedLabelHue = 0x20;
++    private const int BulkHeight = 26;
++    private const int BulkCraftButton = 500000;
++    private const int BulkMaxButton = 600000;
++    private const int BulkCountEntry = 1;
+ 
+     private const int LabelColor = 0x7FFF;
+     private const int RedLabelColor = 0x6400;
+@@ -44,7 +48,7 @@ protected override void BuildLayout(ref DynamicGumpBuilder builder)
+         int footer = extraMaterials + (details?.Note != null ? 20 : 0);
+ 
+         builder.AddPage();
+-        builder.AddBackground(0, 0, 530, 417 + footer, 5054);
++        builder.AddBackground(0, 0, 530, 417 + footer + BulkHeight, 5054);
+         builder.AddImageTiled(10, 10, 510, 22, 2624);
+         builder.AddImageTiled(10, 37, 150, 148, 2624);
+         builder.AddImageTiled(165, 37, 355, 90, 2624);
+@@ -57,7 +61,8 @@ protected override void BuildLayout(ref DynamicGumpBuilder builder)
+         builder.AddImageTiled(10, 360 + footer, 155, 22, 2624);
+         builder.AddImageTiled(165, 302 + extraMaterials, 355, 80 + footer - extraMaterials, 2624);
+         builder.AddImageTiled(10, 387 + footer, 510, 22, 2624);
+-        builder.AddAlphaRegion(10, 10, 510, 399 + footer);
++        builder.AddImageTiled(10, 413 + footer, 510, 22, 2624);
++        builder.AddAlphaRegion(10, 10, 510, 399 + footer + BulkHeight);
+ 
+         builder.AddHtmlLocalized(170, 40, 150, 20, 1044053, LabelColor); // ITEM
+         builder.AddHtmlLocalized(10, 192, 150, 22, 1044054, LabelColor); // <CENTER>SKILLS</CENTER>
+@@ -90,6 +95,13 @@ protected override void BuildLayout(ref DynamicGumpBuilder builder)
+             builder.AddHtmlLocalized(305, 390 + footer, 150, 18, 1044151, LabelColor); // MAKE NOW
+         }
+ 
++        builder.AddLabel(20, 416 + footer, LabelHue, "Count:");
++        builder.AddTextEntry(85, 414 + footer, 60, 18, LabelHue, BulkCountEntry, "");
++        builder.AddButton(270, 413 + footer, 4005, 4007, BulkCraftButton);
++        builder.AddLabel(305, 416 + footer, needsRecipe ? GreyLabelColor : LabelColor, "CRAFT");
++        builder.AddButton(380, 413 + footer, 4005, 4007, BulkMaxButton);
++        builder.AddLabel(415, 416 + footer, needsRecipe ? GreyLabelColor : LabelColor, "MAX");
++
+         if (_craftItem.NameNumber > 0)
+         {
+             builder.AddHtmlLocalized(330, 40, 180, 18, _craftItem.NameNumber, LabelColor);
+@@ -328,6 +340,30 @@ public override void OnResponse(NetState sender, in RelayInfo info)
+         {
+             CraftItem.ShowCraftMenu(from, _craftSystem, _tool, null);
+         }
++        else if (info.ButtonID == BulkCraftButton)
++        {
++            var text = info.GetTextEntry(BulkCountEntry)?.Trim();
++
++            if (!int.TryParse(text, out var count))
++            {
++                return; // An empty or non-numeric count is ignored.
++            }
++
++            count = Math.Clamp(count, 1, 100);
++
++            if (TradeSkillHooks.CraftBulk != null)
++            {
++                TradeSkillHooks.CraftBulk(from, _craftSystem, _craftItem, _tool, count);
++            }
++            else
++            {
++                CraftGump.MakeItem(from, _craftSystem, _tool, _craftItem);
++            }
++        }
++        else if (info.ButtonID == BulkMaxButton)
++        {
++            TradeSkillHooks.CraftBulk?.Invoke(from, _craftSystem, _craftItem, _tool, int.MaxValue);
++        }
+         else if (info.ButtonID == 1)
+         {
+             CraftGump.MakeItem(from, _craftSystem, _tool, _craftItem);
+diff --git a/Projects/UOContent/Engines/Craft/Core/TradeSkillHooks.cs b/Projects/UOContent/Engines/Craft/Core/TradeSkillHooks.cs
+index 6f0a113..0af4746 100644
+--- a/Projects/UOContent/Engines/Craft/Core/TradeSkillHooks.cs
++++ b/Projects/UOContent/Engines/Craft/Core/TradeSkillHooks.cs
+@@ -26,6 +26,7 @@ public static class TradeSkillHooks
+     public static Func<Mobile, CraftItem, bool> CatalogueAllows { get; set; }
+     public static Func<Mobile, CraftSystem, List<CraftGroup>> CatalogueGroups { get; set; }
+     public static Func<Mobile, CraftSystem, CraftItem, BaseTool, Type, bool> CatalogueCraft { get; set; }
++    public static Action<Mobile, CraftSystem, CraftItem, BaseTool, int>? CraftBulk { get; set; }
+     public static Func<Mobile, CraftSystem, CraftItem, Type, CraftMenuDetails> CatalogueDetails { get; set; }
+     public static Func<Mobile, CraftItem, Type, bool?> CatalogueMaterials { get; set; }
+     public static Func<Mobile, CraftItem, CraftItem> CatalogueHistory { get; set; }

@@ -11,7 +11,7 @@ namespace Sanctuary;
 internal static partial class WorkshopRecipes
 {
     private sealed record UtilityRow(double Minimum, string Blueprint, string Note,
-        Func<PlayerMobile, BaseTool, bool> Start, Func<PlayerMobile, bool> HasInputs);
+        Func<PlayerMobile, BaseTool, bool> Start, Func<PlayerMobile, bool> HasInputs, Func<PlayerMobile, BaseTool, object> Quote);
     private static readonly Dictionary<CraftItem, UtilityRow> UtilityRows = new();
     private static readonly Dictionary<(Type, string), CraftItem> UtilityItems = new();
 
@@ -24,7 +24,8 @@ internal static partial class WorkshopRecipes
                 {
                     var item = AddUtility(groups, skill, row.Category, EquipmentCrafting.Resolve(row.Type), row.Name,
                         row.Skill, (owner, tool) => CarpentryCrafting.Start(CarpentryCrafting.Quote(owner, tool, row)),
-                        owner => CarpentryCrafting.CollectInputs(owner, row.Ingredients) != null);
+                        owner => CarpentryCrafting.CollectInputs(owner, row.Ingredients) != null,
+                        quote: (owner, tool) => CarpentryCrafting.Quote(owner, tool, row));
                     AddIngredients(item, row.Ingredients);
                 }
                 break;
@@ -34,7 +35,8 @@ internal static partial class WorkshopRecipes
                     var item = AddUtility(groups, skill, "Consumable maps", typeof(SurveyMap), row.Name, row.Skill,
                         (owner, tool) => tool is MapmakersPen pen && MapDrawing.Start(MapDrawing.Quote(owner, pen, row)),
                         owner => MapDrawing.CollectInputs(owner) != null,
-                        maximum: row.Maximum, note: MapSurveys.Description(row));
+                        maximum: row.Maximum, note: MapSurveys.Description(row),
+                        quote: (owner, tool) => tool is MapmakersPen pen ? MapDrawing.Quote(owner, pen, row) : null);
                     item.AddRes(typeof(BlankMap), "Blank Map", 1, "Missing materials");
                 }
                 break;
@@ -44,7 +46,8 @@ internal static partial class WorkshopRecipes
                     var item = AddUtility(groups, skill, row.Category, EquipmentCrafting.Resolve(row.Type), row.Name,
                         row.Skill, (owner, tool) => InscriptionCrafting.Start(InscriptionCrafting.Quote(owner, tool, row)),
                         owner => CarpentryCrafting.CollectInputs(owner, row.Ingredients) != null,
-                        note: row.Charges > 1 ? $"Holds {row.Charges} charges." : null);
+                        note: row.Charges > 1 ? $"Holds {row.Charges} charges." : null,
+                        quote: (owner, tool) => InscriptionCrafting.Quote(owner, tool, row));
                     AddIngredients(item, row.Ingredients);
                 }
                 break;
@@ -54,7 +57,8 @@ internal static partial class WorkshopRecipes
                     var item = AddUtility(groups, skill, "Prepared meals", typeof(PreparedMeal), row.Name, row.Skill,
                         (owner, tool) => tool is Skillet skillet && MealCooking.Start(MealCooking.Quote(owner, skillet, row)),
                         owner => MealCooking.CollectInputs(owner, row) != null,
-                        RareRecipes.Meal(row), Meals.Description(row), art: row.Graphic);
+                        RareRecipes.Meal(row), Meals.Description(row), art: row.Graphic,
+                        quote: (owner, tool) => tool is Skillet skillet ? MealCooking.Quote(owner, skillet, row) : null);
                     foreach (var ingredient in row.Ingredients)
                     {
                         item.AddRes(EquipmentCrafting.Resolve(ingredient.Type), ingredient.Name, ingredient.Amount, "Missing materials");
@@ -81,7 +85,8 @@ internal static partial class WorkshopRecipes
                 potion.Name, row.Skill, (owner, tool) => tool is MortarPestle mortar && AlchemyRestoratives.Start(AlchemyRestoratives.Quote(owner, mortar, row)),
                 owner => AlchemyRestoratives.CollectInputs(owner, row) != null,
                 RareRecipes.Alchemy(row), maximum: row.Skill == 120 ? 120 : null, chanceMinimum: row.Skill == 120 ? 119.9 : null,
-                art: potion.Graphic);
+                art: potion.Graphic,
+                quote: (owner, tool) => tool is MortarPestle mortar ? AlchemyRestoratives.Quote(owner, mortar, row) : null);
             item.ItemHue = potion.Hue;
             if (row.Healing > 0)
             {
@@ -103,7 +108,8 @@ internal static partial class WorkshopRecipes
         var rules = Fortification.Settings;
         var powder = AddUtility(groups, SkillName.Alchemy, "Crafting materials", typeof(FortifyingPowder), "powder of fortifying",
             rules.RequiredSkill, (owner, tool) => tool is MortarPestle mortar && FortificationCrafting.Start(FortificationCrafting.Quote(owner, mortar)),
-            owner => FortificationCrafting.CollectInputs(owner, rules.ChitinCost) != null);
+            owner => FortificationCrafting.CollectInputs(owner, rules.ChitinCost) != null,
+            quote: (owner, tool) => tool is MortarPestle mortar ? FortificationCrafting.Quote(owner, mortar) : null);
         powder.AddRes(typeof(Chitin), "Chitin", rules.ChitinCost, "Missing materials");
     }
 
@@ -118,7 +124,8 @@ internal static partial class WorkshopRecipes
                     dungeon ? typeof(WorldChestKey) : typeof(TreasureSkeletonKey), row.Name, row.Skill,
                     (owner, tool) => tool is TinkerTools tinker && TreasureKeys.Start(TreasureKeys.Quote(owner, tinker, row.Tier, row.WorldLoot)),
                     owner => TreasureKeys.FindInput(owner, row) != null,
-                    row.RequiresRareRecipe ? "key/splendid" : null, row.ChestName);
+                    row.RequiresRareRecipe ? "key/splendid" : null, row.ChestName,
+                    quote: (owner, tool) => tool is TinkerTools tinker ? TreasureKeys.Quote(owner, tinker, row.Tier, row.WorldLoot) : null);
                 item.AddRes(row.Material, row.MaterialName, 1, "Missing materials");
             }
         }
@@ -126,7 +133,7 @@ internal static partial class WorkshopRecipes
 
     private static CraftItem AddUtility(List<CraftGroup> groups, SkillName skill, string category, Type type, string name,
         double minimum, Func<PlayerMobile, BaseTool, bool> start, Func<PlayerMobile, bool> hasInputs, string blueprint = null, string note = null,
-        double? maximum = null, double? chanceMinimum = null, int art = -1)
+        double? maximum = null, double? chanceMinimum = null, int art = -1, Func<PlayerMobile, BaseTool, object> quote = null)
     {
         var group = groups.Find(entry => entry.NameString == category);
         if (group == null)
@@ -137,7 +144,7 @@ internal static partial class WorkshopRecipes
         var item = new CraftItem(type, category, name, art) { ForceNonExceptional = true };
         item.AddSkill(skill, chanceMinimum ?? minimum, maximum ?? minimum + 50);
         group.AddCraftItem(item);
-        UtilityRows.Add(item, new(minimum, blueprint, note, start, hasInputs));
+        UtilityRows.Add(item, new(minimum, blueprint, note, start, hasInputs, quote));
         UtilityItems.Add((type, name), item);
         return item;
     }
