@@ -81,28 +81,14 @@ public static class NamedGearChecks
                 "Named factory lost identity/origin: " + definition.Id);
             Require(item.Name == definition.Name && state.Roll.RequiredLevel >= NamedGear.Catalog.SourceRequiredLevel(definition.Id),
                 "Named identity/requirements changed: " + definition.Id);
-            var basis = NamedGear.Catalog.Base(definition.BaseCode);
-            string requiredClass = basis.RequiredClass ?? "nec";
-            if (!wearers.TryGetValue(requiredClass, out var wearer))
-            {
-                wearer = new PlayerMobile { Body = 0x190, Player = true, Name = "NamedAppearance" };
-                new Account("named-equip-" + Guid.NewGuid().ToString("N"), Guid.NewGuid().ToString("N"))[0] = wearer;
-                wearer.AddItem(new Backpack());
-                var characterClass = requiredClass switch
-                { "ama" => DiabloClass.Amazon, "sor" => DiabloClass.Sorceress, "pal" => DiabloClass.Paladin,
-                    "bar" => DiabloClass.Barbarian, "dru" => DiabloClass.Druid, "ass" => DiabloClass.Assassin,
-                    "war" => DiabloClass.Warlock, _ => DiabloClass.Necromancer };
-                ClassCreation.Profiles.Assign(wearer, characterClass); ClassCreation.Profiles.AdvanceLevel(wearer, 99);
-                FixtureSpace.Place(wearer, new Point3D(5550, 1151, 0), Map.Trammel);
-                wearer.RawStr = wearer.RawDex = wearer.RawInt = 1000; wearers.Add(requiredClass, wearer);
-            }
+            var wearer = WearerFor(item, wearers);
             EquipAppearance(item, wearer, definition.Id);
             p.Backpack.DropItem(item);
             foreach (string appearance in NamedGear.Appearances(definition.Id))
             {
                 if (appearance == item.GetType().Name) { continue; }
                 var alternate = NamedGear.Create(definition.Id, 99, new Random(183), true, appearance);
-                EquipAppearance(alternate, wearer, definition.Id); alternate.Delete();
+                EquipAppearance(alternate, WearerFor(alternate, wearers), definition.Id); alternate.Delete();
             }
             ClassGear.Profiles.Store(item, state);
             var copy = ItemOrigins.Create(ItemOrigin.Drop, () => item.GetType().CreateInstance<Item>());
@@ -149,6 +135,26 @@ public static class NamedGearChecks
         var summons = ChargedSummons();
         File.WriteAllText(Manifest, JsonSerializer.Serialize(new Saved(p.Serial.Value, saved.ToArray(), summons.Owner, summons.Pets, wolf, lich)));
         _log.Information("Named factory checked {Count} available definitions", saved.Count);
+    }
+    // Mirror ClassGear.CanEquip's gate derivation so each item equips on a wearer matching its own class gate.
+    private static PlayerMobile WearerFor(Item item, Dictionary<string, PlayerMobile> wearers)
+    {
+        string requiredClass = ClassGear.Definition(item)?.RequiredClass ?? "";
+        if (requiredClass.Length == 0 && ClassGear.Base(item) is { } gearBasis && EquipmentBalance.Types[gearBasis.Type].CharacterClass is { } gateClass) { requiredClass = gateClass; }
+        if (!wearers.TryGetValue(requiredClass, out var wearer))
+        {
+            wearer = new PlayerMobile { Body = 0x190, Player = true, Name = "NamedAppearance" };
+            new Account("named-equip-" + Guid.NewGuid().ToString("N"), Guid.NewGuid().ToString("N"))[0] = wearer;
+            wearer.AddItem(new Backpack());
+            var characterClass = requiredClass switch
+            { "ama" => DiabloClass.Amazon, "sor" => DiabloClass.Sorceress, "pal" => DiabloClass.Paladin,
+                "bar" => DiabloClass.Barbarian, "dru" => DiabloClass.Druid, "ass" => DiabloClass.Assassin,
+                "war" => DiabloClass.Warlock, _ => DiabloClass.Necromancer };
+            ClassCreation.Profiles.Assign(wearer, characterClass); ClassCreation.Profiles.AdvanceLevel(wearer, 99);
+            FixtureSpace.Place(wearer, new Point3D(5550, 1151, 0), Map.Trammel);
+            wearer.RawStr = wearer.RawDex = wearer.RawInt = 1000; wearers.Add(requiredClass, wearer);
+        }
+        return wearer;
     }
     private static void EquipAppearance(Item item, PlayerMobile wearer, string id)
     {

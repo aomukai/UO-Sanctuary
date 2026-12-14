@@ -48,8 +48,8 @@ public static class TinkeringSockets
         var rows = BalanceCatalog.Read<SocketSettings>("tinkering-sockets");
         if (rows.Length != 1) { throw new InvalidDataException("One socketing configuration is required."); }
         Settings = rows[0];
-        if (Settings.TierSkills is not { Length: 3 } || Settings.SocketSkills is not { Length: 5 }
-            || Settings.BaseChances is not { Length: 5 } || Settings.CraftedToolBonuses is not { Length: 3 }
+        if (Settings.TierSkills is not { Length: 3 } || Settings.SocketSkills is not { Length: 6 }
+            || Settings.BaseChances is not { Length: 6 } || Settings.CraftedToolBonuses is not { Length: 3 }
             || Settings.IntuitionChance is < 0 or > 100)
         { throw new InvalidDataException("Invalid socket progression."); }
         foreach (int value in Settings.TierSkills)
@@ -78,9 +78,9 @@ public static class TinkeringSockets
     { if (Current(player, session)) { _sessions.Remove(player.Serial); } }
     public static int ToolBonus(BaseTool tool) => tool is TinkerTools && tool.Origin == ItemOrigin.Crafted
         && CraftTransactions.Profiles?.Find(tool) is { Crafted: true } state ? Settings.CraftedToolBonuses[(int)state.Quality] : 0;
-    public static int Required(GearTier tier, int socket) => socket is >= 1 and <= 5 && Enum.IsDefined(tier)
+    public static int Required(GearTier tier, int socket) => socket is >= 1 and <= 6 && Enum.IsDefined(tier)
         ? Math.Max(Settings.TierSkills[(int)tier], Settings.SocketSkills[socket - 1]) : throw new ArgumentOutOfRangeException();
-    public static int Chance(TinkerTools tool, int socket) => socket is >= 1 and <= 5
+    public static int Chance(TinkerTools tool, int socket) => socket is >= 1 and <= 6
         ? Math.Min(100, Settings.BaseChances[socket - 1] + ToolBonus(tool)) : throw new ArgumentOutOfRangeException(nameof(socket));
     public static bool ToolValid(PlayerMobile player, TinkerTools tool) => ClassProfessions.Affected(player)
         && ClassProfessions.Ready(player) && tool is { Deleted: false, Movable: true, UsesRemaining: > 0 }

@@ -11,11 +11,14 @@ public sealed record NativeGearDetails(GearMaterial Material, CraftResource Reso
 public static class GearDetails
 {
     public static bool Socketable(Item item) => ClassGear.Slot(item) is
-        GearSlot.Weapon or GearSlot.Shield or GearSlot.Head or GearSlot.Body or GearSlot.Quiver;
+        GearSlot.Weapon or GearSlot.Shield or GearSlot.Head or GearSlot.Body;
 
     internal static int SocketLimit(Item item) => ClassGear.Slot(item) switch
     {
         GearSlot.Head => 3,
+        GearSlot.Shield => 2,
+        GearSlot.Weapon => ClassGear.Base(item) is { TwoHanded: true, OneOrTwoHanded: false } ? 6 : 3,
+        // Quivers are socketless now; the old two-socket allowance keeps existing saves valid.
         GearSlot.Quiver => QuiverEquipment.SocketLimit,
         _ => 5
     };

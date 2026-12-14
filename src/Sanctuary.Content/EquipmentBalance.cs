@@ -13,7 +13,7 @@ public enum GearRarity { Normal = 0, Magic = 1, Rare = 2, Set = 3, Unique = 4 }
 public enum GearSlot { Cosmetic, Weapon, Shield, Head, Body, Hands, Feet, Belt, Ring, Amulet, Quiver, Arms, Legs, Gorget, Earrings }
 public sealed record GearDefinition(string Type, string Category, string AffixType, GearWeight Weight,
     string Tier, bool NormalDrop, int? MaxSockets, string Source, string ExcludedReason,
-    GearSlot Slot, string BaseCode, bool AllowsAffixes);
+    GearSlot Slot, string BaseCode, bool AllowsAffixes, string RequiredClass = "");
 public sealed record NormalBase(string Code, string Name, string Type, int QualityLevel, int MagicLevel,
     int RequiredLevel, int Strength, int Dexterity, int MinDamage, int MaxDamage, int TwoHandMin,
     int TwoHandMax, int MissileMin, int MissileMax, int MinDefense, int MaxDefense, int Speed, int Block,
@@ -163,7 +163,8 @@ public static class EquipmentBalance
                 || !Enum.IsDefined(gear.Slot) || gear.AllowsAffixes != (gear.Slot != GearSlot.Cosmetic)
                 || gear.Slot == GearSlot.Cosmetic && (gear.AffixType != null || gear.BaseCode != null)
                 || gear.Slot != GearSlot.Cosmetic && (!_bases.TryGetValue(gear.BaseCode ?? "", out var reference) || reference.Type != gear.AffixType)
-                || gear.AffixType != null && !_types.ContainsKey(gear.AffixType))
+                || gear.AffixType != null && !_types.ContainsKey(gear.AffixType)
+                || gear.RequiredClass is not ("" or "ama" or "sor" or "nec" or "pal" or "bar" or "dru" or "war" or "ass"))
             {
                 throw new InvalidDataException("Invalid UO equipment classification.");
             }

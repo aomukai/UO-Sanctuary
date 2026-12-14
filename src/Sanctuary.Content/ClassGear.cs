@@ -391,7 +391,9 @@ public static class ClassGear
                 }
             }
         }
-        if (Base(item) is { } basis && EquipmentBalance.Types[basis.Type].CharacterClass is { Length: > 0 } required)
+        string required = Definition(item)?.RequiredClass ?? "";
+        if (required.Length == 0 && Base(item) is { } basis) { required = EquipmentBalance.Types[basis.Type].CharacterClass; }
+        if (!string.IsNullOrEmpty(required))
         {
             ClassCreation.Profiles.TryGet(player.Serial, out var profile);
             string code = profile.Class switch

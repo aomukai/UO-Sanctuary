@@ -6722,7 +6722,12 @@
     "requiredClass": null,
     "sourceRequiredLevel": 22,
     "projectBasePresent": false,
-    "projectAppearances": [],
+    "projectAppearances": [
+      {
+        "type": "HeavyCrossbow",
+        "name": "HeavyCrossbow"
+      }
+    ],
     "sourceFields": {
       "name": "Arbalest",
       "type": "xbow",
@@ -22709,7 +22714,7 @@
     "sourceTable": "weapons",
     "tier": "Normal",
     "itemType": "bow",
-    "requiredClass": null,
+    "requiredClass": "ama",
     "sourceRequiredLevel": 0,
     "projectBasePresent": true,
     "projectAppearances": [
@@ -22821,7 +22826,12 @@
     "requiredClass": null,
     "sourceRequiredLevel": 0,
     "projectBasePresent": true,
-    "projectAppearances": [],
+    "projectAppearances": [
+      {
+        "type": "HeavyCrossbow",
+        "name": "HeavyCrossbow"
+      }
+    ],
     "sourceFields": {
       "name": "Light Crossbow",
       "type": "xbow",
@@ -23873,7 +23883,7 @@
     "sourceTable": "weapons",
     "tier": "Normal",
     "itemType": "xbow",
-    "requiredClass": null,
+    "requiredClass": "ama",
     "sourceRequiredLevel": 0,
     "projectBasePresent": true,
     "projectAppearances": [
@@ -25834,7 +25844,7 @@
     "sourceTable": "weapons",
     "tier": "Normal",
     "itemType": "xbow",
-    "requiredClass": null,
+    "requiredClass": "ama",
     "sourceRequiredLevel": 0,
     "projectBasePresent": true,
     "projectAppearances": [
