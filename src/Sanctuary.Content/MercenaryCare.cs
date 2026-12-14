@@ -5,6 +5,7 @@ using System.Linq;
 using Server;
 using Server.Collections;
 using Server.ContextMenus;
+using Server.Gumps;
 using Server.Items;
 using Server.Mobiles;
 using Server.Network;
@@ -539,18 +540,39 @@ public static class MercenaryCare
         foreach (var info in mobile.Aggressed) { if (!info.Expired && Core.Now - info.LastCombatTime < TimeSpan.FromSeconds(10)) { return false; } }
         return true;
     }
+    internal static bool CareIsFree(BaseCreature healer) => healer is NewHavenHealer;
     public static MercenaryServiceRequest Quote(PlayerMobile owner, BaseCreature mercenary, BaseCreature healer)
     {
-        bool freeAtMerryn = healer is NewHavenHealer && mercenary is { IsDeadPet: true };
+        bool freeCare = CareIsFree(healer) && mercenary.IsDeadPet;
         if (!ClassProfessions.Ready(owner) || !Owned(owner, mercenary, out var state) || !Provider(healer)
             || healer is not { Deleted: false, Alive: true } || !Near(owner, healer)
-            || !(freeAtMerryn ? Near(owner, mercenary) : Near(mercenary, healer))
+            || !(freeCare ? Near(owner, mercenary) : Near(mercenary, healer))
             || !Peaceful(owner) || !Peaceful(mercenary) || !Peaceful(healer)
             || healer is BaseHealer native && !native.CheckResurrect(owner)
             || mercenary.IsDeadPet && !mercenary.Map.CanFit(mercenary.Location, 16, false, false)
             || !mercenary.IsDeadPet && mercenary.Hits >= mercenary.HitsMax) { return null; }
         return new() { Owner = owner, Mercenary = mercenary, Healer = healer, State = state, Connection = owner.NetState,
-            Resurrection = mercenary.IsDeadPet, Gold = mercenary.IsDeadPet && !freeAtMerryn ? ResurrectionPrice(state.Level) : 0 };
+            Resurrection = mercenary.IsDeadPet, Gold = mercenary.IsDeadPet && !freeCare ? ResurrectionPrice(state.Level) : 0 };
+    }
+
+    // Every Provider healer offers the same dead-companion resurrection; only Merryn in New Haven does it free of charge.
+    internal static bool OfferCompanionCare(PlayerMobile owner, BaseCreature healer)
+    {
+        if (!Provider(healer) || healer is not { Deleted: false, Alive: true }
+            || ActiveStoryCompanion(owner) is not { IsDeadPet: true } companion) { return false; }
+
+        if (CareIsFree(healer))
+        {
+            if (Quote(owner, companion, healer) is { } request)
+                owner.SendGump(new MerrynResurrectionGump(owner, request));
+            else
+                owner.SendMessage("Bring thy companion's spirit close, and let the dust of battle settle.");
+        }
+        else
+        {
+            MercenaryCareGump.DisplayTo(owner, companion, healer);
+        }
+        return true;
     }
     public static bool Commit(MercenaryServiceRequest request)
     {

@@ -49,13 +49,7 @@ public partial class NewHavenHealer : BaseHealer
 
         var active = MercenaryCare.ActiveStoryCompanion(player);
         if (active is Zevior mystic && mystic.StartTreatment(player, this)) return;
-        if (active is { IsDeadPet: true } companion)
-        {
-            if (MercenaryCare.Quote(player, companion, this) is { } request)
-                player.SendGump(new MerrynResurrectionGump(player, request));
-            else
-                player.SendMessage("Bring thy companion's spirit close, and let the dust of battle settle.");
-        }
+        MercenaryCare.OfferCompanionCare(player, this);
     }
 }
 

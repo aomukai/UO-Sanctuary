@@ -313,7 +313,7 @@ public static class ScriptedDialogue
                 MountTravel.StableInteraction(player, stablehand);
                 break;
             case BaseHealer healer:
-                if (!MountTravel.ResurrectNearHealer(player, healer))
+                if (!MountTravel.ResurrectNearHealer(player, healer) && !MercenaryCare.OfferCompanionCare(player, healer))
                     healer.OnDoubleClick(player);
                 break;
             case BaseVendor vendor:
