@@ -76,6 +76,10 @@ def exercise(window, click, capture):
         from check_carpentry_ui import exercise as carpentry_exercise
         carpentry_exercise(window, click, capture)
         return
+    if os.environ.get("SANCTUARY_TEST_CRAFT_SEARCH_UI") == "1":
+        from check_craft_search_ui import exercise as craft_search_exercise
+        craft_search_exercise(window, click, capture)
+        return
     if os.environ.get("SANCTUARY_TEST_MEALS_UI") == "1":
         from check_meals_ui import exercise as meals_exercise
         meals_exercise(window, click, capture)
