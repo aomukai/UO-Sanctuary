@@ -19,6 +19,7 @@ public static class AmazonAvoidance
     }
     private static int Chance(SkillValues values) => (int)values.Eval("passivecalc1");
     internal static int CompanionChance(CombatAbility ability, int level) => Chance(CompanionBuild.Values(ability, level));
+    internal static int CompanionChance(BaseCreature companion, CombatAbility ability, int level) => Chance(CompanionBuild.Values(companion, ability, level));
 
     internal static bool Dodge(PlayerMobile player,bool projectile,long now)=>!projectile && Attempt(player,CombatAbility.Dodge,now);
     // Ordinary weapon hit checks have already attempted shield blocking.
@@ -31,7 +32,7 @@ public static class AmazonAvoidance
         long sinceStep = now - companion.LastMoveTime;
         bool moving = companion.LastMoveTime != 0 && sinceStep >= 0 && sinceStep < companion.CurrentMoveSpeed * 1000;
         var ability = moving ? CombatAbility.Evade : projectile ? CombatAbility.Avoid : CombatAbility.Dodge;
-        return TryRoll(companion, ability, CompanionChance(ability, level));
+        return TryRoll(companion, ability, CompanionChance(companion, ability, level));
     }
     // Call once at a traced missile/area damage stage. Collision history,
     // return-fire and child/explosion creation are independent earlier events.
