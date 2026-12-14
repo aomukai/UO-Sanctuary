@@ -46,7 +46,7 @@ public partial class Merydwen
             _nextSight = now + 12000;
             int castSpeed = CompanionBuild.Bonus(this, "cast1") + CompanionBuild.Bonus(this, "cast2")
                 + CompanionBuild.Bonus(this, "cast3");
-            var timing = AmazonCastClock.Calculate("BOW", Math.Clamp(castSpeed, 0, 10000));
+            var timing = AmazonCastClock.Calculate(WeaponFamily(bow) == AttackFamily.Crossbow ? "XBW" : "BOW", Math.Clamp(castSpeed, 0, 10000));
             Animate(16, 5, 1, true, false, 0);
             Timer.StartTimer(TimeSpan.FromMilliseconds(timing.EffectMs), () => MarkEnemies(target, bow, level), out _shot);
             return TimeSpan.FromMilliseconds(timing.DurationMs);
@@ -66,7 +66,7 @@ public partial class Merydwen
         if (ability == CombatAbility.GuidedArrow)
             _nextGuided = now + 3200;
         var shot = ability == CombatAbility.GuidedArrow
-            ? AmazonBow.Timing(AttackFamily.Bow, SequenceAdvance(bow))
+            ? AmazonBow.Timing(WeaponFamily(bow), SequenceAdvance(bow))
             : CompanionBuild.Timing(this, CombatClass, ability, bow);
         bow.PlaySwingAnimation(this);
         Timer.StartTimer(TimeSpan.FromMilliseconds(shot.EffectMs), () =>
@@ -75,7 +75,7 @@ public partial class Merydwen
                 return;
             if (ability == CombatAbility.GuidedArrow && this is not Nightwind)
                 SayBark(currentOwner, _guided, Core.TickCount);
-            Shoot(target, bow, ability, level, ability == CombatAbility.GuidedArrow ? CompanionBuild.Values(ability, level) : null);
+            Shoot(target, bow, ability, level, ability == CombatAbility.GuidedArrow ? CompanionBuild.Values(this, ability, level) : null);
         }, out _shot);
         return TimeSpan.FromMilliseconds(shot.DurationMs);
     }
@@ -83,6 +83,8 @@ public partial class Merydwen
     private int SequenceAdvance(BaseRanged bow) =>
         CombatTiming.FrameAdvance(CombatTiming.Weapon(bow), CompanionBuild.AttackSpeedBonus(this),
             GearEffects.AttackSlowTotal(this), CombatTiming.SkillAttackRate(this));
+
+    private static AttackFamily WeaponFamily(BaseRanged bow) => CombatTiming.Weapon(bow).Family;
 
     private List<Mobile> Targets(PlayerMobile owner, Mobile primary, BaseRanged bow)
     {
@@ -99,7 +101,7 @@ public partial class Merydwen
     {
         if (ArcherOwner(bow) is not { } owner || !CanAim(owner, primary, bow))
             return;
-        var values = CompanionBuild.Values(CombatAbility.InnerSight, level);
+        var values = CompanionBuild.Values(this, CombatAbility.InnerSight, level);
         int radius = (int)values.Eval("aurarangecalc");
         var at = TimedEffects.Now;
         foreach (var foe in Targets(owner, primary, bow))
@@ -112,9 +114,9 @@ public partial class Merydwen
 
     private TimeSpan BeginMultipleShot(List<Mobile> targets, BaseRanged bow, int level)
     {
-        var timing = AmazonBow.Timing(AttackFamily.Bow, SequenceAdvance(bow));
+        var timing = AmazonBow.Timing(WeaponFamily(bow), SequenceAdvance(bow));
         var ability = CombatAbility.MultipleShot;
-        var values = CompanionBuild.Values(ability, level);
+        var values = CompanionBuild.Values(this, ability, level);
         int arrows = 1 + values.Rank;
         bow.PlaySwingAnimation(this);
         Timer.StartTimer(TimeSpan.FromMilliseconds(timing.EffectMs), () =>
@@ -135,8 +137,8 @@ public partial class Merydwen
 
     private TimeSpan BeginStrafe(List<Mobile> targets, BaseRanged bow, int level)
     {
-        var values = CompanionBuild.Values(CombatAbility.Strafe, level);
-        var (events, end) = AmazonStrafe.Schedule(AttackFamily.Bow, SequenceAdvance(bow), AmazonStrafe.Count(values, targets.Count, false));
+        var values = CompanionBuild.Values(this, CombatAbility.Strafe, level);
+        var (events, end) = AmazonStrafe.Schedule(WeaponFamily(bow), SequenceAdvance(bow), AmazonStrafe.Count(values, targets.Count, false));
         var origin = Location;
         var map = Map;
         bow.PlaySwingAnimation(this);

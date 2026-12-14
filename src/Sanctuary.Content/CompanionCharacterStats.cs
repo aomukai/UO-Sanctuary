@@ -33,9 +33,9 @@ internal static class CompanionCharacterStats
             CompanionBuild.AttackSpeedBonus(companion) + (companion is Fujimoto samurai ? samurai.ExecutionAttackRate : 0), CompanionBuild.Recovery(companion, build.CombatClass),
             companion.FireResistance, companion.ColdResistance, companion.PoisonResistance, companion.EnergyResistance,
             companion switch { Fujimoto ronin => ronin.ParryChance, RedMoon fox => fox.BlockChance, Wolfgang wolfgang => wolfgang.BlockChance, Celeste celeste => celeste.BlockChance, _ => 0 },
-            companion is Merydwen ? AmazonAvoidance.CompanionChance(CombatAbility.Dodge, level) : 0,
-            companion is Merydwen ? AmazonAvoidance.CompanionChance(CombatAbility.Avoid, level) : 0,
-            companion is Merydwen ? AmazonAvoidance.CompanionChance(CombatAbility.Evade, level) : 0
+            companion is Merydwen ? AmazonAvoidance.CompanionChance(companion, CombatAbility.Dodge, level) : 0,
+            companion is Merydwen ? AmazonAvoidance.CompanionChance(companion, CombatAbility.Avoid, level) : 0,
+            companion is Merydwen ? AmazonAvoidance.CompanionChance(companion, CombatAbility.Evade, level) : 0
         ];
     }
 
@@ -44,8 +44,8 @@ internal static class CompanionCharacterStats
         if (companion is Zevior) return Zevior.SkillRows(level);
         if (companion is RedMoon)
             return [new(NinjaSkillRows.Smoke, 1), new(NinjaSkillRows.Jump, 1), new(NinjaSkillRows.Backstab, 1), new(NinjaSkillRows.Mirror, 1),
-                SkillStat(CombatAbility.ClawMastery, CompanionBuild.Values(CombatAbility.ClawMastery, level), level),
-                SkillStat(CombatAbility.WeaponBlock, CompanionBuild.Values(CombatAbility.WeaponBlock, level), level)];
+                SkillStat(CombatAbility.ClawMastery, CompanionBuild.Values(CombatAbility.ClawMastery, level), companion, level),
+                SkillStat(CombatAbility.WeaponBlock, CompanionBuild.Values(CombatAbility.WeaponBlock, level), companion, level)];
         if (companion is Fujimoto) return Fujimoto.SkillRows(level);
         var abilities = companion switch
         {
@@ -61,13 +61,13 @@ internal static class CompanionCharacterStats
         for (int i = 0; i < abilities.Length; i++)
         {
             var ability = abilities[i];
-            var values = companion is Iolo ? Iolo.ShotValues(ability, level) : CompanionBuild.Values(ability, level);
-            result[i] = SkillStat(ability, values, level);
+            var values = companion is Iolo ? Iolo.ShotValues(ability, level) : CompanionBuild.Values(companion, ability, level);
+            result[i] = SkillStat(ability, values, companion, level);
         }
         return result;
     }
 
-    private static CompanionSkillStat SkillStat(CombatAbility ability, SkillValues values, int level)
+    private static CompanionSkillStat SkillStat(CombatAbility ability, SkillValues values, BaseCreature companion, int level)
     {
         int rank = values.Rank;
         if (rank == 0)
@@ -93,7 +93,7 @@ internal static class CompanionCharacterStats
             CombatAbility.InnerSight => new(ability, rank, -Eval("aurastatcalc1"), Duration()),
             CombatAbility.Strafe => new(ability, rank, Eval("calc2"), AmazonStrafe.Count(values, 2, false), Eval("calc1")),
             CombatAbility.MultipleShot => new(ability, rank, 1 + rank),
-            CombatAbility.Dodge or CombatAbility.Avoid or CombatAbility.Evade => new(ability, rank, AmazonAvoidance.CompanionChance(ability, level)),
+            CombatAbility.Dodge or CombatAbility.Avoid or CombatAbility.Evade => new(ability, rank, AmazonAvoidance.CompanionChance(companion, ability, level)),
             CombatAbility.MagicArrow => new(ability, rank, Iolo.ArrowConversion(ability, rank), values.PhysicalDamage256(false) / 256, values.PhysicalDamage256(true) / 256),
             CombatAbility.ColdArrow => new(ability, rank, Iolo.ArrowConversion(ability, rank), values.Damage256(false) / 256, values.Damage256(true) / 256),
             _ => new(ability, rank)

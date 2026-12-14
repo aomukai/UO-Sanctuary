@@ -37,12 +37,14 @@ public static class NamedSkills
         "skilltab" => NamedPropertyRuntime.Parameter(property) is >= 0 and < 24,
         _ => true
     };
-    private static NamedSkillBinding DirectGrant(NamedProperty property, NamedPropertyRoll roll) => property.Code switch
+    internal static NamedSkillBinding DirectGrant(NamedProperty property, NamedPropertyRoll roll) => property.Code switch
     {
         "skill" when property.Parameter is { } parameter => _bySource.GetValueOrDefault(parameter.ToString()),
         "skill-rand" or "roguesbow-affix1" => _bySource.GetValueOrDefault(roll.Maximum.ToString(CultureInfo.InvariantCulture)),
         _ => null
     };
+
+    internal static NamedSkillBinding Binding(string talentId) => _byTalent.GetValueOrDefault(talentId);
 
     internal static (string Skill, string CharacterClass) Description(NamedProperty property, NamedPropertyRoll roll = default)
     {

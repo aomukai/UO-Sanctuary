@@ -159,6 +159,24 @@ public partial class Merydwen : ConversationNpc, IClassCompanion
         AI = AIType.AI_Melee;
         ControlSlots = 0;
         AddItem(new Backpack { Movable = false });
+        if (this is not Nightwind)
+            PrepareAmazonLoadout();
+    }
+
+    // Plain Merydwen trades her inherited bow for an Amazon crossbow and buckler; Nightwind keeps the bow.
+    private void PrepareAmazonLoadout()
+    {
+        foreach (var ranged in Items.OfType<BaseRanged>().ToArray())
+            ranged.Delete();
+        // One-handed crossbow pairs with the buckler on Layer.TwoHanded, mirroring player DualEquip semantics.
+        var crossbow = new Crossbow { Layer = Layer.OneHanded };
+        AddItem(crossbow);
+        var buckler = new Buckler();
+        AddItem(buckler);
+        if (Weapon is not Crossbow)
+            EquipItem(crossbow);
+        if (FindItemOnLayer(Layer.TwoHanded) is not Buckler)
+            EquipItem(buckler);
     }
 
     private bool OwnedBy(Mobile from) => from is PlayerMobile owner && Recruited && MercenaryCare.IsCompanion(owner, this);
@@ -214,13 +232,22 @@ public partial class Merydwen : ConversationNpc, IClassCompanion
 
     public override bool EquipItem(Item item)
     {
-        if (Recruited && !CompanionBuild.AllowedArcherGear(item, AttackFamily.Bow))
+        if (Recruited && !AllowedGear(item))
         {
-            ControlMaster?.SendMessage($"{Name}: {CompanionBuild.ArcherGearRefusal(item, "bows")}");
+            ControlMaster?.SendMessage($"{Name}: {CompanionBuild.ArcherGearRefusal(item, this is Nightwind ? "bows" : "bows or crossbows")}");
             return false;
         }
         return base.EquipItem(item);
     }
+
+    private bool AllowedGear(Item item) => this is Nightwind
+        ? CompanionBuild.AllowedArcherGear(item, AttackFamily.Bow)
+        : item switch
+        {
+            BaseWeapon weapon => CombatTiming.Weapon(weapon).Family is AttackFamily.Bow or AttackFamily.Crossbow,
+            _ => CompanionBuild.AllowedArcherGear(item, AttackFamily.Bow)
+                || ClassGear.Definition(item) is { Slot: GearSlot.Shield }
+        };
 
     public override void OnAfterResurrect()
     {

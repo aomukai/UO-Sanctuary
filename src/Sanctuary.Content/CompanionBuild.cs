@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
+using System.Linq;
 using Server;
 using Server.Items;
 using Server.Mobiles;
@@ -19,6 +20,44 @@ internal static class CompanionBuild
         var skill = SkillMechanics.For(ability);
         int Rank(string key) => key == skill.SourceKey ? Math.Min(20, 1 + (level - 1) / 4) : 0;
         return new(skill, Rank, Rank, level);
+    }
+
+    internal static SkillValues Values(BaseCreature actor, CombatAbility ability, int level)
+    {
+        var skill = SkillMechanics.For(ability);
+        int Rank(string key) => key == skill.SourceKey ? Math.Min(20, 1 + (level - 1) / 4) + WeaponRanks(actor, skill.TalentId) : 0;
+        return new(skill, Rank, Rank, level);
+    }
+
+    private static int WeaponRanks(BaseCreature actor, string talentId)
+    {
+        if (actor is Merydwen m && m is not Nightwind)
+        {
+            return WeaponSkillRanks(m.Weapon as BaseWeapon, ((IClassCompanion)m).CombatClass, talentId);
+        }
+        return 0;
+    }
+
+    // Native-class weapon grants for the wielded item only: starter grant, class-item ranks and
+    // named/affix properties — NamedSkills.Rank's equipment path without a player.
+    internal static int WeaponSkillRanks(Item weapon, DiabloClass characterClass, string talentId)
+    {
+        if (weapon is null || !Worn(weapon)) { return 0; }
+        int direct = ClassEquipment.GrantedTalents(weapon, characterClass).Contains(talentId) ? 1 : 0;
+        if (ClassItemGrants.ClassOf(weapon) == characterClass) { direct += ClassItemGrants.Rank(weapon, characterClass, talentId); }
+        var binding = NamedSkills.Binding(talentId);
+        int general = 0;
+        foreach (var (property, roll) in EquipmentIntrinsicProperties.For(weapon))
+        {
+            if (property.Code == "allskills") { general += roll.Value; continue; }
+            if (binding is null) { continue; }
+            if (NamedSkills.DirectGrant(property, roll)?.TalentId == talentId) { direct += roll.Value; }
+            else if (property.Code == "fireskill" && binding.Element == "fire"
+                || property.Code == binding.ClassCode
+                || property.Code == "skilltab" && NamedPropertyRuntime.Parameter(property) == binding.SourceTab
+                || property.Code == "skilltab-war" && roll.Maximum == binding.SourceTab) { general += roll.Value; }
+        }
+        return direct + general;
     }
 
     internal static void Apply(BaseCreature actor, DiabloClass characterClass, int level, bool joining)
