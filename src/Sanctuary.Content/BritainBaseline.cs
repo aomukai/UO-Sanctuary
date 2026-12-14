@@ -5,6 +5,7 @@ using System.IO;
 using System.Text.Json;
 using Server;
 using Server.Commands;
+using Server.Collections;
 using Server.Engines.Spawners;
 using Server.Items;
 using Server.Logging;
@@ -20,6 +21,14 @@ public static class BritainBaseline
     private static readonly Rectangle2D _bounds = new(1400, 1620, 91, 101);
     private static readonly ILogger _logger = LogFactory.GetLogger(typeof(BritainBaseline));
     private static SpawnerDto[] _vendors;
+
+    // Felucca is retired by policy; persisted vendor spawners there are deleted on install.
+    private static readonly Guid[] RetiredVendorSpawners =
+    [
+        new("bd54442b-2a68-421a-b113-f38a66849e77"), // Armorer + Weaponsmith
+        new("d3757ec1-febf-4562-9ae6-62181a418b8a"), // Banker + Minter
+        new("f29e3b5a-eb24-477a-adb1-3d1c7cfda113"), // Provisioner + Cobbler
+    ];
 
     public static void Configure()
     {
@@ -59,6 +68,20 @@ public static class BritainBaseline
         }
 
         EnsureTrashBarrel();
+
+        using var retired = PooledRefList<BaseSpawner>.Create();
+        foreach (var item in Map.Felucca.GetItemsInRange<BaseSpawner>(new Point3D(1447, 1668, 5), 50))
+        {
+            if (Array.IndexOf(RetiredVendorSpawners, item.Guid) >= 0)
+            {
+                retired.Add(item);
+            }
+        }
+        foreach (var spawner in retired)
+        {
+            spawner.Delete(); // Deletes tracked vendor mobs even if they wandered.
+            _logger.Information("Britain baseline: removed retired vendor spawner {Guid}", spawner.Guid);
+        }
 
         var created = 0;
         foreach (var dto in _vendors)

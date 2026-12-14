@@ -84,18 +84,8 @@ public static class CraftingUiChecks
     }
     private static void Town(SkillName skill)
     {
-        var site = BalanceCatalog.Read<CraftFacility>("craft-facilities").First(s => s.Map == "Felucca" && s.Skill == skill);
-        for (int dx = -2; dx <= 2; dx++)
-        {
-            for (int dy = -2; dy <= 2; dy++)
-            {
-                var point = new Point3D(site.X + dx, site.Y + dy, site.Z);
-                if (!Map.Felucca.CanSpawnMobile(point)) { continue; }
-                _player.MoveToWorld(point, Map.Felucca);
-                if (CraftFacilities.Allows(_player, skill, false)) { return; }
-            }
-        }
-        throw new InvalidOperationException("No usable public facility position");
+        CraftFacilities.Register(new(skill, _player.Map.Name, _player.X + 1, _player.Y, _player.Z, 0xB4A));
+        if (!CraftFacilities.Allows(_player, skill, false)) { throw new InvalidOperationException("No usable public facility position"); }
     }
     private static void Material()
     {

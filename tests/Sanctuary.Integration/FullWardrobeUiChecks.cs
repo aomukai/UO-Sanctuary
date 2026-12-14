@@ -38,7 +38,7 @@ public static class FullWardrobeUiChecks
             _pet = new SkeletonGuardian(); _pet.Initialize(_owner, 1, 0); _pet.SetControlMaster(_owner);
             _pet.Hits = _life = _pet.HitsMax / 2; PersistentMinions.Profiles.Track(_pet);
             ClassProfessions.Profiles.Confirm(_owner, SkillName.Alchemy);
-            string site = RecognitionChecks.Place(_owner, Array.FindIndex(TownRecognition.Halls, h => h.Id == "Felucca/Britain"));
+            string site = RecognitionChecks.Place(_owner, Array.FindIndex(TownRecognition.Halls, h => h.Id == "Trammel/Britain"));
             Require(RecognitionChecks.AwardHeroAndCollect(_owner, site), "UI recognition failed");
             _wardrobe = TownRecognition.PublicWardrobe(site); _owner.Hits = _owner.HitsMax;
             SkillBindingNetwork.Send(_owner); Open();

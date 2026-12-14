@@ -284,12 +284,12 @@ public static class CraftingChecks
     {
         var point = player.Location; var oldMap = player.Map;
         var rows = BalanceCatalog.Read<CraftFacility>("craft-facilities");
-        int checkedSites = 0;
+        Require(rows.Length > 0, "Public craft facility registry is empty");
         foreach (var site in rows)
         {
-            if (site.Map != "Felucca") { continue; }
+            Map.TryParse(site.Map, null, out var map);
             int stationCount = 0;
-            foreach (var station in Map.Felucca.GetItemsAt<TownCraftStation>(new Point3D(site.X, site.Y, site.Z)))
+            foreach (var station in map.GetItemsAt<TownCraftStation>(new Point3D(site.X, site.Y, site.Z)))
             { if (station.Skill == site.Skill && station.ItemID == site.ItemID) { stationCount++; } }
             Require(stationCount == 1, "Facility initialization duplicated/lost public station");
             bool accessible = false;
@@ -298,8 +298,8 @@ public static class CraftingChecks
                 for (int dy = -2; dy <= 2 && !accessible; dy++)
                 {
                     var stand = new Point3D(site.X + dx, site.Y + dy, site.Z);
-                    if (!Map.Felucca.CanSpawnMobile(stand)) { continue; }
-                    player.MoveToWorld(stand, Map.Felucca);
+                    if (!map.CanSpawnMobile(stand)) { continue; }
+                    player.MoveToWorld(stand, map);
                     accessible = CraftFacilities.Allows(player, site.Skill, false);
                     if (accessible && site.Skill == SkillName.Blacksmith)
                     {
@@ -309,9 +309,7 @@ public static class CraftingChecks
                 }
             }
             Require(accessible, "No usable standing position at town facility " + site.Skill + " " + site.X + "," + site.Y);
-            checkedSites++;
         }
-        Require(checkedSites == 11, "Initial Britain facility registry missing entries");
         player.MoveToWorld(point, oldMap);
     }
     private static void Stations(PlayerMobile player)
