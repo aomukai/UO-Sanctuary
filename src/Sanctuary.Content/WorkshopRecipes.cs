@@ -12,7 +12,7 @@ namespace Sanctuary;
 internal static partial class WorkshopRecipes
 {
     // Only stock recipes supported by Sanctuary belong alongside the authored recipes.
-    private static readonly HashSet<Type> StockOutputs =
+    internal static readonly HashSet<Type> StockOutputs =
     [
         typeof(LeatherDyePot), typeof(MetalDyePot), typeof(WoodDyePot),
         typeof(Kindling), typeof(Shaft), typeof(Arrow), typeof(Bolt),
@@ -22,7 +22,7 @@ internal static partial class WorkshopRecipes
         typeof(ClockFrame), typeof(Axle), typeof(Gears), typeof(AxleGears), typeof(Springs), typeof(Hinge),
         typeof(ClockParts), typeof(SextantParts), typeof(ClockLeft), typeof(ClockRight), typeof(Sextant),
         typeof(Doublet), typeof(Shirt), typeof(FancyShirt), typeof(Tunic), typeof(Surcoat), typeof(PlainDress),
-        typeof(FancyDress), typeof(Cloak), typeof(Robe), typeof(JesterSuit), typeof(ShortPants), typeof(LongPants),
+        typeof(FancyDress), typeof(Cloak), typeof(Robe), typeof(JesterSuit), typeof(MaleKimono), typeof(FemaleKimono), typeof(ShortPants), typeof(LongPants),
         typeof(Pouch), typeof(Bag), typeof(Backpack), typeof(Kilt), typeof(Skirt), typeof(BodySash), typeof(FullApron), typeof(OilCloth),
         typeof(LocalMap), typeof(CityMap), typeof(SeaChart), typeof(WorldMap),
         typeof(SackFlour), typeof(Dough), typeof(SweetDough), typeof(CakeMix), typeof(CookieMix),
@@ -246,7 +246,7 @@ internal static partial class WorkshopRecipes
         var output = recipe.ItemType;
         if (!EquipmentCrafting.IsOutput(output) && TailoredLegwear.Contains(output))
             return recipe.Recipe == null && (int)recipe.RequiredExpansion <= (int)Core.Expansion;
-        return recipe.Recipe == null && recipe.RequiredExpansion == Expansion.None
+        return recipe.Recipe == null && (int)recipe.RequiredExpansion <= (int)Core.Expansion
             && !EquipmentCrafting.IsOutput(output) && !JewelleryCrafting.IsOutput(output) && !CarpentryCrafting.IsOutput(output)
             && (StockOutputs.Contains(output) || CraftTransactions.ToolType(output) || CraftFacilities.Processing(output)
                 || output != typeof(RestorationPotion) && typeof(BasePotion).IsAssignableFrom(output));
