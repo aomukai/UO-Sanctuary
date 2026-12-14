@@ -221,18 +221,20 @@ public sealed class GearProfiles : GenericPersistence
         if (state == null || state.Roll == null || state.ClassSkills == null || !Enum.IsDefined(state.Tier) || !Enum.IsDefined(state.Quality)
             || state.NativeSockets < 0 || state.TinkerSockets < 0 || state.NativeSockets > 2
             // Older helmets can have four or five sockets, including installed gems and runes.
-            || state.NamedSockets < 0 || state.NamedSockets > 5 || state.TinkerSockets > 5
-            || state.SocketCount > (item is SanctuaryQuiver ? QuiverEquipment.SocketLimit : 5)
+            || state.NamedSockets < 0 || state.NamedSockets > 6 || state.TinkerSockets > 6
+            || state.SocketCount > 6
             || state.NativeSockets != 0 && state.NativeSockets != (int)state.Quality
             || state.SocketCount > 0 && (state.Starter || item.LootType == LootType.Newbied
-                || !GearDetails.Socketable(item) && !(ClassGear.CosmeticClothing(item) && definition.Slot == GearSlot.Head))
+                || !GearDetails.Socketable(item) && !(ClassGear.CosmeticClothing(item) && definition.Slot == GearSlot.Head)
+                && !(item is SanctuaryQuiver && state.SocketCount <= QuiverEquipment.SocketLimit))
             || state.IdentifiedSaleOffer is { } offer && (!ValidOffer(offer) || state.Starter
                 || item.LootType == LootType.Newbied || item.Origin == ItemOrigin.Vendor))
         {
             throw new InvalidDataException("Invalid equipment tier, quality, socket provenance or sale offer.");
         }
         if (state.Runes == null || state.Gems == null || RuneSockets.Filled(state) > state.SocketCount || RuneSockets.Filled(state) > 0
-            && (!GearDetails.Socketable(item) || item.Origin == ItemOrigin.Vendor))
+            && (!GearDetails.Socketable(item) && !(item is SanctuaryQuiver && state.SocketCount <= QuiverEquipment.SocketLimit)
+                || item.Origin == ItemOrigin.Vendor))
         { throw new InvalidDataException("Invalid installed rune count or host."); }
         foreach (var rune in state.Runes) { RuneSockets.Validate(rune); }
         foreach (var gem in state.Gems) { GemSockets.Validate(gem); }

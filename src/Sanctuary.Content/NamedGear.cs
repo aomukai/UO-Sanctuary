@@ -166,8 +166,8 @@ public static class NamedGear
         try
         {
             var rolls = NamedPropertyRuntime.Templates(definition).Select(p => NamedPropertyRuntime.Roll(p.Key, p.Property, random, level)).ToArray();
-            int sockets = definition.Properties.Where(p => p.SourceEnabled && p.Code == "sock")
-                .Sum(p => rolls.Single(r => r.Key == "p/" + p.Slot).Value);
+            int sockets = Math.Min(definition.Properties.Where(p => p.SourceEnabled && p.Code == "sock")
+                .Sum(p => rolls.Single(r => r.Key == "p/" + p.Slot).Value), GearDetails.SocketLimit(item));
             var tier = Enum.Parse<GearTier>(basis.Tier);
             var state = new GearState(basis.Code, random.Next(basis.MinDefense, basis.MaxDefense + 1), false,
                 new(definition.Rarity == "Unique" ? GearRarity.Unique : GearRarity.Set, level,
@@ -236,7 +236,8 @@ public static class NamedGear
             if (!expected.TryGetValue(property.Key, out var template)) { throw new InvalidDataException("Unknown saved named property."); }
             NamedPropertyRuntime.Validate(template, property, state.Roll.ItemLevel);
         }
-        int sockets = state.NamedProperties.Where(r => expected[r.Key].Code == "sock" && r.Key.StartsWith("p/", StringComparison.Ordinal)).Sum(r => r.Value);
+        int sockets = Math.Min(state.NamedProperties.Where(r => expected[r.Key].Code == "sock" && r.Key.StartsWith("p/", StringComparison.Ordinal)).Sum(r => r.Value),
+            GearDetails.SocketLimit(item));
         if (state.NamedSockets != sockets) { throw new InvalidDataException("Named sockets lost their definition provenance."); }
     }
 

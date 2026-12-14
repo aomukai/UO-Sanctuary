@@ -21,8 +21,24 @@ public static class ItemStateChecks
         Register("item-state-check", Setup);
         Register("item-state-reload-check", () => Reload(false));
         Register("item-state-legacy-reload-check", () => Reload(true));
-        Register("item-state-write-legacy", () => File.WriteAllBytes(
-            Path.Join(Core.BaseDirectory, "Saves/SanctuaryEquipment/SanctuaryEquipment.bin"), VersionZero()));
+        Register("item-state-quiver-legacy", () => QuiverLegacy());
+        Register("item-state-write-legacy", () =>
+        {
+            File.WriteAllBytes(Path.Join(Core.BaseDirectory, "Saves/SanctuaryEquipment/SanctuaryEquipment.bin"), VersionZero());
+            // The v0 payload carries no named-gear rows, so the legacy snapshot's ammunition
+            // ledger must not reference named items either. Strip exactly those entries and
+            // persist the filtered ledger so a legacy reload stays self-consistent.
+            var stale = new List<Serial>();
+            foreach (var serial in NamedAmmunition.Quantities.Keys)
+            {
+                if (World.FindItem(serial) is { Deleted: false } item && ClassGear.State(item)?.NamedItemId != null) { stale.Add(serial); }
+            }
+            foreach (var serial in stale) { NamedAmmunition.Quantities.Remove(serial); }
+            var writer = new BufferWriter(new byte[1024 * 1024], true);
+            NamedAmmunition.Profiles.Capture();
+            NamedAmmunition.Profiles.Serialize(writer);
+            File.WriteAllBytes(Path.Join(Core.BaseDirectory, "Saves", NamedAmmunition.Profiles.SaveFilePath), writer.Buffer[..(int)writer.Position]);
+        });
     }
     private static void Register(string command, Action check) => ConsoleInputHandler.RegisterCommand(command,
         "Isolated item persistence check", _ => Core.LoopContext.Post(() =>
@@ -58,7 +74,7 @@ public static class ItemStateChecks
     {
         var reader = new BufferReader(Serialize());
         var writer = new BufferWriter(new byte[1024 * 1024], true);
-        Require(reader.ReadInt() == 9, "Expected gear version 9");
+        Require(reader.ReadInt() == 10, "Expected gear version 10");
         writer.Write(outputVersion);
         int migrations = reader.ReadInt();
         writer.Write(migrations);
@@ -105,6 +121,8 @@ public static class ItemStateChecks
             { reader.ReadString(); reader.ReadInt(); reader.ReadInt(); if(reader.ReadBool()){reader.ReadInt();} }
             reader.ReadByte(); // Starter class was added in version 8.
             reader.ReadBool(); // Gambled marker was added in version 9.
+            int classSkills = reader.ReadInt(); // Class-skill rolls were added in version 10.
+            for (int j = 0; j < classSkills; j++) { reader.ReadString(); reader.ReadInt(); }
             // A real pre-v6 world could not contain named gear. Omit those
             // rows from this synthetic old-world payload; callers restore
             // the complete current snapshot after checking migration.
@@ -126,6 +144,31 @@ public static class ItemStateChecks
         try { ClassGear.Profiles.Store(item, state); }
         catch (InvalidDataException) { rejected = true; }
         Require(rejected && State(item) == before, "Invalid state was stored or changed the previous record");
+    }
+    private static void QuiverLegacy()
+    {
+        var player = new PlayerMobile { Body = 0x190, Player = true, Name = "QuiverLegacy" };
+        new Account("quiver-legacy-save", Guid.NewGuid().ToString("N"))[0] = player;
+        player.AddItem(new Backpack());
+        player.RawStr = 200;
+        player.MoveToWorld(CombatPractice.FindFloor(Map.Trammel, 5550, 1150), Map.Trammel);
+        var quiver = new SanctuaryQuiver();
+        player.Backpack.DropItem(quiver);
+        var state = ClassGear.Profiles.Convert(quiver, 35, GearRarity.Normal, new Random(7));
+        // Worlds saved before the rework could hold two sockets on a quiver.
+        state = state with { Quality = CraftQuality.Superior, NativeSockets = 2, TinkerSockets = 0 };
+        ClassGear.Profiles.Store(quiver, state);
+        byte[] current = Serialize();
+        try
+        {
+            ClassGear.Profiles.Deserialize(new BufferReader(current));
+            ClassGear.Profiles.PostDeserialize();
+            var reloaded = ClassGear.State(quiver);
+            Require(reloaded.SocketCount == 2 && reloaded.NativeSockets == 2 && reloaded.TinkerSockets == 0,
+                "Legacy quiver sockets did not survive reload");
+            Reject(quiver, reloaded with { TinkerSockets = 1 });
+        }
+        finally { ClassGear.Profiles.Deserialize(new BufferReader(current)); player.Delete(); }
     }
     private static void Setup()
     {
@@ -153,8 +196,10 @@ public static class ItemStateChecks
                 state = state with { Roll = AffixBalance.Roll(ClassGear.Base(item), 35, GearRarity.Magic, new Random(50 + i), ClassGear.Implemented) };
             }
             bool storedSockets = GearDetails.Socketable(item) || historicalCloth;
-            state = state with { Quality = CraftQuality.Superior, NativeSockets = storedSockets ? 2 : 0,
-                TinkerSockets = storedSockets ? 3 : 0, Identified = false, IdentifiedSaleOffer = 234 + i };
+            int socketBudget = storedSockets ? GearDetails.SocketLimit(item) : 0;
+            int nativeSockets = socketBudget >= 2 ? 2 : 0;
+            state = state with { Quality = CraftQuality.Superior, NativeSockets = nativeSockets,
+                TinkerSockets = Math.Max(0, socketBudget - nativeSockets), Identified = false, IdentifiedSaleOffer = 234 + i };
             ClassGear.Profiles.Store(item, state);
             var details = GearDetails.Read(item);
             Require(details.Material == materials[i] && details.Durability == 17 && details.MaximumDurability == 73,
@@ -279,11 +324,13 @@ public static class ItemStateChecks
     {
         ClassGear.Profiles.Prune();
         byte[] current = Serialize();
-        foreach (int offset in new[] { 0, current.Length - 24, current.Length - 23, current.Length - 18, current.Length - 13, current.Length - 8, current.Length - 4 })
+        // Each offset lands in a validated field near the tail of the trailing record:
+        // version, rune count, gem count, named-property count and class-skill count.
+        // int.MaxValue is never legal in those fields, so every corruption must be rejected.
+        foreach (int offset in new[] { 0, current.Length - 23, current.Length - 18, current.Length - 13, current.Length - 8, current.Length - 4 })
         {
             var corrupt = (byte[])current.Clone();
-            if (offset == current.Length - 24 || offset == current.Length - 23) { corrupt[offset] = 255; }
-            else { BinaryPrimitives.WriteInt32LittleEndian(corrupt.AsSpan(offset), int.MaxValue); }
+            BinaryPrimitives.WriteInt32LittleEndian(corrupt.AsSpan(offset), int.MaxValue);
             bool rejected = false;
             try
             {
