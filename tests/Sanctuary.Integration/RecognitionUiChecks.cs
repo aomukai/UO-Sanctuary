@@ -76,7 +76,7 @@ public static class RecognitionUiChecks
         foreach (var item in _player.BankBox.FindItemsByType(typeof(Gold), true)) { gold.Add(item); }
         foreach (var item in gold) { item.Delete(); }
         _player.Backpack.DropItem(new Gold(6000)); _player.BankBox.DropItem(new Gold(10000));
-        _site = RecognitionChecks.Place(_player, Array.FindIndex(TownRecognition.Halls, h => h.Id == "Felucca/Britain"));
+        _site = RecognitionChecks.Place(_player, Array.FindIndex(TownRecognition.Halls, h => h.Id == "Trammel/Britain"));
         ClassCreation.Profiles.TryGet(_player.Serial, out _profile);
         _stats = ClassCreation.Profiles.Stats(_player.Serial);
         RecognitionChecks.ProclaimHero(_player);

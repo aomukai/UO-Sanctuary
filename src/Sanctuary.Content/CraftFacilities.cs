@@ -104,8 +104,21 @@ public static class CraftFacilities
     }
     public static void Initialize()
     {
+        RetireFeluccaStations();
         if (!ClassProfessions.Enabled) { return; }
         foreach (var site in _sites) EnsureStation(site);
+    }
+
+    // Felucca hosts no Sanctuary content by policy; delete persisted stations there each startup.
+    private static void RetireFeluccaStations()
+    {
+        List<TownCraftStation> retired = null;
+        foreach (var item in World.Items.Values)
+        {
+            if (item is TownCraftStation station && station.Map == Map.Felucca) { (retired ??= []).Add(station); }
+        }
+        if (retired == null) { return; }
+        foreach (var station in retired) { station.Delete(); }
     }
 
     internal static TownCraftStation Register(CraftFacility site)

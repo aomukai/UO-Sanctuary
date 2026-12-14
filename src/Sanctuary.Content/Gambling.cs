@@ -19,6 +19,7 @@ public static partial class Gambling
     [CallPriority(350)]
     public static void Initialize()
     {
+        RetireFeluccaGamblers();
         foreach (string code in _bases.Keys.ToArray())
         {
             var basis = _bases[code];
@@ -43,6 +44,19 @@ public static partial class Gambling
             Profiles.Put(site.Id, gambler.Serial);
         }
     }
+
+    // Felucca hosts no Sanctuary content by policy; delete persisted gamblers there each startup.
+    private static void RetireFeluccaGamblers()
+    {
+        List<TavernGambler> retired = null;
+        foreach (var mobile in World.Mobiles.Values)
+        {
+            if (mobile is TavernGambler gambler && gambler.Map == Map.Felucca) { (retired ??= []).Add(gambler); }
+        }
+        if (retired == null) { return; }
+        foreach (var gambler in retired) { gambler.Delete(); }
+    }
+
     public static int Level(PlayerMobile p) => ClassCreation.Profiles.TryGet(p.Serial, out var profile) ? profile.Level : 0;
     public static bool CanUse(PlayerMobile p, TavernGambler npc) => ClassProfessions.Enabled
         && p is { Alive: true, Deleted: false, Backpack: not null, Holding: null }

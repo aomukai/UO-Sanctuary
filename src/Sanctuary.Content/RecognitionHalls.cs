@@ -32,6 +32,7 @@ public static partial class TownRecognition
     [CallPriority(210)]
     public static void Initialize()
     {
+        RetireFeluccaOffices();
         if (!ClassProfessions.Enabled) { return; }
         int created = 0;
         var used = new HashSet<(Map, Point3D)>();
@@ -72,6 +73,26 @@ public static partial class TownRecognition
         }
         _logger.Information("Recognition: {Halls} civic offices; {Created} service objects created", Halls.Length, created);
     }
+
+    // Felucca hosts no Sanctuary content by policy; delete persisted civic offices there each startup.
+    private static void RetireFeluccaOffices()
+    {
+        List<PublicRecognitionWardrobe> wardrobes = null;
+        List<CivicRegistrar> registrars = null;
+        foreach (var item in World.Items.Values)
+        {
+            if (item is PublicRecognitionWardrobe wardrobe && wardrobe.Map == Map.Felucca) { (wardrobes ??= []).Add(wardrobe); }
+        }
+        foreach (var mobile in World.Mobiles.Values)
+        {
+            if (mobile is CivicRegistrar registrar && registrar.Map == Map.Felucca) { (registrars ??= []).Add(registrar); }
+        }
+        int removed = (wardrobes?.Count ?? 0) + (registrars?.Count ?? 0);
+        if (removed > 0) { _logger.Information("Recognition: removed {Count} Felucca civic office instances", removed); }
+        if (wardrobes != null) { foreach (var wardrobe in wardrobes) { wardrobe.Delete(); } }
+        if (registrars != null) { foreach (var registrar in registrars) { registrar.Delete(); } }
+    }
+
     private static Point3D OfficeFloor(Map map, Point3D anchor, HashSet<(Map, Point3D)> used)
     {
         for (int radius = 0; radius <= 8; radius++)

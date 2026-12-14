@@ -85,7 +85,7 @@ public static class WardrobeUiChecks
         foreach (var i in _player.Backpack.FindItemsByType(typeof(Gold), true)) { gold.Add(i); }
         foreach (var i in gold) { i.Delete(); }
         _player.Backpack.DropItem(new Gold(6000));
-        _site = RecognitionChecks.Place(_player, Array.FindIndex(TownRecognition.Halls, h => h.Id == "Felucca/Britain"));
+        _site = RecognitionChecks.Place(_player, Array.FindIndex(TownRecognition.Halls, h => h.Id == "Trammel/Britain"));
         Require(RecognitionChecks.AwardHeroAndCollect(_player, _site), "UI first ceremony failed");
         _initial = ClassProfessions.Profiles.Find(_player); ClassCreation.Profiles.TryGet(_player.Serial, out _profile);
         _stats = ClassCreation.Profiles.Stats(_player.Serial); _skills = Skills();
