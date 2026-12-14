@@ -1,0 +1,264 @@
+diff --git a/Projects/UOContent/Engines/Craft/Core/CraftContext.cs b/Projects/UOContent/Engines/Craft/Core/CraftContext.cs
+index 3e4cc54..5f05ca3 100644
+--- a/Projects/UOContent/Engines/Craft/Core/CraftContext.cs
++++ b/Projects/UOContent/Engines/Craft/Core/CraftContext.cs
+@@ -31,6 +31,8 @@ public CraftContext()
+         public bool DoNotColor { get; set; }
+         public bool FilterBySkill { get; set; }
+         public bool FilterByMaterials { get; set; }
++        // Search field state for the crafting menu; null or empty means search is inactive.
++        public string SearchQuery { get; set; }
+ 
+         public CraftMarkOption MarkOption { get; set; }
+ 
+diff --git a/Projects/UOContent/Engines/Craft/Core/CraftGump.cs b/Projects/UOContent/Engines/Craft/Core/CraftGump.cs
+index e5ed584..7d332fd 100644
+--- a/Projects/UOContent/Engines/Craft/Core/CraftGump.cs
++++ b/Projects/UOContent/Engines/Craft/Core/CraftGump.cs
+@@ -31,6 +31,8 @@ public enum CraftPage
+     private int _section = -1;
+     private const int SectionButton = 100000;
+     private const int EntryButton = 200000;
++    private const int SearchRowButton = 300000;
++    private const int SearchDetailButton = 400000;
+     private bool _filterBySkill;
+     private bool _filterByMaterials;
+ 
+@@ -64,14 +66,14 @@ protected override void BuildLayout(ref DynamicGumpBuilder builder)
+ 
+         builder.AddPage();
+ 
+-        builder.AddBackground(0, 0, 530, 437, 5054);
++        builder.AddBackground(0, 0, 530, 467, 5054);
+         builder.AddImageTiled(10, 10, 510, 22, 2624);
+         builder.AddImageTiled(10, 292, 150, 45, 2624);
+         builder.AddImageTiled(165, 292, 355, 45, 2624);
+-        builder.AddImageTiled(10, 342, 510, 85, 2624);
++        builder.AddImageTiled(10, 342, 510, 115, 2624);
+         builder.AddImageTiled(10, 37, 200, 250, 2624);
+         builder.AddImageTiled(215, 37, 305, 250, 2624);
+-        builder.AddAlphaRegion(10, 10, 510, 417);
++        builder.AddAlphaRegion(10, 10, 510, 447);
+ 
+         if (_craftSystem.GumpTitle.Number > 0)
+         {
+@@ -89,6 +91,12 @@ protected override void BuildLayout(ref DynamicGumpBuilder builder)
+         builder.AddButton(15, 402, 4017, 4019, 0);
+         builder.AddHtmlLocalized(50, 405, 150, 18, 1011441, LabelColor); // EXIT
+ 
++        // Search recipes by name
++        builder.AddLabel(15, 435, LabelHue, "Search recipes:");
++        builder.AddTextEntry(125, 432, 220, 20, LabelHue, 0, context?.SearchQuery ?? "");
++        builder.AddButton(355, 431, 4005, 4007, GetButtonID(6, 11));
++        builder.AddLabel(390, 434, LabelHue, "SEARCH");
++
+         if (HasRecipeRows)
+         {
+             builder.AddButton(270, 402, 4005, 4007, GetButtonID(6, 2));
+@@ -246,6 +254,10 @@ protected override void BuildLayout(ref DynamicGumpBuilder builder)
+         {
+             CreateResList(ref builder, true, _from);
+         }
++        else if (_page == CraftPage.None && context != null && !string.IsNullOrEmpty(context.SearchQuery))
++        {
++            CreateSearchList(ref builder, context.SearchQuery);
++        }
+         else if (_section >= 0 || Groups.Count == 0 && _sections.Length > 0 && _sections[0].Entries.Length > 0)
+         {
+             if (_section < 0) _section = 0;
+@@ -539,6 +551,107 @@ public void CreateItemList(ref DynamicGumpBuilder builder, int selectedGroup)
+         }
+     }
+ 
++    private void CreateSearchList(ref DynamicGumpBuilder builder, string query)
++    {
++        var rows = SearchRows(query);
++
++        if (rows.Count == 0)
++        {
++            builder.AddLabel(230, 63, LabelHue, $"No recipes match \"{query}\".");
++
++            return;
++        }
++
++        var visible = 0;
++
++        foreach (var (recipe, entry) in rows)
++        {
++            var slot = visible++;
++            var index = slot % 10;
++
++            if (index == 0)
++            {
++                if (slot > 0)
++                {
++                    builder.AddButton(370, 260, 4005, 4007, 0, GumpButtonType.Page, slot / 10 + 1);
++                    builder.AddHtmlLocalized(405, 263, 100, 18, 1044045, LabelColor); // NEXT PAGE
++                }
++
++                builder.AddPage(slot / 10 + 1);
++
++                if (slot > 0)
++                {
++                    builder.AddButton(220, 260, 4014, 4015, 0, GumpButtonType.Page, slot / 10);
++                    builder.AddHtmlLocalized(255, 263, 100, 18, 1044044, LabelColor); // PREV PAGE
++                }
++            }
++
++            if (recipe != null)
++            {
++                builder.AddButton(220, 60 + index * 20, 4005, 4007, SearchRowButton + slot);
++
++                int nameX = RecipeNameX(ref builder, recipe, 63 + index * 20);
++
++                if (recipe.NameNumber > 0)
++                {
++                    builder.AddHtmlLocalized(nameX, 63 + index * 20, 475 - nameX, 18, recipe.NameNumber, LabelColor);
++                }
++                else
++                {
++                    builder.AddLabel(nameX, 63 + index * 20, LabelHue, recipe.NameString);
++                }
++
++                builder.AddButton(480, 60 + index * 20, 4011, 4012, SearchDetailButton + slot);
++            }
++            else
++            {
++                builder.AddButton(220, 60 + index * 20, 4005, 4007, SearchRowButton + slot);
++                builder.AddLabel(255, 63 + index * 20, LabelHue, entry.Label);
++
++                if (entry.Hint != null)
++                {
++                    builder.AddTooltip(1042971, entry.Hint);
++                }
++            }
++        }
++    }
++
++    private List<(CraftItem Recipe, CraftMenuEntry Entry)> SearchRows(string query)
++    {
++        var rows = new List<(CraftItem Recipe, CraftMenuEntry Entry)>();
++
++        foreach (var group in Groups)
++        {
++            foreach (var item in group.CraftItems)
++            {
++                if (ShowsRecipe(item) && MatchesRecipeName(item, query))
++                {
++                    rows.Add((item, null));
++                }
++            }
++        }
++
++        foreach (var section in _sections)
++        {
++            foreach (var entry in section.Entries)
++            {
++                if (entry.Label.Contains(query, StringComparison.OrdinalIgnoreCase))
++                {
++                    rows.Add((null, entry));
++                }
++            }
++        }
++
++        return rows;
++    }
++
++    private static bool MatchesRecipeName(CraftItem item, string query)
++    {
++        var name = item.NameNumber > 0 ? Localization.GetText(item.NameNumber) : item.NameString;
++
++        return name.Contains(query, StringComparison.OrdinalIgnoreCase);
++    }
++
+     public void CreateGroupList(ref DynamicGumpBuilder builder)
+     {
+         var craftGroupCol = Groups;
+@@ -636,6 +749,41 @@ public override void OnResponse(NetState sender, in RelayInfo info)
+             return; // Canceled
+         }
+ 
++        if (info.ButtonID >= SearchRowButton)
++        {
++            var query = _craftSystem.GetContext(_from)?.SearchQuery;
++
++            if (!string.IsNullOrEmpty(query))
++            {
++                bool details = info.ButtonID >= SearchDetailButton;
++                int slot = info.ButtonID - (details ? SearchDetailButton : SearchRowButton);
++
++                var rows = SearchRows(query);
++
++                if (slot >= 0 && slot < rows.Count)
++                {
++                    var (recipe, entry) = rows[slot];
++
++                    if (details)
++                    {
++                        if (recipe != null && OffersRecipe(recipe))
++                        {
++                            _from.SendGump(new CraftGumpItem(_from, _craftSystem, recipe, _tool));
++                        }
++                    }
++                    else if (recipe != null)
++                    {
++                        CraftItem(recipe);
++                    }
++                    else
++                    {
++                        entry.Select();
++                    }
++                }
++            }
++
++            return;
++        }
+         if (info.ButtonID >= EntryButton)
+         {
+             int entry = info.ButtonID - EntryButton;
+@@ -648,6 +796,7 @@ public override void OnResponse(NetState sender, in RelayInfo info)
+             int section = info.ButtonID - SectionButton;
+             if (section < _sections.Length)
+             {
++                _craftSystem.GetContext(_from)?.SearchQuery = null;
+                 if (_sections[section].Open is { } open) open();
+                 else
+                 {
+@@ -678,6 +827,7 @@ public override void OnResponse(NetState sender, in RelayInfo info)
+                     if (index >= 0 && index < groups.Count && groups[index].CraftItems.Any(OffersRecipe))
+                     {
+                         context.LastGroupIndex = index;
++                        context.SearchQuery = null;
+                         _from.SendGump(new CraftGump(_from, _craftSystem, _tool, null));
+                     }
+ 
+@@ -856,6 +1006,7 @@ public override void OnResponse(NetState sender, in RelayInfo info)
+                                 }
+ 
+                                 context.LastGroupIndex = 501;
++                                context.SearchQuery = null;
+                                 _from.SendGump(new CraftGump(_from, _craftSystem, _tool, null));
+ 
+                                 break;
+@@ -937,6 +1088,21 @@ public override void OnResponse(NetState sender, in RelayInfo info)
+                                     context.FilterByMaterials = !context.FilterByMaterials;
+                                 }
+                                 _from.SendGump(new CraftGump(_from, _craftSystem, _tool, null));
++                                break;
++                            }
++                        case 11: // Search recipes by name
++                            {
++                                if (context == null)
++                                {
++                                    break;
++                                }
++
++                                var query = info.GetTextEntry(0)?.Trim();
++
++                                context.SearchQuery = string.IsNullOrEmpty(query) ? null : query;
++
++                                _from.SendGump(new CraftGump(_from, _craftSystem, _tool, null));
++
+                                 break;
+                             }
+                     }
