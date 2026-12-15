@@ -81,6 +81,12 @@ public static class SkillBindingNetwork
             return CorpseSkinning.UseBlade(player);
         if (ability == SkillBindingProtocol.AnimalTaming)
             return player.Alive && AlliedOverlap.Allowed(player) && player.UseSkill(SkillName.AnimalTaming);
+        if (ability == SkillBindingProtocol.Unsummon)
+            return Unsummon.Begin(player);
+        if (ability == SkillBindingProtocol.Mining)
+            return ClassHarvestTools.Use(player, SkillName.Mining);
+        if (ability == SkillBindingProtocol.Lumberjacking)
+            return ClassHarvestTools.Use(player, SkillName.Lumberjacking);
         if (!AlliedOverlap.Allowed(player))
             ClassCombat.WarnOverlap(player, ClassCombat.For(player), Core.TickCount);
         if (ability == CombatAbility.RaiseSkeleton)
@@ -105,6 +111,12 @@ public static class SkillBindingNetwork
         mask.Clear();
         for (int id = 1; id < ClassAbilities.Count; id++)
         { if (ClassCombat.Available(player, (CombatAbility)id)) { mask[id / 8] |= (byte)(1 << (id % 8)); } }
+        int unsummon = (int)SkillBindingProtocol.Unsummon;
+        mask[unsummon / 8] |= (byte)(1 << (unsummon % 8));
+        int mining = (int)SkillBindingProtocol.Mining;
+        mask[mining / 8] |= (byte)(1 << (mining % 8));
+        int lumberjacking = (int)SkillBindingProtocol.Lumberjacking;
+        mask[lumberjacking / 8] |= (byte)(1 << (lumberjacking % 8));
         var pair = SkillBindings.Instance.Get(player);
         var session = _sessions.GetValueOrDefault(player.Serial);
         bool utilityBindings = session?.UtilityBindings == true;

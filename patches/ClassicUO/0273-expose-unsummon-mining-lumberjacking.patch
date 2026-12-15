@@ -1,0 +1,58 @@
+--- a/src/ClassicUO.Client/Game/UI/Gumps/ClassSkillBarGump.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/ClassSkillBarGump.cs
+@@ -22,7 +22,20 @@
+                 CanMove = false, AcceptMouseInput = false
+             };
+         }
+-        ushort graphic = ClassSkillIcons.For(ability == SkillBindingProtocol.AnimalTaming ? CombatAbility.SummonSpiritWolf : ability);
++        if (ability == SkillBindingProtocol.Mining || ability == SkillBindingProtocol.Lumberjacking)
++        {
++            return new StaticPic((ushort)(ability == SkillBindingProtocol.Mining ? 0xE86 : 0xF43), 0) // Mining pick / Hatchet
++            {
++                X = x, Y = y, Width = size, Height = size, Alpha = available ? 1f : 0.5f,
++                CanMove = false, AcceptMouseInput = false
++            };
++        }
++        ushort graphic = ability switch
++        {
++            _ when ability == SkillBindingProtocol.Unsummon => ClassSkillIcons.For(CombatAbility.Teleport),
++            _ when ability == SkillBindingProtocol.AnimalTaming => ClassSkillIcons.For(CombatAbility.SummonSpiritWolf),
++            _ => ClassSkillIcons.For(ability)
++        };
+         if (graphic == 0)
+         {
+             return null;
+@@ -232,6 +245,12 @@
+         string hint = action != null ? "Click to open bindings." : "Aim at the world and press the key. Press S to assign.";
+         if (ability == SkillBindingProtocol.Skinning)
+             hint = "Press the key, then choose a nearby corpse.";
++        if (ability == SkillBindingProtocol.Unsummon)
++            hint = "Press the key, then click one of your summons.";
++        if (ability == SkillBindingProtocol.Mining)
++            hint = "Press the key, then choose where to mine.";
++        if (ability == SkillBindingProtocol.Lumberjacking)
++            hint = "Press the key, then choose a tree to chop.";
+         if (lowMana)
+             hint = "Not enough mana.\n" + hint;
+         var cell = Add(new DockCell(x, y, _step - 2, 40, lowMana ? 0xFF28204F : available ? CellFill : 0xFF262629,
+@@ -402,7 +421,8 @@
+     protected override void UpdateContents()
+     {
+         foreach (var child in Children.ToArray()) { child.Dispose(); }
+-        var skills = Enum.GetValues<CombatAbility>().Prepend(SkillBindingProtocol.Skinning).Prepend(SkillBindingProtocol.AnimalTaming)
++        var skills = Enum.GetValues<CombatAbility>().Prepend(SkillBindingProtocol.Lumberjacking).Prepend(SkillBindingProtocol.Mining)
++            .Prepend(SkillBindingProtocol.Unsummon).Prepend(SkillBindingProtocol.Skinning).Prepend(SkillBindingProtocol.AnimalTaming)
+             .Where(a => a != CombatAbility.None && ClassSkillBindingsClient.Available(a)).Append(CombatAbility.None).ToArray();
+         int pageSize = Math.Clamp((Client.Game.ClientBounds.Height - 179) / 38, 1, 10);
+         _page = Math.Clamp(_page, 0, (skills.Length - 1) / pageSize);
+@@ -450,7 +470,9 @@
+             }
+             Add(new Label(ability == CombatAbility.None ? "Clear binding" : SkillBindingProtocol.Label(ability), true, 0x481)
+             { X = 41, Y = 6, AcceptMouseInput = false });
+-            SetTooltip(ability == SkillBindingProtocol.Skinning ? "Hover and press F1–F12 to assign. Press that key and choose a corpse to skin." :
++            SetTooltip(ability == SkillBindingProtocol.Unsummon ? "Hover and press F1–F12 to assign. Press that key, then click one of your summoned creatures." :
++                ability == SkillBindingProtocol.Mining ? "Hover and press F1–F12 to assign. Press that key, then choose where to mine; a mining pick is required." :
++                ability == SkillBindingProtocol.Lumberjacking ? "Hover and press F1–F12 to assign. Press that key, then choose a tree to chop; an axe is required." :
+                 ability == SkillBindingProtocol.AnimalTaming ? "Hover and press F1–F12 to assign. Press that key to choose an animal." :
+                 ClassAbilities.SkeletonSummon(ability) ? "Summons beside you. Hover and press F1–F12 to assign; click to bind a mouse button." :
+                 "Hover and press F1–F12 to assign; left/right click to bind that mouse button.");
