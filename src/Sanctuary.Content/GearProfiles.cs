@@ -119,7 +119,7 @@ public sealed class GearProfiles : GenericPersistence
         }
         random ??= new Random();
         var roll = basis == null ? new GearRoll(GearRarity.Normal, itemLevel, 1, 0, [])
-            : AffixBalance.Roll(basis, itemLevel, rarity, random, ClassGear.Implemented);
+            : AffixBalance.Roll(basis, itemLevel, rarity, random, ClassGear.AffixFilter(basis));
         int defense = basis == null ? 0 : random.Next(basis.MinDefense, basis.MaxDefense + 1);
         var before = Find(item.Serial) ?? new GearState(definition.BaseCode, defense, false, roll);
         roll = roll with { RequiredLevel = Math.Max(EquipmentCrafting.EquipFloor(before.Tier), roll.RequiredLevel) };
@@ -154,7 +154,7 @@ public sealed class GearProfiles : GenericPersistence
             || !EquipmentCrafting.Identity(item.GetType(), tier, baseCode, ClassGear.Definition(item).BaseCode))
         { throw new ArgumentException("A fresh mapped Drop item and valid base tier/level are required."); }
         var basis = WearableSlots.Basis(item, EquipmentBalance.Base(baseCode)); random ??= Random.Shared;
-        var roll = AffixBalance.Roll(basis, monsterLevel, rarity, random, ClassGear.Implemented);
+        var roll = AffixBalance.Roll(basis, monsterLevel, rarity, random, ClassGear.AffixFilter(basis));
         roll = roll with { RequiredLevel = Math.Max(EquipmentCrafting.EquipFloor(tier), roll.RequiredLevel) };
         var state = ClassItemGrants.Grant(item, new GearState(baseCode, random.Next(basis.MinDefense, basis.MaxDefense + 1), false, roll)
         { Tier = tier, Identified = rarity == GearRarity.Normal }, random);
@@ -170,7 +170,7 @@ public sealed class GearProfiles : GenericPersistence
         {
             return null;
         }
-        var roll = AffixBalance.Roll(basis, before?.Roll.ItemLevel ?? 1, rarity, random, ClassGear.Implemented, guaranteed);
+        var roll = AffixBalance.Roll(basis, before?.Roll.ItemLevel ?? 1, rarity, random, ClassGear.AffixFilter(basis), guaranteed);
         if (roll.Affixes.Length == 0)
         {
             return null;

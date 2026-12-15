@@ -20,23 +20,59 @@ namespace Sanctuary;
 // hand item and refuses a paperdoll drop while a wand occupies the hand. A future iteration
 // should patch the client tiledata layer for the class tome arts to 2 so the client matches the
 // server.
+// Class book tints, applied to old and new items: necromancer black, warlock red, sorcerer blue.
+// No project-wide class colour convention existed, so these UO hue ids are chosen here.
+internal static class ClassTomeTint
+{
+    internal const int Warlock = 0x0026;      // Infernal Ledger — red
+    internal const int Sorcerer = 0x0059;     // Elemental Tome — blue
+    internal const int Necromancer = 0x0455;  // Necrotic Grimoire — black
+
+    // Decorative, non-wearable book arts (layer 0) the tomes used before the wearable-art fix.
+    internal static bool Decorative(int itemId) => itemId is 0xFF1 or 0xFF2;
+}
+
 [SerializationGenerator(0, false)]
 public partial class InfernalLedger : BaseShield
 {
     [Constructible]
-    public InfernalLedger() : base(0x2253) { Layer = Layer.TwoHanded; }
+    public InfernalLedger() : base(0x2253) { Layer = Layer.TwoHanded; Hue = ClassTomeTint.Warlock; }
+
+    // Retroactive repair for saves made before the wearable-art fix: a decorative art is swapped
+    // for the layer-1 wearable art, and the class tint is (re)applied. Serial, origin, captures
+    // and gear state are untouched.
+    [AfterDeserialization]
+    private void Restore()
+    {
+        if (ClassTomeTint.Decorative(ItemID)) { ItemID = 0x2253; }
+        Hue = ClassTomeTint.Warlock;
+    }
 }
 
 [SerializationGenerator(0, false)]
 public partial class ElementalTome : BaseShield
 {
     [Constructible]
-    public ElementalTome() : base(0x2D50) { Layer = Layer.TwoHanded; }
+    public ElementalTome() : base(0x2D50) { Layer = Layer.TwoHanded; Hue = ClassTomeTint.Sorcerer; }
+
+    [AfterDeserialization]
+    private void Restore()
+    {
+        if (ClassTomeTint.Decorative(ItemID)) { ItemID = 0x2D50; }
+        Hue = ClassTomeTint.Sorcerer;
+    }
 }
 
 [SerializationGenerator(0, false)]
 public partial class NecroticGrimoire : BaseShield
 {
     [Constructible]
-    public NecroticGrimoire() : base(0xEFA) { Layer = Layer.TwoHanded; }
+    public NecroticGrimoire() : base(0xEFA) { Layer = Layer.TwoHanded; Hue = ClassTomeTint.Necromancer; }
+
+    [AfterDeserialization]
+    private void Restore()
+    {
+        if (ClassTomeTint.Decorative(ItemID)) { ItemID = 0xEFA; }
+        Hue = ClassTomeTint.Necromancer;
+    }
 }
