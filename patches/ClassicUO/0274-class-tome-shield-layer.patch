@@ -1,0 +1,40 @@
+diff --git a/src/ClassicUO.Assets/ClassicUO.Assets.csproj b/src/ClassicUO.Assets/ClassicUO.Assets.csproj
+--- a/src/ClassicUO.Assets/ClassicUO.Assets.csproj
++++ b/src/ClassicUO.Assets/ClassicUO.Assets.csproj
+@@ -16,6 +16,7 @@
+     <Compile Include="../../../../shared/SkeletonAppearance.cs" Link="SkeletonAppearance.cs" />
+     <Compile Include="../../../../shared/TokunoAppearance.cs" Link="TokunoAppearance.cs" />
+     <Compile Include="../../../../shared/DruidFormVisualProtocol.cs" Link="DruidFormVisualProtocol.cs" />
++    <Compile Include="../../../../shared/ClassTomeGraphics.cs" Link="ClassTomeGraphics.cs" />
+   </ItemGroup>
+ 
+ </Project>
+diff --git a/src/ClassicUO.Assets/TileDataLoader.cs b/src/ClassicUO.Assets/TileDataLoader.cs
+--- a/src/ClassicUO.Assets/TileDataLoader.cs
++++ b/src/ClassicUO.Assets/TileDataLoader.cs
+@@ -2,6 +2,7 @@
+ 
+ using ClassicUO.IO;
+ using ClassicUO.Utility;
++using Sanctuary;
+ using System;
+ using System.Collections.Generic;
+ using System.Runtime.CompilerServices;
+@@ -78,6 +79,17 @@ namespace ClassicUO.Assets
+             _landData = [.. landTiles];
+             _staticData = [.. staticTiles];
+ 
++            // Sanctuary class tomes: the server equips them on Layer.TwoHanded (shield), while
++            // their stock tiledata layer is 1 (OneHanded). Force layer 2 here so every reader
++            // (equip request, paperdoll, container) matches the server and wand+tome works.
++            foreach (var art in ClassTomeGraphics.Arts)
++            {
++                if (art < _staticData.Length)
++                {
++                    _staticData[art].Layer = ClassTomeGraphics.ShieldLayer;
++                }
++            }
++
+ 
+             //path = Path.Combine(FileManager.UoFolderPath, "tileart.uop");
+ 

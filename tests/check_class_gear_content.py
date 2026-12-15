@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Prove class-tome retroactive art/tint repair and class-wand caster-only affixes.
+"""Prove class-tome repair, shield stats/block, and class-wand caster-only affixes.
 
 Boots a disposable server and runs `class-gear-content-check`, which loads a pre-fix
-decorative-art class tome back through Item.Serialize/Deserialize and rolls the class
+decorative-art class tome back through Item.Serialize/Deserialize, checks the tomes' shield
+base stats and live block chance with their class skill grant intact, and rolls the class
 wands' affixes across many seeds. Greps the server log for pass/fail.
 """
 import json

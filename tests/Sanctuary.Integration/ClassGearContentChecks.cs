@@ -5,6 +5,7 @@ using System.Linq;
 using Server;
 using Server.Items;
 using Server.Logging;
+using Server.Mobiles;
 
 namespace Sanctuary.Integration;
 
@@ -40,6 +41,7 @@ public static class ClassGearContentChecks
     private static void Scene()
     {
         TomeRepair();
+        TomeShields();
         WandAffixes();
     }
 
@@ -65,6 +67,54 @@ public static class ClassGearContentChecks
         Require(tome.Serial == serial, $"{name} serial changed across load");
         Log.Information("Tome {Name}: art 0x{Legacy:X} -> 0x{Art:X}, hue 0x{Hue:X}", name, legacyArt, wearableArt, hue);
         tome.Delete();
+    }
+
+    // The tomes are shields first: 4-6 defense and the Small Shield's base block of 5, on top of
+    // the class block. A level-99 / dexterity-100 character therefore blocks (5 + class block) *
+    // 85 / 198: Warlock 12%, Sorceress and Necromancer 10%. The Scribes skill grant must survive.
+    private static void TomeShields()
+    {
+        var tomes = new (string Code, string Name, DiabloClass Class, int Block, Func<Item> Make)[]
+        {
+            ("iledg", "InfernalLedger", DiabloClass.Warlock, 12, () => new InfernalLedger()),
+            ("etom", "ElementalTome", DiabloClass.Sorceress, 10, () => new ElementalTome()),
+            ("ntgr", "NecroticGrimoire", DiabloClass.Necromancer, 10, () => new NecroticGrimoire()),
+        };
+        foreach (var (code, name, characterClass, block, make) in tomes)
+        {
+            var basis = EquipmentBalance.Base(code);
+            Require(basis.Type == "shie", $"{code} is not a shield base");
+            Require(basis is { MinDefense: 4, MaxDefense: 6 }, $"{code} defense is {basis.MinDefense}-{basis.MaxDefense}, not 4-6");
+            Require(basis.Block == 5, $"{code} base block is {basis.Block}, not 5");
+            var tome = make();
+            Require(ClassGear.Base(tome)?.Block == 5, $"{name} item does not read the shield base block");
+            Require(ClassGear.Slot(tome) == GearSlot.Shield, $"{name} is not in the shield gear slot");
+            Require(ClassItemGrants.ClassOf(tome) == characterClass, $"{name} lost its inherent {characterClass} skill grant");
+            BlockChance(name, characterClass, block, tome);
+            tome.Delete();
+        }
+    }
+
+    private static void BlockChance(string name, DiabloClass characterClass, int expected, Item tome)
+    {
+        var player = new PlayerMobile { Body = 0x190, Name = name + "BlockFixture", Player = true };
+        player.AddItem(new Backpack());
+        ClassCreation.Profiles.Assign(player, characterClass);
+        ClassCreation.Profiles.AdvanceLevel(player, 99);
+        while (player.RawStr < 100)
+        {
+            Require(ClassCreation.Profiles.TrySpendStat(player, CharacterStat.Strength), $"{name} cannot spend strength");
+        }
+        while (player.RawDex < 100)
+        {
+            Require(ClassCreation.Profiles.TrySpendStat(player, CharacterStat.Dexterity), $"{name} cannot spend dexterity");
+        }
+        Require(player.EquipItem(tome), $"{name} did not equip on the shield layer");
+        int chance = ClassGear.BlockChance(player);
+        Require(chance == expected, $"{name} block chance is {chance}% at level 99/dex {player.Dex}, expected {expected}%");
+        player.Backpack.AddItem(tome);
+        Require(ClassGear.BlockChance(player) == 0, $"{name} still blocks with the tome off the shield slot");
+        player.Delete();
     }
 
     private static void RoundTrip(Item item)
