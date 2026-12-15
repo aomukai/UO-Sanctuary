@@ -44,7 +44,7 @@ public static class DualEquip
             if (mobile is RedMoon { Recruited: true } && first is BaseWeapon claw && second is BaseWeapon other
                 && claw.Layer != other.Layer && RedMoon.NinjaWeapon(claw) && RedMoon.NinjaWeapon(other))
                 return false;
-            if (mobile is GrindHrodisson { Recruited: true } && first is BaseAxe primary && second is BaseAxe secondary
+            if (mobile is GrindHrodisson { Recruited: true } && first is BaseWeapon primary && second is BaseWeapon secondary
                 && primary.Layer != secondary.Layer && GrindHrodisson.CanPair(primary) && GrindHrodisson.CanPair(secondary))
                 return false;
             return mobile is PlayerMobile owner && _transactions.TryGetValue(owner.Serial, out var transaction)

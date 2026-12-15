@@ -47,11 +47,11 @@ public partial class GrindHrodisson
         }
 
         if (now >= _nextLeap && !_swing.Running && Combatant is { } target && !InRange(target, 1)
-            && Weapon is BaseAxe axe && Usable(axe) && CanFight(owner, target, 6))
-            BeginLeap(owner, target, axe, level);
+            && Weapon is BaseWeapon sword && CanPair(sword) && Usable(sword) && CanFight(owner, target, 6))
+            BeginLeap(owner, target, sword, level);
     }
 
-    private void BeginLeap(PlayerMobile owner, Mobile target, BaseAxe axe, int level)
+    private void BeginLeap(PlayerMobile owner, Mobile target, BaseWeapon sword, int level)
     {
         var map = Map;
         int x = target.X + Math.Sign(X - target.X), y = target.Y + Math.Sign(Y - target.Y);
@@ -79,33 +79,33 @@ public partial class GrindHrodisson
                 Damage(foe, physical);
                 BarbarianMotionVisuals.LeapAreaContact(foe.Location, map);
             }
-            Strike(owner, target, axe, values, frenzy: false);
+            Strike(owner, target, sword, values, frenzy: false);
         }, out _swing);
     }
 
     internal TimeSpan BeginMelee(Mobile target)
     {
         if (_swing.Running || ControlMaster is not PlayerMobile owner || !CanFight(owner, target, 1)
-            || MercenaryCare.CompanionLevel(this) is not { } level || Weapon is not BaseAxe axe || !Usable(axe))
+            || MercenaryCare.CompanionLevel(this) is not { } level || Weapon is not BaseWeapon sword || !Usable(sword))
             return TimeSpan.FromMilliseconds(100);
 
         long now = Core.TickCount;
         bool stun = now >= _nextStun && target is BaseCreature foe && CombatStuns.Rules(foe, out _, out _);
-        var secondary = FindItemOnLayer(Layer.TwoHanded) as BaseAxe;
-        bool frenzy = !stun && secondary != axe && Usable(secondary) && CanPair(axe) && CanPair(secondary);
+        var secondary = FindItemOnLayer(Layer.TwoHanded) as BaseWeapon;
+        bool frenzy = !stun && WieldingPair;
         var ability = stun ? CombatAbility.Stun : frenzy ? CombatAbility.Frenzy : CombatAbility.BasicAttack;
         var values = ability == CombatAbility.BasicAttack ? null : CompanionBuild.Values(ability, level);
-        var timing = CompanionBuild.Timing(this, DiabloClass.Barbarian, stun ? CombatAbility.Stun : CombatAbility.BasicAttack, axe);
+        var timing = CompanionBuild.Timing(this, DiabloClass.Barbarian, stun ? CombatAbility.Stun : CombatAbility.BasicAttack, sword);
         if (stun)
             _nextStun = now + 5_000;
 
         Direction = GetDirectionTo(target);
-        axe.PlaySwingAnimation(this);
+        sword.PlaySwingAnimation(this);
         if (frenzy)
             BarbarianPairedVisuals.Swing(this, CombatAbility.Frenzy, secondary: false);
         Timer.StartTimer(TimeSpan.FromMilliseconds(timing.EffectMs), () =>
         {
-            Strike(owner, target, axe, values, frenzy);
+            Strike(owner, target, sword, values, frenzy);
             if (frenzy && CanFight(owner, target, 1) && Usable(secondary))
             {
                 BarbarianPairedVisuals.Swing(this, CombatAbility.Frenzy, secondary: true);
@@ -115,12 +115,19 @@ public partial class GrindHrodisson
         return TimeSpan.FromMilliseconds(Math.Max(timing.DurationMs, timing.EffectMs + (frenzy ? 200 : 0)));
     }
 
-    private bool Usable(BaseAxe axe) => axe != null && !axe.Deleted && axe.Parent == this && !ClassGear.Broken(axe)
-        && ClassGear.State(axe) is not { Identified: false };
+    private bool WieldingPair =>
+        FindItemOnLayer(Layer.OneHanded) is BaseWeapon main && CanPair(main) && Usable(main)
+        && FindItemOnLayer(Layer.TwoHanded) is BaseWeapon off && CanPair(off) && Usable(off);
 
-    private void Strike(PlayerMobile owner, Mobile target, BaseAxe axe, SkillValues values, bool frenzy)
+    internal (int Min, int Max, int Factor) WeaponDamage(BaseWeapon weapon, int level, int bonus) =>
+        CompanionBuild.WeaponDamage(this, weapon, level, bonus, sourceTwoHanded: WieldingPair ? false : null);
+
+    private bool Usable(BaseWeapon weapon) => weapon != null && !weapon.Deleted && weapon.Parent == this && !ClassGear.Broken(weapon)
+        && ClassGear.State(weapon) is not { Identified: false };
+
+    private void Strike(PlayerMobile owner, Mobile target, BaseWeapon weapon, SkillValues values, bool frenzy)
     {
-        if (!CanFight(owner, target, 1) || !Usable(axe) || MercenaryCare.CompanionLevel(this) is not { } level)
+        if (!CanFight(owner, target, 1) || !Usable(weapon) || MercenaryCare.CompanionLevel(this) is not { } level)
             return;
 
         int attack = CompanionBuild.Bonus(this, "att%");
@@ -134,19 +141,19 @@ public partial class GrindHrodisson
         if (ClassStats.CheckHit(this, target, attack) != true)
             return;
 
-        var (min, max, factor) = CompanionBuild.WeaponDamage(this, axe, level, bonus);
-        Damage(target, Utility.RandomMinMax(min, max) * factor / 100.0, axe);
+        var (min, max, factor) = WeaponDamage(weapon, level, bonus);
+        Damage(target, Utility.RandomMinMax(min, max) * factor / 100.0, weapon);
         if (frenzy)
             BarbarianFrenzyEffects.Gain(this, values, TimedEffects.Now);
         if (values?.Ability == CombatAbility.Stun && target is BaseCreature creature)
             CombatStuns.Apply(creature, values.DurationFrames);
     }
 
-    private void Damage(Mobile target, double physical, BaseAxe axe = null)
+    private void Damage(Mobile target, double physical, BaseWeapon weapon = null)
     {
         var parts = DefensiveArmors.Absorb(target, new GearDamage(physical, 0, 0, 0, 0), this);
         parts = parts with { Physical = GemCombat.Component(target, parts.Physical, target.PhysicalResistance, false) };
         var settled = DirectDamageParts.From(parts);
-        CompanionBuild.MeleeHit(this, target, axe, settled);
+        CompanionBuild.MeleeHit(this, target, weapon, settled);
     }
 }

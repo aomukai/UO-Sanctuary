@@ -94,7 +94,7 @@ internal static partial class GrindQuest
         ScriptedDialogue.Show(player, consort,
         [
             opening with { Replies = [.. opening.Replies, new("Ask about Bragi Asbjornsson", 1)] },
-            new("There was a mortal here who looked like your axe-man, only much taller. A cocky little brat. Had the queen allowed it, I would have eaten him alive on the spot.",
+            new("There was a mortal here who looked like your swordsman, only much taller. A cocky little brat. Had the queen allowed it, I would have eaten him alive on the spot.",
                 [new("What happened to him?", 2)]),
             new("I saw the demons kill him. They likely devoured the body. I would not have thee search for traces.",
                 [new("Speak to Grind", 0, (owner, speaker) =>
@@ -156,7 +156,7 @@ internal static partial class GrindQuest
                 [new("Continue", 2)], new("Seer Herkja", (ushort)NpcPortrait.Herkja)),
             new("It is the way of our people. I thought that would be enough. Thank you for finding out what happened to our son. You will always be welcome in Fjellheim.",
                 [new("Speak to Grind", 3)], new("Jarl Asbjorn Isisson", (ushort)NpcPortrait.Asbjorn)),
-            new("My own quest is done. My axe will always be at your service.",
+            new("My own quest is done. My swords will always be at your service.",
                 [new("Farewell", 0, (owner, _) =>
                 {
                     if (Present(owner) == null || !Advance(owner, GrindStage.ThingAccess, GrindStage.Complete))

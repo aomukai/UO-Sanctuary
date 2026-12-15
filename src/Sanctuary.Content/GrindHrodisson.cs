@@ -44,7 +44,7 @@ public partial class GrindHrodisson : ConversationNpc, IClassCompanion
     ];
     private static readonly ScriptedDialogue.Node[] _company =
     [
-        new("My axes are ready. What is on your mind?", _topics),
+        new("My swords are ready. What is on your mind?", _topics),
         new("I struck him. I struck his hired men. And when the watch laid hands on me, I struck one of them too. You needn’t dress it up.",
             [new("Would you do it again?", 2), new("Back", 0)]),
         new("I’d ask the serving woman to stand farther back.", [new("Back", 0)]),
@@ -63,7 +63,7 @@ public partial class GrindHrodisson : ConversationNpc, IClassCompanion
     ];
 
     DiabloClass IClassCompanion.CombatClass => DiabloClass.Barbarian;
-    CompanionEquipmentStyle IClassCompanion.EquipmentStyle => CompanionEquipmentStyle.DualAxes;
+    CompanionEquipmentStyle IClassCompanion.EquipmentStyle => CompanionEquipmentStyle.DualTwoHandedSwords;
     public override bool IsInvulnerable => !Recruited;
     public override bool WandersWhileGuarding => false;
     public override bool CanBeRenamedBy(Mobile from) => false;
@@ -100,8 +100,8 @@ public partial class GrindHrodisson : ConversationNpc, IClassCompanion
         grind.AddItem(new RingmailArms());
         grind.AddItem(new RingmailGloves());
         grind.AddItem(new FurCape());
-        grind.AddItem(new Hatchet { Layer = Layer.OneHanded });
-        grind.AddItem(new Hatchet { Layer = Layer.TwoHanded });
+        grind.AddItem(new CrescentBlade { Layer = Layer.OneHanded });
+        grind.AddItem(new CrescentBlade { Layer = Layer.TwoHanded });
         grind.SetSpeed(0.12, grind.PassiveSpeed, isPassive: true);
         if (!grind.SetControlMaster(player) || !MercenaryCare.Register(player, grind, profile.Level, replacing: previous))
         {
@@ -230,35 +230,62 @@ public partial class GrindHrodisson : ConversationNpc, IClassCompanion
     public override bool OnDragDrop(Mobile from, Item dropped) =>
         CanHandleGear(from) && (dropped is BasePotion ? Backpack?.TryDropItem(from, dropped, true) == true : base.OnDragDrop(from, dropped));
 
-    internal static bool CanPair(BaseAxe axe) => ClassGear.Base(axe)?.TwoHanded != true;
+    internal static bool CanPair(BaseWeapon weapon) =>
+        ClassGear.Base(weapon) is { TwoHanded: true, OneOrTwoHanded: true } basis && ClassItemTypes.Is(basis.Type, "swor");
+
+    public override void OnItemRemoved(Item item)
+    {
+        base.OnItemRemoved(item);
+        if (!Recruited || Deleted)
+            return;
+        if (FindItemOnLayer(Layer.TwoHanded) == null && FindItemOnLayer(Layer.OneHanded) is BaseWeapon solo && CanPair(solo))
+            solo.Layer = Layer.TwoHanded;
+    }
 
     public override bool EquipItem(Item item)
     {
         if (!Recruited)
             return base.EquipItem(item);
-        if (item is BaseShield || item is BaseWeapon and not BaseAxe || EquipmentBalance.EffectiveWeight(item) == GearWeight.Heavy)
+        if (item is BaseShield || item is BaseWeapon weapon && !CanPair(weapon)
+            || EquipmentBalance.EffectiveWeight(item) == GearWeight.Heavy)
         {
-            ControlMaster?.SendMessage("Grind uses axes and wears armour up to medium weight.");
+            ControlMaster?.SendMessage("Grind uses two-handed swords in both hands and wears armour up to medium weight.");
             return false;
         }
-        if (item is not BaseAxe axe)
+        if (item is not BaseWeapon sword)
             return base.EquipItem(item);
 
-        var original = axe.Layer;
-        var main = FindItemOnLayer(Layer.OneHanded);
-        var off = FindItemOnLayer(Layer.TwoHanded);
-        if (main == null && off == null)
-            axe.Layer = CanPair(axe) ? Layer.OneHanded : Layer.TwoHanded;
-        else if (CanPair(axe) && main is BaseAxe mainAxe && CanPair(mainAxe) && off == null)
-            axe.Layer = Layer.TwoHanded;
-        else if (CanPair(axe) && off is BaseAxe offAxe && CanPair(offAxe) && main == null)
-            axe.Layer = Layer.OneHanded;
-        else
+        var original = sword.Layer;
+        var main = FindItemOnLayer(Layer.OneHanded) as BaseWeapon;
+        var off = FindItemOnLayer(Layer.TwoHanded) as BaseWeapon;
+        if (main != null && !CanPair(main) || off != null && !CanPair(off))
+        {
+            ControlMaster?.SendMessage("Grind can only pair two-handed swords.");
             return false;
+        }
 
-        if (base.EquipItem(axe))
+        var offLayer = off?.Layer ?? Layer.Invalid;
+        if (main == null && off == null)
+            sword.Layer = Layer.TwoHanded;
+        else if (main == null)
+        {
+            // A solo sword rests in the two-handed layer. Move it to the main hand and pair the new sword.
+            off.Layer = Layer.OneHanded;
+            sword.Layer = Layer.TwoHanded;
+        }
+        else if (off == null)
+            sword.Layer = Layer.TwoHanded;
+        else
+        {
+            ControlMaster?.SendMessage("Grind has no free hand for that.");
+            return false;
+        }
+
+        if (base.EquipItem(sword))
             return true;
-        axe.Layer = original;
+        sword.Layer = original;
+        if (main == null && off != null)
+            off.Layer = offLayer;
         return false;
     }
 }

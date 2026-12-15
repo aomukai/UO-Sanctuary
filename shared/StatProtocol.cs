@@ -21,7 +21,7 @@ public static class StatProtocol
     public const int Values = (int)StatField.Count;
 }
 
-public enum CompanionEquipmentStyle : byte { Crossbow, Sword, Bow, MaceAndShield, DualAxes, Staff, NinjaWeapons, TwoHandedSwords }
+public enum CompanionEquipmentStyle : byte { Crossbow, Sword, Bow, MaceAndShield, DualTwoHandedSwords, Staff, NinjaWeapons, TwoHandedSwords }
 public enum CompanionStatRequest : byte { Snapshot, OpenSheet, Vitals }
 
 public enum CompanionStatField

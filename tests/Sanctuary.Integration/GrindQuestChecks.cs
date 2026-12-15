@@ -17,9 +17,112 @@ public static class GrindQuestChecks
 {
     private static readonly ILogger Log = LogFactory.GetLogger(typeof(GrindQuestChecks));
     private const string Result = "grind-quest-check";
+    private const string SwordResult = "grind-swords-check";
+    private const string SwordReloadResult = "grind-swords-reload-check";
 
-    public static void Configure() => ConsoleInputHandler.RegisterCommand(Result, "Exercise Grind's personal quest",
-        _ => Core.LoopContext.Post(() => FixtureNetwork.Connected(Result, Check)));
+    public static void Configure()
+    {
+        ConsoleInputHandler.RegisterCommand(Result, "Exercise Grind's personal quest",
+            _ => Core.LoopContext.Post(() => FixtureNetwork.Connected(Result, Check)));
+        ConsoleInputHandler.RegisterCommand(SwordResult, "Exercise Grind's paired two-handed swords",
+            _ => Core.LoopContext.Post(() => Run(SwordResult, SwordCheck)));
+        ConsoleInputHandler.RegisterCommand(SwordReloadResult, "Recheck Grind's paired two-handed swords after reload",
+            _ => Core.LoopContext.Post(() => Run(SwordReloadResult, SwordReloadCheck)));
+    }
+
+    private static void Run(string result, Action action)
+    {
+        try
+        {
+            action();
+            Log.Information("{Result}: passed", result);
+        }
+        catch (Exception exception)
+        {
+            Log.Error(exception, "{Result}: failed", result);
+        }
+    }
+
+    private static void SwordCheck()
+    {
+        var player = new PlayerMobile { Body = 0x190, Player = true, Name = "Grind sword fixture" };
+        player.AddItem(new Backpack());
+        ClassCreation.Profiles.Assign(player, DiabloClass.Barbarian);
+        FixtureSpace.Corridor(player, 6913, 12, 3400);
+        var grind = GrindHrodisson.Join(player) ?? throw new InvalidOperationException("Grind did not join the sword fixture");
+        var level = ClassStats.Level(player);
+        var main = grind.FindItemOnLayer(Layer.OneHanded) as BaseWeapon;
+        var off = grind.FindItemOnLayer(Layer.TwoHanded) as BaseWeapon;
+        Require(main is CrescentBlade && off is CrescentBlade, "Grind did not start with two two-handed swords");
+        Require(((IClassCompanion)grind).EquipmentStyle == CompanionEquipmentStyle.DualTwoHandedSwords,
+            "Grind's equipment style is not dual two-handed swords");
+        Require(GrindHrodisson.CanPair(main) && GrindHrodisson.CanPair(off), "Grind's starter swords are not a valid pair");
+        var basis = ClassGear.Base(main);
+        Require(grind.WeaponDamage(main, level, 0).Min == basis.MinDamage
+            && grind.WeaponDamage(main, level, 0).Max == basis.MaxDamage
+            && grind.WeaponDamage(off, level, 0).Min == basis.MinDamage
+            && grind.WeaponDamage(off, level, 0).Max == basis.MaxDamage,
+            "A paired sword did not use the one-handed damage endpoints");
+
+        grind.Backpack.DropItem(main);
+        grind.Backpack.DropItem(off);
+        Require(main.Parent != grind && off.Parent != grind, "Grind's starter swords could not be unequipped");
+        Require(grind.EquipItem(main) && main.Layer == Layer.TwoHanded, "A solo sword did not take the two-handed layer");
+        var solo = grind.WeaponDamage(main, level, 0);
+        Require(solo.Min == basis.TwoHandMin && solo.Max == basis.TwoHandMax,
+            $"A solo sword did not use the two-handed damage endpoints ({solo.Min}-{solo.Max})");
+        Require(grind.EquipItem(off) && main.Layer == Layer.OneHanded && off.Layer == Layer.TwoHanded,
+            "A second sword could not pair with a solo two-handed sword");
+        Require(grind.WeaponDamage(main, level, 0).Min == basis.MinDamage && grind.WeaponDamage(off, level, 0).Min == basis.MinDamage,
+            "A sword pair did not switch both hands to one-handed damage");
+
+        grind.Backpack.DropItem(main);
+        Require(off.Layer == Layer.TwoHanded && main.Parent != grind, "The remaining paired sword did not become solo");
+        Require(grind.EquipItem(main) && off.Layer == Layer.OneHanded && main.Layer == Layer.TwoHanded,
+            "The reverse equip order did not pair the swords");
+        Require(grind.WeaponDamage(main, level, 0).Min == basis.MinDamage && grind.WeaponDamage(off, level, 0).Min == basis.MinDamage,
+            "The reverse pair did not use one-handed damage");
+
+        var katana = new Katana();
+        var axe = new TwoHandedAxe();
+        var shield = new HeaterShield();
+        var third = new CrescentBlade();
+        var plate = new PlateChest();
+        Require(!grind.EquipItem(katana) && katana.Parent != grind, "Grind accepted a one-handed sword");
+        Require(!grind.EquipItem(axe) && axe.Parent != grind, "Grind accepted a pure two-handed axe");
+        Require(!grind.EquipItem(shield) && shield.Parent != grind, "Grind accepted a shield");
+        Require(!grind.EquipItem(third) && third.Parent != grind, "Grind accepted a third sword");
+        Require(!grind.EquipItem(plate), "Grind could equip heavy armour");
+        katana.Delete();
+        axe.Delete();
+        shield.Delete();
+        third.Delete();
+        plate.Delete();
+        Require(main.Parent == grind && off.Parent == grind && main.Layer == Layer.TwoHanded && off.Layer == Layer.OneHanded,
+            "A refused item changed Grind's sword pair");
+    }
+
+    private static void SwordReloadCheck()
+    {
+        var grind = World.Mobiles.Values.OfType<GrindHrodisson>().Single(actor => actor.Recruited && !actor.Deleted);
+        var state = MercenaryCare.States.TryGetValue(grind.Serial, out var saved)
+            ? saved : throw new InvalidOperationException("Grind lost his mercenary state across the reload");
+        var player = World.FindMobile(state.Owner) as PlayerMobile
+            ?? throw new InvalidOperationException("Grind's owner did not survive the reload");
+        var main = grind.FindItemOnLayer(Layer.TwoHanded) as BaseWeapon;
+        var off = grind.FindItemOnLayer(Layer.OneHanded) as BaseWeapon;
+        Require(main is CrescentBlade && off is CrescentBlade, "Grind's sword pair did not survive the reload");
+        Require(GrindHrodisson.CanPair(main) && GrindHrodisson.CanPair(off), "The reloaded swords are not a valid pair");
+        Require(((IClassCompanion)grind).EquipmentStyle == CompanionEquipmentStyle.DualTwoHandedSwords,
+            "Grind's equipment style changed across the reload");
+        var basis = ClassGear.Base(main);
+        var level = ClassStats.Level(player);
+        Require(grind.WeaponDamage(main, level, 0).Min == basis.MinDamage
+            && grind.WeaponDamage(main, level, 0).Max == basis.MaxDamage
+            && grind.WeaponDamage(off, level, 0).Min == basis.MinDamage
+            && grind.WeaponDamage(off, level, 0).Max == basis.MaxDamage,
+            "The reloaded sword pair did not keep one-handed damage endpoints");
+    }
 
     private static void Check(NetState network)
     {
@@ -86,8 +189,9 @@ public static class GrindQuestChecks
         Require(grind != null && GrindQuest.Stage(player) == GrindStage.Recruited && !player.Region.IsPartOf("Trinsic")
             && grind.Map == map && player.InRange(grind, 12), "Grind did not join and leave Trinsic with the player");
         Require(map.CanFit(player.X, player.Y, player.Z, 16, checkMobiles: false), "The watch ejected the player onto a blocked tile");
-        Require(grind.FindItemOnLayer(Layer.OneHanded) is BaseAxe && grind.FindItemOnLayer(Layer.TwoHanded) is BaseAxe,
-            "Grind did not start with two axes");
+        Require(grind.FindItemOnLayer(Layer.OneHanded) is CrescentBlade && grind.FindItemOnLayer(Layer.TwoHanded) is CrescentBlade
+            && ((IClassCompanion)grind).EquipmentStyle == CompanionEquipmentStyle.DualTwoHandedSwords,
+            "Grind did not start with two paired two-handed swords");
 
         var town = Region.Find(captain.Location, map);
         Require(!town.OnMoveInto(player, Direction.East, captain.Location, player.Location), "The watch admitted Grind");
@@ -187,7 +291,7 @@ public static class GrindQuestChecks
         ClassCreation.Profiles.AdvanceLevel(player, 25);
         var offhand = grind.FindItemOnLayer(Layer.TwoHanded);
         grind.Backpack.DropItem(offhand);
-        Require(grind.EquipItem(offhand) && offhand.Layer == Layer.TwoHanded, "A second axe could not be re-equipped");
+        Require(grind.EquipItem(offhand) && offhand.Layer == Layer.TwoHanded, "A second sword could not be re-equipped");
         var plate = new PlateChest();
         Require(!grind.EquipItem(plate), "Grind could equip heavy armour");
         plate.Delete();
@@ -257,7 +361,7 @@ public static class GrindQuestChecks
                 grind.BeginMelee(livingTarget);
                 Later(frenzy.EffectMs + 300, () =>
                 {
-                    Require(BarbarianFrenzyEffects.State(grind) is { Charges: >= 2 }, "Frenzy did not register both axe hits");
+                    Require(BarbarianFrenzyEffects.State(grind) is { Charges: >= 2 }, "Frenzy did not register both sword hits");
                     Require(SkillHealth.Balance256(grind) > 20 * 256 && livingTarget.Hits < livingTarget.HitsMax,
                         $"Frenzy recovery: Grind life {SkillHealth.Balance256(grind)}/256, ogre HP {livingTarget.Hits}/{livingTarget.HitsMax}, drain {GemCombat.Drain(livingTarget)}");
                     livingTarget.Delete();
