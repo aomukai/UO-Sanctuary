@@ -37,6 +37,16 @@ public static class ClassGear
         }
         return true;
     }
+    // Class caster wands (the three iwnd/ietm/ngmd bases) keep only caster/generic affixes; the
+    // shared type-"wand" pool also covers the generic charged wands, which keep the full pool.
+    internal static Func<AffixDefinition, bool> AffixFilter(NormalBase basis)
+    {
+        if (basis is { Type: "wand", Code: "iwnd" or "ietm" or "ngmd" })
+        {
+            return affix => Implemented(affix) && ClassWandAffixes.Allows(affix);
+        }
+        return Implemented;
+    }
     public static bool Converted(Item item) => item != null && (item is not WarlockGrimoire||GrimoireEquipment.Ready(item)) && EquipmentBalance.TryGet(item, out var definition)
         && definition.Category != "Unarmed";
     public static GearDefinition Definition(Item item) => item == null ? null : GrimoireEquipment.Definition(item) ?? NamedGear.Definition(item, State(item))
