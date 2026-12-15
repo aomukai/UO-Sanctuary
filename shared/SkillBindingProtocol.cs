@@ -14,11 +14,14 @@ public static class SkillBindingProtocol
     // Spare availability-mask bits and slot values outside the class talent table.
     public const CombatAbility Skinning = (CombatAbility)246;
     public const CombatAbility AnimalTaming = (CombatAbility)247;
-    public static bool IsUtility(CombatAbility ability) => ability is AnimalTaming or Skinning;
+    public const CombatAbility Unsummon = (CombatAbility)245;
+    public const CombatAbility Mining = (CombatAbility)242;
+    public const CombatAbility Lumberjacking = (CombatAbility)243;
+    public static bool IsUtility(CombatAbility ability) => ability is Unsummon or AnimalTaming or Skinning or Mining or Lumberjacking;
     public static bool ValidQuick(CombatAbility ability) => IsUtility(ability) || ClassAbilities.Valid(ability);
     public static string Label(CombatAbility ability) => ability switch
     {
-        AnimalTaming => "Animal Taming", Skinning => "Skinning", _ => ClassAbilities.Label(ability)
+        Unsummon => "Unsummon", AnimalTaming => "Animal Taming", Skinning => "Skinning", Mining => "Mining", Lumberjacking => "Lumberjacking", _ => ClassAbilities.Label(ability)
     };
     // Legacy servers validate but otherwise ignore the ability byte in a poll.
     public const CombatAbility ExtendedSummonCountsCapability = CombatAbility.BasicAttack;

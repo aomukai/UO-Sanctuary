@@ -51,6 +51,9 @@ public sealed class SkillBindings : GenericPersistence
     internal static bool QuickAvailable(PlayerMobile player, CombatAbility ability) =>
         ability switch
         {
+            SkillBindingProtocol.Unsummon => true,
+            SkillBindingProtocol.Mining => true,
+            SkillBindingProtocol.Lumberjacking => true,
             SkillBindingProtocol.AnimalTaming => YewStory.Has(player, YewProgress.Taming),
             SkillBindingProtocol.Skinning => ClassCombat.Enabled(player),
             _ => ClassCombat.Available(player, ability)
