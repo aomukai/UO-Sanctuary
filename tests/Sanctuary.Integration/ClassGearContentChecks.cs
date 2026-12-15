@@ -10,11 +10,14 @@ using Server.Mobiles;
 namespace Sanctuary.Integration;
 
 /// <summary>
-/// Class-tome wearable-art/tint repair and class-wand caster-only itemization.
+/// Class-tome wearable-art/tint repair, shield stats, Warlock two-hander pairing and class-wand
+/// caster-only itemization.
 ///  (1) A class tome saved with a decorative (layer-0, non-wearable) art must be repaired to its
 ///      layer-1 wearable art and class tint when it is deserialized, without touching its serial.
 ///  (2) The three class wands must never roll melee-only affixes and must still be able to roll
 ///      generic caster effects (faster cast / mana / mana after kill).
+///  (3) A Warlock's two-handed weapon pairs with the Warlock class tome (InfernalLedger) in either
+///      equip order; ordinary shields, another class's tome and non-Warlock wearers stay refused.
 /// The tome repair is exercised through the real Item.Serialize/Deserialize (i.e. load) path.
 /// </summary>
 public static class ClassGearContentChecks
@@ -34,7 +37,7 @@ public static class ClassGearContentChecks
 
     public static void Configure()
     {
-        ConsoleInputHandler.RegisterCommand("class-gear-content-check", "Class tome art/tint repair on load + class wand caster-only affixes",
+        ConsoleInputHandler.RegisterCommand("class-gear-content-check", "Class tome art/tint repair, Warlock two-hander pairing + class wand caster-only affixes",
             _ => Core.LoopContext.Post(() => { try { Scene(); Log.Information("{Tag}: passed", "class-gear-content-check"); } catch (Exception e) { Log.Error(e, "{Tag}: failed", "class-gear-content-check"); } }));
     }
 
@@ -42,6 +45,7 @@ public static class ClassGearContentChecks
     {
         TomeRepair();
         TomeShields();
+        TomePairing();
         WandAffixes();
     }
 
@@ -115,6 +119,129 @@ public static class ClassGearContentChecks
         player.Backpack.AddItem(tome);
         Require(ClassGear.BlockChance(player) == 0, $"{name} still blocks with the tome off the shield slot");
         player.Delete();
+    }
+
+    // The Warlock class tome is the off-hand companion for an innate two-handed weapon, in either
+    // equip order. Ordinary shields, another class's tome and a non-Warlock wearer stay refused,
+    // and the paired weapon keeps its two-handed damage endpoints and shield-slot tome stats.
+    private static void TomePairing()
+    {
+        var warlock = Fighter(DiabloClass.Warlock, "TomePairWarlock");
+        try
+        {
+            var weapon = HalberdFor(warlock, "Warlock pair");
+            var tome = LedgerFor(warlock, "Warlock pair");
+            Require(warlock.EquipItem(weapon) && weapon.Layer == Layer.TwoHanded, "Warlock two-hander did not equip alone");
+            Require(warlock.EquipItem(tome) && tome.Layer == Layer.TwoHanded && weapon.Layer == Layer.OneHanded,
+                "InfernalLedger did not pair as the Warlock off-hand companion");
+            AssertPair(warlock, weapon, tome);
+            warlock.AddToBackpack(tome);
+            Require(weapon.Layer == Layer.TwoHanded && WeaponHands.TwoHanded(weapon),
+                "Removing the paired ledger did not restore the two-handed footprint");
+            warlock.AddToBackpack(weapon);
+            Require(warlock.EquipItem(tome) && tome.Layer == Layer.TwoHanded, "Ledger did not equip first");
+            Require(warlock.EquipItem(weapon) && weapon.Layer == Layer.OneHanded && tome.Layer == Layer.TwoHanded,
+                "Reversed Warlock tome pairing order failed");
+            AssertPair(warlock, weapon, tome);
+            warlock.AddToBackpack(tome);
+            var grimoire = WarlockGrimoire.CreatePrepared(new("wa1", 99, GrimoirePrepared.Base("wa1").MaximumDefense, "of Shadows", []));
+            Require(warlock.AddToBackpack(grimoire) && warlock.EquipItem(grimoire)
+                && grimoire.Layer == Layer.TwoHanded && weapon.Layer == Layer.OneHanded,
+                "Prepared WarlockGrimoire pairing regressed");
+            Require(GrimoireEquipment.Ready(grimoire) && WarlockHands.CanPair(warlock, weapon, grimoire)
+                && ClassGear.Active(warlock, grimoire)
+                && ClassGear.Damage(weapon) == (ClassGear.Base(weapon).TwoHandMin, ClassGear.Base(weapon).TwoHandMax),
+                "Prepared WarlockGrimoire lost its companion stats or two-handed damage");
+        }
+        finally
+        {
+            warlock.Delete();
+        }
+
+        var wand = new InfernalWand();
+        try
+        {
+            Require(!GrimoireEquipment.Ready(wand), "Warlock class wand counted as an off-hand book");
+        }
+        finally
+        {
+            wand.Delete();
+        }
+        Refuse(DiabloClass.Warlock, new HeaterShield(), "Warlock two-hander with an ordinary shield");
+        Refuse(DiabloClass.Warlock, new ElementalTome(), "Warlock two-hander with another class's tome");
+        Refuse(DiabloClass.Sorceress, new InfernalLedger(), "Non-Warlock two-hander with the Warlock tome");
+    }
+
+    private static void AssertPair(PlayerMobile player, Item weapon, Item tome)
+    {
+        Require(WarlockHands.CanPair(player, weapon, tome) && WarlockHands.CanPair(player, tome, weapon),
+            "InfernalLedger is not recognised as the Warlock off-hand companion");
+        Require(ClassGear.Active(player, weapon) && ClassGear.Active(player, tome) && ClassGear.Slot(tome) == GearSlot.Shield,
+            "Paired Warlock gear is inactive or left the shield slot");
+        Require(WeaponHands.Pair(player) == null && WeaponHands.TwoHanded(weapon),
+            "Warlock tome pairing leaked into the native dual-wield or one-handed damage path");
+        var basis = ClassGear.Base(weapon);
+        Require(ClassGear.Damage(weapon) == (basis.TwoHandMin, basis.TwoHandMax),
+            "Paired Warlock two-hander used its one-handed damage endpoints");
+        Require(ClassGear.Base(tome) is { MinDefense: 4, MaxDefense: 6, Block: 5 } && ClassGear.Defense(tome) is >= 4 and <= 6,
+            "InfernalLedger lost its class-tome 4-6 defense / 5 block base");
+        int block = Math.Clamp((5 + 25) * (player.Dex - 15) / (2 * 99), 0, 75);
+        Require(ClassGear.BlockChance(player) == block, "Paired InfernalLedger block chance changed");
+    }
+
+    private static void Refuse(DiabloClass characterClass, Item offhand, string label)
+    {
+        var player = Fighter(characterClass, "TomePairRefuse");
+        try
+        {
+            var weapon = HalberdFor(player, label);
+            Require(player.AddToBackpack(offhand), label + ": off-hand did not reach the backpack");
+            Require(player.EquipItem(weapon) && weapon.Layer == Layer.TwoHanded, label + ": two-hander did not equip");
+            Require(!player.EquipItem(offhand) && offhand.Parent == player.Backpack && weapon.Layer == Layer.TwoHanded,
+                label + ": off-hand was accepted beside the two-hander");
+            player.AddToBackpack(weapon);
+            Require(player.EquipItem(offhand) && offhand.Layer == Layer.TwoHanded, label + ": off-hand did not equip alone");
+            Require(!player.EquipItem(weapon) && weapon.Parent == player.Backpack && offhand.Layer == Layer.TwoHanded,
+                label + ": two-hander was accepted beside the off-hand");
+        }
+        finally
+        {
+            player.Delete();
+        }
+    }
+
+    private static PlayerMobile Fighter(DiabloClass characterClass, string name)
+    {
+        var player = new PlayerMobile { Body = 0x190, Name = name, Player = true };
+        player.AddItem(new Backpack());
+        ClassCreation.Profiles.Assign(player, characterClass);
+        ClassCreation.Profiles.AdvanceLevel(player, 99);
+        while (player.RawStr < 100)
+        {
+            Require(ClassCreation.Profiles.TrySpendStat(player, CharacterStat.Strength), name + " cannot spend strength");
+        }
+        while (player.RawDex < 100)
+        {
+            Require(ClassCreation.Profiles.TrySpendStat(player, CharacterStat.Dexterity), name + " cannot spend dexterity");
+        }
+        FixtureSpace.Place(player, new Point3D(6100, 1700, 0), Map.Trammel);
+        player.Hits = player.HitsMax;
+        ClassGear.Refresh(player);
+        return player;
+    }
+
+    private static BaseWeapon HalberdFor(PlayerMobile player, string label)
+    {
+        var weapon = new Halberd();
+        Require(player.AddToBackpack(weapon), label + ": two-hander did not reach the backpack");
+        return weapon;
+    }
+
+    private static InfernalLedger LedgerFor(PlayerMobile player, string label)
+    {
+        var tome = new InfernalLedger();
+        Require(player.AddToBackpack(tome), label + ": ledger did not reach the backpack");
+        return tome;
     }
 
     private static void RoundTrip(Item item)

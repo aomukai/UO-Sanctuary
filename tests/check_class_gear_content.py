@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Prove class-tome repair, shield stats/block, and class-wand caster-only affixes.
+"""Prove class-tome repair, shield stats/block, Warlock pairing, and class-wand affixes.
 
 Boots a disposable server and runs `class-gear-content-check`, which loads a pre-fix
 decorative-art class tome back through Item.Serialize/Deserialize, checks the tomes' shield
-base stats and live block chance with their class skill grant intact, and rolls the class
+base stats and live block chance with their class skill grant intact, pairs a Warlock
+two-hander with the InfernalLedger and refuses other wearers/shields, and rolls the class
 wands' affixes across many seeds. Greps the server log for pass/fail.
 """
 import json

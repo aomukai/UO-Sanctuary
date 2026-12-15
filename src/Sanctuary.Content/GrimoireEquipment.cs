@@ -4,13 +4,18 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Server;
+using Server.Items;
 namespace Sanctuary;
 
 internal static class GrimoireEquipment
 {
     internal const int MinimumDropLevel = 50;
+    // A prepared Grimoire keeps its capture/named-state gate. Class-tome books are shield-slot
+    // class gear (the Warlock's InfernalLedger today), so any ready Warlock off-hand book pairs
+    // with an innate two-handed weapon; wands are weapons and never qualify.
     internal static bool Ready(Item item) => item is WarlockGrimoire
-        && (item is WarlockGrimoire { HasCapture:true } || ClassGear.State(item) is { NamedItemId:not null });
+        ? item is WarlockGrimoire { HasCapture:true } || ClassGear.State(item) is { NamedItemId:not null }
+        : item is BaseShield && ClassItemGrants.ClassOf(item) == DiabloClass.Warlock;
 
     internal static bool Eligible(EncounterCreature creature,int level) => level >= MinimumDropLevel
         && creature is { Grade:EncounterGrade.SuperUnique };
