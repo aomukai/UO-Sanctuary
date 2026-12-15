@@ -221,7 +221,7 @@ internal static partial class GrindQuest
         Advance(player, GrindStage.CellOpen, GrindStage.Recruited);
         EnforceTrinsic(player);
         ScriptedDialogue.SendStoryState(player);
-        ScriptedDialogue.Show(player, grind, [new("Come on. I've had enough of their hospitality. My axes are yours while we travel together.", [])]);
+        ScriptedDialogue.Show(player, grind, [new("Come on. I've had enough of their hospitality. My swords are yours while we travel together.", [])]);
     }
 
     internal static void OpenTavern(PlayerMobile player, GrindTrinsicActor speaker)

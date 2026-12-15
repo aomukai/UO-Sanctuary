@@ -879,7 +879,7 @@ Script · [GrindHrodisson.cs](../src/Sanctuary.Content/GrindHrodisson.cs)
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Grind Hrodisson** · My axes are ready. What is on your mind? | The incident at the inn → p. 1<br>Fjellheim → p. 3<br>The Ostmen → p. 4<br>Equipment → Open equipment |
+| 0 | **Grind Hrodisson** · My swords are ready. What is on your mind? | The incident at the inn → p. 1<br>Fjellheim → p. 3<br>The Ostmen → p. 4<br>Equipment → Open equipment |
 | 1 | **Grind Hrodisson** · I struck him. I struck his hired men. And when the watch laid hands on me, I struck one of them too. You needn’t dress it up. | Would you do it again? → p. 2<br>Back → p. 0 |
 | 2 | **Grind Hrodisson** · I’d ask the serving woman to stand farther back. | Back → p. 0 |
 | 3 | **Grind Hrodisson** · Fjellheim is a trading outpost of the Ostmen. Our ships put in there with furs and timber, and we trade with Britannia under the Jarl's laws. | The incident at the inn → p. 1<br>Fjellheim → p. 3<br>The Ostmen → p. 4<br>Equipment → Open equipment |
@@ -981,7 +981,7 @@ Script · [GrindQuest.cs](../src/Sanctuary.Content/GrindQuest.cs), [GrindTrinsic
 | 0 | **Grind Hrodisson** · Herkja. My Jarl. I found Bragi's trail in Destard. Rhazek saw the demons kill him. This was Bragi's. | Continue → p. 1 |
 | 1 | **Seer Herkja** · He asked me to hear him. I told him what had already been decided. | Continue → p. 2 |
 | 2 | **Jarl Asbjorn Isisson** · It is the way of our people. I thought that would be enough. Thank you for finding out what happened to our son. You will always be welcome in Fjellheim. | Speak to Grind → p. 3 |
-| 3 | **Grind Hrodisson** · My own quest is done. My axe will always be at your service. | Farewell → Advance to complete |
+| 3 | **Grind Hrodisson** · My own quest is done. My swords will always be at your service. | Farewell → Advance to complete |
 
 **First visit to Sergeant Alban**
 
@@ -1030,7 +1030,7 @@ Script · [GrindQuest.cs](../src/Sanctuary.Content/GrindQuest.cs), [GrindTrinsic
 
 | Page | Speaker and line | Player replies |
 | --- | --- | --- |
-| 0 | **Grind** · Come on. I've had enough of their hospitality. My axes are yours while we travel together. | Leave |
+| 0 | **Grind** · Come on. I've had enough of their hospitality. My swords are yours while we travel together. | Leave |
 
 **Replacing the captain’s writ**
 

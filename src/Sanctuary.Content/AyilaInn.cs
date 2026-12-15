@@ -189,7 +189,7 @@ public partial class AyilaInn : ConversationNpc
         Merydwen => "I leave you alone for a little while and you come back with a story like that. Right, let me get my bow.",
         Celeste { GearRecovered: true } => "I have my kit, and my father's shield is with me. Shall we carry on with our investigation?",
         Celeste => "I'm ready to travel, but my kit is still in the torture chamber in Covetous. Wilt thou help me fetch it?",
-        GrindHrodisson => "My axes are here. Good. Hold the door a moment, would you? These ceilings were built for shorter men.",
+        GrindHrodisson => "My swords are here. Good. Hold the door a moment, would you? These ceilings were built for shorter men.",
         Fujimoto => "I will leave the room as I found it. One moment while I put away the cup.",
         RedMoon => "I heard your step on the stairs. You still put the left foot down harder.",
         Zevior { WoundedWing: true } => "My satchel, if you would. I can manage the stairs. It is the turn at the bottom that gives this wing trouble.",

@@ -65,7 +65,7 @@ Vael asks his daughter to grant him a final death. She takes his arm and leads h
 
 It costs 1,000 gold to get past Sergeant Alban and hear Grind’s side of a brawl in Trinsic. He freely admits to striking Peregrine, both his hired men and a member of the watch. Asked whether he would do it again, he says he would ask the serving woman to stand farther back. At the Keg and Anchor, Marta Venn supplies the detail Grind left out. Peregrine groped the woman. His father sits on the council, and the tavern has waited months for the watch to act on Marta’s complaint.
 
-Captain Marius still has to answer for the injured guard. An official fine of 50,000 gold buys a sealed writ. Take it to Alban, collect Grind from the cell, and he offers his axes. Trinsic bars him from returning with the Avatar while his quest is underway.
+Captain Marius still has to answer for the injured guard. An official fine of 50,000 gold buys a sealed writ. Take it to Alban, collect Grind from the cell, and he offers his swords. Trinsic bars him from returning with the Avatar while his quest is underway.
 
 When Grind trusts the Avatar, he explains how an Ostman in service to Jarl Asbjorn ended up so far south. The Jarl and the seer Herkja chose a bride for their son Bragi and refused to hear his objections. Bragi ran away. Grind lost his trail in Trinsic. With the search underway and Grind present, eligible kills in Destard have a 1% chance to yield Bragi’s carved totem. Bring it outside to show him. Bragi would never have given it up willingly. Grind wants to know for certain. The Avatar can take time to prepare. A confirmed refusal to go back sends him away permanently.
 

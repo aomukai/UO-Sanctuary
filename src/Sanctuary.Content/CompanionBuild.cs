@@ -174,9 +174,9 @@ internal static class CompanionBuild
         _ => "I can't use that."
     };
 
-    internal static (int Min, int Max, int Factor) WeaponDamage(BaseCreature actor, BaseWeapon weapon, int level, int skillPercent = 0)
+    internal static (int Min, int Max, int Factor) WeaponDamage(BaseCreature actor, BaseWeapon weapon, int level, int skillPercent = 0, bool? sourceTwoHanded = null)
     {
-        var (minimum, maximum) = ClassGear.Damage(weapon, level);
+        var (minimum, maximum) = ClassGear.Damage(weapon, level, sourceTwoHanded);
         var basis = ClassGear.Base(weapon);
         int strength = actor.Str + Bonus(actor, "str"), dexterity = actor.Dex + Bonus(actor, "dex");
         // Her ninja weapons all use the Assassin's claw Strength/Dexterity coefficients.

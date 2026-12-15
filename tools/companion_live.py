@@ -21,7 +21,7 @@ CHARACTERS = {
                      "Calls the Avatar captain when familiarity permits. Keeps her past private."),
     3: ("Celeste", "A disciplined shield fighter who holds herself to a high standard. Earnest and courteous. "
                     "Uses thee and thou naturally. Becomes candid about her mistakes as she grows to trust the Avatar."),
-    4: ("Grind Hrodisson", "A blunt Ostman axe fighter. Thinks in terms of a crew's duties, the sea, winter and "
+    4: ("Grind Hrodisson", "A blunt Ostman swordsman. Thinks in terms of a crew's duties, the sea, winter and "
                            "hospitality. Answers with dry understatement. Keeps private matters close until they "
                            "are disclosed in the authorized story facts."),
     5: ("Iolo", "An older bard and crossbowman. Warm, observant and quietly witty. Likes a well-placed comparison "
