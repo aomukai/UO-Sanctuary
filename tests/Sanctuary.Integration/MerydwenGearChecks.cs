@@ -19,6 +19,7 @@ public static class MerydwenGearChecks
     public static void Configure()
     {
         Register("meredydwen-ama-loadout-check", Loadout);
+        Register("meredydwen-ama-pair-check", CrossbowAndShield);
         Register("meredydwen-ama-skill-check", SkillParity);
     }
 
@@ -110,6 +111,86 @@ public static class MerydwenGearChecks
             archer?.Delete();
             owner?.Delete();
         }
+    }
+
+    // The reported fault: a one-handed Amazon crossbow and a buckler must share the weapon layers the way player
+    // DualEquip normalizes them. Companions have no DualEquip hook, so Merydwen.EquipItem places the pair.
+    private static void CrossbowAndShield()
+    {
+        PlayerMobile owner = null; Merydwen archer = null; Nightwind nightwind = null;
+        var gear = new List<Item>();
+        try
+        {
+            owner = Owner("Merydwen pair fixture");
+            archer = Merydwen.Hire(owner, out _);
+            Require(archer != null, "Could not hire Merydwen for the crossbow-and-shield check");
+            archer.AIObject.AITimer.Stop();
+            ClearHands(archer);
+
+            // A repeating crossbow is a one-handed basis: it takes Layer.OneHanded, leaving Layer.TwoHanded for a shield.
+            var rxb = new RepeatingCrossbow();
+            gear.Add(rxb);
+            owner.Backpack.DropItem(rxb);
+            Require(archer.AllowEquipFrom(owner) && archer.EquipItem(rxb) && rxb.Parent == archer, "Merydwen refused a repeating crossbow");
+
+            var buckler = new Buckler();
+            gear.Add(buckler);
+            owner.Backpack.DropItem(buckler);
+            Require(archer.EquipItem(buckler) && buckler.Parent == archer, "Merydwen refused a buckler while holding a repeating crossbow");
+            Require(archer.FindItemOnLayer(Layer.OneHanded) == rxb,
+                $"The repeating crossbow is not on the one-handed layer, found {archer.FindItemOnLayer(Layer.OneHanded)?.GetType().Name ?? "nothing"}");
+            Require(ReferenceEquals(archer.Weapon, rxb), "The repeating crossbow did not become her weapon");
+            Require(archer.FindItemOnLayer(Layer.TwoHanded) == buckler, "The buckler did not take the two-handed layer");
+
+            // A crossbow left on Layer.TwoHanded by an older save steps aside for the shield.
+            ClearHands(archer);
+            var legacy = new RepeatingCrossbow { Layer = Layer.TwoHanded };
+            gear.Add(legacy);
+            archer.AddItem(legacy);
+            Require(archer.FindItemOnLayer(Layer.TwoHanded) == legacy, "Could not stage a legacy two-handed repeating crossbow");
+            var secondBuckler = new Buckler();
+            gear.Add(secondBuckler);
+            owner.Backpack.DropItem(secondBuckler);
+            Require(archer.EquipItem(secondBuckler) && secondBuckler.Parent == archer,
+                "Merydwen refused a buckler while a repeating crossbow occupied the two-handed layer");
+            Require(archer.FindItemOnLayer(Layer.OneHanded) == legacy && archer.FindItemOnLayer(Layer.TwoHanded) == secondBuckler,
+                "The legacy repeating crossbow did not move to the one-handed layer for the buckler");
+
+            // A two-handed basis keeps both hands: a shield is still refused.
+            ClearHands(archer);
+            var heavy = new HeavyCrossbow();
+            gear.Add(heavy);
+            owner.Backpack.DropItem(heavy);
+            Require(archer.EquipItem(heavy) && heavy.Parent == archer, "Merydwen refused a heavy crossbow");
+            Require(archer.FindItemOnLayer(Layer.TwoHanded) == heavy, "The heavy crossbow did not take the two-handed layer");
+            var refused = new Buckler();
+            gear.Add(refused);
+            owner.Backpack.DropItem(refused);
+            Require(!archer.EquipItem(refused) && refused.Parent != archer, "Merydwen paired a buckler with a two-handed heavy crossbow");
+
+            // Nightwind keeps her bow-only rule.
+            nightwind = new Nightwind();
+            typeof(Merydwen).GetMethod("PrepareRangedCompanion", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(nightwind, null);
+            ClearHands(nightwind);
+            var nightRxb = new RepeatingCrossbow(); var nightShield = new Buckler();
+            gear.AddRange([nightRxb, nightShield]);
+            owner.Backpack.DropItem(nightRxb); owner.Backpack.DropItem(nightShield);
+            Require(!nightwind.EquipItem(nightRxb) && nightRxb.Parent != nightwind, "Nightwind accepted a repeating crossbow");
+            Require(!nightwind.EquipItem(nightShield) && nightShield.Parent != nightwind, "Nightwind accepted a buckler");
+        }
+        finally
+        {
+            foreach (var item in gear) { if (!item.Deleted) { item.Delete(); } }
+            nightwind?.Delete();
+            archer?.Delete();
+            owner?.Delete();
+        }
+    }
+
+    private static void ClearHands(Mobile mobile)
+    {
+        mobile.FindItemOnLayer(Layer.OneHanded)?.Delete();
+        mobile.FindItemOnLayer(Layer.TwoHanded)?.Delete();
     }
 
     private static void SkillParity()

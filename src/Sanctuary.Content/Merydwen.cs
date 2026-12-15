@@ -168,15 +168,9 @@ public partial class Merydwen : ConversationNpc, IClassCompanion
     {
         foreach (var ranged in Items.OfType<BaseRanged>().ToArray())
             ranged.Delete();
-        // One-handed crossbow pairs with the buckler on Layer.TwoHanded, mirroring player DualEquip semantics.
-        var crossbow = new Crossbow { Layer = Layer.OneHanded };
-        AddItem(crossbow);
-        var buckler = new Buckler();
-        AddItem(buckler);
-        if (Weapon is not Crossbow)
-            EquipItem(crossbow);
-        if (FindItemOnLayer(Layer.TwoHanded) is not Buckler)
-            EquipItem(buckler);
+        // EquipItem places the one-handed crossbow on Layer.OneHanded and the buckler on Layer.TwoHanded.
+        EquipItem(new Crossbow());
+        EquipItem(new Buckler());
     }
 
     private bool OwnedBy(Mobile from) => from is PlayerMobile owner && Recruited && MercenaryCare.IsCompanion(owner, this);
@@ -237,8 +231,41 @@ public partial class Merydwen : ConversationNpc, IClassCompanion
             ControlMaster?.SendMessage($"{Name}: {CompanionBuild.ArcherGearRefusal(item, this is Nightwind ? "bows" : "bows or crossbows")}");
             return false;
         }
-        return base.EquipItem(item);
+        if (!Recruited || item is not (BaseWeapon or BaseShield))
+            return base.EquipItem(item);
+
+        // Companions get no player DualEquip hook, so place the weapon pair here: a one-handed-basis crossbow
+        // shares the weapon layers with a shield, exactly as DualEquip.Canonical does for players.
+        var original = item.Layer;
+        var shifted = NormalizeHands(item);
+        if (base.EquipItem(item))
+            return true;
+        if (shifted != null)
+            shifted.Layer = Layer.TwoHanded;
+        item.Layer = original;
+        return false;
     }
+
+    // A shield takes Layer.TwoHanded; a one-handed-basis weapon takes Layer.OneHanded when it is free. A
+    // one-handed weapon left on Layer.TwoHanded by an older save steps aside for the shield. Returns the moved item.
+    private Item NormalizeHands(Item item)
+    {
+        if (item is BaseShield)
+        {
+            item.Layer = Layer.TwoHanded;
+            if (FindItemOnLayer(Layer.OneHanded) == null && FindItemOnLayer(Layer.TwoHanded) is BaseWeapon held && OneHandedBasis(held))
+            {
+                held.Layer = Layer.OneHanded;
+                return held;
+            }
+            return null;
+        }
+        if (OneHandedBasis(item) && FindItemOnLayer(Layer.OneHanded) == null)
+            item.Layer = Layer.OneHanded;
+        return null;
+    }
+
+    private static bool OneHandedBasis(Item item) => ClassGear.Base(item) is { TwoHanded: false };
 
     private bool AllowedGear(Item item) => this is Nightwind
         ? CompanionBuild.AllowedArcherGear(item, AttackFamily.Bow)
