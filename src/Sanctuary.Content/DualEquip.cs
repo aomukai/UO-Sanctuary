@@ -77,7 +77,7 @@ public static class DualEquip
             if(item is BaseWeapon candidate && companion is BaseWeapon existing && WeaponHands.CanPair(owner,candidate,existing))
             {layer=existing.Layer==Layer.OneHanded?Layer.TwoHanded:Layer.OneHanded;pair=true;}
             else if(WarlockHands.CanPair(owner,item,companion))
-            {pair=true;if(item is WarlockGrimoire){if(companion.Layer==Layer.TwoHanded){shifted=companion;}}else{layer=Layer.OneHanded;}}
+            {pair=true;if(GrimoireEquipment.Ready(item)){if(companion.Layer==Layer.TwoHanded){shifted=companion;}}else{layer=Layer.OneHanded;}}
             else if(Barbarian(owner) && item is BaseShield && Hybrid(companion) && companion.Layer==Layer.TwoHanded){shifted=companion;}
             else if(Barbarian(owner) && Hybrid(item) && companion is BaseShield){layer=Layer.OneHanded;}
         }

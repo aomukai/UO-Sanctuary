@@ -4,8 +4,8 @@ using Server.Items;
 using Server.Mobiles;
 namespace Sanctuary;
 
-// Owned CharStats3.3.93847:Grimoire-only companion for a two-handed weapon;
-// TwoHandedDamageAsOneHanded is unset. This is innate,independent of Mastery.
+// Owned CharStats3.3.93847:Warlock off-hand book companion for a two-handed weapon
+// (prepared Grimoire or class tome);TwoHandedDamageAsOneHanded is unset. This is innate,independent of Mastery.
 internal static class WarlockHands
 {
     internal static bool Innate(PlayerMobile owner)=>owner!=null&&ClassCreation.Profiles?.TryGet(owner.Serial,out var profile)==true
