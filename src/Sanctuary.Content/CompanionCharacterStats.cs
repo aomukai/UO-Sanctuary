@@ -61,7 +61,7 @@ internal static class CompanionCharacterStats
         for (int i = 0; i < abilities.Length; i++)
         {
             var ability = abilities[i];
-            var values = companion is Iolo ? Iolo.ShotValues(ability, level) : CompanionBuild.Values(companion, ability, level);
+            var values = companion is Iolo iolo ? Iolo.ShotValues(iolo, ability, level) : CompanionBuild.Values(companion, ability, level);
             result[i] = SkillStat(ability, values, companion, level);
         }
         return result;

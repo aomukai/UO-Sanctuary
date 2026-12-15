@@ -27,6 +27,8 @@ public partial class Zevior
     private void Deserialize(IGenericReader reader, int version) { }
     public override int HitsMax => WoundedWing ? Math.Max(1, base.HitsMax / 2) : base.HitsMax;
 
+    public override int GetResistance(ResistanceType type) => CompanionBuild.Resistance(this, type, base.GetResistance(type));
+
     internal override void BeginConversation(PlayerMobile player)
     {
         if (!Recruited) CompanionJournal.Record(player, StoryJournal.CompanionEntry.MetZevior);
