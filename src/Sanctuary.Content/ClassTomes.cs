@@ -15,11 +15,13 @@ namespace Sanctuary;
 // so the client could never equip a tome using them. The arts below are layer-1 wearable book
 // artwork, one per class and distinct from WarlockGrimoire's 0xEFA.
 //
-// Known client/server mismatch, accepted for now: the server equips these on the shield layer
-// while the client reads their tiledata layer as 1 (OneHanded), so the client draws a tome as a
-// hand item and refuses a paperdoll drop while a wand occupies the hand. A future iteration
-// should patch the client tiledata layer for the class tome arts to 2 so the client matches the
-// server.
+// Shield stats: 4-6 defense and 5 base block (the first non-zero rung of the shield block ladder,
+// matching the Small Shield), on top of the class block in ClassGear.BlockChance. The inherent
+// Scribes class-skill grant is unchanged.
+//
+// The client reads these arts' tiledata layer; it used to be 1 (OneHanded), so a tome was drawn in
+// the hand and a paperdoll drop was refused while a wand occupied the hand. Patch 0274 forces the
+// layer to 2 (TwoHanded) at load so every client reader matches the server shield slot.
 // Class book tints, applied to old and new items: necromancer black, warlock red, sorcerer blue.
 // No project-wide class colour convention existed, so these UO hue ids are chosen here.
 internal static class ClassTomeTint
