@@ -31,9 +31,9 @@ internal static class CompanionBuild
 
     private static int WeaponRanks(BaseCreature actor, string talentId)
     {
-        if (actor is Merydwen m && m is not Nightwind)
+        if (actor is IClassCompanion build && actor is not Nightwind)
         {
-            return WeaponSkillRanks(m.Weapon as BaseWeapon, ((IClassCompanion)m).CombatClass, talentId);
+            return WeaponSkillRanks(actor.Weapon as BaseWeapon, build.CombatClass, talentId);
         }
         return 0;
     }
@@ -99,7 +99,8 @@ internal static class CompanionBuild
     }
 
     internal static int AttackRating(BaseCreature actor, DiabloClass characterClass) =>
-        Math.Max(1, 5 * (actor.Dex + Bonus(actor, "dex")) - 35 + ClassStats.For(characterClass).AttackBonus + Bonus(actor, "att"));
+        Math.Max(1, 5 * (actor.Dex + Bonus(actor, "dex")) - 35 + ClassStats.For(characterClass).AttackBonus + Bonus(actor, "att")
+            + 5 * ((MercenaryCare.CompanionLevel(actor) ?? 1) - 1));
 
     internal static int Defense(BaseCreature actor)
     {
@@ -115,6 +116,13 @@ internal static class CompanionBuild
     {
         if (MercenaryCare.CompanionLevel(actor) is not { } level)
             return native;
+        // Mobile.ComputeResistances folds equipped items UO resistances into the
+        // native cache. The player class path replaces them wholesale through
+        // ClassGearHooks.Resistance (PlayerMobile.GetResistance), so subtract the
+        // appearance contribution here and let D2 gear rules be the only source of
+        // equipment resistance - the same replacement NpcEquipmentResistances.Resolve
+        // performs for summon equipment.
+        native -= Appearance(actor, type);
         if (naturalResistance && type != ResistanceType.Physical)
             native += (int)Values(CombatAbility.NaturalResistance, level).Eval("passivecalc1");
         string code = type switch
@@ -124,6 +132,22 @@ internal static class CompanionBuild
         };
         return Math.Clamp(native + Bonus(actor, code)
             + (type == ResistanceType.Physical ? 0 : Bonus(actor, "res-all")), -100, CompanionStatProtocol.ResistanceCap);
+    }
+
+    private static int Appearance(BaseCreature actor, ResistanceType type)
+    {
+        int total = 0;
+        foreach (var item in actor.Items)
+        {
+            if (item.CheckPropertyConflict(actor)) { continue; }
+            total += type switch
+            {
+                ResistanceType.Physical => item.PhysicalResistance, ResistanceType.Fire => item.FireResistance,
+                ResistanceType.Cold => item.ColdResistance, ResistanceType.Poison => item.PoisonResistance,
+                ResistanceType.Energy => item.EnergyResistance, _ => 0
+            };
+        }
+        return total;
     }
 
     internal static int AttackSpeedBonus(BaseCreature actor) =>

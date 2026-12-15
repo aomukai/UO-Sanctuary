@@ -85,4 +85,6 @@ public partial class RedMoon
         claw.Layer = original;
         return false;
     }
+
+    public override int GetResistance(ResistanceType type) => CompanionBuild.Resistance(this, type, base.GetResistance(type));
 }

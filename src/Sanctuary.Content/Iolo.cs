@@ -316,16 +316,18 @@ public partial class Iolo : ConversationNpc, IClassCompanion
         CombatAbility.MagicArrow => 6, CombatAbility.ColdArrow => 10, CombatAbility.GuidedArrow => 18, _ => 100
     };
 
-    internal static SkillValues ShotValues(CombatAbility skill, int level)
+    internal static SkillValues ShotValues(Iolo actor, CombatAbility skill, int level)
     {
+        var mechanics = SkillMechanics.For(skill);
+        int weaponRanks = CompanionBuild.WeaponSkillRanks(actor.Weapon as BaseWeapon, ((IClassCompanion)actor).CombatClass, mechanics.TalentId);
         int Learned(string key) => key switch
         {
             "Magic Arrow" => ShotRank(CombatAbility.MagicArrow, level),
             "Cold Arrow" => ShotRank(CombatAbility.ColdArrow, level),
             "Guided Arrow" => ShotRank(CombatAbility.GuidedArrow, level),
             _ => 0
-        };
-        return new(SkillMechanics.For(skill), Learned, Learned, level);
+        } + (key == mechanics.SourceKey ? weaponRanks : 0);
+        return new(mechanics, Learned, Learned, level);
     }
 
     internal static int ArrowConversion(CombatAbility skill, int rank)
@@ -377,7 +379,7 @@ public partial class Iolo : ConversationNpc, IClassCompanion
         DoHarmful(target);
         MovingParticles(target, weapon.EffectID, 18, 1, false, false, 0, 0, 0, 0, 0, EffectLayer.RightHand, 0);
         int level = MercenaryCare.CompanionLevel(this) ?? 1;
-        var values = skill == CombatAbility.BasicAttack ? null : ShotValues(skill, level);
+        var values = skill == CombatAbility.BasicAttack ? null : ShotValues(this, skill, level);
         int attackPercent = CompanionBuild.Bonus(this, "att%") + (int)(values?.Formula("toht") ?? 0);
         if (ClassStats.CheckHit(this, target, attackPercent, projectile: true, guaranteed: skill == CombatAbility.GuidedArrow) != true)
             return;
