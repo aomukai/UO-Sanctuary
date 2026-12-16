@@ -1,0 +1,72 @@
+diff --git a/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs b/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs
+index 964c041..4e9743c 100644
+--- a/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs
++++ b/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs
+@@ -915,6 +915,51 @@ namespace ClassicUO.Game.GameObjects
+             return true;
+         }
+ 
++        // A Warlock may carry a two-handed weapon beside a shield-hand book: the server demotes the
++        // weapon to Layer.OneHanded but its animation frames remain the centred two-handed pose, so the
++        // weapon would otherwise overlap the book. Keep the weapon on the main-hand side of the book.
++        private static int PairedMainHandShift(Item book, in SpriteInfo weapon, int weaponAnchorX, byte animGroup, byte dir, byte frameIndex, bool ownerFlipped)
++        {
++            if (book.ItemData.AnimID == 0)
++            {
++                return 0;
++            }
++
++            var bookFrames = Client.Game.UO.Animations.GetAnimationFrames(
++                book.ItemData.AnimID,
++                animGroup,
++                dir,
++                out _,
++                out _,
++                true
++            );
++
++            if (bookFrames.IsEmpty)
++            {
++                return 0;
++            }
++
++            ref var bookFrame = ref bookFrames[Math.Min(frameIndex, bookFrames.Length - 1)];
++            if (bookFrame.Texture == null)
++            {
++                return 0;
++            }
++
++            int bookAnchorX = !ownerFlipped
++                ? bookFrame.UV.Width - bookFrame.Center.X
++                : bookFrame.Center.X;
++            int weaponLeft = -weaponAnchorX;
++            int bookLeft = -bookAnchorX;
++            const int GAP = 4;
++
++            if (bookLeft + bookFrame.UV.Width / 2f < 0f)
++            {
++                return Math.Max(0, bookLeft + bookFrame.UV.Width + GAP - weaponLeft);
++            }
++
++            return Math.Min(0, bookLeft - GAP - weapon.UV.Width - weaponLeft);
++        }
++
+         private static void DrawInternal(
+             UltimaBatcher2D batcher,
+             Mobile owner,
+@@ -983,6 +1028,15 @@ namespace ClassicUO.Game.GameObjects
+             bool spectral = !owner.IsDead && owner.SkeletonCosmetics is SkeletonAppearance.ShameGhost or SkeletonAppearance.FleetCaptain;
+             int anchorX = (int)Math.Round((mirror ? spriteInfo.UV.Width - spriteInfo.Center.X : spriteInfo.Center.X) * scale);
+             int anchorY = (int)Math.Round((spriteInfo.UV.Height + spriteInfo.Center.Y) * scale);
++
++            if (isEquip && entity?.Layer == Layer.OneHanded && entity.ItemData.Layer == (int)Layer.TwoHanded)
++            {
++                Item book = owner.FindItemByLayer(Layer.TwoHanded);
++                if (book != null && PaperdollBookGraphics.IsBook(book.Graphic))
++                {
++                    x += PairedMainHandShift(book, spriteInfo, anchorX, animGroup, dir, frameIndex, owner.IsFlipped);
++                }
++            }
+             if (spriteInfo.Texture == null)
+             {
+                 if (!(charIsSitting && entity == null && !hasShadow))
