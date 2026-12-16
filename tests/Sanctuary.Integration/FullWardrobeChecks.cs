@@ -78,7 +78,7 @@ public static class FullWardrobeChecks
         Require(Profile(p) == new CharacterProfile(DiabloClass.Sorceress, 1, 0)
             && SkillBindings.Instance.GetQuick(p.Serial, DiabloClass.Sorceress, 11) == CombatAbility.None, "Fresh class inherited progress or quick bindings");
         int beforeLife = pet.Hits;
-        var extra = new SkullCap(); Require(p.EquipItem(extra), "Second class cosmetic equip failed");
+        var extra = new Shirt(); Require(p.EquipItem(extra), "Second class cosmetic equip failed");
         RatioSwap(p, DiabloClass.Necromancer);
         Require(dagger.Parent == p && robe.Parent == p && extra.Parent == WardrobeEquipment.Instance.Find(p.Serial, DiabloClass.Sorceress)
             && pet.Hits == beforeLife && PersistentMinions.Profiles.Find(pet).Parked==MinionSafeAreas.Contains(p)

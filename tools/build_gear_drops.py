@@ -30,6 +30,14 @@ def build(source, difficulty="Normal"):
         assert all(int(classes[row['name']][key] or 0) == 0 for key in ['Unique', 'Set', 'Rare', 'Magic']), row['name']
     types = {r['Code']: r for r in tables['ItemTypes'] if r['Code']}
     items = {r['code']: r for name in ['Weapons', 'Armor', 'Misc'] for r in tables[name] if r['code']}
+    custom = json.loads((BALANCE / 'normal-bases.json').read_text())
+    for row in custom:
+        if row['code'] not in items:
+            # Sanctuary-custom bases (class wands and tomes) exist only in
+            # normal-bases.json; keep them resolvable as non-pooling drops.
+            items[row['code']] = dict(code=row['code'], type=row['type'],
+                                      level=str(row.get('qualityLevel') or 0),
+                                      spawnable='0', quest='0', ubercode='', ultracode='')
 
     def is_type(code, ancestor, path=()):
         assert code not in path, code
@@ -40,7 +48,7 @@ def build(source, difficulty="Normal"):
     definitions = json.loads((BALANCE / 'uo-equipment.json').read_text())
     scope = {r['type']: r for r in json.loads((BALANCE / 'equipment-crafting-scope.json').read_text())}
     allowed = {r['type']: r for r in definitions if r['normalDrop'] and r['allowsAffixes']
-               and not (r['category'] == 'Clothing' and r['slot'] != 'Belt' and scope.get(r['type'], {}).get('material') != 'Leather')}
+               and not (r['category'] == 'Clothing' and r['slot'] not in ('Belt', 'Legs', 'Arms', 'Head', 'Feet') and scope.get(r['type'], {}).get('material') != 'Leather')}
     variants = {}
     for definition in allowed.values():
         variants.setdefault(definition['baseCode'], {})[definition['type']] = definition['type']

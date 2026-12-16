@@ -24,6 +24,7 @@
   {"type": "GargishStuddedLegsType2", "slot": "Legs", "reference": "bhm", "skill": 91.2, "ingredients": [{"type": "Leather", "amount": 12}]},
   {"type": "GoldEarrings", "slot": "Earrings", "reference": "amu"},
   {"type": "Hakama", "slot": "Legs", "reference": "cap", "skill": 50.0, "ingredients": [{"type": "Cloth", "amount": 16}]},
+  {"type": "HakamaShita", "slot": "Legs", "reference": "cap", "skill": 25.0, "ingredients": [{"type": "Cloth", "amount": 10}]},
   {"type": "HideGorget", "slot": "Gorget", "reference": "mgl", "skill": 45, "ingredients": [{"type": "Leather", "amount": 8}]},
   {"type": "HidePants", "slot": "Legs", "reference": "bhm", "skill": 80.0, "ingredients": [{"type": "Leather", "amount": 15}]},
   {"type": "HidePauldrons", "slot": "Arms", "reference": "mgl", "skill": 45, "ingredients": [{"type": "Leather", "amount": 8}]},

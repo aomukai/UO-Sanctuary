@@ -61,9 +61,16 @@ public static class SocketChecks
         var tool = Put(player, new TinkerTools(1000)); var saved = new List<Saved>();
         foreach (var tier in Enum.GetValues<GearTier>())
         {
-            for (int socket = 1; socket <= 5; socket++)
+            for (int socket = 1; ; socket++)
             {
                 var item = Gear(player, tier, socket - 1);
+                int limit = Math.Min(GearDetails.SocketLimit(item), 5);
+                if (socket > limit)
+                {
+                    Ready(player, 120);
+                    Require(Quote(player, tool, item) == null, "Socket beyond cap accepted");
+                    break;
+                }
                 int required = Math.Max(new[] { 30, 80, 100 }[(int)tier], new[] { 30, 50, 70, 90, 110 }[socket - 1]);
                 int chance = new[] { 100, 50, 25, 5, 5 }[socket - 1];
                 Ready(player, required - .1); int uses = tool.UsesRemaining; var before = ClassGear.State(item); var native = GearDetails.Read(item);
@@ -209,7 +216,7 @@ public static class SocketChecks
     }
     private static void Intuition(PlayerMobile player, TinkerTools tool)
     {
-        Ready(player, 120); var item = Gear(player, sockets: 3); var original = Snapshot(item); int uses = tool.UsesRemaining;
+        Ready(player, 120); var item = Gear(player, sockets: 2); var original = Snapshot(item); int uses = tool.UsesRemaining;
         var result = Act(player, Quote(player, tool, item), 99, 0);
         Require(result.Outcome == SocketOutcome.Intuition && result.UsesSpent == 0 && result.Retry is { Retry: true }
             && tool.UsesRemaining == uses && Snapshot(item) == original, "Intuition acted or charged before the retry choice");
@@ -220,22 +227,22 @@ public static class SocketChecks
         result = Act(player, result.Retry, 0);
         Require(result.Outcome == SocketOutcome.Added && result.UsesSpent == 1 && tool.UsesRemaining == uses - 1,
             "Chosen retry did not spend exactly its own tool use");
-        item.Delete(); item = Gear(player, sockets: 3); result = Act(player, Quote(player, tool, item), 99, 0);
+        item.Delete(); item = Gear(player, sockets: 2); result = Act(player, Quote(player, tool, item), 99, 0);
         var random = new Rolls(99, 0, 0); retry = result.Retry;
         Require(TinkeringSockets.Commit(player, retry, out result, random) && result.Outcome == SocketOutcome.Destroyed
             && item.Deleted && random.Calls == 1, "Retry recursively offered intuition or did not destroy failed work");
-        var last = Put(player, new TinkerTools(1)); item = Gear(player, sockets: 3); result = Act(player, Quote(player, last, item), 99, 0);
+        var last = Put(player, new TinkerTools(1)); item = Gear(player, sockets: 2); result = Act(player, Quote(player, last, item), 99, 0);
         Require(!last.Deleted && last.UsesRemaining == 1 && !item.Deleted, "Free intuition depleted the last charge");
         result = Act(player, result.Retry, 0);
         Require(result.Outcome == SocketOutcome.Added && last.Deleted && !item.Deleted, "One-use tool could not perform its paid retry"); item.Delete();
         var crafted = Put(player, ItemOrigins.Create(ItemOrigin.Crafted, () => new TinkerTools()));
         CraftTransactions.FinishTool(crafted, player, CraftQuality.Superior);
-        item = Gear(player, sockets: 3); int craftedUses = crafted.UsesRemaining;
+        item = Gear(player, sockets: 2); int craftedUses = crafted.UsesRemaining;
         result = Act(player, Quote(player, crafted, item), 99, 0);
         result = Act(player, result.Retry, 0, 0);
         Require(result.Outcome == SocketOutcome.Added && result.UsesSpent == 0 && crafted.UsesRemaining == craftedUses,
             "Paid intuition retry lost ordinary crafted-tool saving"); item.Delete(); crafted.Delete();
-        Ready(player, 119.9); item = Gear(player, sockets: 3); result = Act(player, Quote(player, tool, item), 99);
+        Ready(player, 119.9); item = Gear(player, sockets: 2); result = Act(player, Quote(player, tool, item), 99);
         Require(result.Outcome == SocketOutcome.Destroyed, "Intuition enabled below 120");
     }
     private static void Rejections(PlayerMobile player, TinkerTools tool)
@@ -255,7 +262,7 @@ public static class SocketChecks
         var older = Quote(player, tool, item); var newer = Quote(player, tool, item);
         Require(!TinkeringSockets.Commit(player, older, out _), "Old socket session remained usable");
         TinkeringSockets.Cancel(player, newer); item.Delete();
-        foreach (var candidate in new Item[] { new GoldRing(), new GoldNecklace(), new LeatherGloves(), new Boots(), new Bandana(), new BodySash() })
+        foreach (var candidate in new Item[] { new GoldRing(), new GoldNecklace(), new LeatherGloves(), new Boots(), new Robe(), new BodySash() })
         { Put(player, candidate); Require(Quote(player, tool, candidate) == null, "Non-socket slot accepted"); candidate.Delete(); }
         item = Gear(player); item.Insured = true; Require(Quote(player, tool, item) == null, "Insured gear accepted"); item.Insured = false;
         item.LootType = LootType.Blessed; Require(Quote(player, tool, item) == null, "Protected gear accepted"); item.LootType = LootType.Regular;

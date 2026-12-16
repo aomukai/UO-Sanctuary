@@ -60,6 +60,12 @@
     "excludedReason": null
   },
   {
+    "type": "BodySash",
+    "material": "Cloth",
+    "source": "Native BodySash",
+    "excludedReason": null
+  },
+  {
     "type": "Bokuto",
     "material": "Wood",
     "source": "Native Bokuto",
@@ -390,6 +396,12 @@
     "excludedReason": null
   },
   {
+    "type": "FullApron",
+    "material": "Cloth",
+    "source": "Native FullApron",
+    "excludedReason": null
+  },
+  {
     "type": "FurBoots",
     "material": "Cloth",
     "source": "Native FurBoots",
@@ -441,6 +453,12 @@
     "type": "GargishLeatherKiltType2",
     "material": "Leather",
     "source": "Native GargishLeatherKiltType2",
+    "excludedReason": null
+  },
+  {
+    "type": "GargishLeatherWingArmor",
+    "material": "Leather",
+    "source": "Native GargishLeatherWingArmor",
     "excludedReason": null
   },
   {

@@ -79,7 +79,7 @@ internal static class WearableSlots
         }
         return false;
     }
-    private static readonly Layer[] LegLayers = [Layer.InnerLegs, Layer.Pants, Layer.OuterLegs];
+    private static readonly Layer[] LegLayers = [Layer.InnerLegs, Layer.Pants, Layer.OuterLegs, Layer.OuterTorso];
 
     private static GearMaterial Material(WearableBase row) => row.Ingredients?[0].Type switch
     {

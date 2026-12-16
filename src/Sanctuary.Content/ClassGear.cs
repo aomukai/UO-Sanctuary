@@ -52,7 +52,7 @@ public static class ClassGear
     public static GearDefinition Definition(Item item) => item == null ? null : GrimoireEquipment.Definition(item) ?? NamedGear.Definition(item, State(item))
         ?? (EquipmentBalance.TryGet(item, out var definition) ? definition : null);
     public static bool CosmeticClothing(Item item) => Definition(item) is { Category: "Clothing" } definition
-        && State(item)?.NamedItemId == null && definition.Slot is not (GearSlot.Belt or GearSlot.Legs or GearSlot.Arms)
+        && State(item)?.NamedItemId == null && definition.Slot is not (GearSlot.Belt or GearSlot.Legs or GearSlot.Arms or GearSlot.Head or GearSlot.Feet)
         && EquipmentCrafting.PhysicalMaterial(item.GetType()) != GearMaterial.Leather;
     public static bool Broken(Item item) => item switch
     {
@@ -526,8 +526,9 @@ public static class ClassGear
             string display = DiabloClasses.DisplayName(grantClass, false);
             foreach (var grant in grants)
             {
-                string talent = TalentCatalog.TryGet(grantClass, grant.TalentId, out var definition)
-                    ? definition.Name : grant.TalentId;
+                string talent = ClassItemGrants.FixedLabel(grantClass, grant.TalentId)
+                    ?? (TalentCatalog.TryGet(grantClass, grant.TalentId, out var definition)
+                        ? definition.Name : grant.TalentId);
                 list.Add($"+{grant.Rank} to {talent} ({display} only)");
             }
         }

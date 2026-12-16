@@ -14,11 +14,16 @@ public static class PotionBelts
     public static void Configure() => CommandSystem.Register("PotionBeltTest", AccessLevel.GameMaster, TestKit);
     public static int Rows(PlayerMobile player) => PotionBeltCatalog.BeltRows(Worn(player));
 
-    // Tabards take precedence over waist belts, mirroring the belt-slot stat rules.
+    // Belt-type items compete by capacity: the item with the most belt rows wins, and a tie keeps the torso item.
     private static Item Worn(PlayerMobile player)
     {
         var torso = player.FindItemOnLayer(Layer.MiddleTorso);
-        return PotionBeltCatalog.Belt(torso) != null ? torso : player.FindItemOnLayer(Layer.Waist);
+        var waist = player.FindItemOnLayer(Layer.Waist);
+        bool torsoBelt = torso != null && ClassGear.Slot(torso) == GearSlot.Belt;
+        bool waistBelt = waist != null && ClassGear.Slot(waist) == GearSlot.Belt;
+        if (!torsoBelt) { return waistBelt ? waist : null; }
+        if (!waistBelt) { return torso; }
+        return PotionBeltCatalog.BeltRows(waist) > PotionBeltCatalog.BeltRows(torso) ? waist : torso;
     }
     public static PotionBeltStorage Storage(PlayerMobile player, bool create = false)
     {

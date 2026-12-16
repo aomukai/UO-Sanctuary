@@ -80,18 +80,21 @@ public static class NamedSkills
             baseline = 0;
         var weapon = CombatTiming.Equipped(player);
         int direct = oskill;
+        int general = 0;
         if (native)
         {
             if (ClassGear.Active(player, weapon) && ClassEquipment.GrantedTalents(weapon, profile.Class).Contains(talentId))
             { direct += 1; }
-            // Worn class equipment (a wand, an off-hand book) adds its rolled ranks.
+            // Worn class equipment (a wand, an off-hand book, a Druid mask) adds its inherent ranks.
             foreach (var equipped in player.Items)
             {
                 if (ClassItemGrants.ClassOf(equipped) == profile.Class && ClassGear.Active(player, equipped))
-                { direct += ClassItemGrants.Rank(equipped, profile.Class, talentId); }
+                {
+                    direct += ClassItemGrants.Rank(equipped, profile.Class, talentId);
+                    general += ClassItemGrants.GeneralRank(equipped, profile.Class, talentId);
+                }
             }
         }
-        int general = 0;
         foreach (var value in NamedGear.ActiveProperties(player))
         {
             var property = value.Property;
