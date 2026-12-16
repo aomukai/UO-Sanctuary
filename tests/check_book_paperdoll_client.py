@@ -7,6 +7,7 @@ Layer.TwoHanded books only, leaving one-handed books and every other layer untou
 check asserts the patch, its shared art list, the patched render path and the deployed
 client assembly agree.
 """
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -32,7 +33,11 @@ def main():
     assert "PaperdollOffHandShiftX" in patch, "patch does not re-centre the mirrored gump on the figure"
     assert "IsOffHandBook" in patch and "Layer.TwoHanded" in patch, "patch does not gate the mirror on the shield layer"
     assert "PaperdollBookGraphics.IsBook(item.Graphic)" in patch and "!IsFlipped" in patch, \
-        "patch does not mirror shield-hand books on animated mobiles"
+        "patch does not place shield-hand books on the animated mobile's off hand"
+    assert re.search(r"bool mirror,\s*bool flip,", patch), \
+        "patch does not decouple the sprite flip from the hand-side anchor"
+    assert "flip ? SpriteEffects.FlipHorizontally" in patch, \
+        "patch does not apply the decoupled flip to the equipment sprite"
 
     shared = SHARED.read_text()
     assert "PaperdollBookGraphics" in shared and "IsBook" in shared, "shared art helper is incomplete"
@@ -50,7 +55,16 @@ def main():
     mobile_view = (UPSTREAM / "src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs").read_text()
     assert "layer == Layer.TwoHanded && PaperdollBookGraphics.IsBook(item.Graphic)" in mobile_view, \
         "world mobile does not gate the mirror on shield-hand books"
-    assert "? !IsFlipped" in mobile_view, "world mobile does not flip books against the body orientation"
+    assert re.search(
+        r"PaperdollBookGraphics\.IsBook\(item\.Graphic\)\s*\? !IsFlipped\s*: IsFlipped,\s*IsFlipped,",
+        mobile_view,
+    ), "world mobile does not keep the book's art flip aligned with the body while inverting its hand anchor"
+    assert re.search(r"bool mirror,\s*bool flip,", mobile_view), \
+        "world draw path does not separate anchor mirroring from sprite flipping"
+    assert "flip ? SpriteEffects.FlipHorizontally" in mobile_view, \
+        "world draw path does not use the decoupled sprite flip"
+    assert "mirror ? SpriteEffects.FlipHorizontally" not in mobile_view, \
+        "world draw path still couples sprite flipping to the anchor mirror"
     paperdoll = PAPERDOLL.read_text()
     assert paperdoll.count("FlipHorizontally = IsOffHandBook(") == 2, \
         "equipped and held-preview books must both mirror"
