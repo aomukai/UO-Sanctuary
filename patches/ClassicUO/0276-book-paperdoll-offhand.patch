@@ -1,0 +1,118 @@
+diff --git a/src/ClassicUO.Client/ClassicUO.Client.csproj b/src/ClassicUO.Client/ClassicUO.Client.csproj
+index d3704b9..269631b 100644
+--- a/src/ClassicUO.Client/ClassicUO.Client.csproj
++++ b/src/ClassicUO.Client/ClassicUO.Client.csproj
+@@ -36,6 +36,7 @@
+     <Compile Include="../../../../shared/CombatProtocol.cs" Link="Game/Data/CombatProtocol.cs" />
+     <Compile Include="../../../../shared/ClassAbilities.cs" Link="Game/Data/ClassAbilities.cs" />
+     <Compile Include="../../../../shared/ClassSkillIcons.cs" Link="Game/Data/ClassSkillIcons.cs" />
++    <Compile Include="../../../../shared/PaperdollBookGraphics.cs" Link="Sanctuary/PaperdollBookGraphics.cs" />
+     <Content Include="../../../../art/skill-icons/gumps/*.gump" Link="Data/Sanctuary/Gumps/%(Filename)%(Extension)"
+              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+     <EmbeddedResource Include="../../../../art/player-ui/*.png" LogicalName="Sanctuary.UI.%(Filename)%(Extension)" />
+diff --git a/src/ClassicUO.Client/Game/UI/Controls/GumpPic.cs b/src/ClassicUO.Client/Game/UI/Controls/GumpPic.cs
+index 6d9274d..c029edd 100644
+--- a/src/ClassicUO.Client/Game/UI/Controls/GumpPic.cs
++++ b/src/ClassicUO.Client/Game/UI/Controls/GumpPic.cs
+@@ -6,6 +6,7 @@ using ClassicUO.Network;
+ using ClassicUO.Renderer;
+ using ClassicUO.Utility;
+ using Microsoft.Xna.Framework;
++using Microsoft.Xna.Framework.Graphics;
+ using System.Collections.Generic;
+ 
+ namespace ClassicUO.Game.UI.Controls
+@@ -44,6 +45,11 @@ namespace ClassicUO.Game.UI.Controls
+         public ushort Hue { get; set; }
+         public bool IsPartialHue { get; set; }
+ 
++        // Mirrors the gump artwork inside its own frame. Paperdoll equipment gumps are
++        // authored for the right hand, so books carried in the shield hand reuse the
++        // same art with this flag instead of needing a second set of graphics.
++        public bool FlipHorizontally { get; set; }
++
+ 
+         public override bool Contains(int x, int y)
+         {
+@@ -54,7 +60,13 @@ namespace ClassicUO.Game.UI.Controls
+                 return false;
+             }
+ 
+-            if (Client.Game.UO.Gumps.PixelCheck(Graphic, x - Offset.X, y - Offset.Y))
++            int sourceX = x - Offset.X;
++            if (FlipHorizontally)
++            {
++                sourceX = Width - sourceX - 1;
++            }
++
++            if (Client.Game.UO.Gumps.PixelCheck(Graphic, sourceX, y - Offset.Y))
+             {
+                 return true;
+             }
+@@ -141,13 +153,29 @@ namespace ClassicUO.Game.UI.Controls
+                 renderLists.AddGumpWithAtlas(
+                     batcher =>
+                     {
+-                        batcher.Draw(
+-                            texture,
+-                            new Rectangle(x, y, Width, Height),
+-                            sourceRectangle,
+-                            hueVector,
+-                            layerDepth
+-                        );
++                        if (FlipHorizontally)
++                        {
++                            batcher.Draw(
++                                texture,
++                                new Rectangle(x, y, Width, Height),
++                                sourceRectangle,
++                                hueVector,
++                                0f,
++                                Vector2.Zero,
++                                SpriteEffects.FlipHorizontally,
++                                layerDepth
++                            );
++                        }
++                        else
++                        {
++                            batcher.Draw(
++                                texture,
++                                new Rectangle(x, y, Width, Height),
++                                sourceRectangle,
++                                hueVector,
++                                layerDepth
++                            );
++                        }
+                         return true;
+                     });
+             }
+diff --git a/src/ClassicUO.Client/Game/UI/Controls/PaperDollInteractable.cs b/src/ClassicUO.Client/Game/UI/Controls/PaperDollInteractable.cs
+index 3cfc93b..8de29ca 100644
+--- a/src/ClassicUO.Client/Game/UI/Controls/PaperDollInteractable.cs
++++ b/src/ClassicUO.Client/Game/UI/Controls/PaperDollInteractable.cs
+@@ -73,6 +73,9 @@ namespace ClassicUO.Game.UI.Controls
+             }
+         }
+ 
++        private static bool IsOffHandBook(Layer layer, ushort graphic) =>
++            layer == Layer.TwoHanded && PaperdollBookGraphics.IsBook(graphic);
++
+         private bool CaptureAppearance(Mobile mobile)
+         {
+             var body = new BodyAppearance(mobile.Graphic, mobile.Hue, mobile.IsFemale);
+@@ -192,6 +195,7 @@ namespace ClassicUO.Game.UI.Controls
+                         )
+                         {
+                             AcceptMouseInput = true,
++                            FlipHorizontally = IsOffHandBook(layer, equipItem.Graphic),
+                             IsPartialHue = equipItem.ItemData.IsPartialHue,
+                             CanLift =
+                                 _paperDollGump.World.InGame
+@@ -229,6 +233,7 @@ namespace ClassicUO.Game.UI.Controls
+                         )
+                         {
+                             AcceptMouseInput = true,
++                            FlipHorizontally = IsOffHandBook(layer, Client.Game.UO.GameCursor.ItemHold.Graphic),
+                             IsPartialHue = Client.Game.UO.GameCursor.ItemHold.IsPartialHue,
+                             Alpha = 0.5f
+                         }

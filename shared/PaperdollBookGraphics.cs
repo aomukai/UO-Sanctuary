@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System;
+
+namespace Sanctuary;
+
+// Wearable book and spellbook item arts. The shared paperdoll equipment gumps for these
+// items are authored for the right hand; when the server carries one in the shield hand
+// (Layer.TwoHanded) the client mirrors that gump at draw time so it appears in the left
+// hand. Books still equipped in the ordinary one-handed slot keep the stock rendering.
+internal static class PaperdollBookGraphics
+{
+    internal static ReadOnlySpan<ushort> Arts =>
+    [
+        0x0E3B, // spellbook
+        0x0EFA, // spellbook (Necrotic Grimoire, Warlock Grimoire)
+        0x2252, // paladin spellbook
+        0x2253, // necromancer book (Infernal Ledger)
+        0x2254, // book of arms
+        0x225A, // Bard Spell Book
+        0x225B, // Bard Spell Book
+        0x238C, // book of bushido
+        0x23A0, // book of ninjitsu
+        0x2D50, // spell weaving book (Elemental Tome)
+        0x2D9D, // MysticSpellBook East
+    ];
+
+    internal static bool IsBook(ushort graphic)
+    {
+        foreach (ushort art in Arts)
+        {
+            if (art == graphic)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}
