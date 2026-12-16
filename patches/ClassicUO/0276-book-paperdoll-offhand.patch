@@ -10,31 +10,63 @@ index d3704b9..269631b 100644
      <Content Include="../../../../art/skill-icons/gumps/*.gump" Link="Data/Sanctuary/Gumps/%(Filename)%(Extension)"
               CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
      <EmbeddedResource Include="../../../../art/player-ui/*.png" LogicalName="Sanctuary.UI.%(Filename)%(Extension)" />
+diff --git a/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs b/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs
+index 4c5e488..17b4978 100644
+--- a/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs
++++ b/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs
+@@ -550,7 +550,9 @@ namespace ClassicUO.Game.GameObjects
+                                 drawX,
+                                 drawY,
+                                 hueVec,
+-                                IsFlipped,
++                                layer == Layer.TwoHanded && PaperdollBookGraphics.IsBook(item.Graphic)
++                                    ? !IsFlipped
++                                    : IsFlipped,
+                                 animIndex,
+                                 false,
+                                 graphic,
 diff --git a/src/ClassicUO.Client/Game/UI/Controls/GumpPic.cs b/src/ClassicUO.Client/Game/UI/Controls/GumpPic.cs
-index 6d9274d..c029edd 100644
+index 6d9274d..df362c6 100644
 --- a/src/ClassicUO.Client/Game/UI/Controls/GumpPic.cs
 +++ b/src/ClassicUO.Client/Game/UI/Controls/GumpPic.cs
-@@ -6,6 +6,7 @@ using ClassicUO.Network;
+@@ -6,6 +6,8 @@ using ClassicUO.Network;
  using ClassicUO.Renderer;
  using ClassicUO.Utility;
  using Microsoft.Xna.Framework;
 +using Microsoft.Xna.Framework.Graphics;
++using Sanctuary;
  using System.Collections.Generic;
  
  namespace ClassicUO.Game.UI.Controls
-@@ -44,6 +45,11 @@ namespace ClassicUO.Game.UI.Controls
+@@ -44,6 +46,27 @@ namespace ClassicUO.Game.UI.Controls
          public ushort Hue { get; set; }
          public bool IsPartialHue { get; set; }
  
 +        // Mirrors the gump artwork inside its own frame. Paperdoll equipment gumps are
 +        // authored for the right hand, so books carried in the shield hand reuse the
-+        // same art with this flag instead of needing a second set of graphics.
-+        public bool FlipHorizontally { get; set; }
++        // same art with this flag instead of needing a second set of graphics. The
++        // mirror axis is the paperdoll figure, not the centre of the 260-wide gump
++        // canvas, so the control also shifts by the difference.
++        private bool _flipHorizontally;
++
++        public bool FlipHorizontally
++        {
++            get => _flipHorizontally;
++            set
++            {
++                _flipHorizontally = value;
++
++                if (value)
++                {
++                    X += PaperdollBookGraphics.PaperdollOffHandShiftX(Width);
++                }
++            }
++        }
 +
  
          public override bool Contains(int x, int y)
          {
-@@ -54,7 +60,13 @@ namespace ClassicUO.Game.UI.Controls
+@@ -54,7 +77,13 @@ namespace ClassicUO.Game.UI.Controls
                  return false;
              }
  
@@ -49,7 +81,7 @@ index 6d9274d..c029edd 100644
              {
                  return true;
              }
-@@ -141,13 +153,29 @@ namespace ClassicUO.Game.UI.Controls
+@@ -141,13 +170,29 @@ namespace ClassicUO.Game.UI.Controls
                  renderLists.AddGumpWithAtlas(
                      batcher =>
                      {

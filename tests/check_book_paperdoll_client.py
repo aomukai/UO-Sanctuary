@@ -26,13 +26,18 @@ ARTS = ("0x0E3B", "0x0EFA", "0x2252", "0x2253", "0x2254", "0x225A", "0x225B",
 def main():
     assert PATCH.is_file(), f"missing client patch {PATCH}"
     patch = PATCH.read_text()
-    for name in ("GumpPic.cs", "PaperDollInteractable.cs", "ClassicUO.Client.csproj"):
+    for name in ("GumpPic.cs", "PaperDollInteractable.cs", "MobileView.cs", "ClassicUO.Client.csproj"):
         assert name in patch, f"patch does not touch {name}"
     assert "SpriteEffects.FlipHorizontally" in patch, "patch does not mirror the equipment gump"
+    assert "PaperdollOffHandShiftX" in patch, "patch does not re-centre the mirrored gump on the figure"
     assert "IsOffHandBook" in patch and "Layer.TwoHanded" in patch, "patch does not gate the mirror on the shield layer"
+    assert "PaperdollBookGraphics.IsBook(item.Graphic)" in patch and "!IsFlipped" in patch, \
+        "patch does not mirror shield-hand books on animated mobiles"
 
     shared = SHARED.read_text()
     assert "PaperdollBookGraphics" in shared and "IsBook" in shared, "shared art helper is incomplete"
+    assert "PaperdollBodyCenterX = 90" in shared, "shared helper does not anchor the mirror on the figure"
+    assert "PaperdollOffHandShiftX" in shared, "shared helper does not expose the off-hand shift"
     for art in ARTS:
         assert art in shared, f"book art {art} missing from {SHARED}"
 
@@ -40,6 +45,12 @@ def main():
     gump_pic = GUMP_PIC.read_text()
     assert "FlipHorizontally" in gump_pic and "Width - sourceX - 1" in gump_pic, \
         "GumpPic does not mirror both rendering and hit testing"
+    assert "PaperdollOffHandShiftX(Width)" in gump_pic, \
+        "GumpPic does not move the mirrored frame onto the figure"
+    mobile_view = (UPSTREAM / "src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs").read_text()
+    assert "layer == Layer.TwoHanded && PaperdollBookGraphics.IsBook(item.Graphic)" in mobile_view, \
+        "world mobile does not gate the mirror on shield-hand books"
+    assert "? !IsFlipped" in mobile_view, "world mobile does not flip books against the body orientation"
     paperdoll = PAPERDOLL.read_text()
     assert paperdoll.count("FlipHorizontally = IsOffHandBook(") == 2, \
         "equipped and held-preview books must both mirror"
@@ -50,7 +61,7 @@ def main():
 
     assert ARTIFACT.is_file(), f"missing deployed client {ARTIFACT}; run ./dev build client"
     data = ARTIFACT.read_bytes()
-    for marker in (b"PaperdollBookGraphics", b"FlipHorizontally", b"IsOffHandBook"):
+    for marker in (b"PaperdollBookGraphics", b"PaperdollOffHandShiftX", b"FlipHorizontally", b"IsOffHandBook"):
         assert marker in data, f"deployed cuo.dll does not contain {marker.decode()}"
     print("book-paperdoll-client: PASS")
 
