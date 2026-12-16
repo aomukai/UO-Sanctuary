@@ -17,6 +17,7 @@ internal sealed record RegionalGambleShop(string Title, Type TrophyType, string 
 {
     internal bool Unlocked(PlayerMobile player) => TurnIns(player) >= RegionalGambling.UnlockCount;
     internal int GoldPrice(int trophies) => checked(trophies * GoldPerTrophy);
+    internal int PriceLevel(int level) => Math.Clamp(level, MinimumLevel, MaximumLevel);
 
     internal readonly record struct Redemption(long Gold, long Total, bool NewlyUnlocked);
 
@@ -152,7 +153,7 @@ public static partial class Gambling
             var basis = pool[i];
             int itemLevel = random.Next(Math.Max(minimum, EquipmentBalance.Base(basis.Code).QualityLevel), maximum + 1);
             var variant = basis.Variants[random.Next(basis.Variants.Length)];
-            stock[i] = new(basis.Code, variant, itemLevel, TrophyPrice(basis.Code));
+            stock[i] = new(basis.Code, variant, itemLevel, TrophyPrice(shop, basis.Code, level));
         }
         return stock;
     }
@@ -167,12 +168,8 @@ public static partial class Gambling
             _ => false
         });
 
-    internal static int TrophyPrice(string code) => EquipmentBalance.Base(code).QualityLevel switch
-    {
-        <= 10 => 10,
-        <= 20 => 15,
-        _ => 20
-    };
+    internal static int TrophyPrice(RegionalGambleShop shop, string code, int level) =>
+        checked((Gambling.Price(code, shop.PriceLevel(level)) + shop.GoldPerTrophy - 1) / shop.GoldPerTrophy);
 
     private static bool FitsRegionalCap(NormalBase basis, int maximum) =>
         basis.QualityLevel <= maximum && basis.RequiredLevel <= maximum
@@ -184,7 +181,7 @@ public static partial class Gambling
         comment = null;
         if (!RegionalGambling.CanUse(player, npc, shop) || Level(player) != quotedLevel || offer == null
             || !_bases.TryGetValue(offer.Code, out var basis) || Array.IndexOf(basis.Variants, offer.Variant) < 0
-            || !InCategory(offer.Variant, category) || offer.Price != TrophyPrice(offer.Code) || !Enum.IsDefined(payment))
+            || !InCategory(offer.Variant, category) || offer.Price != TrophyPrice(shop, offer.Code, quotedLevel) || !Enum.IsDefined(payment))
             return GambleResult.Invalid;
 
         var (minimum, maximum) = shop.ItemLevels(quotedLevel);
