@@ -1,5 +1,5 @@
 diff --git a/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs b/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs
-index 964c041..02b4507 100644
+index 964c041..3c405ad 100644
 --- a/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs
 +++ b/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs
 @@ -457,6 +457,60 @@ namespace ClassicUO.Game.GameObjects
@@ -27,10 +27,10 @@ index 964c041..02b4507 100644
 +                        bookGraphic = data.Graphic;
 +                    }
 +
-+                    // Animation direction 2 is the toward-camera diagonal pair, where the
++                    // Animation directions 0 and 2 are the toward-camera diagonals, where the
 +                    // shield-hand book would otherwise spill out from under the weapon arm.
 +                    // The body fully covers the book in those facings, so leave it undrawn.
-+                    if (dir != 2)
++                    if (dir != 0 && dir != 2)
 +                    {
 +                        DrawInternal(
 +                            batcher,

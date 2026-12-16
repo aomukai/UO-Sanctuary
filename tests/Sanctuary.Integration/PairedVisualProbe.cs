@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Server;
 using Server.Items;
@@ -17,7 +18,7 @@ public static class PairedVisualProbe
 {
     public static void Configure() => ConsoleInputHandler.RegisterCommand(
         "paired-visual",
-        "paired-visual <north|northeast|east|southeast|south|southwest|west|northwest> <none|book|wandonly|wand|staffonly|staff>",
+        "paired-visual <north|northeast|east|southeast|south|southwest|west|northwest> <none|book|wandonly|wand|swordonly|sword|staffonly|staff>",
         args => Core.LoopContext.Post(() => Run(args))
     );
 
@@ -26,7 +27,7 @@ public static class PairedVisualProbe
         var parts = args.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length < 2)
         {
-            Console.WriteLine("paired-visual: usage <north|east|south|west> <none|book|wandonly|wand|staffonly|staff>");
+            Console.WriteLine("paired-visual: usage <north|east|south|west> <none|book|wandonly|wand|swordonly|sword|staffonly|staff>");
             return;
         }
 
@@ -38,13 +39,25 @@ public static class PairedVisualProbe
         }
 
         player.Frozen = true;
-        foreach (var mobile in player.Map.GetMobilesInRange(player.Location, 64).ToArray())
+        player.Str = 100;
+        player.Dex = 100;
+        player.Int = 100;
+        var nearby = new List<Mobile>();
+        foreach (var mobile in player.Map.GetMobilesInRange(player.Location, 64))
+        {
+            nearby.Add(mobile);
+        }
+
+        Console.WriteLine($"paired-visual: conversation={ScriptedDialogue.HasConversation(player)}");
+        foreach (var mobile in nearby)
         {
             if (mobile != player)
             {
+                ScriptedDialogue.CloseForSpeaker(player, mobile.Serial);
                 mobile.Delete();
             }
         }
+        Console.WriteLine($"paired-visual: conversation-after={ScriptedDialogue.HasConversation(player)}");
 
         player.LightLevel = 0;
         LightCycle.LevelOverride = 0;
@@ -79,6 +92,13 @@ public static class PairedVisualProbe
                 Equip(player, new InfernalWand());
                 Equip(player, new InfernalLedger());
                 break;
+            case "swordonly":
+                Equip(player, new Broadsword());
+                break;
+            case "sword":
+                Equip(player, new Broadsword());
+                Equip(player, new InfernalLedger());
+                break;
             case "staffonly":
                 Equip(player, new GnarledStaff());
                 break;
@@ -97,7 +117,9 @@ public static class PairedVisualProbe
             player.Animate(4, 1, 1, true, false, 0);
         }
 
-        Console.WriteLine($"paired-visual: {parts[0]} {parts[1]} primary={player.Items.FirstOrDefault(i => i.Layer == Layer.OneHanded)?.GetType().Name} off={player.Items.FirstOrDefault(i => i.Layer == Layer.TwoHanded)?.GetType().Name}");
+        var primary = player.Items.FirstOrDefault(i => i.Layer == Layer.OneHanded);
+        var off = player.Items.FirstOrDefault(i => i.Layer == Layer.TwoHanded);
+        Console.WriteLine($"paired-visual: {parts[0]} {parts[1]} primary={primary?.GetType().Name} primaryAnim=0x{primary?.ItemData.Animation ?? 0:X} off={off?.GetType().Name} offLayer={off?.Layer}");
     }
 
     private static void Equip(PlayerMobile player, Item item)
