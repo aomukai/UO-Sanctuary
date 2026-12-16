@@ -21,6 +21,7 @@ public static partial class Gambling
 {
     private static readonly Dictionary<string, GamblingCostRow> _costs = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, GambleBase> _bases = new(StringComparer.Ordinal);
+    private const int PriceMultiplier = 10;
     public static IReadOnlyCollection<GambleBase> Bases => _bases.Values;
     public static TavernSite[] Sites { get; private set; } = [];
     public static void Load()
@@ -32,7 +33,7 @@ public static partial class Gambling
                 || row.GambleCost < 0 || row.Stack < 1 || !_costs.TryAdd(row.Code, row))
             { throw new InvalidDataException("Invalid gambling source cost."); }
         }
-        foreach (var group in EquipmentBalance.All.Where(g => g.AllowsAffixes && !WearableSlots.Extended(g.Slot) && g.BaseCode != null
+        foreach (var group in EquipmentBalance.All.Where(g => g.AllowsAffixes && g.BaseCode != null
             && (g.NormalDrop || g.Slot == GearSlot.Belt && g.ExcludedReason == null)).GroupBy(g => g.BaseCode))
         {
             var variants = new List<GambleVariant>();
@@ -68,7 +69,7 @@ public static partial class Gambling
     {
         if (level is < 1 or > 99 || !_bases.ContainsKey(code)) { throw new ArgumentOutOfRangeException(); }
         var row = _costs[code];
-        if (code is "rin" or "amu") { return row.GambleCost; }
+        if (code is "rin" or "amu") { return checked(row.GambleCost * PriceMultiplier); }
         var exceptional = row.Exceptional != null && _costs.TryGetValue(row.Exceptional, out var v) ? v : null;
         var elite = row.Elite != null && _costs.TryGetValue(row.Elite, out var e) ? e : null;
         int vw = exceptional == null ? 0 : Math.Max(0, 50 * (level - exceptional.Level) + 1);
@@ -76,8 +77,9 @@ public static partial class Gambling
         long weighted = (long)vw * (exceptional?.Cost ?? 0) + (long)ew * (elite?.Cost ?? 0)
             + (long)row.Stack * row.Cost * (10000 - vw - ew);
         int clamped = Math.Max(5, level);
-        return checked((int)((((2 * clamped + 1) / 3 + 20) * (weighted / 10000
+        int price = checked((int)((((2 * clamped + 1) / 3 + 20) * (weighted / 10000
             + 250L * (clamped + Math.Max(row.Level - 45, 0) - row.Level / 2) / 3)) / 15));
+        return checked(price * PriceMultiplier);
     }
     public static GambleQuality Quality(Random random)
     {
@@ -126,7 +128,8 @@ public static partial class Gambling
         {
             var definition = NamedGear.Select(code, quality == GambleQuality.Unique ? GearRarity.Unique : GearRarity.Set,
                 offer.ItemLevel, random);
-            if (definition == null || regionalLevelCap is { } cap && NamedGear.Catalog.SourceRequiredLevel(definition.Id) > cap)
+            if (definition == null || !NamedGear.Appearances(definition.Id).Contains(offer.Variant.Type)
+                || regionalLevelCap is { } cap && NamedGear.Catalog.SourceRequiredLevel(definition.Id) > cap)
                 return null;
 
             var named = NamedGear.Create(definition.Id, offer.ItemLevel, random, true, offer.Variant.Type);

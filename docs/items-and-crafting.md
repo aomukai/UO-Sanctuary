@@ -78,7 +78,7 @@ Shoddy, Plain, Solid, Elegant, and Fancy jewellery take Chipped, Flawed, Standar
 
 ## Rewards, insurance, and recovery
 
-Eligible monsters award XP and can drop gold or equipment for one reward life. Gold Find scales eligible gold. Magic Find affects eligible equipment quality. Click corpse loot or supported chest gold to take it. Towns offer merchants, banking, and tavern gambling. [Loot distribution](../src/Sanctuary.Content/ClassLoot.cs)
+Eligible monsters award XP and can drop gold or equipment for one reward life. Gold Find scales eligible gold. Magic Find affects eligible equipment quality. Click corpse loot or supported chest gold to take it. Towns offer merchants, banking, and tavern gambling. Tavern gambling draws from every wearable family, including sleeves, legwear, gorgets and earrings; its gold prices use the source-derived table scaled tenfold. [Loot distribution](../src/Sanctuary.Content/ClassLoot.cs)
 
 After 50 lifetime trophy turn-ins at a regional exchange, each equipment draw costs 10, 15, or 20 trophies, or its gold equivalent. Jaana pays 50 gold per ear, Vaelith pays 100 per horn, and Shigemori’s Tokuno exchange pays 200 per finger. A 10-trophy offer therefore costs 500, 1,000, or 2,000 gold respectively. Local hunters can spend trophies and keep their ordinary gold drops. At the Cove orc camp and the middle and high Destard spawners, an untargeted clear yields about one trophy per two ordinary kills on average. A 10-trophy draw takes about 20 such kills. Actual time depends on the route and kill speed. [Regional exchange rules](../src/Sanctuary.Content/RegionalGambling.cs)
 

@@ -62,14 +62,14 @@ public static class GamblingUiChecks
         {
             _named = _p.Backpack.Items.Single(i => i != _bought);
             Require(ClassGear.State(_named) is { NamedItemId: not null, Identified: true, Roll.Rarity: GearRarity.Unique }
-                && _named.Origin == ItemOrigin.Drop && Banker.GetBalance(_p) == _namedBalance - 50000,
+                && _named.Origin == ItemOrigin.Drop && Banker.GetBalance(_p) == _namedBalance - 500000,
                 "Actual client Unique purchase failed to deliver/reveal exactly one paid named item");
         });
         Command("no-funds", () => Require(Banker.GetBalance(_p) == 0 && _p.Backpack.TotalItems == 0,
             "No-funds button generated or charged gear"));
         Command("closed", () => Require(_p.FindGump<GamblingGump>() == null && _p.Backpack.TotalItems == 0,
             "Closing gambling UI purchased gear"));
-        Command("fund", () => { Require(Banker.Deposit(_p, 200000), "Could not fund gamble"); _balance = Banker.GetBalance(_p); });
+        Command("fund", () => { Require(Banker.Deposit(_p, 2000000), "Could not fund gamble"); _balance = Banker.GetBalance(_p); });
         Command("full", () => { _p.Backpack.MaxItems = 1; _filler = new Item(1); _p.Backpack.DropItem(_filler); });
         Command("full-kept", () => Require(Banker.GetBalance(_p) == _balance && _p.Backpack.TotalItems == 1 && _filler.Parent == _p.Backpack,
             "Full-pack gambling charged or delivered"));
@@ -82,17 +82,17 @@ public static class GamblingUiChecks
         {
             _bought = _p.Backpack.Items.Single();
             Require(_bought.Origin == ItemOrigin.Drop && ClassGear.State(_bought) is { Identified: true }
-                && Banker.GetBalance(_p) == _balance - 50000, "Actual purchase did not reveal the paid loot item");
+                && Banker.GetBalance(_p) == _balance - 500000, "Actual purchase did not reveal the paid loot item");
             // The obsolete callback must stay harmless even while a newer menu is open.
             _old.OnResponse(_p.NetState, new RelayInfo(100, [], [], [], []));
-            Require(Banker.GetBalance(_p) == _balance - 50000 && _p.Backpack.TotalItems == 1, "Replayed old menu purchased twice");
+            Require(Banker.GetBalance(_p) == _balance - 500000 && _p.Backpack.TotalItems == 1, "Replayed old menu purchased twice");
         });
         Command("stale", () =>
         {
             var stale = _p.FindGump<GamblingGump>();
             _p.MoveToWorld(new Point3D(_p.X + 20, _p.Y, _p.Z), _p.Map);
             stale.OnResponse(_p.NetState, new RelayInfo(102, [], [], [], []));
-            Require(Banker.GetBalance(_p) == _balance - 50000 && _p.Backpack.TotalItems == 1, "Distant menu purchased gear");
+            Require(Banker.GetBalance(_p) == _balance - 500000 && _p.Backpack.TotalItems == 1, "Distant menu purchased gear");
             _p.CloseGump<GamblingGump>();
             _p.MoveToWorld(new Point3D(_npc.X - 1, _npc.Y, _npc.Z), _npc.Map);
         });
