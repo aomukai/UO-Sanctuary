@@ -372,7 +372,7 @@ The Yew passage opens directly for elves and via the mayor’s permission for ot
 
 Each credited wild ninja or ronin kill drops one stackable `TokunoFinger`, outdoors and in dungeons. Fan dancers have a 50% chance to drop one on the Tokuno surface, in Yomotsu Mines, and in Fan Dancer’s Dojo. Town trainers and the scripted young ronin and ninja from Haochi’s Trials are outside the bounty.
 
-Shigemori works at (688, 1226, 25) in Zento. At 100 lifetime fingers he offers a letter introducing Fujimoto on Isamu-Jima. His exchange gambles level 60–99 gear for fingers or gold after 50 lifetime finger turn-ins. He pays 200 gold per finger, and the current shop prices use the same rate. An offer that costs 10 fingers therefore costs 2,000 gold, exactly what those fingers would pay on turn-in. Playtesting can inform separate adjustments to the drop rate, finger prices, and gold prices. [Shigemori](../src/Sanctuary.Content/Shigemori.cs) · [Exchange rules](../src/Sanctuary.Content/RegionalGambling.cs)
+Shigemori works at (688, 1226, 25) in Zento. At 100 lifetime fingers he offers a letter introducing Fujimoto on Isamu-Jima. His exchange gambles level 60–99 gear for fingers or gold after 50 lifetime finger turn-ins. He pays 200 gold per finger, and each offer converts its Diablo II gold gamble price at that same 200-gold-per-finger rate, rounding up to a whole finger; the gold option costs the equivalent. Playtesting can inform separate adjustments to the drop rate, finger prices, and gold prices. [Shigemori](../src/Sanctuary.Content/Shigemori.cs) · [Exchange rules](../src/Sanctuary.Content/RegionalGambling.cs)
 
 ## Malas
 

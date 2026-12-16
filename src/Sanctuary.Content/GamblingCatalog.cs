@@ -21,7 +21,6 @@ public static partial class Gambling
 {
     private static readonly Dictionary<string, GamblingCostRow> _costs = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, GambleBase> _bases = new(StringComparer.Ordinal);
-    private const int PriceMultiplier = 10;
     public static IReadOnlyCollection<GambleBase> Bases => _bases.Values;
     public static TavernSite[] Sites { get; private set; } = [];
     public static void Load()
@@ -69,7 +68,7 @@ public static partial class Gambling
     {
         if (level is < 1 or > 99 || !_bases.ContainsKey(code)) { throw new ArgumentOutOfRangeException(); }
         var row = _costs[code];
-        if (code is "rin" or "amu") { return checked(row.GambleCost * PriceMultiplier); }
+        if (code is "rin" or "amu") { return row.GambleCost; }
         var exceptional = row.Exceptional != null && _costs.TryGetValue(row.Exceptional, out var v) ? v : null;
         var elite = row.Elite != null && _costs.TryGetValue(row.Elite, out var e) ? e : null;
         int vw = exceptional == null ? 0 : Math.Max(0, 50 * (level - exceptional.Level) + 1);
@@ -77,9 +76,8 @@ public static partial class Gambling
         long weighted = (long)vw * (exceptional?.Cost ?? 0) + (long)ew * (elite?.Cost ?? 0)
             + (long)row.Stack * row.Cost * (10000 - vw - ew);
         int clamped = Math.Max(5, level);
-        int price = checked((int)((((2 * clamped + 1) / 3 + 20) * (weighted / 10000
+        return checked((int)((((2 * clamped + 1) / 3 + 20) * (weighted / 10000
             + 250L * (clamped + Math.Max(row.Level - 45, 0) - row.Level / 2) / 3)) / 15));
-        return checked(price * PriceMultiplier);
     }
     public static GambleQuality Quality(Random random)
     {

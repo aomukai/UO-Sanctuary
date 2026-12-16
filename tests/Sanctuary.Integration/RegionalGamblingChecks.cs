@@ -55,11 +55,22 @@ public static class RegionalGamblingChecks
             {
                 var stock = Gambling.RegionalStock(shop, category, level, new Random(23));
                 var (minimum, maximum) = shop.ItemLevels(level);
+                int priceLevel = shop.PriceLevel(level);
                 Require(stock.Length is > 0 and <= Gambling.RegionalStockSize
                     && stock.Select(o => o.Code).Distinct().Count() == stock.Length
-                    && stock.All(o => o.Variant.Graphic > 0 && o.Price is 10 or 15 or 20
+                    && stock.All(o => o.Variant.Graphic > 0
+                        && o.Price == (Gambling.Price(o.Code, priceLevel) + shop.GoldPerTrophy - 1) / shop.GoldPerTrophy
+                        && shop.GoldPrice(o.Price) >= Gambling.Price(o.Code, priceLevel)
+                        && shop.GoldPrice(o.Price) - Gambling.Price(o.Code, priceLevel) < shop.GoldPerTrophy
                         && o.ItemLevel >= minimum && o.ItemLevel <= maximum), "Stock escaped its regional range");
             }
+
+            Require(Gambling.TrophyPrice(RegionalGambling.Cove, "rin", 99) == 1000
+                && Gambling.TrophyPrice(RegionalGambling.Destard, "rin", 99) == 500
+                && Gambling.TrophyPrice(RegionalGambling.Tokuno, "rin", 99) == 250
+                && Gambling.TrophyPrice(RegionalGambling.Tokuno, "amu", 99) == 315
+                && Gambling.TrophyPrice(RegionalGambling.Tokuno, "hax", 99) == 290,
+                "Trophy prices do not match the Diablo II gold conversion");
 
             CheckTrophyDrops(player);
             var cove = RegionalGambling.Cove;
@@ -96,8 +107,11 @@ public static class RegionalGamblingChecks
             player.Backpack.DropItem(new OrcEar { Amount = earOffer.Price + 1 });
             Require(Buy(jaana, cove, earOffer, BountyPayment.Trophies) == GambleResult.Purchased
                 && player.Backpack.GetAmount(typeof(OrcEar)) == 1 && Gold() == 2600, "Ears debited incorrectly");
+            int destardGold = destard.GoldPrice(hornOffer.Price);
+            FundGold(2600 + destardGold);
+            int beforeDestardGold = Gold();
             Require(Buy(queen, destard, hornOffer, BountyPayment.Gold) == GambleResult.Purchased
-                && Gold() == 2600 - destard.GoldPrice(hornOffer.Price), "Gold debited incorrectly");
+                && Gold() == beforeDestardGold - destardGold, "Gold debited incorrectly");
             player.Backpack.DropItem(new DaemonHorn { Amount = hornOffer.Price + 1 });
             Require(Buy(queen, destard, hornOffer, BountyPayment.Trophies) == GambleResult.Purchased
                 && player.Backpack.GetAmount(typeof(DaemonHorn)) == 1, "Horns debited incorrectly");
@@ -120,6 +134,11 @@ public static class RegionalGamblingChecks
                 Page(player).Replies.Single(r => r.Text == choice).Select(player, npc);
 
             int Gold() => player.Backpack.GetAmount(typeof(Gold));
+            void FundGold(int target)
+            {
+                for (int missing = target - Gold(); missing > 0; missing -= Math.Min(missing, 60000))
+                    player.Backpack.DropItem(new Gold(Math.Min(missing, 60000)));
+            }
             GambleResult Buy(ConversationNpc npc, RegionalGambleShop shop, GambleOffer offer, BountyPayment pay) =>
                 Gambling.BuyRegional(player, npc, shop, categoryToBuy, offer, 99, pay, new GamblingChecks.Roll(), out _);
         }
@@ -159,8 +178,12 @@ public static class RegionalGamblingChecks
 
         Require(Buy(offer with { ItemLevel = 100 }, BountyPayment.Gold) == GambleResult.Invalid
             && Buy(offer, BountyPayment.Trophies) == GambleResult.NoFunds, "Tokuno accepted an invalid level or trophy payment");
+        int offerGold = shop.GoldPrice(offer.Price);
+        int fundedGold = Gold();
+        FundGold(fundedGold + offerGold);
+        int beforeGoldBuy = Gold();
         Require(Buy(offer, BountyPayment.Gold) == GambleResult.Purchased
-            && Gold() == originalGold + 10000 - shop.GoldPrice(offer.Price), "Tokuno gold debited incorrectly");
+            && Gold() == beforeGoldBuy - offerGold, "Tokuno gold debited incorrectly");
         pack.DropItem(new TokunoFinger { Amount = offer.Price + 2 });
         int beforeFingerBuy = Gold();
         Require(Buy(offer, BountyPayment.Trophies) == GambleResult.Purchased
@@ -169,11 +192,17 @@ public static class RegionalGamblingChecks
 
         WithDialogueConnection(player, () =>
         {
-            Pay(99 - (int)shop.TurnIns(player) - 2); // The two unspent fingers are already in the pack.
-            Require(shop.TurnIns(player) == 99 && Page(player).Replies.All(r => r.Text != "A letter for Fujimoto"),
-                "The introduction opened early");
-            Pay(1);
-            Require(shop.TurnIns(player) == 100 && Page(player).Line.Contains("earned my trust"), "Missing invitation at 100");
+            long missing = 100 - shop.TurnIns(player);
+            if (missing > 1)
+            {
+                Pay((int)missing - 1);
+                Require(shop.TurnIns(player) == 99 && Page(player).Replies.All(r => r.Text != "A letter for Fujimoto"),
+                    "The introduction opened early");
+                Pay(1);
+            }
+            else if (missing == 1) { Pay(1); }
+            else { shigemori.BeginConversation(player); }
+            Require(shop.TurnIns(player) >= 100 && Page(player).Line.Contains("earned my trust"), "Missing invitation at 100");
             Choose("A letter for Fujimoto");
             shigemori.BeginConversation(player);
             Choose("A letter for Fujimoto");
@@ -216,6 +245,11 @@ public static class RegionalGamblingChecks
 
         void Choose(string choice) => Page(player).Replies.Single(r => r.Text == choice).Select(player, shigemori);
         int Gold() => pack.GetAmount(typeof(Gold));
+        void FundGold(int target)
+        {
+            for (int missing = target - Gold(); missing > 0; missing -= Math.Min(missing, 60000))
+                pack.DropItem(new Gold(Math.Min(missing, 60000)));
+        }
         GambleResult Buy(GambleOffer item, BountyPayment payment) =>
             Gambling.BuyRegional(player, shigemori, shop, category, item, 99, payment, new GamblingChecks.Roll(), out _);
     }
