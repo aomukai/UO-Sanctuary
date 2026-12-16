@@ -4,8 +4,9 @@
 The server demotes an innate two-handed weapon to Layer.OneHanded beside the class tome. An
 x-offset cannot be frame-stable because DrawInternal splits each frame into strips at depths that
 change per frame, so patch 0278 instead draws the book before the body and lets the weapon paint
-last. This check pins that ordering rule for both the demoted two-hander and a one-handed wand,
-with no facing, frame or flip arithmetic, and checks the deployed client assembly.
+last. Animation direction 2 is the toward-camera diagonal pair where the shield-hand book spills
+past the weapon arm, so the paired book is omitted there. This check pins both rules, with no
+per-frame or flip arithmetic, and checks the deployed client assembly.
 """
 import re
 import subprocess
@@ -43,6 +44,8 @@ def main():
         "patch does not draw the paired book behind the body"
     assert "layer == Layer.TwoHanded && pairedBook != null" in added, \
         "patch does not skip the later shield-hand book draw"
+    assert "if (dir != 2)" in added, \
+        "patch does not hide the paired book in the toward-camera diagonal pair"
     assert re.search(r"\+\s+!IsFlipped,\n\+\s+IsFlipped,", patch), \
         "paired book does not use the opposite anchor mirror with unflipped art"
     for banned in ("PairedMainHandShift", "const int GAP", "frameIndex", "GetAnimationFrames",
@@ -55,6 +58,8 @@ def main():
     assert "const int GAP" not in mobile_view, "world renderer still contains the old gap arithmetic"
     assert "private Item FindPairedOffHandBook()" in mobile_view, \
         "world renderer lost the paired-book lookup"
+    assert "if (dir != 2)" in mobile_view, \
+        "world renderer no longer hides the paired book in the toward-camera diagonal pair"
 
     book_pos = mobile_view.index("Item pairedBook")
     book_call_pos = mobile_view.index("DrawInternal(", book_pos)
