@@ -35,15 +35,37 @@ public static class GearDropChecks
     {
         private int _call;
         private bool _done;
+        private bool _kept;
         public override int Next(int max)
         {
             if (_call++ == 0) { return Math.Min(variant, max - 1); }
-            if (_done) { return 0; }
+            if (_done) { return Keep(max); }
             if (_call - 1 == (quality switch { DropQuality.Unique => 1, DropQuality.Set => 2, DropQuality.Rare => 3, DropQuality.Magic => 4, _ => 5 }))
-            { _done = true; return 0; }
+            { _done = true; return Keep(max); }
             if (_call >= 5) { _done = true; }
             return max - 1;
         }
+        public override int Next(int min, int max) => min;
+        // WearableSlots swaps in a same-family appearance when its three-way gate rolls zero.
+        // Answering nonzero once keeps the pinned variant through that gate.
+        private int Keep(int max)
+        {
+            if (max == 3 && !_kept) { _kept = true; return 2; }
+            return 0;
+        }
+    }
+    // Pins one appearance variant for a plain drop: the pinned choice first,
+    // every quality roll failing past 128, and a nonzero tail that keeps
+    // WearableSlots from swapping in a sibling appearance of the same base.
+    private sealed class PlainRoll(int variant) : Random
+    {
+        private int _call;
+        public override int Next(int max) => _call++ switch
+        {
+            0 => Math.Min(variant, max - 1),
+            <= 5 => 1 << 20,
+            _ => 2
+        };
         public override int Next(int min, int max) => min;
     }
     public static void Configure()
@@ -224,12 +246,12 @@ public static class GearDropChecks
             var basis = GearDrops.Base(code);
             int variant = Array.FindIndex(basis.Variants, choice => choice.Type == type);
             Require(variant >= 0, "Expected native item appearance missing");
-            var item = GearDrops.Generate(basis, 5, 0, new QualityRoll(DropQuality.Normal, variant));
+            var item = GearDrops.Generate(basis, 5, 0, new PlainRoll(variant));
             try
             {
                 var state = ClassGear.State(item);
                 Require(item.Name == title && item.PropertyList.HeaderArgs == title && item.GetType().Name == type,
-                    "New drop did not display its own appearance name");
+                    $"New drop did not display its own appearance name (name={item.Name}, header={item.PropertyList.HeaderArgs}, actualType={item.GetType().Name}, tier={state.Tier}, identified={state.Identified}, affixes={state.Roll.Affixes.Length})");
                 item.Name = "Normal " + type; // The generated name in earlier saves.
                 Require(item.PropertyList.HeaderArgs == title && item.ItemID == graphic && item.Layer == layer
                     && state.BaseCode == code && ReferenceEquals(state, ClassGear.State(item)),
@@ -298,7 +320,7 @@ public static class GearDropChecks
                 && ClassGear.AppearanceTitle(ring, NamingState(GearTier.Normal, GearRarity.Magic, true, "MagicPrefix:122", "MagicPrefix:119")) == "Burly Gold Ring",
                 "The highest RequiredLevel prefix must win regardless of roll order");
             Require(ClassGear.AppearanceTitle(ring, NamingState(GearTier.Normal, GearRarity.Magic, true, "MagicSuffix:172", "MagicSuffix:195")) == "Gold Ring of Blocking"
-                && ClassGear.AppearanceTitle(ring, NamingState(GearTier.Normal, GearRarity.Magic, true, "MagicSuffix:195", "MagicSuffix:172")) == "Gold Ring of Blocking",
+                && ClassGear.AppearanceTitle(ring, NamingState(GearTier.Normal, GearRarity.Magic, true, "MagicSuffix:195", "MagicSuffix:172")) == "Gold Ring of Craftsmanship",
                 "Equal-level affixes must keep the earliest roll");
             Require(ClassGear.AppearanceTitle(ring, NamingState(GearTier.Normal, GearRarity.Magic, true, "MagicPrefix:119", "Imbuing:Sapphire:v1:2")) == "Stout Gold Ring"
                 && ClassGear.AppearanceTitle(ring, NamingState(GearTier.Normal, GearRarity.Magic, true, "Imbuing:Sapphire:v1:2")) == "Magic Gold Ring",
