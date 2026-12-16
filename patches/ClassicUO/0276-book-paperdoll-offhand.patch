@@ -11,20 +11,103 @@ index d3704b9..269631b 100644
               CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
      <EmbeddedResource Include="../../../../art/player-ui/*.png" LogicalName="Sanctuary.UI.%(Filename)%(Extension)" />
 diff --git a/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs b/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs
-index 4c5e488..17b4978 100644
+index 4c5e488..964c041 100644
 --- a/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs
 +++ b/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs
-@@ -550,7 +550,9 @@ namespace ClassicUO.Game.GameObjects
+@@ -315,6 +315,7 @@ namespace ClassicUO.Game.GameObjects
+                             drawY + 10,
+                             hueVec,
+                             IsFlipped,
++                            IsFlipped,
+                             animIndex,
+                             true,
+                             graphic,
+@@ -340,6 +341,7 @@ namespace ClassicUO.Game.GameObjects
+                             drawY,
+                             hueVec,
+                             IsFlipped,
++                            IsFlipped,
+                             animIndex,
+                             true,
+                             mountGraphic,
+@@ -368,6 +370,7 @@ namespace ClassicUO.Game.GameObjects
+                         drawY,
+                         hueVec,
+                         IsFlipped,
++                        IsFlipped,
+                         animIndex,
+                         false,
+                         mountGraphic,
+@@ -436,6 +439,7 @@ namespace ClassicUO.Game.GameObjects
+                         drawY,
+                         hueVec,
+                         IsFlipped,
++                        IsFlipped,
+                         animIndex,
+                         true,
+                         graphic,
+@@ -461,6 +465,7 @@ namespace ClassicUO.Game.GameObjects
+                 drawY,
+                 hueVec,
+                 IsFlipped,
++                IsFlipped,
+                 animIndex,
+                 false,
+                 graphic,
+@@ -550,6 +555,9 @@ namespace ClassicUO.Game.GameObjects
                                  drawX,
                                  drawY,
                                  hueVec,
--                                IsFlipped,
 +                                layer == Layer.TwoHanded && PaperdollBookGraphics.IsBook(item.Graphic)
 +                                    ? !IsFlipped
 +                                    : IsFlipped,
+                                 IsFlipped,
                                  animIndex,
                                  false,
-                                 graphic,
+@@ -915,6 +923,7 @@ namespace ClassicUO.Game.GameObjects
+             int y,
+             Vector3 hueVec,
+             bool mirror,
++            bool flip,
+             byte frameIndex,
+             bool hasShadow,
+             ushort id,
+@@ -997,7 +1006,7 @@ namespace ClassicUO.Game.GameObjects
+                     spriteInfo.Texture,
+                     new Vector2(x, y),
+                     spriteInfo.UV,
+-                    mirror,
++                    flip,
+                     depth,
+                     scale
+                 );
+@@ -1048,7 +1057,7 @@ namespace ClassicUO.Game.GameObjects
+                             rect,
+                             mod,
+                             hueVec,
+-                            mirror,
++                            flip,
+                             depth + 1f
+                         );
+                     }
+@@ -1074,7 +1083,7 @@ namespace ClassicUO.Game.GameObjects
+                                 0f,
+                                 Vector2.Zero,
+                                 scale,
+-                                mirror ? SpriteEffects.FlipHorizontally : SpriteEffects.None,
++                                flip ? SpriteEffects.FlipHorizontally : SpriteEffects.None,
+                                 depth + 1f + (i * tiles)
+                             );
+ 
+@@ -1101,7 +1110,7 @@ namespace ClassicUO.Game.GameObjects
+                             var where = new Vector2(x + (width - glow.UV.Width) / 2f, y + (height - glow.UV.Height) / 2f);
+                             var ink = ShaderHueTranslator.GetHueVector(0, false, owner.AlphaHue / 255f);
+                             batcher.Draw(glow.Texture, where, glow.UV, ink, 0f, Vector2.Zero, 1,
+-                                mirror ? SpriteEffects.FlipHorizontally : SpriteEffects.None, depth + 3.1f);
++                                flip ? SpriteEffects.FlipHorizontally : SpriteEffects.None, depth + 3.1f);
+                         }
+                     }
+ 
 diff --git a/src/ClassicUO.Client/Game/UI/Controls/GumpPic.cs b/src/ClassicUO.Client/Game/UI/Controls/GumpPic.cs
 index 6d9274d..df362c6 100644
 --- a/src/ClassicUO.Client/Game/UI/Controls/GumpPic.cs
