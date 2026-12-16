@@ -17,7 +17,7 @@ public static class PairedVisualProbe
 {
     public static void Configure() => ConsoleInputHandler.RegisterCommand(
         "paired-visual",
-        "paired-visual <north|east|south|west> <none|book|wand|staff>",
+        "paired-visual <north|northeast|east|southeast|south|southwest|west|northwest> <none|book|wandonly|wand|staffonly|staff>",
         args => Core.LoopContext.Post(() => Run(args))
     );
 
@@ -26,7 +26,7 @@ public static class PairedVisualProbe
         var parts = args.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length < 2)
         {
-            Console.WriteLine("paired-visual: usage <north|east|south|west> <none|book|wand|staff>");
+            Console.WriteLine("paired-visual: usage <north|east|south|west> <none|book|wandonly|wand|staffonly|staff>");
             return;
         }
 
@@ -37,15 +37,28 @@ public static class PairedVisualProbe
             return;
         }
 
+        player.Frozen = true;
+        foreach (var mobile in player.Map.GetMobilesInRange(player.Location, 64).ToArray())
+        {
+            if (mobile != player)
+            {
+                mobile.Delete();
+            }
+        }
+
         player.LightLevel = 0;
         LightCycle.LevelOverride = 0;
         player.CheckLightLevels(true);
         player.Direction = parts[0].ToLowerInvariant() switch
         {
             "north" => Direction.North,
+            "northeast" => Direction.Right,
             "east" => Direction.East,
+            "southeast" => Direction.Down,
             "south" => Direction.South,
+            "southwest" => Direction.Left,
             "west" => Direction.West,
+            "northwest" => Direction.Up,
             _ => player.Direction,
         };
 
@@ -59,9 +72,15 @@ public static class PairedVisualProbe
             case "book":
                 Equip(player, new InfernalLedger());
                 break;
+            case "wandonly":
+                Equip(player, new InfernalWand());
+                break;
             case "wand":
                 Equip(player, new InfernalWand());
                 Equip(player, new InfernalLedger());
+                break;
+            case "staffonly":
+                Equip(player, new GnarledStaff());
                 break;
             case "staff":
                 Equip(player, new GnarledStaff());

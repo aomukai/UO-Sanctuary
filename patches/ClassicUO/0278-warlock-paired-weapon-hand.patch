@@ -1,8 +1,8 @@
 diff --git a/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs b/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs
-index 964c041..4e70a60 100644
+index 964c041..02b4507 100644
 --- a/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs
 +++ b/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs
-@@ -457,6 +457,54 @@ namespace ClassicUO.Game.GameObjects
+@@ -457,6 +457,60 @@ namespace ClassicUO.Game.GameObjects
                  }
              }
  
@@ -27,29 +27,35 @@ index 964c041..4e70a60 100644
 +                        bookGraphic = data.Graphic;
 +                    }
 +
-+                    DrawInternal(
-+                        batcher,
-+                        this,
-+                        pairedBook,
-+                        drawX,
-+                        drawY,
-+                        hueVec,
-+                        !IsFlipped,
-+                        IsFlipped,
-+                        animIndex,
-+                        false,
-+                        bookGraphic,
-+                        isGargoyle ? GetGroupForAnimation(this, bookGraphic, true) : animGroup,
-+                        dir,
-+                        isHuman,
-+                        true,
-+                        false,
-+                        isGargoyle,
-+                        depth,
-+                        0,
-+                        overridedHue,
-+                        charSitting
-+                    );
++                    // Animation direction 2 is the toward-camera diagonal pair, where the
++                    // shield-hand book would otherwise spill out from under the weapon arm.
++                    // The body fully covers the book in those facings, so leave it undrawn.
++                    if (dir != 2)
++                    {
++                        DrawInternal(
++                            batcher,
++                            this,
++                            pairedBook,
++                            drawX,
++                            drawY,
++                            hueVec,
++                            !IsFlipped,
++                            IsFlipped,
++                            animIndex,
++                            false,
++                            bookGraphic,
++                            isGargoyle ? GetGroupForAnimation(this, bookGraphic, true) : animGroup,
++                            dir,
++                            isHuman,
++                            true,
++                            false,
++                            isGargoyle,
++                            depth,
++                            0,
++                            overridedHue,
++                            charSitting
++                        );
++                    }
 +                    _equipConvData = null;
 +                }
 +            }
@@ -57,7 +63,7 @@ index 964c041..4e70a60 100644
              DrawInternal(
                  batcher,
                  this,
-@@ -518,6 +566,11 @@ namespace ClassicUO.Game.GameObjects
+@@ -518,6 +572,11 @@ namespace ClassicUO.Game.GameObjects
                          continue;
                      }
  
@@ -69,7 +75,7 @@ index 964c041..4e70a60 100644
                      if (isHuman)
                      {
                          if (IsCovered(this, layer))
-@@ -915,6 +968,21 @@ namespace ClassicUO.Game.GameObjects
+@@ -915,6 +974,21 @@ namespace ClassicUO.Game.GameObjects
              return true;
          }
  
