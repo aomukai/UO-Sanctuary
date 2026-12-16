@@ -24,6 +24,14 @@ internal static class PaperdollBookGraphics
         0x2D9D, // MysticSpellBook East
     ];
 
+    // The paperdoll body art is authored in a 260x237 frame, but the figure itself sits
+    // around x=90 (body gumps 0x0C/0x0D/0x0299/0x029A span roughly x=33..146), not at the
+    // frame centre x=130. Mirroring a right-hand book around x=90 puts it in the shield
+    // hand; mirroring around the frame centre leaves it floating right of the body.
+    internal const int PaperdollBodyCenterX = 90;
+
+    internal static int PaperdollOffHandShiftX(int gumpWidth) => 2 * PaperdollBodyCenterX - gumpWidth;
+
     internal static bool IsBook(ushort graphic)
     {
         foreach (ushort art in Arts)
