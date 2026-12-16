@@ -34,7 +34,7 @@ def main():
     assert "IsOffHandBook" in patch and "Layer.TwoHanded" in patch, "patch does not gate the mirror on the shield layer"
     assert "PaperdollBookGraphics.IsBook(item.Graphic)" in patch and "!IsFlipped" in patch, \
         "patch does not place shield-hand books on the animated mobile's off hand"
-    assert re.search(r"bool mirror,\s*bool flip,", patch), \
+    assert re.search(r"bool mirror,\s*\+\s*bool flip,", patch), \
         "patch does not decouple the sprite flip from the hand-side anchor"
     assert "flip ? SpriteEffects.FlipHorizontally" in patch, \
         "patch does not apply the decoupled flip to the equipment sprite"
