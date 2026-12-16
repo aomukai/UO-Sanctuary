@@ -55,7 +55,9 @@ public static class EffectiveGearChecks
         var bow = Craft<Bow>(player, CraftResource.Frostwood);
         var cap = Craft<LeatherCap>(player, CraftResource.SpinedLeather);
         var shoes = Craft<Boots>(player, CraftResource.HornedLeather);
-        var cloth = Craft<SkullCap>(player, CraftResource.None);
+        var cloth = new Robe();
+        ClassGear.Profiles.Ensure(cloth);
+        var skullCap = Craft<SkullCap>(player, CraftResource.None);
         var shield = Craft<WoodenShield>(player, CraftResource.OakWood);
         var helmet = Craft<PlateHelm>(player, CraftResource.Verite);
         var chest = Craft<PlateChest>(player, CraftResource.Verite);
@@ -87,11 +89,19 @@ public static class EffectiveGearChecks
             Require(player.EquipItem(cloth) && !ClassGear.Active(player, cloth) && ClassGear.Defense(cloth) == 0
                 && ClassGear.RequiredLevel(cloth) == 0 && !GearDetails.Socketable(cloth)
                 && ClassGear.Profiles.PrepareImbue(cloth, GearRarity.Magic, new Random(1)) == null,
-                "Cloth hat supplied combat stats, requirements, sockets or Imbuing");
+                "Clothing supplied combat stats, requirements, sockets or Imbuing");
             player.Backpack.DropItem(cloth);
-            var oldCloth = ClassGear.State(cloth) with { NativeSockets = 2, Quality = CraftQuality.Superior };
-            ClassGear.Profiles.Store(cloth, oldCloth);
-            Require(ClassGear.State(cloth).SocketCount == 2 && !GearDetails.Socketable(cloth), "Historical cloth sockets deleted or activated");
+            Require(!GearDetails.Socketable(cloth), "Cosmetic robe became socketable");
+            player.Backpack.DropItem(skullCap);
+            Require(player.EquipItem(skullCap) && ClassGear.Active(player, skullCap) && ClassGear.Defense(skullCap) > 0
+                && GearDetails.Socketable(skullCap)
+                && ClassGear.Profiles.PrepareImbue(skullCap, GearRarity.Magic, new Random(1)) != null,
+                "Cloth skull cap was not a real helmet");
+            var oldSkull = ClassGear.State(skullCap) with { NativeSockets = 2, Quality = CraftQuality.Superior };
+            ClassGear.Profiles.Store(skullCap, oldSkull);
+            Require(ClassGear.State(skullCap).SocketCount == 2 && GearDetails.Socketable(skullCap), "Historical helmet sockets were deleted or deactivated");
+            player.Backpack.DropItem(skullCap);
+            skullCap.Delete();
 
             Require(player.EquipItem(cap) && player.EquipItem(shoes), "Leather head/feet equip rejected");
             ClassGear.Refresh(player);

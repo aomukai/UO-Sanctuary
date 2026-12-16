@@ -28,5 +28,25 @@
     "item": "NecroticGrimoire",
     "characterClass": "Necromancer",
     "craft": "Scribes"
+  },
+  {
+    "item": "BearMask",
+    "characterClass": "Druid",
+    "craft": "Tailoring",
+    "talent": "druid.werebear",
+    "talentRank": 1,
+    "tree": 1,
+    "treeRank": 1,
+    "classRank": 1
+  },
+  {
+    "item": "DeerMask",
+    "characterClass": "Druid",
+    "craft": "Tailoring",
+    "talent": "druid.oaksage",
+    "talentRank": 1,
+    "tree": 2,
+    "treeRank": 1,
+    "classRank": 1
   }
 ]

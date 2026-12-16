@@ -5,7 +5,7 @@
     "name": "Skull Cap",
     "skill": "Tailoring",
     "tier": "Normal",
-    "baseCode": "cap",
+    "baseCode": "skp",
     "requiredSkill": 0,
     "maxSkill": 25,
     "ingredients": [
@@ -21,7 +21,7 @@
     "name": "Skull Cap",
     "skill": "Tailoring",
     "tier": "Exceptional",
-    "baseCode": "xap",
+    "baseCode": "xkp",
     "requiredSkill": 80,
     "maxSkill": 105,
     "ingredients": [
@@ -37,7 +37,7 @@
     "name": "Skull Cap",
     "skill": "Tailoring",
     "tier": "Elite",
-    "baseCode": "uap",
+    "baseCode": "ukp",
     "requiredSkill": 110,
     "maxSkill": 135,
     "ingredients": [
@@ -593,7 +593,7 @@
     "name": "Bear Mask",
     "skill": "Tailoring",
     "tier": "Normal",
-    "baseCode": "cap",
+    "baseCode": "msk",
     "requiredSkill": 7,
     "maxSkill": 32.0,
     "ingredients": [
@@ -609,7 +609,7 @@
     "name": "Bear Mask",
     "skill": "Tailoring",
     "tier": "Exceptional",
-    "baseCode": "xap",
+    "baseCode": "xsk",
     "requiredSkill": 83,
     "maxSkill": 108.0,
     "ingredients": [
@@ -625,7 +625,7 @@
     "name": "Bear Mask",
     "skill": "Tailoring",
     "tier": "Elite",
-    "baseCode": "uap",
+    "baseCode": "usk",
     "requiredSkill": 111,
     "maxSkill": 136.0,
     "ingredients": [
@@ -2261,7 +2261,7 @@
     "name": "Deer Mask",
     "skill": "Tailoring",
     "tier": "Normal",
-    "baseCode": "cap",
+    "baseCode": "msk",
     "requiredSkill": 7,
     "maxSkill": 32.0,
     "ingredients": [
@@ -2277,7 +2277,7 @@
     "name": "Deer Mask",
     "skill": "Tailoring",
     "tier": "Exceptional",
-    "baseCode": "xap",
+    "baseCode": "xsk",
     "requiredSkill": 83,
     "maxSkill": 108.0,
     "ingredients": [
@@ -2293,7 +2293,7 @@
     "name": "Deer Mask",
     "skill": "Tailoring",
     "tier": "Elite",
-    "baseCode": "uap",
+    "baseCode": "usk",
     "requiredSkill": 111,
     "maxSkill": 136.0,
     "ingredients": [
@@ -4661,7 +4661,7 @@
     "name": "Horned Tribal Mask",
     "skill": "Tailoring",
     "tier": "Normal",
-    "baseCode": "cap",
+    "baseCode": "msk",
     "requiredSkill": 7,
     "maxSkill": 32.0,
     "ingredients": [
@@ -4677,7 +4677,7 @@
     "name": "Horned Tribal Mask",
     "skill": "Tailoring",
     "tier": "Exceptional",
-    "baseCode": "xap",
+    "baseCode": "xsk",
     "requiredSkill": 83,
     "maxSkill": 108.0,
     "ingredients": [
@@ -4693,7 +4693,7 @@
     "name": "Horned Tribal Mask",
     "skill": "Tailoring",
     "tier": "Elite",
-    "baseCode": "uap",
+    "baseCode": "usk",
     "requiredSkill": 111,
     "maxSkill": 136.0,
     "ingredients": [
@@ -6317,7 +6317,7 @@
     "name": "Orcish Kin Mask",
     "skill": "Tailoring",
     "tier": "Normal",
-    "baseCode": "cap",
+    "baseCode": "msk",
     "requiredSkill": 7,
     "maxSkill": 32.0,
     "ingredients": [
@@ -6333,7 +6333,7 @@
     "name": "Orcish Kin Mask",
     "skill": "Tailoring",
     "tier": "Exceptional",
-    "baseCode": "xap",
+    "baseCode": "xsk",
     "requiredSkill": 83,
     "maxSkill": 108.0,
     "ingredients": [
@@ -6349,7 +6349,7 @@
     "name": "Orcish Kin Mask",
     "skill": "Tailoring",
     "tier": "Elite",
-    "baseCode": "uap",
+    "baseCode": "usk",
     "requiredSkill": 111,
     "maxSkill": 136.0,
     "ingredients": [
@@ -7397,7 +7397,7 @@
     "name": "Savage Mask",
     "skill": "Tailoring",
     "tier": "Normal",
-    "baseCode": "cap",
+    "baseCode": "msk",
     "requiredSkill": 7,
     "maxSkill": 32.0,
     "ingredients": [
@@ -7413,7 +7413,7 @@
     "name": "Savage Mask",
     "skill": "Tailoring",
     "tier": "Exceptional",
-    "baseCode": "xap",
+    "baseCode": "xsk",
     "requiredSkill": 83,
     "maxSkill": 108.0,
     "ingredients": [
@@ -7429,7 +7429,7 @@
     "name": "Savage Mask",
     "skill": "Tailoring",
     "tier": "Elite",
-    "baseCode": "uap",
+    "baseCode": "usk",
     "requiredSkill": 111,
     "maxSkill": 136.0,
     "ingredients": [
@@ -8513,7 +8513,7 @@
     "name": "Tribal Mask",
     "skill": "Tailoring",
     "tier": "Normal",
-    "baseCode": "cap",
+    "baseCode": "msk",
     "requiredSkill": 7,
     "maxSkill": 32.0,
     "ingredients": [
@@ -8529,7 +8529,7 @@
     "name": "Tribal Mask",
     "skill": "Tailoring",
     "tier": "Exceptional",
-    "baseCode": "xap",
+    "baseCode": "xsk",
     "requiredSkill": 83,
     "maxSkill": 108.0,
     "ingredients": [
@@ -8545,7 +8545,7 @@
     "name": "Tribal Mask",
     "skill": "Tailoring",
     "tier": "Elite",
-    "baseCode": "uap",
+    "baseCode": "usk",
     "requiredSkill": 111,
     "maxSkill": 136.0,
     "ingredients": [
@@ -10052,6 +10052,150 @@
       {
         "type": "Cloth",
         "amount": 30
+      }
+    ]
+  },
+  {
+    "id": "BodySash-Normal",
+    "type": "BodySash",
+    "name": "Body Sash",
+    "skill": "Tailoring",
+    "tier": "Normal",
+    "baseCode": "lbl",
+    "requiredSkill": 20,
+    "maxSkill": 45.0,
+    "ingredients": [
+      {
+        "type": "Cloth",
+        "amount": 6
+      }
+    ]
+  },
+  {
+    "id": "BodySash-Exceptional",
+    "type": "BodySash",
+    "name": "Body Sash",
+    "skill": "Tailoring",
+    "tier": "Exceptional",
+    "baseCode": "zlb",
+    "requiredSkill": 88,
+    "maxSkill": 113.0,
+    "ingredients": [
+      {
+        "type": "Cloth",
+        "amount": 12
+      }
+    ]
+  },
+  {
+    "id": "BodySash-Elite",
+    "type": "BodySash",
+    "name": "Body Sash",
+    "skill": "Tailoring",
+    "tier": "Elite",
+    "baseCode": "ulc",
+    "requiredSkill": 113,
+    "maxSkill": 138.0,
+    "ingredients": [
+      {
+        "type": "Cloth",
+        "amount": 18
+      }
+    ]
+  },
+  {
+    "id": "FullApron-Normal",
+    "type": "FullApron",
+    "name": "Full Apron",
+    "skill": "Tailoring",
+    "tier": "Normal",
+    "baseCode": "lbl",
+    "requiredSkill": 21,
+    "maxSkill": 46.0,
+    "ingredients": [
+      {
+        "type": "Cloth",
+        "amount": 6
+      }
+    ]
+  },
+  {
+    "id": "FullApron-Exceptional",
+    "type": "FullApron",
+    "name": "Full Apron",
+    "skill": "Tailoring",
+    "tier": "Exceptional",
+    "baseCode": "zlb",
+    "requiredSkill": 88,
+    "maxSkill": 113.0,
+    "ingredients": [
+      {
+        "type": "Cloth",
+        "amount": 12
+      }
+    ]
+  },
+  {
+    "id": "FullApron-Elite",
+    "type": "FullApron",
+    "name": "Full Apron",
+    "skill": "Tailoring",
+    "tier": "Elite",
+    "baseCode": "ulc",
+    "requiredSkill": 113,
+    "maxSkill": 138.0,
+    "ingredients": [
+      {
+        "type": "Cloth",
+        "amount": 18
+      }
+    ]
+  },
+  {
+    "id": "GargishLeatherWingArmor-Normal",
+    "type": "GargishLeatherWingArmor",
+    "name": "Gargish Leather Wing Armor",
+    "skill": "Tailoring",
+    "tier": "Normal",
+    "baseCode": "lea",
+    "requiredSkill": 71,
+    "maxSkill": 96.0,
+    "ingredients": [
+      {
+        "type": "Leather",
+        "amount": 12
+      }
+    ]
+  },
+  {
+    "id": "GargishLeatherWingArmor-Exceptional",
+    "type": "GargishLeatherWingArmor",
+    "name": "Gargish Leather Wing Armor",
+    "skill": "Tailoring",
+    "tier": "Exceptional",
+    "baseCode": "xea",
+    "requiredSkill": 107,
+    "maxSkill": 132.0,
+    "ingredients": [
+      {
+        "type": "Leather",
+        "amount": 24
+      }
+    ]
+  },
+  {
+    "id": "GargishLeatherWingArmor-Elite",
+    "type": "GargishLeatherWingArmor",
+    "name": "Gargish Leather Wing Armor",
+    "skill": "Tailoring",
+    "tier": "Elite",
+    "baseCode": "uea",
+    "requiredSkill": 119,
+    "maxSkill": 144.0,
+    "ingredients": [
+      {
+        "type": "Leather",
+        "amount": 36
       }
     ]
   }

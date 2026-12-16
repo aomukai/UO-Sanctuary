@@ -316,18 +316,6 @@
         {
           "code": "lbl",
           "weight": 3
-        },
-        {
-          "code": "iledg",
-          "weight": 2
-        },
-        {
-          "code": "etom",
-          "weight": 2
-        },
-        {
-          "code": "ntgr",
-          "weight": 2
         }
       ]
     },
@@ -1651,18 +1639,6 @@
         },
         {
           "code": "ob1",
-          "weight": 1
-        },
-        {
-          "code": "iwnd",
-          "weight": 1
-        },
-        {
-          "code": "ietm",
-          "weight": 1
-        },
-        {
-          "code": "ngmd",
           "weight": 1
         }
       ]
@@ -5838,6 +5814,42 @@
       "rare": true,
       "variants": [
         {
+          "type": "Bandana",
+          "name": "Bandana"
+        },
+        {
+          "type": "Bonnet",
+          "name": "Bonnet"
+        },
+        {
+          "type": "Cap",
+          "name": "Cap"
+        },
+        {
+          "type": "ClothNinjaHood",
+          "name": "ClothNinjaHood"
+        },
+        {
+          "type": "FeatheredHat",
+          "name": "FeatheredHat"
+        },
+        {
+          "type": "FloppyHat",
+          "name": "FloppyHat"
+        },
+        {
+          "type": "FlowerGarland",
+          "name": "FlowerGarland"
+        },
+        {
+          "type": "JesterHat",
+          "name": "JesterHat"
+        },
+        {
+          "type": "Kasa",
+          "name": "Kasa"
+        },
+        {
           "type": "LeatherCap",
           "name": "LeatherCap"
         },
@@ -5850,8 +5862,32 @@
           "name": "LeatherNinjaHood"
         },
         {
+          "type": "MagicWizardsHat",
+          "name": "MagicWizardsHat"
+        },
+        {
           "type": "OrcHelm",
           "name": "OrcHelm"
+        },
+        {
+          "type": "StrawHat",
+          "name": "StrawHat"
+        },
+        {
+          "type": "TallStrawHat",
+          "name": "TallStrawHat"
+        },
+        {
+          "type": "TricorneHat",
+          "name": "TricorneHat"
+        },
+        {
+          "type": "WideBrimHat",
+          "name": "WideBrimHat"
+        },
+        {
+          "type": "WizardsHat",
+          "name": "WizardsHat"
         }
       ],
       "excludedReason": null
@@ -6299,6 +6335,21 @@
       "rare": true,
       "variants": [],
       "excludedReason": "No current usable UO gear mapping; no reroll"
+    },
+    {
+      "code": "etom",
+      "qualityLevel": 1,
+      "tier": "Normal",
+      "classSpecific": false,
+      "alwaysMagic": false,
+      "rare": true,
+      "variants": [
+        {
+          "type": "ElementalTome",
+          "name": "ElementalTome"
+        }
+      ],
+      "excludedReason": null
     },
     {
       "code": "fhl",
@@ -7024,6 +7075,36 @@
       "excludedReason": null
     },
     {
+      "code": "ietm",
+      "qualityLevel": 2,
+      "tier": "Normal",
+      "classSpecific": false,
+      "alwaysMagic": false,
+      "rare": true,
+      "variants": [
+        {
+          "type": "ElementalWand",
+          "name": "ElementalWand"
+        }
+      ],
+      "excludedReason": null
+    },
+    {
+      "code": "iledg",
+      "qualityLevel": 1,
+      "tier": "Normal",
+      "classSpecific": false,
+      "alwaysMagic": false,
+      "rare": true,
+      "variants": [
+        {
+          "type": "InfernalLedger",
+          "name": "InfernalLedger"
+        }
+      ],
+      "excludedReason": null
+    },
+    {
       "code": "isc",
       "qualityLevel": 0,
       "tier": "Normal",
@@ -7032,6 +7113,21 @@
       "rare": false,
       "variants": [],
       "excludedReason": "No current usable UO gear mapping; no reroll"
+    },
+    {
+      "code": "iwnd",
+      "qualityLevel": 2,
+      "tier": "Normal",
+      "classSpecific": false,
+      "alwaysMagic": false,
+      "rare": true,
+      "variants": [
+        {
+          "type": "InfernalWand",
+          "name": "InfernalWand"
+        }
+      ],
+      "excludedReason": null
     },
     {
       "code": "jav",
@@ -7136,6 +7232,14 @@
       "rare": true,
       "variants": [
         {
+          "type": "BodySash",
+          "name": "BodySash"
+        },
+        {
+          "type": "FullApron",
+          "name": "FullApron"
+        },
+        {
           "type": "HalfApron",
           "name": "HalfApron"
         },
@@ -7167,6 +7271,18 @@
           "name": "ElvenBoots"
         },
         {
+          "type": "FurBoots",
+          "name": "FurBoots"
+        },
+        {
+          "type": "NinjaTabi",
+          "name": "NinjaTabi"
+        },
+        {
+          "type": "SamuraiTabi",
+          "name": "SamuraiTabi"
+        },
+        {
           "type": "Sandals",
           "name": "Sandals"
         },
@@ -7177,6 +7293,10 @@
         {
           "type": "ThighBoots",
           "name": "ThighBoots"
+        },
+        {
+          "type": "Waraji",
+          "name": "Waraji"
         }
       ],
       "excludedReason": null
@@ -7219,6 +7339,10 @@
         {
           "type": "GargishLeatherChestType2",
           "name": "GargishLeatherChestType2"
+        },
+        {
+          "type": "GargishLeatherWingArmor",
+          "name": "GargishLeatherWingArmor"
         },
         {
           "type": "LeafChest",
@@ -7546,8 +7670,33 @@
       "classSpecific": false,
       "alwaysMagic": false,
       "rare": true,
-      "variants": [],
-      "excludedReason": "No current usable UO gear mapping; no reroll"
+      "variants": [
+        {
+          "type": "BearMask",
+          "name": "BearMask"
+        },
+        {
+          "type": "DeerMask",
+          "name": "DeerMask"
+        },
+        {
+          "type": "HornedTribalMask",
+          "name": "HornedTribalMask"
+        },
+        {
+          "type": "OrcishKinMask",
+          "name": "OrcishKinMask"
+        },
+        {
+          "type": "SavageMask",
+          "name": "SavageMask"
+        },
+        {
+          "type": "TribalMask",
+          "name": "TribalMask"
+        }
+      ],
+      "excludedReason": null
     },
     {
       "code": "mst",
@@ -7728,6 +7877,36 @@
       "rare": true,
       "variants": [],
       "excludedReason": "No current usable UO gear mapping; no reroll"
+    },
+    {
+      "code": "ngmd",
+      "qualityLevel": 2,
+      "tier": "Normal",
+      "classSpecific": false,
+      "alwaysMagic": false,
+      "rare": true,
+      "variants": [
+        {
+          "type": "NecroticWand",
+          "name": "NecroticWand"
+        }
+      ],
+      "excludedReason": null
+    },
+    {
+      "code": "ntgr",
+      "qualityLevel": 1,
+      "tier": "Normal",
+      "classSpecific": false,
+      "alwaysMagic": false,
+      "rare": true,
+      "variants": [
+        {
+          "type": "NecroticGrimoire",
+          "name": "NecroticGrimoire"
+        }
+      ],
+      "excludedReason": null
     },
     {
       "code": "ob1",
@@ -8669,8 +8848,13 @@
       "classSpecific": false,
       "alwaysMagic": false,
       "rare": true,
-      "variants": [],
-      "excludedReason": "No current usable UO gear mapping; no reroll"
+      "variants": [
+        {
+          "type": "SkullCap",
+          "name": "SkullCap"
+        }
+      ],
+      "excludedReason": null
     },
     {
       "code": "skr",
@@ -9041,6 +9225,42 @@
       "rare": true,
       "variants": [
         {
+          "type": "Bandana",
+          "name": "Bandana"
+        },
+        {
+          "type": "Bonnet",
+          "name": "Bonnet"
+        },
+        {
+          "type": "Cap",
+          "name": "Cap"
+        },
+        {
+          "type": "ClothNinjaHood",
+          "name": "Cloth Ninja Hood"
+        },
+        {
+          "type": "FeatheredHat",
+          "name": "Feathered Hat"
+        },
+        {
+          "type": "FloppyHat",
+          "name": "Floppy Hat"
+        },
+        {
+          "type": "FlowerGarland",
+          "name": "Flower Garland"
+        },
+        {
+          "type": "JesterHat",
+          "name": "Jester Hat"
+        },
+        {
+          "type": "Kasa",
+          "name": "Kasa"
+        },
+        {
           "type": "LeatherCap",
           "name": "Leather Cap"
         },
@@ -9053,8 +9273,32 @@
           "name": "Leather Ninja Hood"
         },
         {
+          "type": "MagicWizardsHat",
+          "name": "Magic Wizards Hat"
+        },
+        {
           "type": "OrcHelm",
           "name": "Orc Helm"
+        },
+        {
+          "type": "StrawHat",
+          "name": "Straw Hat"
+        },
+        {
+          "type": "TallStrawHat",
+          "name": "Tall Straw Hat"
+        },
+        {
+          "type": "TricorneHat",
+          "name": "Tricorne Hat"
+        },
+        {
+          "type": "WideBrimHat",
+          "name": "Wide Brim Hat"
+        },
+        {
+          "type": "WizardsHat",
+          "name": "Wizards Hat"
         }
       ],
       "excludedReason": null
@@ -9102,6 +9346,10 @@
         {
           "type": "GargishLeatherChestType2",
           "name": "Gargish Leather Chest Type2"
+        },
+        {
+          "type": "GargishLeatherWingArmor",
+          "name": "Gargish Leather Wing Armor"
         },
         {
           "type": "LeafChest",
@@ -9302,8 +9550,13 @@
       "classSpecific": false,
       "alwaysMagic": false,
       "rare": true,
-      "variants": [],
-      "excludedReason": "No current usable UO gear mapping; no reroll"
+      "variants": [
+        {
+          "type": "SkullCap",
+          "name": "Skull Cap"
+        }
+      ],
+      "excludedReason": null
     },
     {
       "code": "ula",
@@ -9332,6 +9585,18 @@
           "name": "Elven Boots"
         },
         {
+          "type": "FurBoots",
+          "name": "Fur Boots"
+        },
+        {
+          "type": "NinjaTabi",
+          "name": "Ninja Tabi"
+        },
+        {
+          "type": "SamuraiTabi",
+          "name": "Samurai Tabi"
+        },
+        {
           "type": "Sandals",
           "name": "Sandals"
         },
@@ -9342,6 +9607,10 @@
         {
           "type": "ThighBoots",
           "name": "Thigh Boots"
+        },
+        {
+          "type": "Waraji",
+          "name": "Waraji"
         }
       ],
       "excludedReason": null
@@ -9354,6 +9623,14 @@
       "alwaysMagic": false,
       "rare": true,
       "variants": [
+        {
+          "type": "BodySash",
+          "name": "Body Sash"
+        },
+        {
+          "type": "FullApron",
+          "name": "Full Apron"
+        },
         {
           "type": "HalfApron",
           "name": "Half Apron"
@@ -9635,8 +9912,33 @@
       "classSpecific": false,
       "alwaysMagic": false,
       "rare": true,
-      "variants": [],
-      "excludedReason": "No current usable UO gear mapping; no reroll"
+      "variants": [
+        {
+          "type": "BearMask",
+          "name": "Bear Mask"
+        },
+        {
+          "type": "DeerMask",
+          "name": "Deer Mask"
+        },
+        {
+          "type": "HornedTribalMask",
+          "name": "Horned Tribal Mask"
+        },
+        {
+          "type": "OrcishKinMask",
+          "name": "Orcish Kin Mask"
+        },
+        {
+          "type": "SavageMask",
+          "name": "Savage Mask"
+        },
+        {
+          "type": "TribalMask",
+          "name": "Tribal Mask"
+        }
+      ],
+      "excludedReason": null
     },
     {
       "code": "utb",
@@ -10023,6 +10325,42 @@
       "rare": true,
       "variants": [
         {
+          "type": "Bandana",
+          "name": "Bandana"
+        },
+        {
+          "type": "Bonnet",
+          "name": "Bonnet"
+        },
+        {
+          "type": "Cap",
+          "name": "Cap"
+        },
+        {
+          "type": "ClothNinjaHood",
+          "name": "Cloth Ninja Hood"
+        },
+        {
+          "type": "FeatheredHat",
+          "name": "Feathered Hat"
+        },
+        {
+          "type": "FloppyHat",
+          "name": "Floppy Hat"
+        },
+        {
+          "type": "FlowerGarland",
+          "name": "Flower Garland"
+        },
+        {
+          "type": "JesterHat",
+          "name": "Jester Hat"
+        },
+        {
+          "type": "Kasa",
+          "name": "Kasa"
+        },
+        {
           "type": "LeatherCap",
           "name": "Leather Cap"
         },
@@ -10035,8 +10373,32 @@
           "name": "Leather Ninja Hood"
         },
         {
+          "type": "MagicWizardsHat",
+          "name": "Magic Wizards Hat"
+        },
+        {
           "type": "OrcHelm",
           "name": "Orc Helm"
+        },
+        {
+          "type": "StrawHat",
+          "name": "Straw Hat"
+        },
+        {
+          "type": "TallStrawHat",
+          "name": "Tall Straw Hat"
+        },
+        {
+          "type": "TricorneHat",
+          "name": "Tricorne Hat"
+        },
+        {
+          "type": "WideBrimHat",
+          "name": "Wide Brim Hat"
+        },
+        {
+          "type": "WizardsHat",
+          "name": "Wizards Hat"
         }
       ],
       "excludedReason": null
@@ -10084,6 +10446,10 @@
         {
           "type": "GargishLeatherChestType2",
           "name": "Gargish Leather Chest Type2"
+        },
+        {
+          "type": "GargishLeatherWingArmor",
+          "name": "Gargish Leather Wing Armor"
         },
         {
           "type": "LeafChest",
@@ -10274,8 +10640,13 @@
       "classSpecific": false,
       "alwaysMagic": false,
       "rare": true,
-      "variants": [],
-      "excludedReason": "No current usable UO gear mapping; no reroll"
+      "variants": [
+        {
+          "type": "SkullCap",
+          "name": "Skull Cap"
+        }
+      ],
+      "excludedReason": null
     },
     {
       "code": "xla",
@@ -10304,6 +10675,18 @@
           "name": "Elven Boots"
         },
         {
+          "type": "FurBoots",
+          "name": "Fur Boots"
+        },
+        {
+          "type": "NinjaTabi",
+          "name": "Ninja Tabi"
+        },
+        {
+          "type": "SamuraiTabi",
+          "name": "Samurai Tabi"
+        },
+        {
           "type": "Sandals",
           "name": "Sandals"
         },
@@ -10314,6 +10697,10 @@
         {
           "type": "ThighBoots",
           "name": "Thigh Boots"
+        },
+        {
+          "type": "Waraji",
+          "name": "Waraji"
         }
       ],
       "excludedReason": null
@@ -10574,8 +10961,33 @@
       "classSpecific": false,
       "alwaysMagic": false,
       "rare": true,
-      "variants": [],
-      "excludedReason": "No current usable UO gear mapping; no reroll"
+      "variants": [
+        {
+          "type": "BearMask",
+          "name": "Bear Mask"
+        },
+        {
+          "type": "DeerMask",
+          "name": "Deer Mask"
+        },
+        {
+          "type": "HornedTribalMask",
+          "name": "Horned Tribal Mask"
+        },
+        {
+          "type": "OrcishKinMask",
+          "name": "Orcish Kin Mask"
+        },
+        {
+          "type": "SavageMask",
+          "name": "Savage Mask"
+        },
+        {
+          "type": "TribalMask",
+          "name": "Tribal Mask"
+        }
+      ],
+      "excludedReason": null
     },
     {
       "code": "xtb",
@@ -10798,6 +11210,14 @@
       "rare": true,
       "variants": [
         {
+          "type": "BodySash",
+          "name": "Body Sash"
+        },
+        {
+          "type": "FullApron",
+          "name": "Full Apron"
+        },
+        {
           "type": "HalfApron",
           "name": "Half Apron"
         },
@@ -10841,96 +11261,6 @@
       "rare": true,
       "variants": [],
       "excludedReason": "No current usable UO gear mapping; no reroll"
-    },
-    {
-      "code": "iwnd",
-      "qualityLevel": 2,
-      "tier": "Normal",
-      "classSpecific": false,
-      "alwaysMagic": false,
-      "rare": true,
-      "variants": [
-        {
-          "type": "InfernalWand",
-          "name": "Infernal Wand"
-        }
-      ],
-      "excludedReason": null
-    },
-    {
-      "code": "ietm",
-      "qualityLevel": 2,
-      "tier": "Normal",
-      "classSpecific": false,
-      "alwaysMagic": false,
-      "rare": true,
-      "variants": [
-        {
-          "type": "ElementalWand",
-          "name": "Elemental Wand"
-        }
-      ],
-      "excludedReason": null
-    },
-    {
-      "code": "ngmd",
-      "qualityLevel": 2,
-      "tier": "Normal",
-      "classSpecific": false,
-      "alwaysMagic": false,
-      "rare": true,
-      "variants": [
-        {
-          "type": "NecroticWand",
-          "name": "Necrotic Wand"
-        }
-      ],
-      "excludedReason": null
-    },
-    {
-      "code": "iledg",
-      "qualityLevel": 1,
-      "tier": "Normal",
-      "classSpecific": false,
-      "alwaysMagic": false,
-      "rare": true,
-      "variants": [
-        {
-          "type": "InfernalLedger",
-          "name": "Infernal Ledger"
-        }
-      ],
-      "excludedReason": null
-    },
-    {
-      "code": "etom",
-      "qualityLevel": 1,
-      "tier": "Normal",
-      "classSpecific": false,
-      "alwaysMagic": false,
-      "rare": true,
-      "variants": [
-        {
-          "type": "ElementalTome",
-          "name": "Elemental Tome"
-        }
-      ],
-      "excludedReason": null
-    },
-    {
-      "code": "ntgr",
-      "qualityLevel": 1,
-      "tier": "Normal",
-      "classSpecific": false,
-      "alwaysMagic": false,
-      "rare": true,
-      "variants": [
-        {
-          "type": "NecroticGrimoire",
-          "name": "Necrotic Grimoire"
-        }
-      ],
-      "excludedReason": null
     }
   ],
   "excludedLeaves": [

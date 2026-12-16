@@ -8,7 +8,8 @@ using Server.Items;
 
 namespace Sanctuary;
 
-public sealed record ClassItemGrant(string Item, DiabloClass CharacterClass, string Craft);
+public sealed record ClassItemGrant(string Item, DiabloClass CharacterClass, string Craft,
+    string Talent = null, int TalentRank = 0, int Tree = -1, int TreeRank = 0, int ClassRank = 0);
 
 // Per-rarity skill itemization for class equipment: how many talents an item of that rarity
 // carries, the rank each may reach, and — when Points is non-zero — the exact total the rolled
@@ -41,6 +42,16 @@ public static class ClassItemGrants
                 || !EquipmentBalance.TryGet(EquipmentCrafting.Resolve(row.Item), out _))
             {
                 throw new InvalidDataException("Invalid class item grant: " + row.Item);
+            }
+            if (Fixed(row))
+            {
+                if (row.Talent != null && row.TalentRank is < 1 or > 5
+                    || row.Talent == null && row.TalentRank != 0
+                    || row.Tree is < -1 or > 2 || row.Tree >= 0 && row.TreeRank is < 1 or > 5
+                    || row.Tree < 0 && row.TreeRank != 0 || row.ClassRank is < 0 or > 5)
+                {
+                    throw new InvalidDataException("Invalid fixed class item grant: " + row.Item);
+                }
             }
         }
         foreach (var rule in BalanceCatalog.Read<ClassSkillRule>("class-item-skills"))
@@ -132,10 +143,60 @@ public static class ClassItemGrants
         for (int i = 0; i < count; i++) { rolls[i] = new(talents[chosen[i]].Id, ranks[i]); }
         return rolls;
     }
+    private static bool Fixed(ClassItemGrant row) => row.Talent != null || row.Tree >= 0 || row.ClassRank > 0;
+    private static ClassSkillRoll[] FixedRolls(ClassItemGrant row)
+    {
+        var rolls = new List<ClassSkillRoll>(3);
+        if (row.Talent != null) { rolls.Add(new(row.Talent, row.TalentRank)); }
+        if (row.Tree >= 0) { rolls.Add(new("tree:" + row.Tree, row.TreeRank)); }
+        if (row.ClassRank > 0) { rolls.Add(new("class", row.ClassRank)); }
+        return rolls.ToArray();
+    }
+    internal static string FixedLabel(DiabloClass characterClass, string token)
+    {
+        if (token == "class") { return DiabloClasses.DisplayName(characterClass, false) + " skills"; }
+        if (token.StartsWith("tree:", StringComparison.Ordinal)
+            && int.TryParse(token.AsSpan(5), out var tree)
+            && tree >= 0 && tree < TalentCatalog.ForClass(characterClass).Trees.Length)
+        {
+            return TalentCatalog.ForClass(characterClass).Trees[tree].Name;
+        }
+        return null;
+    }
+    // Fixed grants express explicit class-wide or skill-tree bonuses; ordinary class items roll talents by rarity.
+    private static int TreeIndex(DiabloClass characterClass, string talentId)
+    {
+        var trees = TalentCatalog.ForClass(characterClass).Trees;
+        for (int index = 0; index < trees.Length; index++)
+        {
+            if (trees[index].Skills.Any(skill => skill.Id == talentId)) { return index; }
+        }
+        return -1;
+    }
+    internal static int GeneralRank(Item item, DiabloClass characterClass, string talentId)
+    {
+        if (ClassOf(item) != characterClass) { return 0; }
+        int treeIndex = TreeIndex(characterClass, talentId);
+        int total = 0;
+        foreach (var roll in ClassGear.State(item)?.ClassSkills ?? [])
+        {
+            if (roll.TalentId == "class" || treeIndex >= 0 && roll.TalentId == "tree:" + treeIndex)
+            {
+                total += roll.Rank;
+            }
+        }
+        return total;
+    }
     // Rolls a class item's inherent grant at its current rarity and item level; other gear is untouched.
-    internal static GearState Grant(Item item, GearState state, Random random) => ClassOf(item) is { } characterClass
-        ? state with { ClassSkills = Roll(characterClass, state.Roll.ItemLevel, state.Roll.Rarity, random) }
-        : state;
+    internal static GearState Grant(Item item, GearState state, Random random)
+    {
+        if (ClassOf(item) is not { } characterClass) { return state; }
+        if (_items.TryGetValue(item.GetType().Name, out var row) && Fixed(row))
+        {
+            return state with { ClassSkills = FixedRolls(row) };
+        }
+        return state with { ClassSkills = Roll(characterClass, state.Roll.ItemLevel, state.Roll.Rarity, random) };
+    }
     // Ranks this class item grants the talent, or zero when it grants none.
     public static int Rank(Item item, DiabloClass characterClass, string talentId)
     {
@@ -156,6 +217,15 @@ public static class ClassItemGrants
         if (ClassOf(item) is not { } characterClass)
         {
             if (rolls.Length != 0) { throw new InvalidDataException("Non-class equipment carries class-skill ranks."); }
+            return;
+        }
+        if (_items.TryGetValue(item.GetType().Name, out var row) && Fixed(row))
+        {
+            var expected = FixedRolls(row);
+            if (rolls.Length != expected.Length || !rolls.SequenceEqual(expected))
+            {
+                throw new InvalidDataException("Fixed class equipment lost its inherent class grants.");
+            }
             return;
         }
         int eligible = EligibleCount(characterClass, state.Roll.ItemLevel);
