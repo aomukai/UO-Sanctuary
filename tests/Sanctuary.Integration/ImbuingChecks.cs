@@ -58,7 +58,7 @@ public static class ImbuingChecks
             var item = Put(p, ItemOrigins.Create(ItemOrigin.Crafted, () => new Longsword()));
             EquipmentCrafting.Finish(item, p, row, CraftResource.Verite, 0x89F, CraftQuality.HighQuality, new Random(42));
             item.HitPoints--;
-            var before = ClassGear.State(item); var native = GearDetails.Read(item); string name = item.Name;
+            var before = ClassGear.State(item); var native = GearDetails.Read(item);
             p.Skills.Imbuing.Base = tier.Skill - .1;
             Require(Quote(p, item) == null, "Below-tier Imbuing permitted");
             p.Skills.Imbuing.Base = tier.Skill;
@@ -69,7 +69,7 @@ public static class ImbuingChecks
             var after = ClassGear.State(item);
             Require(after.Roll.Rarity == GearRarity.Magic && after.Roll.Affixes.All(a => ClassGear.Implemented(a.Definition))
                 && after == (before with { Roll = after.Roll }) && after.Roll.ItemLevel == before.Roll.ItemLevel
-                && after.Roll.RequiredLevel >= before.Roll.RequiredLevel && item.Name == name && GearDetails.Read(item) == native,
+                && after.Roll.RequiredLevel >= before.Roll.RequiredLevel && item.Name == ClassGear.AppearanceTitle(item, after) && GearDetails.Read(item) == native,
                 "Imbuing changed base/quality/sockets/wear/material/maker/ilvl or enabled unsupported effects");
             Require(p.Backpack.GetAmount(typeof(Gold)) == gold - tier.Gold && p.Backpack.GetAmount(typeof(MagicEssence)) == essence - tier.Essence
                 && ladle.UsesRemaining == uses - 1 && Quote(p, item) == null, "Wrong payment/charge or reroll permitted");

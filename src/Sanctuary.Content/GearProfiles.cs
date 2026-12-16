@@ -500,6 +500,8 @@ public sealed class GearProfiles : GenericPersistence
             }
             Validate(item, current);
             _items[serial] = current;
+            // Resync saved names so worlds saved before Diablo-style naming update on load.
+            NamedGear.UpdateName(item, current);
             NamedMaintenance.Track(World.FindItem(serial));
         }
     }

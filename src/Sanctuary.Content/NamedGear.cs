@@ -205,6 +205,9 @@ public static class NamedGear
     {
         if (state?.NamedItemId != null)
         { item.Name = state.Identified ? Catalog.Item(state.NamedItemId).Name : ClassGear.AppearanceTitle(item, state); }
+        // Identified non-named gear with rolled affixes shows its Diablo-style composition.
+        else if (state is { Identified: true, Roll.Affixes.Length: > 0 })
+        { item.Name = ClassGear.AppearanceTitle(item, state); }
     }
     public static int FixedValue(GearState state, string code)
     {

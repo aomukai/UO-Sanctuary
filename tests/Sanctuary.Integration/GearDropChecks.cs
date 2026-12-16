@@ -35,21 +35,44 @@ public static class GearDropChecks
     {
         private int _call;
         private bool _done;
+        private bool _kept;
         public override int Next(int max)
         {
             if (_call++ == 0) { return Math.Min(variant, max - 1); }
-            if (_done) { return 0; }
+            if (_done) { return Keep(max); }
             if (_call - 1 == (quality switch { DropQuality.Unique => 1, DropQuality.Set => 2, DropQuality.Rare => 3, DropQuality.Magic => 4, _ => 5 }))
-            { _done = true; return 0; }
+            { _done = true; return Keep(max); }
             if (_call >= 5) { _done = true; }
             return max - 1;
         }
+        public override int Next(int min, int max) => min;
+        // WearableSlots swaps in a same-family appearance when its three-way gate rolls zero.
+        // Answering nonzero once keeps the pinned variant through that gate.
+        private int Keep(int max)
+        {
+            if (max == 3 && !_kept) { _kept = true; return 2; }
+            return 0;
+        }
+    }
+    // Pins one appearance variant for a plain drop: the pinned choice first,
+    // every quality roll failing past 128, and a nonzero tail that keeps
+    // WearableSlots from swapping in a sibling appearance of the same base.
+    private sealed class PlainRoll(int variant) : Random
+    {
+        private int _call;
+        public override int Next(int max) => _call++ switch
+        {
+            0 => Math.Min(variant, max - 1),
+            <= 5 => 1 << 20,
+            _ => 2
+        };
         public override int Next(int min, int max) => min;
     }
     public static void Configure()
     {
         Register("gear-drop-check", Check); Register("gear-drop-reload-check", Reload);
         Register("gear-appearance-name-check", AppearanceNames);
+        Register("gear-d2-name-check", D2Names);
     }
     private static void Register(string name, Action action) => ConsoleInputHandler.RegisterCommand(name,
         "Disposable shared treasure/gear/MF generation, consumers and persistence checks", _ => Core.LoopContext.Post(() =>
@@ -223,12 +246,12 @@ public static class GearDropChecks
             var basis = GearDrops.Base(code);
             int variant = Array.FindIndex(basis.Variants, choice => choice.Type == type);
             Require(variant >= 0, "Expected native item appearance missing");
-            var item = GearDrops.Generate(basis, 5, 0, new QualityRoll(DropQuality.Normal, variant));
+            var item = GearDrops.Generate(basis, 5, 0, new PlainRoll(variant));
             try
             {
                 var state = ClassGear.State(item);
                 Require(item.Name == title && item.PropertyList.HeaderArgs == title && item.GetType().Name == type,
-                    "New drop did not display its own appearance name");
+                    $"New drop did not display its own appearance name (name={item.Name}, header={item.PropertyList.HeaderArgs}, actualType={item.GetType().Name}, tier={state.Tier}, identified={state.Identified}, affixes={state.Roll.Affixes.Length})");
                 item.Name = "Normal " + type; // The generated name in earlier saves.
                 Require(item.PropertyList.HeaderArgs == title && item.ItemID == graphic && item.Layer == layer
                     && state.BaseCode == code && ReferenceEquals(state, ClassGear.State(item)),
@@ -265,6 +288,80 @@ public static class GearDropChecks
             }
             finally { item.Delete(); }
         }
+    }
+    private static GearState NamingState(GearTier tier, GearRarity rarity, bool identified, params string[] ids) =>
+        new("rin", 0, false, new(rarity, 99, 1, 0, ids.Select(id => new RolledAffix(AffixBalance.Find(id), [])).ToArray()))
+        { Tier = tier, Identified = identified };
+    private static void D2Names()
+    {
+        var shield = ItemOrigins.Create(ItemOrigin.Vendor, () => new OrderShield());
+        try
+        {
+            Require(ClassGear.AppearanceTitle(shield, NamingState(GearTier.Normal, GearRarity.Magic, true, "MagicPrefix:119", "MagicSuffix:115")) == "Stout Order Shield of Health",
+                "Identified affixed gear must show prefix, tiered base and suffix");
+            Require(ClassGear.AppearanceTitle(shield, NamingState(GearTier.Normal, GearRarity.Magic, true, "MagicPrefix:119")) == "Stout Order Shield"
+                && ClassGear.AppearanceTitle(shield, NamingState(GearTier.Normal, GearRarity.Magic, true, "MagicSuffix:115")) == "Order Shield of Health",
+                "A missing affix side must be omitted");
+            Require(ClassGear.AppearanceTitle(shield, NamingState(GearTier.Exceptional, GearRarity.Magic, true, "MagicPrefix:119", "MagicSuffix:115")) == "Stout Exceptional Order Shield of Health",
+                "The tier word must stay on the base unit");
+            Require(ClassGear.AppearanceTitle(shield, NamingState(GearTier.Normal, GearRarity.Normal, true)) == "Order Shield"
+                && ClassGear.AppearanceTitle(shield, NamingState(GearTier.Elite, GearRarity.Normal, true)) == "Elite Order Shield",
+                "Normal gear keeps its base name with only an Exceptional/Elite tier word");
+            Require(ClassGear.AppearanceTitle(shield, NamingState(GearTier.Normal, GearRarity.Magic, false, "MagicPrefix:119", "MagicSuffix:115")) == "Magic Order Shield"
+                && ClassGear.AppearanceTitle(shield, NamingState(GearTier.Normal, GearRarity.Rare, false)) == "Rare Order Shield",
+                "Unidentified gear must keep its rarity-word appearance");
+        }
+        finally { shield.Delete(); }
+
+        var ring = ItemOrigins.Create(ItemOrigin.Vendor, () => new GoldRing());
+        try
+        {
+            Require(ClassGear.AppearanceTitle(ring, NamingState(GearTier.Normal, GearRarity.Magic, true, "MagicPrefix:119", "MagicPrefix:122")) == "Burly Gold Ring"
+                && ClassGear.AppearanceTitle(ring, NamingState(GearTier.Normal, GearRarity.Magic, true, "MagicPrefix:122", "MagicPrefix:119")) == "Burly Gold Ring",
+                "The highest RequiredLevel prefix must win regardless of roll order");
+            Require(ClassGear.AppearanceTitle(ring, NamingState(GearTier.Normal, GearRarity.Magic, true, "MagicSuffix:172", "MagicSuffix:195")) == "Gold Ring of Blocking"
+                && ClassGear.AppearanceTitle(ring, NamingState(GearTier.Normal, GearRarity.Magic, true, "MagicSuffix:195", "MagicSuffix:172")) == "Gold Ring of Craftsmanship",
+                "Equal-level affixes must keep the earliest roll");
+            Require(ClassGear.AppearanceTitle(ring, NamingState(GearTier.Normal, GearRarity.Magic, true, "MagicPrefix:119", "Imbuing:Sapphire:v1:2")) == "Stout Gold Ring"
+                && ClassGear.AppearanceTitle(ring, NamingState(GearTier.Normal, GearRarity.Magic, true, "Imbuing:Sapphire:v1:2")) == "Magic Gold Ring",
+                "Imbuing gems must not join the name; imbuing-only gear falls back to its rarity word");
+        }
+        finally { ring.Delete(); }
+
+        // End-to-end through the real Store path: an unidentified drop hides its composition,
+        // identifying it renames to the Diablo-style name and repaints the tooltip.
+        var drop = ItemOrigins.Create(ItemOrigin.Drop, () => new GoldRing());
+        try
+        {
+            ClassGear.Profiles.Convert(drop, 99, GearRarity.Magic, new Random(0));
+            for (int seed = 1; seed < 10000 && ClassGear.State(drop).Roll.Affixes.Length == 0; seed++)
+            { ClassGear.Profiles.Convert(drop, 99, GearRarity.Magic, new Random(seed)); }
+            var state = ClassGear.State(drop);
+            Require(state is { Identified: true, Roll.Rarity: GearRarity.Magic, Roll.Affixes.Length: > 0 }, "No magic affix roll found for the rename fixture");
+            var hidden = ClassGear.AppearanceTitle(drop, state with { Identified = false });
+            ClassGear.Profiles.Store(drop, state with { Identified = false });
+            drop.Name = hidden;
+            Require(drop.PropertyList.HeaderArgs == $"<basefont color=#899DFF>{hidden}</basefont>", "Unidentified tooltip lost its colour");
+            ClassGear.Profiles.Store(drop, state);
+            var real = state.Roll.Affixes.Where(a => !a.Definition.Id.StartsWith("Imbuing:", StringComparison.Ordinal)).ToArray();
+            string prefix = real.Where(a => a.Definition.Kind == AffixKind.Prefix).OrderByDescending(a => a.Definition.RequiredLevel).Select(a => a.Definition.Name).FirstOrDefault();
+            string suffix = real.Where(a => a.Definition.Kind == AffixKind.Suffix).OrderByDescending(a => a.Definition.RequiredLevel).Select(a => a.Definition.Name).FirstOrDefault();
+            string expected = string.Join(" ", new[] { prefix, "Gold Ring", suffix }.Where(part => part != null));
+            Require(drop.Name == expected && drop.Name != hidden, "Identifying did not rename the ring to its Diablo-style composition");
+            Require(drop.PropertyList.HeaderArgs == $"<basefont color=#899DFF>{drop.Name}</basefont>", "Identified tooltip lost its colour");
+        }
+        finally { drop.Delete(); }
+
+        // Crafted jewellery stores Normal rarity with no affixes, so the craft-time name survives.
+        var row = JewelleryCrafting.Recipes[0];
+        var jewel = ItemOrigins.Create(ItemOrigin.Crafted, () => EquipmentCrafting.Resolve(row.Type).CreateInstance<Item>());
+        try
+        {
+            JewelleryCrafting.Finish(jewel, row, CraftQuality.Average, new Random(42));
+            Require(jewel.Name == row.Name && ClassGear.State(jewel) is { Roll.Rarity: GearRarity.Normal, Roll.Affixes.Length: 0 },
+                "Crafted jewellery was renamed or gained rarity/affixes at craft time");
+        }
+        finally { jewel.Delete(); }
     }
     internal static Item[] FindEquipment(PlayerMobile p)
     {

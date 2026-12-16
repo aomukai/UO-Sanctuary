@@ -150,7 +150,6 @@ public static partial class Gambling
                 return null;
             }
             ClassGear.Profiles.Store(item, state with { Identified = true, Gambled = true });
-            item.Name = ClassGear.AppearanceTitle(item, state);
             return item;
         }
         catch { item.Delete(); throw; }
