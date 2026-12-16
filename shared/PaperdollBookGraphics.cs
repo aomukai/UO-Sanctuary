@@ -44,4 +44,11 @@ internal static class PaperdollBookGraphics
 
         return false;
     }
+
+    // Both a shield-hand book and a two-handed weapon use Layer.TwoHanded, so the stock
+    // paperdoll drop refuses the second item before the server can validate the pair. This
+    // predicate lets exactly one book and one weapon through, in either order; the server
+    // remains the authority on class and pair eligibility.
+    internal static bool PairsOffHandBook(ushort heldGraphic, bool heldWeapon, ushort occupiedGraphic, bool occupiedWeapon) =>
+        IsBook(heldGraphic) && occupiedWeapon || heldWeapon && IsBook(occupiedGraphic);
 }

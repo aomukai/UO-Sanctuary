@@ -46,6 +46,7 @@ public static class ClassGearContentChecks
         TomeRepair();
         TomeShields();
         TomePairing();
+        StaffPairing();
         WandAffixes();
     }
 
@@ -170,6 +171,36 @@ public static class ClassGearContentChecks
         Refuse(DiabloClass.Warlock, new HeaterShield(), "Warlock two-hander with an ordinary shield");
         Refuse(DiabloClass.Warlock, new ElementalTome(), "Warlock two-hander with another class's tome");
         Refuse(DiabloClass.Sorceress, new InfernalLedger(), "Non-Warlock two-hander with the Warlock tome");
+    }
+
+    // Staves use the `staf` base (twoHanded true, oneOrTwoHanded false), which is the class of
+    // weapon Andi reports failing in game. Prove both equip orders with a real GnarledStaff.
+    private static void StaffPairing()
+    {
+        var warlock = Fighter(DiabloClass.Warlock, "StaffPairWarlock");
+        try
+        {
+            var staff = new GnarledStaff();
+            var tome = LedgerFor(warlock, "Warlock staff pair");
+            Require(warlock.AddToBackpack(staff), "Warlock staff did not reach the backpack");
+            Require(warlock.EquipItem(staff) && staff.Layer == Layer.TwoHanded,
+                "Warlock staff did not equip alone as a two-hander");
+            Require(warlock.EquipItem(tome) && tome.Layer == Layer.TwoHanded && staff.Layer == Layer.OneHanded,
+                "InfernalLedger did not pair with a staff after the staff");
+            AssertPair(warlock, staff, tome);
+            warlock.AddToBackpack(tome);
+            Require(staff.Layer == Layer.TwoHanded && WeaponHands.TwoHanded(staff),
+                "Removing the ledger did not restore the staff's two-handed footprint");
+            warlock.AddToBackpack(staff);
+            Require(warlock.EquipItem(tome) && tome.Layer == Layer.TwoHanded, "Ledger did not equip first with a staff");
+            Require(warlock.EquipItem(staff) && staff.Layer == Layer.OneHanded && tome.Layer == Layer.TwoHanded,
+                "Reversed staff/tome pairing order failed");
+            AssertPair(warlock, staff, tome);
+        }
+        finally
+        {
+            warlock.Delete();
+        }
     }
 
     private static void AssertPair(PlayerMobile player, Item weapon, Item tome)
