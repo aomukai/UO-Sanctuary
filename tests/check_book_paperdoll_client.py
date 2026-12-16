@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Prove the client mirrors shield-hand book paperdoll art into the off hand.
+
+The server carries class books on Layer.TwoHanded, but the stock paperdoll equipment gumps
+for book arts are authored for the right hand. ClassicUO patch 0276 flips those gumps for
+Layer.TwoHanded books only, leaving one-handed books and every other layer untouched. This
+check asserts the patch, its shared art list, the patched render path and the deployed
+client assembly agree.
+"""
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PATCH = ROOT / "patches/ClassicUO/0276-book-paperdoll-offhand.patch"
+SHARED = ROOT / "shared/PaperdollBookGraphics.cs"
+UPSTREAM = ROOT / "upstream/ClassicUO"
+GUMP_PIC = UPSTREAM / "src/ClassicUO.Client/Game/UI/Controls/GumpPic.cs"
+PAPERDOLL = UPSTREAM / "src/ClassicUO.Client/Game/UI/Controls/PaperDollInteractable.cs"
+CLIENT_PROJECT = UPSTREAM / "src/ClassicUO.Client/ClassicUO.Client.csproj"
+ARTIFACT = ROOT / ".local/client/cuo.dll"
+ARTS = ("0x0E3B", "0x0EFA", "0x2252", "0x2253", "0x2254", "0x225A", "0x225B",
+        "0x238C", "0x23A0", "0x2D50", "0x2D9D")
+
+
+def main():
+    assert PATCH.is_file(), f"missing client patch {PATCH}"
+    patch = PATCH.read_text()
+    for name in ("GumpPic.cs", "PaperDollInteractable.cs", "ClassicUO.Client.csproj"):
+        assert name in patch, f"patch does not touch {name}"
+    assert "SpriteEffects.FlipHorizontally" in patch, "patch does not mirror the equipment gump"
+    assert "IsOffHandBook" in patch and "Layer.TwoHanded" in patch, "patch does not gate the mirror on the shield layer"
+
+    shared = SHARED.read_text()
+    assert "PaperdollBookGraphics" in shared and "IsBook" in shared, "shared art helper is incomplete"
+    for art in ARTS:
+        assert art in shared, f"book art {art} missing from {SHARED}"
+
+    subprocess.run(["git", "apply", "--reverse", "--check", str(PATCH)], cwd=UPSTREAM, check=True)
+    gump_pic = GUMP_PIC.read_text()
+    assert "FlipHorizontally" in gump_pic and "Width - sourceX - 1" in gump_pic, \
+        "GumpPic does not mirror both rendering and hit testing"
+    paperdoll = PAPERDOLL.read_text()
+    assert paperdoll.count("FlipHorizontally = IsOffHandBook(") == 2, \
+        "equipped and held-preview books must both mirror"
+    assert "layer == Layer.TwoHanded && PaperdollBookGraphics.IsBook(graphic)" in paperdoll, \
+        "mirror gate does not require the shield layer"
+    assert "../../../../shared/PaperdollBookGraphics.cs" in CLIENT_PROJECT.read_text(), \
+        "client project does not compile the shared book art helper"
+
+    assert ARTIFACT.is_file(), f"missing deployed client {ARTIFACT}; run ./dev build client"
+    data = ARTIFACT.read_bytes()
+    for marker in (b"PaperdollBookGraphics", b"FlipHorizontally", b"IsOffHandBook"):
+        assert marker in data, f"deployed cuo.dll does not contain {marker.decode()}"
+    print("book-paperdoll-client: PASS")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as error:
+        print(f"book-paperdoll-client: FAIL: {error}", file=sys.stderr)
+        raise
