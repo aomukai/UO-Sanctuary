@@ -424,9 +424,33 @@ public static class ClassGear
         string name = EquipmentCrafting.AppearanceName(item.GetType().Name);
         if (state?.Tier is GearTier.Exceptional or GearTier.Elite)
             name = $"{state.Tier} {name}";
+        if (state is { Identified: true, Roll.Affixes.Length: > 0 })
+        {
+            string prefix = PrimaryAffixName(state.Roll.Affixes, AffixKind.Prefix);
+            string suffix = PrimaryAffixName(state.Roll.Affixes, AffixKind.Suffix);
+            if (prefix != null || suffix != null)
+            {
+                return prefix == null ? $"{name} {suffix}" : suffix == null ? $"{prefix} {name}" : $"{prefix} {name} {suffix}";
+            }
+        }
         if (state?.Roll.Rarity is GearRarity.Magic or GearRarity.Rare)
             name = $"{state.Roll.Rarity} {name}";
         return name;
+    }
+
+    // Diablo-style naming promotes the strongest real affix on each side; Imbuing gems
+    // render as their own property lines and never join the item name.
+    private static string PrimaryAffixName(RolledAffix[] affixes, AffixKind kind)
+    {
+        string best = null;
+        int level = -1;
+        foreach (var affix in affixes)
+        {
+            var definition = affix.Definition;
+            if (definition.Kind != kind || definition.Id.StartsWith("Imbuing:", StringComparison.Ordinal)) { continue; }
+            if (definition.RequiredLevel > level) { level = definition.RequiredLevel; best = definition.Name; }
+        }
+        return best;
     }
 
     public static bool AddProperties(Item item, IPropertyList list)

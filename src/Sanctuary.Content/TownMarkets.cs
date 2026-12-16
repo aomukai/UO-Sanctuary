@@ -164,7 +164,7 @@ public static partial class TownMarkets
         roll = roll with { RequiredLevel = Math.Max(EquipmentCrafting.EquipFloor(row.Tier), roll.RequiredLevel) };
         var state = new GearState(row.BaseCode, random.Next(basis.MinDefense, basis.MaxDefense + 1), false, roll) { Tier = row.Tier };
         ClassGear.Profiles.Store(item, state);
-        item.Name = $"{row.Tier} {row.Name}";
+        item.Name = ClassGear.AppearanceTitle(item, state);
         return item;
     }
     public static MarketState Market(BaseVendor vendor)
