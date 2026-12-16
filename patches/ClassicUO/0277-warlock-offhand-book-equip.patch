@@ -1,0 +1,36 @@
+diff --git a/src/ClassicUO.Client/Game/UI/Gumps/PaperdollGump.cs b/src/ClassicUO.Client/Game/UI/Gumps/PaperdollGump.cs
+--- a/src/ClassicUO.Client/Game/UI/Gumps/PaperdollGump.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/PaperdollGump.cs
+@@ -390,6 +390,23 @@
+             _paperDollInteractable?.SetFakeItem(false);
+         }
+ 
++        // A shield-hand book and a two-handed weapon both occupy Layer.TwoHanded. Let the
++        // request through so the server can validate class pairing; ordinary shields and
++        // invalid combinations remain blocked here and are still rejected by the server.
++        private static bool AllowsOffHandBookDrop(Item occupied)
++        {
++            var held = Client.Game.UO.GameCursor.ItemHold;
++
++            if (held.EquipLayer != Layer.TwoHanded || occupied.Layer != Layer.TwoHanded)
++            {
++                return false;
++            }
++
++            return PaperdollBookGraphics.PairsOffHandBook(
++                held.Graphic, held.ItemData.IsWeapon, occupied.Graphic, occupied.ItemData.IsWeapon
++            );
++        }
++
+         protected override void OnMouseUp(int x, int y, MouseButtonType button)
+         {
+             if (button == MouseButtonType.Left && World.InGame)
+@@ -425,7 +442,7 @@
+                                     Client.Game.UO.GameCursor.ItemHold.EquipLayer
+                                 );
+ 
+-                                if (equipment == null)
++                                if (equipment == null || AllowsOffHandBookDrop(equipment))
+                                 {
+                                     GameActions.Equip(World,
+                                         LocalSerial != World.Player ? container : World.Player
