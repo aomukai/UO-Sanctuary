@@ -161,9 +161,9 @@ public static partial class Gambling
         EquipmentBalance.TryGet(EquipmentCrafting.Resolve(variant.Type), out var gear) && (category switch
         {
             BountyGearCategory.Armour => gear.Slot is GearSlot.Shield or GearSlot.Head or GearSlot.Body
-                or GearSlot.Hands or GearSlot.Feet or GearSlot.Belt,
+                or GearSlot.Hands or GearSlot.Feet or GearSlot.Belt or GearSlot.Arms or GearSlot.Legs or GearSlot.Gorget,
             BountyGearCategory.Weapons => gear.Slot == GearSlot.Weapon,
-            BountyGearCategory.Accessories => gear.Slot is GearSlot.Ring or GearSlot.Amulet or GearSlot.Quiver,
+            BountyGearCategory.Accessories => gear.Slot is GearSlot.Ring or GearSlot.Amulet or GearSlot.Earrings or GearSlot.Quiver,
             _ => false
         });
 

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -48,8 +49,11 @@ public static class GamblingChecks
     {
         Require(Gambling.Sites.Length > 0 && Gambling.Sites.All(s => World.FindMobile(Gambling.Profiles.At(s.Id)) is TavernGambler { Deleted: false }),
             "A source tavern is missing its gambler");
-        Require(Gambling.Price("rin", 1) == 50000 && Gambling.Price("rin", 99) == 50000
-            && Gambling.Price("amu", 1) == 63000 && Gambling.Price("amu", 99) == 63000, "Fixed jewellery prices differ");
+        Require(Gambling.Price("rin", 1) == 500000 && Gambling.Price("rin", 99) == 500000
+            && Gambling.Price("amu", 1) == 630000 && Gambling.Price("amu", 99) == 630000, "Fixed jewellery prices differ");
+        var gambleableTypes = Gambling.Bases.SelectMany(b => b.Variants).Select(v => v.Type).ToHashSet();
+        foreach (var slot in new[] { GearSlot.Arms, GearSlot.Legs, GearSlot.Gorget, GearSlot.Earrings })
+            Require(GambleableSlots(gambleableTypes, slot), "Extended gear slot is missing from gambling: " + slot);
         foreach (int level in new[] { 1, 5, 20, 48, 70, 99 })
         {
             for (int run = 0; run < 40; run++)
@@ -61,8 +65,8 @@ public static class GamblingChecks
                     "Stock/range/unlock bounds differ");
             }
         }
-        Require(Gambling.Price("hax", 5) == 771 && Gambling.Price("hax", 20) == 3856
-            && Gambling.Price("hax", 99) == 57986 && Gambling.Price("cap", 99) == 105906,
+        Require(Gambling.Price("hax", 5) == 7710 && Gambling.Price("hax", 20) == 38560
+            && Gambling.Price("hax", 99) == 579860 && Gambling.Price("cap", 99) == 1059060,
             "Source-derived integer price examples differ");
         Require(Gambling.Quality(new Roll(0)) == GambleQuality.Unique && Gambling.Quality(new Roll(49)) == GambleQuality.Unique
             && Gambling.Quality(new Roll(50)) == GambleQuality.Set && Gambling.Quality(new Roll(149)) == GambleQuality.Set
@@ -97,7 +101,7 @@ public static class GamblingChecks
         var p = InsuranceChecks.Player(); var npc = Npc(p); var offer = Offer();
         var roll = new Roll();
         Require(Buy(p, npc, offer, roll) == GambleResult.NoFunds && roll.QualityCalls == 0, "Unfunded purchase rolled or succeeded");
-        Require(Banker.Deposit(p, 200000), "Cannot fund test bank");
+        Require(Banker.Deposit(p, 2000000), "Cannot fund test bank");
         int balance = Banker.GetBalance(p), count = p.Backpack.TotalItems;
         // There is no source Set/Unique for a normal-tier claw. Real named
         // rings are tested separately and must no longer be treated as empty.
@@ -136,12 +140,15 @@ public static class GamblingChecks
             && EquipmentEconomy.Quote(p, salvaged, EssenceAction.Salvage, salvageTool) == null && !salvaged.Deleted,
             "Gambled loot was eligible for salvage");
         var purse = InsuranceChecks.Player(); var purseNpc = Npc(purse);
-        purse.Backpack.DropItem(new Gold(50000)); Require(Banker.Deposit(purse, 10000), "Cannot fund purse test");
+        for (int i = 0; i < 10; i++) { purse.Backpack.DropItem(new Gold(50000)); }
+        Require(Banker.Deposit(purse, 10000), "Cannot fund purse test");
         Require(Buy(purse, purseNpc, offer, new Roll()) == GambleResult.Purchased && Banker.GetBalance(purse) == 10000
             && purse.Backpack.Items.Count == 1 && purse.Backpack.Items[0] is not Gold, "Backpack-first payment touched bank or lost delivery");
         File.WriteAllText(Manifest, JsonSerializer.Serialize(new Saved(p.Serial.Value, bought.Serial.Value,
             JsonSerializer.Serialize(ClassGear.State(bought)), Banker.GetBalance(p), Gambling.Sites.Select(s => Gambling.Profiles.At(s.Id).Value).ToArray())));
     }
+    private static bool GambleableSlots(HashSet<string> types, GearSlot slot) =>
+        types.Any(type => EquipmentBalance.TryGet(EquipmentCrafting.Resolve(type), out var gear) && gear.Slot == slot);
     private static void Reload()
     {
         var saved = JsonSerializer.Deserialize<Saved>(File.ReadAllText(Manifest));
