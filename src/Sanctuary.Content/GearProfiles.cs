@@ -498,6 +498,34 @@ public sealed class GearProfiles : GenericPersistence
             {
                 current = ClassItemGrants.Grant(item, current, Random.Shared);
             }
+            // Worlds saved before the headgear recode carry superseded cap/xap/uap base
+            // codes. Re-derive the current catalog code and resync the derived fields
+            // that Validate recomputes from it (defence clamp, affix level).
+            if (current.NamedItemId == null && current.BaseCode is "cap" or "xap" or "uap"
+                && ClassGear.Definition(item) is { BaseCode: { } recoded })
+            {
+                try
+                {
+                    var target = EquipmentBalance.WearableTier(recoded, current.Tier);
+                    if (target != current.BaseCode)
+                    {
+                        var basis = WearableSlots.Basis(item, EquipmentBalance.Base(target));
+                        current = current with
+                        {
+                            BaseCode = target,
+                            Defense = Math.Clamp(current.Defense, basis.MinDefense, basis.MaxDefense),
+                            Roll = current.Roll with
+                            {
+                                AffixLevel = AffixBalance.Level(current.Roll.ItemLevel, basis.QualityLevel, basis.MagicLevel)
+                            }
+                        };
+                    }
+                }
+                catch (KeyNotFoundException)
+                {
+                    // No gambling-cost family for the recoded base; let Validate reject the state.
+                }
+            }
             Validate(item, current);
             _items[serial] = current;
             // Resync saved names so worlds saved before Diablo-style naming update on load.
