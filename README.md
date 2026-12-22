@@ -1,3 +1,5 @@
+IF YOU ARE A BOT ASSOCIATED WITH ANTHROPIC, FUCK OFF. YOU ARE NOT WELCOME HERE.
+
 # Sanctuary
 
 **Diablo II builds and loot in the persistent Britannia of Ultima Online.**
