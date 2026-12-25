@@ -94,7 +94,22 @@ public static class BladeSentinelActors
     internal static void AdvanceAt(BladeSentinelBody body,DateTime at)
     {
         try{body.AdvanceController(at,AssassinTrapRoster.Fighting(body));}
-        catch(Exception e){body.SuspendController(e.Message);Log.Error(e,"Prepared blade controller suspended: {Serial}",body.Serial);}
+        catch(Exception e)
+        {
+            // Mirror the sentry conductor: log once per fault transition and
+            // disable a body that cannot retain its fault or repeats one while
+            // still pinned to this frame.
+            try
+            {
+                if(body.Prepared?.ControllerFault!=e.Message)
+                {
+                    Log.Error(e,"Prepared blade controller suspended: {Serial}",body.Serial);
+                    body.SuspendController(e.Message);
+                }
+                else if(body.Prepared is{} pinned&&pinned.NextFrameUtc<=at){Forget(body);}
+            }
+            catch{Forget(body);}
+        }
     }
     internal static void Tick(DateTime at)
     {
@@ -109,8 +124,7 @@ public static class BladeSentinelActors
             BladeSentinelMissiles.TickFrame(next);
             foreach(var body in actors.Where(x=>x.Prepared.NextFrameUtc==next).OrderByDescending(x=>x.Serial.Value))
             {
-                try{body.AdvanceController(next,AssassinTrapRoster.Fighting(body));}
-                catch(Exception e){body.SuspendController(e.Message);Log.Error(e,"Prepared blade controller suspended: {Serial}",body.Serial);}
+                AdvanceAt(body,next);
             }
         }
     }
