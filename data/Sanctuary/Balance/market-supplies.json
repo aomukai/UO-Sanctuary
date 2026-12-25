@@ -492,26 +492,6 @@
   },
   {
     "Roles": [
-      "Smith"
-    ],
-    "Type": "RepairHammer",
-    "Price": 10,
-    "SellPrice": 1,
-    "Kind": null,
-    "Tier": 0
-  },
-  {
-    "Roles": [
-      "Tailor"
-    ],
-    "Type": "TailoringRepairKit",
-    "Price": 10,
-    "SellPrice": 1,
-    "Kind": null,
-    "Tier": 0
-  },
-  {
-    "Roles": [
       "Scribe",
       "Scholar"
     ],

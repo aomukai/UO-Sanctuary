@@ -187,17 +187,18 @@ public static class GemActivationChecks
     {
         var host = (BaseWeapon)RuneSocketChecks.Host(p); Install(p, Gem(p, "Ruby"), host);
         Require(RuneSockets.Commit(RuneSockets.Quote(p, RuneSocketChecks.Rune(p), host)), "Mixed repair setup failed");
-        ClassProfessions.Profiles.Select(p, SkillName.Blacksmith); p.Skills.Blacksmith.Cap = 120; p.Skills.Blacksmith.Base = 120;
+        ClassProfessions.Profiles.Select(p, SkillName.Blacksmith); p.Skills.Blacksmith.Cap = 120; p.Skills.Blacksmith.Base = 80;
         CraftFacilities.Register(new(SkillName.Blacksmith,p.Map.Name,p.X+1,p.Y,p.Z,0xFAF));
         new Static(0xFAF).MoveToWorld(new Point3D(p.X+1,p.Y-1,p.Z), p.Map); new Static(0xFB1).MoveToWorld(new Point3D(p.X+1,p.Y,p.Z), p.Map);
-        var tool = new RepairHammer(); p.Backpack.DropItem(tool); host.HitPoints = 0; var quote = EquipmentRepairs.Quote(p, host, tool);
+        var smith = TownMarkets.Profiles.At("Trammel/Britain/Smith"); RepairChecks.Approach(p, smith);
+        host.HitPoints = 0; var quote = EquipmentRepairs.Quote(p, host, smith);
         Require(quote != null, "Broken gem host not repairable");
-        foreach (var cost in quote.Costs) { var resource = cost.Type.CreateInstance<Item>(); resource.Amount = cost.Amount; p.Backpack.DropItem(resource); }
+        foreach (var cost in quote.Costs.Append(new RepairCost(typeof(Gold), quote.Gold))) { var resource = cost.Type.CreateInstance<Item>(); resource.Amount = cost.Amount; p.Backpack.DropItem(resource); }
         string state = Snapshot(host).State;
         Require(EquipmentRepairs.Commit(quote, out _, new SocketChecks.Rolls(99, 99)) && Snapshot(host).State == state, "Repair changed gem identity");
         p.AddItem(host); Require(GearEffects.Damage(p, 0).Fire == 15 && HitRecovery.Fhr(p) == 10, "Repair did not restore mixed effects"); p.Backpack.DropItem(host);
         int gems = p.Backpack.Items.OfType<SocketGem>().Count(); RuneSocketChecks.Salvage(p, host);
-        Require(p.Backpack.Items.OfType<SocketGem>().Count() == gems, "Salvage recovered gems"); host.Delete(); tool.Delete();
+        Require(p.Backpack.Items.OfType<SocketGem>().Count() == gems, "Salvage recovered gems"); host.Delete();
     }
     private static void PersistenceMigration(PlayerMobile p, List<Saved> saved)
     {

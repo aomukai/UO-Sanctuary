@@ -444,15 +444,14 @@ public static class NamedGearChecks
             owner.Backpack.DropItem(steel);
             var skill = EquipmentRepairs.Skill(steel).Value;
             owner.Skills[skill].Cap = 120;
-            owner.Skills[skill].Base = 120;
+            owner.Skills[skill].Base = 80;
             ClassProfessions.Profiles.Confirm(owner, skill);
             RepairChecks.Workshop(owner);
-            BaseTool tool = skill == SkillName.Fletching ? new FletcherTools() : new RepairHammer();
-            owner.Backpack.DropItem(tool);
-            var quote = EquipmentRepairs.Quote(owner, steel, tool, durability: false, charges: 1, chargeKey: teleport.Key);
+            var smithVendor = TownMarkets.Profiles.At("Trammel/Britain/Smith"); RepairChecks.Approach(owner, smithVendor);
+            var quote = EquipmentRepairs.Quote(owner, steel, smithVendor, durability: false, charges: 1, chargeKey: teleport.Key);
             Require(quote is { RestoreCharges: 1 } && quote.Costs.Single().Type == typeof(MagicEssence),
                 "Charged Unique did not use the wand recharge cost");
-            foreach (var cost in quote.Costs)
+            foreach (var cost in quote.Costs.Append(new RepairCost(typeof(Gold), quote.Gold)))
             {
                 var resource = cost.Type.CreateInstance<Item>();
                 resource.Amount = cost.Amount;
@@ -1280,19 +1279,18 @@ public static class NamedGearChecks
             var definition = NamedGear.Catalog.Items.First(d => d.Rarity == rarity.ToString() && NamedGear.Available(d.Id)
                 && NamedGear.Catalog.Base(d.BaseCode).SourceTable == "weapons");
             var item = (BaseWeapon)NamedGear.Create(definition.Id, 99, new Random(77)); p.Backpack.DropItem(item);
-            var skill = EquipmentRepairs.Skill(item).Value; p.Skills[skill].Cap = 120; p.Skills[skill].Base = 120;
+            var skill = EquipmentRepairs.Skill(item).Value; p.Skills[skill].Cap = 120; p.Skills[skill].Base = 80;
             ClassProfessions.Profiles.Confirm(p, skill); RepairChecks.Workshop(p);
-            BaseTool repair = skill == SkillName.Fletching ? new FletcherTools() : new RepairHammer();
+            var smithVendor = TownMarkets.Profiles.At("Trammel/Britain/Smith"); RepairChecks.Approach(p, smithVendor);
             BaseTool salvage = skill == SkillName.Fletching ? new FletcherTools() : new SmithHammer();
-            p.Backpack.DropItem(repair); p.Backpack.DropItem(salvage);
+            p.Backpack.DropItem(salvage);
             string original = State(item);
             item.MaxHitPoints = 40; item.HitPoints = 20;
-            var quote = EquipmentRepairs.Quote(p, item, repair, random: new FirstRoll());
-            int factor = rarity == GearRarity.Set ? 2 : 3;
-            Require(quote != null && quote.Costs.Single(c => c.Type == typeof(MagicEssence)).Amount
-                == EquipmentRepairs.Tier(ClassGear.State(item).Tier).Min * factor,
-                "Named repair multiplier differs from approved price: " + definition.Id + " " + item.GetType().Name + " " + skill);
-            foreach (var cost in quote.Costs)
+            var quote = EquipmentRepairs.Quote(p, item, smithVendor, random: new FirstRoll());
+            Require(quote != null && quote.Costs.Length == 0
+                && quote.Gold == (int)((long)TradePrices.Quote(item, item.ItemData.Value) * (item.MaxHitPoints - item.HitPoints) / item.MaxHitPoints),
+                "Named repair fee differs from approved formula: " + definition.Id + " " + item.GetType().Name + " " + skill);
+            foreach (var cost in quote.Costs.Append(new RepairCost(typeof(Gold), quote.Gold)))
             { var resource = cost.Type.CreateInstance<Item>(); resource.Amount = cost.Amount; p.Backpack.DropItem(resource); }
             Require(EquipmentRepairs.Commit(quote, out _, new FirstRoll()) && item.HitPoints == item.MaxHitPoints && State(item) == original,
                 "Named repair failed or rerolled the item");
@@ -1302,7 +1300,7 @@ public static class NamedGearChecks
             var recovery = EquipmentEconomy.Quote(p, item, EssenceAction.Salvage, salvage);
             Require(recovery != null && EquipmentEconomy.Commit(p, recovery, out var result, new FirstRoll())
                 && item.Deleted && result.Essence == range.Min, "Named salvage did not use its approved yield");
-            repair.Delete(); salvage.Delete();
+            salvage.Delete();
         }
         var host = NamedGear.Catalog.Items.First(d => NamedGear.Available(d.Id) && d.Properties.Any(a => a.Code == "sock"));
         var socketed = NamedGear.Create(host.Id, 99, new Random(87)); p.Backpack.DropItem(socketed);

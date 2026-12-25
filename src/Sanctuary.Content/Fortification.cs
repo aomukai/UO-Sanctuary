@@ -140,7 +140,7 @@ public partial class Chitin : Item
 public partial class FortifyingPowder : Item
 {
     [Constructible] public FortifyingPowder(int amount = 1) : base(0x1006)
-    { Name = "powder of fortifying"; Hue = 0x973; Weight = 0.1; Stackable = true; Amount = amount; }
+    { Name = "powder of fortification"; Hue = 0x973; Weight = 0.1; Stackable = true; Amount = amount; }
     public override void GetProperties(IPropertyList list)
     {
         base.GetProperties(list);

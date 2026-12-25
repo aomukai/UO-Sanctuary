@@ -224,7 +224,7 @@ public static class ClassItemGrants
             var expected = FixedRolls(row);
             if (rolls.Length != expected.Length || !rolls.SequenceEqual(expected))
             {
-                throw new InvalidDataException("Fixed class equipment lost its inherent class grants.");
+                throw new InvalidDataException($"Fixed class equipment lost its inherent class grants: item={item.GetType().Name} rolls=[{string.Join(",", rolls.Select(r => r.TalentId + ":" + r.Rank))}] expected=[{string.Join(",", expected.Select(r => r.TalentId + ":" + r.Rank))}]");
             }
             return;
         }

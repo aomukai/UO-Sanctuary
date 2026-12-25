@@ -71,7 +71,7 @@ public sealed class FortificationCraftGump : DynamicGump
     protected override void BuildLayout(ref DynamicGumpBuilder b)
     {
         b.AddPage(); b.AddBackground(0, 0, 500, 310, 5054);
-        b.AddLabel(22, 20, 0x481, "Alchemy — Powder of Fortifying");
+        b.AddLabel(22, 20, 0x481, "Alchemy — Powder of Fortification");
         b.AddLabel(22, 65, 0x47E, $"{Fortification.Settings.ChitinCost} chitin → one single-use powder.");
         b.AddLabel(22, 105, 0x47E, $"Alchemy {Fortification.Settings.RequiredSkill:0}; success {_request.Chance:P1}.");
         b.AddLabel(22, 140, 0x47E, "One mortar use; crafted-tool saving applies. No bottle.");

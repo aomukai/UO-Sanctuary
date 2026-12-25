@@ -79,13 +79,13 @@ public static class RuneSocketChecks
         Require(HitRecovery.Fhr(p) == 0, "Broken host rune remained active"); weapon.HitPoints = durability;
         Require(HitRecovery.Fhr(p) == 50, "Restored durability did not restore rune bonuses");
         p.Backpack.DropItem(full); ClassProfessions.Profiles.Select(p, SkillName.Blacksmith);
-        p.Skills.Blacksmith.Cap = 120; p.Skills.Blacksmith.Base = 120;
+        p.Skills.Blacksmith.Cap = 120; p.Skills.Blacksmith.Base = 80;
         CraftFacilities.Register(new(SkillName.Blacksmith,p.Map.Name,p.X+1,p.Y,p.Z,0xFAF));
         new Static(0xFAF).MoveToWorld(new Point3D(p.X+1,p.Y-1,p.Z), p.Map);
         new Static(0xFB1).MoveToWorld(new Point3D(p.X+1,p.Y,p.Z), p.Map);
-        var hammer = new RepairHammer(); p.Backpack.DropItem(hammer); weapon.HitPoints--;
-        var repair = EquipmentRepairs.Quote(p, full, hammer); Require(repair != null, "No filled-host repair quote");
-        foreach (var cost in repair.Costs)
+        var smith = TownMarkets.Profiles.At("Trammel/Britain/Smith"); RepairChecks.Approach(p, smith); weapon.HitPoints--;
+        var repair = EquipmentRepairs.Quote(p, full, smith); Require(repair != null, "No filled-host repair quote");
+        foreach (var cost in repair.Costs.Append(new RepairCost(typeof(Gold), repair.Gold)))
         { var resource = cost.Type.CreateInstance<Item>(); resource.Amount = cost.Amount; p.Backpack.DropItem(resource); }
         Require(EquipmentRepairs.Commit(repair, out _, new SocketChecks.Rolls(99, 99)), "Filled host repair rejected");
         p.AddItem(full); Require(HitRecovery.Fhr(p) == 50 && ClassGear.State(full).Runes.Length == 5, "Actual repair lost/doubled runes");

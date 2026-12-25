@@ -155,7 +155,7 @@ public partial class LongWinfeng : AuthoredMerchant
     internal const int FeeMultiplier = 5;
     private const string Greeting = "Sixfold profits are an insult to honest craftsmanship. My fee is merely fivefold.";
     private static readonly ScriptedDialogue.Reply _service =
-        new("Repair or recharge", 0, (player, speaker) => RepairGump.Target(player, null, (BaseVendor)speaker),
+        new("Repair or recharge", 0, (player, speaker) => RepairGump.Target(player, (BaseVendor)speaker),
             TextId: "long_winfeng.repair_or_recharge");
     private static readonly ScriptedDialogue.Reply _sixfold =
         new("You said sixfold profits were shameful.", 2, TextId: "long_winfeng.sixfold_profits");

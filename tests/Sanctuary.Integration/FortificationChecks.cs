@@ -90,12 +90,12 @@ public static class FortificationChecks
             if (ClassGear.CosmeticClothing(item) || ceiling == 0)
             { Require(Fortification.Quote(p, powder, item) == null, "Naturally non-wearing/cosmetic item acquired durability"); item.Delete(); powder.Delete(); continue; }
             Set(item, 0, Math.Max(1, ceiling - 11)); var state = ClassGear.State(item);
-            var q = Fortification.Quote(p, powder, item); Require(q != null && q.Added == 5 && Fortification.Commit(q), "Broken item could not be fortified");
+            var q = Fortification.Quote(p, powder, item); Require(q != null && q.Added == 1 && Fortification.Commit(q), "Broken item could not be fortified");
             var native = GearDetails.Read(item);
-            Require(native.Durability == 0 && native.MaximumDurability == ceiling - 6 && powder.Amount == 99
+            Require(native.Durability == 0 && native.MaximumDurability == ceiling - 10 && powder.Amount == 99
                 && ReferenceEquals(state, ClassGear.State(item)) && !Fortification.Commit(q), "Fortification healed, rerolled gear or replayed");
             while ((q = Fortification.Quote(p, powder, item)) != null) { Require(Fortification.Commit(q), "Repeated fortification failed"); }
-            Require(GearDetails.Read(item).MaximumDurability == ceiling && GearDetails.Read(item).Durability == 0 && powder.Amount == 97,
+            Require(GearDetails.Read(item).MaximumDurability == ceiling && GearDetails.Read(item).Durability == 0 && powder.Amount == 89,
                 "Ceiling/final partial dose wrong");
             saved.Add(new(item.Serial.Value, 0, ceiling, ceiling, JsonSerializer.Serialize(ClassGear.State(item)))); powder.Delete();
         }
@@ -110,7 +110,7 @@ public static class FortificationChecks
         var legacy = Put(p, new PowderOfTemperament(10)); legacy.OnDoubleClick(p);
         Require(p.Target != null, "Legacy native powder did not route through custom targeting"); p.Target.Cancel(p, Server.Targeting.TargetCancelType.Canceled);
         var use = Fortification.Quote(p, legacy, dagger); Require(use != null && Fortification.Commit(use)
-            && legacy.UsesRemaining == 9 && dagger.HitPoints == 4 && dagger.MaxHitPoints == cap - 5, "Native powder bypassed five-max/no-heal rule");
+            && legacy.UsesRemaining == 9 && dagger.HitPoints == 4 && dagger.MaxHitPoints == cap - 9, "Native powder bypassed one-max/no-heal rule");
         var profile = ClassGear.Profiles.Ensure(dagger); ClassGear.Profiles.Store(dagger, profile with { Identified = false });
         Require(Fortification.Quote(p, dose, dagger) == null, "Unidentified gear accepted"); ClassGear.Profiles.Store(dagger, profile);
         var crafted = Put(p, new Dagger()); var recipe = EquipmentCrafting.Recipes.First(r => r.Type == "Dagger" && r.Tier == GearTier.Normal);
@@ -176,18 +176,23 @@ public static class FortificationChecks
         var staleRepair = EquipmentRepairs.Quote(p, item, vendor: smith);
         Require(staleRepair != null, "Ordinary repair quote unavailable before fortifying");
         var fortify = Fortification.Quote(p, dose, item);
-        Require(fortify != null && Fortification.Commit(fortify) && item.MaxHitPoints == cap && item.HitPoints == 0,
+        Require(fortify != null && Fortification.Commit(fortify) && item.MaxHitPoints == cap - 4 && item.HitPoints == 0,
             "Crafted powder did not restore maximum without healing");
         Require(!EquipmentRepairs.Commit(staleRepair, out _, new Roll()), "Pre-fortification repair quote remained valid");
         var repair = EquipmentRepairs.Quote(p, item, vendor: smith);
-        Require(repair != null && repair.Gold == 100, "Post-fortification ordinary repair unavailable");
+        Require(repair != null && repair.Gold == (int)((long)TradePrices.Quote(item, item.ItemData.Value)), "Post-fortification ordinary repair unavailable");
         foreach (var cost in repair.Costs.Append(new RepairCost(typeof(Gold), repair.Gold)))
         {
             if (cost.Amount <= 0) { continue; }
             var resource = cost.Type.CreateInstance<Item>(); resource.Amount = cost.Amount; Put(p, resource);
         }
-        Require(EquipmentRepairs.Commit(repair, out _, new Roll()) && item.HitPoints == cap && item.MaxHitPoints == cap
-            && p.Backpack.GetAmount(typeof(Gold)) == 0 && !EquipmentRepairs.Commit(repair, out _, new Roll()),
+        p.Skills[SkillName.Blacksmith].Base = 79;
+        Require(!EquipmentRepairs.Commit(repair, out _, new Roll()), "Wrong skill base accepted the repair");
+        p.Skills[SkillName.Blacksmith].Base = 80;
+        var retry = EquipmentRepairs.Quote(p, item, vendor: smith);
+        Require(retry != null && retry.Gold == repair.Gold, "Post-fortification re-quote changed");
+        Require(EquipmentRepairs.Commit(retry, out _, new Roll()) && item.HitPoints == cap - 4 && item.MaxHitPoints == cap - 4
+            && p.Backpack.GetAmount(typeof(Gold)) == 0 && !EquipmentRepairs.Commit(retry, out _, new Roll()),
             "Fortified item could not be repaired normally or paid twice");
         p.Delete();
     }

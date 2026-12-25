@@ -81,7 +81,7 @@ public static class CraftFacilities
             return;
         }
         bool Matches(BaseTool candidate) => ProfessionPractice.HasTool(player, candidate)
-            && !EquipmentRepairs.DedicatedTool(candidate) && candidate.CraftSystem?.MainSkill == skill && candidate.IsAccessibleTo(player);
+            && candidate is not RepairHammer and not TailoringRepairKit && candidate.CraftSystem?.MainSkill == skill && candidate.IsAccessibleTo(player);
         var tool = player.Items.OfType<BaseTool>().FirstOrDefault(Matches);
         if (tool == null && player.Backpack is { } pack)
             foreach (var candidate in pack.FindItemsByType<BaseTool>(true))

@@ -15,62 +15,50 @@ public sealed class RepairGump : DynamicGump
 {
     private readonly PlayerMobile _owner;
     private readonly Item _item;
-    private readonly BaseTool _tool;
     private readonly BaseVendor _vendor;
     private readonly RepairRequest _request;
     private readonly RepairCharge[] _pools;
     private bool _answered;
     public override bool Singleton => true;
-    private RepairGump(PlayerMobile owner, Item item, BaseTool tool, BaseVendor vendor, RepairRequest request) : base(35, 25)
+    private RepairGump(PlayerMobile owner, Item item, BaseVendor vendor, RepairRequest request) : base(35, 25)
     {
-        _owner = owner; _item = item; _tool = tool; _vendor = vendor; _request = request;
+        _owner = owner; _item = item; _vendor = vendor; _request = request;
         _pools = request == null ? EquipmentRepairs.ChargePools(item).ToArray() : [];
     }
     public static void Initialize()
     {
         CommandSystem.Register("Repair", AccessLevel.Player, e =>
         {
-            if (e.Mobile is PlayerMobile player)
-            {
-                if (!EquipmentRepairs.Ready(player)) { return; }
-                foreach (var tool in player.Backpack.FindItemsByType<BaseTool>(true))
-                {
-                    if (EquipmentRepairs.RepairTool(tool) && ClassProfessions.Active(player, tool.CraftSystem.MainSkill))
-                    { Target(player, tool, null); return; }
-                }
-                player.SendMessage("Use a repair tool at your public workshop, or choose Repair on the appropriate town merchant.");
-            }
+            if (e.Mobile is not PlayerMobile player || !EquipmentRepairs.Ready(player)) { return; }
+            player.SendMessage("Equipment repairs are handled by vendors. Bring your gear to a blacksmith, tailor, bowyer or tinker.");
         });
     }
-    public static void Target(PlayerMobile player, BaseTool tool, BaseVendor vendor)
+    public static void Target(PlayerMobile player, BaseVendor vendor)
     {
-        if (!EquipmentRepairs.Ready(player) || player.Target != null
-            || (vendor != null ? !EquipmentRepairs.ServiceReady(player, vendor)
-                : !EquipmentRepairs.RepairTool(tool) || !ClassProfessions.Request(player, tool.CraftSystem.MainSkill, tool, true)))
-        { return; }
+        if (!EquipmentRepairs.Ready(player) || player.Target != null || !EquipmentRepairs.ServiceReady(player, vendor)) { return; }
         player.SendMessage("Select equipment in your backpack to repair or recharge. A cost confirmation follows.");
-        player.Target = new ItemTarget(tool, vendor, player.NetState);
+        player.Target = new ItemTarget(vendor, player.NetState);
     }
-    private sealed class ItemTarget(BaseTool tool, BaseVendor vendor, NetState connection) : Target(2, false, TargetFlags.None)
+    private sealed class ItemTarget(BaseVendor vendor, NetState connection) : Target(2, false, TargetFlags.None)
     {
         protected override void OnTarget(Mobile from, object selected)
         {
             if (from is PlayerMobile player && ReferenceEquals(player.NetState, connection) && selected is Item item)
-            { DisplayTo(player, item, tool, vendor); }
+            { DisplayTo(player, item, vendor); }
         }
     }
-    public static void DisplayTo(PlayerMobile player, Item item, BaseTool tool = null, BaseVendor vendor = null)
+    public static void DisplayTo(PlayerMobile player, Item item, BaseVendor vendor = null)
     {
         if (player.NetState == null) { return; }
         if (ClassGear.State(item) is { Identified: false })
         { player.SendMessage("Identify this item before repairing or recharging it."); return; }
-        var check = EquipmentRepairs.Quote(player, item, tool, vendor, true, -1);
+        var check = EquipmentRepairs.Quote(player, item, vendor, true, -1);
         if (check == null)
         {
-            player.SendMessage("That item needs no supported work, or the tool, active profession, workshop or NPC is unsuitable. Keep it in your backpack.");
+            player.SendMessage("That item needs no supported work, or the merchant is unsuitable. Keep it in your backpack.");
             return;
         }
-        player.SendGump(new RepairGump(player, item, tool, vendor, null));
+        player.SendGump(new RepairGump(player, item, vendor, null));
     }
     private string Name => _item.Name ?? ClassGear.Base(_item)?.Name ?? _item.GetType().Name;
     protected override void BuildLayout(ref DynamicGumpBuilder b)
@@ -78,8 +66,7 @@ public sealed class RepairGump : DynamicGump
         int extra = Math.Max(0, _pools.Length - 1) * 26;
         bool ammunition = _request?.Charge?.Ammunition == true || _pools is [{ Ammunition: true }];
         b.AddPage(); b.AddBackground(0, 0, 570, 440 + extra, 5054);
-        b.AddLabel(22, 18, 0x481, ammunition ? "Repair / refill throwing weapon"
-            : _vendor == null ? "Repair / recharge equipment" : "Town repair / recharge service");
+        b.AddLabel(22, 18, 0x481, "Repair / recharge service");
         b.AddLabel(22, 50, 0x481, $"{Name}");
         b.AddItem(510, 55, _item.ItemID, _item.Hue); b.AddItemProperty(_item.Serial);
         var native = GearDetails.Read(_item);
@@ -115,7 +102,6 @@ public sealed class RepairGump : DynamicGump
                 }
             }
             b.AddLabel(22, 325 + extra, 0x47E, "Repairs restore durability to its remaining maximum.");
-            b.AddLabel(22, 350 + extra, 0x47E, "Only durability repairs can lower maximum durability.");
             b.AddLabel(22, 375 + extra, 0x47E, "The next screen shows the cost before you commit.");
         }
         else
@@ -130,13 +116,12 @@ public sealed class RepairGump : DynamicGump
                 ? $"Gold fee: {_request.Gold}. {restored} to restore: {_request.RestoreCharges}."
                 : $"Gold fee: {_request.Gold}.");
             var bracket = EquipmentRepairs.Bracket(_request.SkillValue);
-            if (_request.Durability)
+            if (!_request.Durability)
             {
-                b.AddLabel(22, 275, 0x21, $"Maximum durability: {bracket.LossChance}% chance to lose {bracket.LossMin}-{bracket.LossMax}, floor 1.");
+                b.AddLabel(22, 275, 0x47E, ammunition ? "No durability loss." : "No durability loss or physical material cost.");
             }
-            else { b.AddLabel(22, 275, 0x47E, ammunition ? "No durability loss." : "No durability loss or physical material cost."); }
             b.AddLabel(22, 310, 0x47E, $"{bracket.SavingChance}% chance to save all materials and essence.");
-            b.AddLabel(22, 345, 0x47E, _vendor == null ? "One tool use; crafted tools may save the use." : "Resources come from your backpack. No personal tool needed.");
+            b.AddLabel(22, 345, 0x47E, "Resources come from your backpack. No personal tool needed.");
             b.AddLabel(22, 375, 0x47E, "Have the full quoted resources available before confirming.");
             b.AddButton(22, 400, 4005, 4007, 6); b.AddLabel(57, 400, 0x481, "Confirm");
         }
@@ -157,7 +142,7 @@ public sealed class RepairGump : DynamicGump
             {
                 string restored = _request.Charge?.Ammunition == true ? "Throwing quantity" : "Charges";
                 string amount = result.Charges > 0 ? $" {restored} restored: {result.Charges}." : "";
-                _owner.SendMessage($"Work complete. Maximum durability lost: {result.LostMaximum}.{amount}");
+                _owner.SendMessage(_request.Durability ? $"Work complete. Durability restored.{amount}" : $"Work complete.{amount}");
                 if (result.SavedResources) { _owner.SendMessage("Your materials and essence were saved."); }
                 if (_request.Durability && _vendor is LongWinfeng longWinfeng)
                     longWinfeng.AfterRepair(_owner);
@@ -183,8 +168,8 @@ public sealed class RepairGump : DynamicGump
             if (selection < 0) { return; }
             key = _pools[selection].Key;
         }
-        var request = EquipmentRepairs.Quote(_owner, _item, _tool, _vendor, durability, charges, chargeKey: key);
-        if (request != null) { _owner.SendGump(new RepairGump(_owner, _item, _tool, _vendor, request)); }
+        var request = EquipmentRepairs.Quote(_owner, _item, _vendor, durability, charges, chargeKey: key);
+        if (request != null) { _owner.SendGump(new RepairGump(_owner, _item, _vendor, request)); }
         else { _owner.SendMessage("The item or service has changed, or that quantity is invalid. Nothing was consumed."); }
     }
 }
