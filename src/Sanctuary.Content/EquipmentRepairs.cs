@@ -14,7 +14,7 @@ using Server.Network;
 namespace Sanctuary;
 
 public sealed record RepairCost(Type Type, int Amount);
-public sealed record RepairResult(bool SavedResources, int LostMaximum, int Charges);
+public sealed record RepairResult(bool SavedResources, int Charges);
 internal sealed record RepairCharge(string Key, string Name, int Current, int Capacity, bool Ammunition = false);
 
 public sealed class RepairRequest
@@ -22,7 +22,6 @@ public sealed class RepairRequest
     internal bool Claimed;
     public PlayerMobile Owner { get; init; }
     public Item Item { get; init; }
-    public BaseTool Tool { get; init; }
     public BaseVendor Vendor { get; init; }
     public SkillName Skill { get; init; }
     public double SkillValue { get; init; }
@@ -37,8 +36,6 @@ public sealed class RepairRequest
     public NativeGearDetails Native { get; init; }
     public RepairCost[] Costs { get; init; }
     internal object Parent { get; init; }
-    internal object ToolParent { get; init; }
-    internal int Uses { get; init; }
     internal ItemOrigin Origin { get; init; }
     internal GearState State { get; init; }
     internal NetState Connection { get; init; }
@@ -48,8 +45,6 @@ public static class EquipmentRepairs
 {
     public static RepairSettings Settings { get; private set; }
     public static RepairProfiles Profiles { get; private set; }
-    public static bool RepairTool(BaseTool tool) => tool is RepairHammer or TailoringRepairKit or FletcherTools or TinkerTools;
-    public static bool DedicatedTool(BaseTool tool) => tool is RepairHammer or TailoringRepairKit;
     public static RepairSkill Bracket(double skill) => Settings.Skills.Last(row => skill >= row.Minimum);
     public static RepairTier Tier(GearTier tier) => Settings.Tiers.Single(row => row.Tier == tier);
     public static void Load()
@@ -60,22 +55,15 @@ public static class EquipmentRepairs
         if (Settings.Tiers.Length != 3 || Settings.Skills.Length != 4
             || !Settings.Tiers.Select(t => t.Tier).Order().SequenceEqual(Enum.GetValues<GearTier>())
             || !Settings.Skills.Select(s => s.Minimum).SequenceEqual(new double[] { 0, 80, 100, 120 })
-            || Settings.RareEssenceMultiplier is < 1 or > 10 || Settings.UniqueEssenceMultiplier < Settings.RareEssenceMultiplier
-            || Settings.UniqueEssenceMultiplier > 10 || Settings.MinimumMaximumDurability != 1
-            || Settings.EssencePerCharge is < 1 or > 100 || Settings.NpcSkill is < 0 or > 120
-            || Settings.ToolRequiredSkill is < 0 or > 120
-            || new[] { Settings.HammerIngots, Settings.HammerScraps, Settings.KitIngots, Settings.KitStrips }.Any(n => n is < 1 or > 100))
+            || Settings.EssencePerCharge is < 1 or > 100 || Settings.NpcSkill is < 0 or > 120)
         { throw new InvalidDataException("Invalid repair settings."); }
         foreach (var tier in Settings.Tiers)
         {
-            if (tier.Min < 1 || tier.Max < tier.Min || tier.Max > 100 || tier.Scraps is < 1 or > 100 || tier.Gold is < 0 or > 60000)
-            { throw new InvalidDataException("Invalid repair tier."); }
+            if (tier.Gold is < 0 or > 60000) { throw new InvalidDataException("Invalid repair tier."); }
         }
         foreach (var skill in Settings.Skills)
         {
-            if (skill.LossChance is < 0 or > 100 || skill.SavingChance is < 0 or > 100
-                || skill.LossMin < 1 || skill.LossMax < skill.LossMin || skill.LossMax > 100)
-            { throw new InvalidDataException("Invalid repair skill bracket."); }
+            if (skill.SavingChance is < 0 or > 100) { throw new InvalidDataException("Invalid repair skill bracket."); }
         }
     }
     public static void Configure()
@@ -84,9 +72,7 @@ public static class EquipmentRepairs
         TradeSkillHooks.RepairUsed = (from, system, tool, deed) =>
         {
             if (!ClassProfessions.Affected(from)) { return false; }
-            if (tool == null || !RepairTool(tool))
-            { from.SendMessage("Use your profession's repair tool. Repair deeds cannot replace repair resources."); }
-            else { RepairGump.Target((PlayerMobile)from, tool, null); }
+            from.SendMessage("Equipment repairs are handled by vendors. Bring your gear to a blacksmith, tailor, bowyer or tinker.");
             return true;
         };
         TradeSkillHooks.WandCreated = (wand, charges) => Profiles.Capture(wand, charges);
@@ -95,24 +81,16 @@ public static class EquipmentRepairs
     }
     private static void AddEntries(BaseVendor vendor, Mobile from, ref PooledRefList<ContextMenuEntry> entries)
     {
-        if (ClassProfessions.Enabled && from is PlayerMobile && OffersService(vendor))
+        if (ClassProfessions.Enabled && from is PlayerMobile)
         { entries.Add(new ServiceEntry(vendor)); }
     }
     private sealed class ServiceEntry(BaseVendor vendor) : ContextMenuEntry(1044260, 3)
     {
         public override void OnClick(Mobile from, IEntity target)
         {
-            if (from is PlayerMobile player) { RepairGump.Target(player, null, vendor); }
+            if (from is PlayerMobile player) { RepairGump.Target(player, vendor); }
         }
     }
-    public static SkillName? ServiceSkill(BaseVendor vendor) => vendor == null ? null : TownMarkets.Role(vendor) switch
-    {
-        MarketRole.Smith => SkillName.Blacksmith, MarketRole.Tailor => SkillName.Tailoring,
-        MarketRole.Bowyer or MarketRole.Carpenter => SkillName.Fletching,
-        MarketRole.Tinker or MarketRole.Jeweller => SkillName.Tinkering, _ => null
-    };
-    private static bool OffersService(BaseVendor vendor, SkillName? skill = null) =>
-        vendor is LongWinfeng || ServiceSkill(vendor) is { } offered && (skill == null || offered == skill);
 
     public static SkillName? Skill(Item item) => item is BaseJewel ? SkillName.Tinkering : GearDetails.Read(item).Material switch
     {
@@ -122,7 +100,7 @@ public static class EquipmentRepairs
     public static bool Ready(PlayerMobile player) => ClassProfessions.Enabled && EquipmentEconomy.Ready(player)
         && player.CanBeginAction<CraftSystem>();
     public static bool ServiceReady(PlayerMobile player, BaseVendor vendor) => Ready(player)
-        && vendor is { Deleted: false, Alive: true, IsActiveVendor: true } && OffersService(vendor)
+        && vendor is { Deleted: false, Alive: true, IsActiveVendor: true }
         && player.Map == vendor.Map && player.InRange(vendor, PortraitProtocol.NpcInteractionRange) && vendor.CheckVendorAccess(player);
     private static bool ItemReady(PlayerMobile player, Item item) => Ready(player)
         && item is { Deleted: false, Movable: true, Amount: 1, IsLockedDown: false, IsSecure: false }
@@ -130,18 +108,6 @@ public static class EquipmentRepairs
         && (item.BlessedFor == null || item.BlessedFor == player)
         && (ClassGear.Converted(item) || item is BaseWand) && !ClassGear.CosmeticClothing(item)
         && ClassGear.State(item) is not { Identified: false };
-    private static bool ToolReady(PlayerMobile player, BaseTool tool, SkillName skill)
-    {
-        if (!RepairTool(tool) || tool is not { Deleted: false, UsesRemaining: > 0 } || tool.CraftSystem.MainSkill != skill
-            || !(tool.Parent == player || tool.IsChildOf(player.Backpack)) || !tool.IsAccessibleTo(player)
-            || !ClassProfessions.Active(player, skill) || !CraftFacilities.Allows(player, skill, false)) { return false; }
-        if (skill == SkillName.Blacksmith)
-        {
-            DefBlacksmithy.CheckAnvilAndForge(player, 2, out bool anvil, out bool forge);
-            return anvil && forge;
-        }
-        return true;
-    }
     // Legacy wands lack an original capacity. Preserve current charges and use
     // the native type's constructor ceiling; newly created wands save their roll.
     public static int Capacity(BaseWand wand) => Profiles.Capacity(wand) ?? Math.Max(wand.Charges, wand.WandEffect switch
@@ -166,12 +132,11 @@ public static class EquipmentRepairs
         }
     }
 
-    public static RepairRequest Quote(PlayerMobile player, Item item, BaseTool tool = null, BaseVendor vendor = null,
+    public static RepairRequest Quote(PlayerMobile player, Item item, BaseVendor vendor = null,
         bool durability = true, int charges = 0, Random random = null, string chargeKey = null)
     {
-        if (!ItemReady(player, item) || NamedGear.Ethereal(item) || Skill(item) is not { } skill || (tool == null) == (vendor == null)
-            || (vendor != null ? !ServiceReady(player, vendor) || !OffersService(vendor, skill) : !ToolReady(player, tool, skill)))
-        { return null; }
+        if (!ItemReady(player, item) || NamedGear.Ethereal(item) || Skill(item) is not { } skill
+            || vendor is null || !ServiceReady(player, vendor)) { return null; }
         var native = GearDetails.Read(item);
         bool damaged = native.MaximumDurability > 0 && native.Durability >= 0 && native.Durability < native.MaximumDurability;
         durability &= damaged;
@@ -185,6 +150,15 @@ public static class EquipmentRepairs
         if (charges < -1 || capacity > 60000 || current < 0 || current > capacity) { return null; }
         int restore = charges == -1 ? capacity - current : charges;
         if (restore > capacity - current || !durability && restore == 0) { return null; }
+        // Vendor durability work costs gold only: a value-proportional fee, truncated to whole pieces.
+        int maximum = native.MaximumDurability ?? 0;
+        int hits = native.Durability ?? -1;
+        int fee = 0;
+        if (durability)
+        {
+            fee = (int)((long)TradePrices.Quote(item, item.ItemData.Value) * (maximum - hits) / maximum);
+        }
+        // The quote may replace the gear state with its sale offer; capture it afterwards.
         var state = ClassGear.State(item);
         var tier = state?.Tier ?? GearTier.Normal;
         var rarity = state?.Roll.Rarity ?? GearRarity.Normal;
@@ -192,43 +166,34 @@ public static class EquipmentRepairs
         var costs = new List<RepairCost>();
         bool refilling = restore > 0 && charge.Ammunition;
         int essence = refilling ? 0 : restore * Settings.EssencePerCharge;
-        if (durability || refilling)
+        if (refilling)
         {
             Type processed = Processed(native);
-            if (processed == null || native.MaximumDurability is not > 0 || native.Durability is not int hits
-                || hits < 0 || hits > native.MaximumDurability.Value) { return null; }
-            var saved = Profiles.Price(item);
-            if (saved == null || saved.Hits != native.Durability || saved.Maximum != native.MaximumDurability
-                || saved.Material != native.Material || saved.Resource != native.Resource || saved.Tier != tier || saved.Rarity != rarity)
-            {
-                random ??= Random.Shared;
-                int material = random.Next(band.Min, band.Max + 1);
-                int magic = rarity == GearRarity.Normal ? 0 : random.Next(band.Min, band.Max + 1)
-                    * (rarity is GearRarity.Rare or GearRarity.Set ? Settings.RareEssenceMultiplier
-                        : rarity == GearRarity.Unique ? Settings.UniqueEssenceMultiplier : 1);
-                saved = new(hits, native.MaximumDurability.Value, native.Material, native.Resource,
-                    tier, rarity, material, magic);
-                Profiles.Store(item, saved);
-            }
-            costs.Add(new(processed, saved.Processed)); essence += saved.Essence;
+            // Refill constants are fixed: no roll, no band scaling. The item-5 record shape has no fields to hold them.
+            const int refillProcessed = 2;
+            const int refillScraps = 1;
+            if (processed == null || maximum is not > 0 || hits < 0 || hits > maximum) { return null; }
+            costs.Add(new(processed, refillProcessed));
             Type scrap = native.Material switch
             {
                 GearMaterial.Metal => typeof(MetalScraps), GearMaterial.Leather => typeof(LeatherStrips),
                 GearMaterial.Cloth => typeof(ClothScraps), _ => null
             };
-            if (scrap != null) { costs.Add(new(scrap, band.Scraps)); }
+            if (scrap != null) { costs.Add(new(scrap, refillScraps)); }
         }
         if (essence > 60000) { return null; }
         if (essence > 0) { costs.Add(new(typeof(MagicEssence), essence)); }
         if (item is BaseWand capture && Profiles.Capacity(item) == null) { Profiles.Capture(capture, capacity); }
+        // Recharge and refill work carries a band service fee on top of its material costs.
+        int serviceFee = restore > 0 ? vendor is LongWinfeng ? band.Gold * LongWinfeng.FeeMultiplier : band.Gold : 0;
         return new()
         {
-            Owner = player, Item = item, Tool = tool, Vendor = vendor, Skill = skill,
-            SkillValue = vendor == null ? player.Skills[skill].Base : Settings.NpcSkill,
+            Owner = player, Item = item, Vendor = vendor, Skill = skill,
+            SkillValue = Settings.NpcSkill,
             Durability = durability, RestoreCharges = restore, Charges = current, Capacity = capacity, Charge = charge,
-            Gold = vendor == null ? 0 : vendor is LongWinfeng ? band.Gold * LongWinfeng.FeeMultiplier : band.Gold,
+            Gold = fee + serviceFee,
             Native = native, Tier = tier, Rarity = rarity,
-            Costs = costs.ToArray(), Parent = item.Parent, ToolParent = tool?.Parent, Uses = tool?.UsesRemaining ?? 0,
+            Costs = costs.ToArray(), Parent = item.Parent,
             Origin = item.Origin, State = state, Connection = player.NetState
         };
     }
@@ -249,9 +214,8 @@ public static class EquipmentRepairs
         if (!ItemReady(player, item) || !ReferenceEquals(player.NetState, request.Connection)
             || !ReferenceEquals(item.Parent, request.Parent) || item.Origin != request.Origin
             || !ReferenceEquals(ClassGear.State(item), request.State) || GearDetails.Read(item) != request.Native
-            || (request.Vendor != null ? !ServiceReady(player, request.Vendor) || !OffersService(request.Vendor, request.Skill)
-                : !ToolReady(player, request.Tool, request.Skill) || request.Tool.UsesRemaining != request.Uses
-                    || !ReferenceEquals(request.Tool.Parent, request.ToolParent) || player.Skills[request.Skill].Base != request.SkillValue))
+            || request.Vendor == null || !ServiceReady(player, request.Vendor)
+            || player.Skills[request.Skill].Base != request.SkillValue)
         { return false; }
         NamedAmmunition.Settle(item, TimedEffects.Now);
         if (request.Charge != null && (request.RestoreCharges > 0 || !request.Charge.Ammunition)
@@ -274,23 +238,14 @@ public static class EquipmentRepairs
             if (remaining != 0) { return false; }
         }
         random ??= Random.Shared;
-        var bracket = Bracket(request.SkillValue);
-        bool saved = random.Next(100) < bracket.SavingChance;
-        int loss = request.Durability && random.Next(100) < bracket.LossChance ? random.Next(bracket.LossMin, bracket.LossMax + 1) : 0;
-        int maximum = request.Native.MaximumDurability ?? 0;
-        loss = Math.Min(loss, Math.Max(0, maximum - Settings.MinimumMaximumDurability));
+        bool saved = random.Next(100) < Bracket(request.SkillValue).SavingChance;
         foreach (var (input, count) in consumes)
         {
             if (!saved || input is Gold) { input.Consume(count); }
         }
-        if (request.Tool != null)
-        {
-            CraftTransactions.SpendUse(player, request.Tool, random);
-            if (request.Tool.UsesRemaining < 1 && request.Tool.BreakOnDepletion) { request.Tool.Delete(); }
-        }
         if (request.Durability)
         {
-            SetDurability(item, maximum - loss);
+            SetDurability(item, request.Native.MaximumDurability.Value);
             Profiles.Forget(item);
         }
         if (request.RestoreCharges > 0)
@@ -311,7 +266,7 @@ public static class EquipmentRepairs
         }
         item.InvalidateProperties();
         ClassGear.Changed(player);
-        result = new(saved, loss, request.RestoreCharges);
+        result = new(saved, request.RestoreCharges);
         return true;
     }
     private static void SetDurability(Item item, int maximum)
