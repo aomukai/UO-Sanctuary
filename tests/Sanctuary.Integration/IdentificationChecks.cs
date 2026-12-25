@@ -109,8 +109,9 @@ public static class IdentificationChecks
         target.Invoke(p, item); p.Backpack.MaxItems = 125;
         Require(scroll.Deleted && !foreign.Deleted, "Retained target spent another scroll");
         var hidden = Unknown(p, new Longsword()); TradePrices.Quote(hidden); Hidden(hidden);
-        var hammer = Put(p, new RepairHammer()); hidden.GetType(); ((BaseWeapon)hidden).HitPoints--;
-        Require(EquipmentRepairs.Quote(p, hidden, hammer) == null, "Repair quote exposed hidden rarity");
+        var smith = TownMarkets.Profiles.At("Trammel/Britain/Smith"); p.MoveToWorld(smith.Location, smith.Map);
+        ((BaseWeapon)hidden).HitPoints--;
+        Require(EquipmentRepairs.Quote(p, hidden, smith) == null, "Repair quote exposed hidden rarity");
         var copy = new Longsword(); hidden.Dupe(copy); Put(p, copy); Require(State(copy) == State(hidden), "Hidden copy lost state");
         saved.Add(new(hidden.Serial.Value, State(hidden), GearDetails.Read(hidden), hidden.Origin));
         saved.Add(new(copy.Serial.Value, State(copy), GearDetails.Read(copy), copy.Origin));

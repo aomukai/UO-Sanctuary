@@ -29,7 +29,7 @@
     ],
     "RequiredSkill": 80,
     "ChitinCost": 10,
-    "MaximumRestored": 5,
+    "MaximumRestored": 1,
     "Ceiling": "NaturalWithCraftBonus",
     "RestoreCurrent": false
   }

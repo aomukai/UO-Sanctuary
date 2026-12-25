@@ -106,7 +106,7 @@ internal static partial class WorkshopRecipes
             item.AddRes(typeof(Bottle), "Bottle", row.Bottles, "Missing materials");
         }
         var rules = Fortification.Settings;
-        var powder = AddUtility(groups, SkillName.Alchemy, "Crafting materials", typeof(FortifyingPowder), "powder of fortifying",
+        var powder = AddUtility(groups, SkillName.Alchemy, "Crafting materials", typeof(FortifyingPowder), "powder of fortification",
             rules.RequiredSkill, (owner, tool) => tool is MortarPestle mortar && FortificationCrafting.Start(FortificationCrafting.Quote(owner, mortar)),
             owner => FortificationCrafting.CollectInputs(owner, rules.ChitinCost) != null,
             quote: (owner, tool) => tool is MortarPestle mortar ? FortificationCrafting.Quote(owner, mortar) : null);

@@ -7,11 +7,9 @@ using Server.Items;
 
 namespace Sanctuary;
 
-public sealed record RepairTier(GearTier Tier, int Min, int Max, int Scraps, int Gold);
-public sealed record RepairSkill(double Minimum, int LossChance, int LossMin, int LossMax, int SavingChance);
-public sealed record RepairSettings(RepairTier[] Tiers, RepairSkill[] Skills, int RareEssenceMultiplier,
-    int UniqueEssenceMultiplier, int MinimumMaximumDurability, int EssencePerCharge, double NpcSkill,
-    double ToolRequiredSkill, int HammerIngots, int HammerScraps, int KitIngots, int KitStrips);
+public sealed record RepairTier(GearTier Tier, int Gold);
+public sealed record RepairSkill(double Minimum, int SavingChance);
+public sealed record RepairSettings(RepairTier[] Tiers, RepairSkill[] Skills, int EssencePerCharge, double NpcSkill);
 public sealed record RepairPrice(int Hits, int Maximum, GearMaterial Material, CraftResource Resource,
     GearTier Tier, GearRarity Rarity, int Processed, int Essence);
 

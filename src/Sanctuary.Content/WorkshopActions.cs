@@ -19,8 +19,8 @@ internal static class WorkshopActions
             return;
 
         player.CloseGump<ProfessionPracticeGump>();
-        if (EquipmentRepairs.DedicatedTool(tool))
-            RepairGump.Target(player, tool, null);
+        if (tool is RepairHammer or TailoringRepairKit)
+            player.SendMessage("Equipment repairs are handled by vendors. Bring your gear to a blacksmith, tailor, bowyer or tinker.");
         else
             CraftItem.ShowCraftMenu(player, tool.CraftSystem, tool);
     }
@@ -59,8 +59,6 @@ internal static class WorkshopActions
             actions.Add(new("Process materials into scraps", Use(() => ProcessingGump.Target(player, tool))));
         if (EquipmentSalvage.Supports(tool))
             actions.Add(new("Salvage equipment", Use(() => EssenceGump.TargetSalvage(player, tool))));
-        if (EquipmentRepairs.RepairTool(tool))
-            actions.Add(new("Repair / recharge equipment", Use(() => RepairGump.Target(player, tool, null))));
 
         if (ProfessionPractice.Band(player.Skills[skill].BaseFixedPoint) >= 0)
             sections.Add(new("Practice", [], Use(() => ProfessionPracticeGump.DisplayTo(player, tool), true)));

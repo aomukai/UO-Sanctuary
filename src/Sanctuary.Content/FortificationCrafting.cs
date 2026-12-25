@@ -47,7 +47,7 @@ public static class FortificationCrafting
         if (!Ready(owner, tool) || !owner.CanBeginAction<CraftSystem>() || owner.Skills.Alchemy.Base < rules.RequiredSkill) { return null; }
         var inputs = CollectInputs(owner, rules.ChitinCost);
         if (inputs == null) { return null; }
-        var recipe = new CraftItem(typeof(FortifyingPowder), "Alchemy materials", "powder of fortifying");
+        var recipe = new CraftItem(typeof(FortifyingPowder), "Alchemy materials", "powder of fortification");
         recipe.AddSkill(SkillName.Alchemy, rules.RequiredSkill, rules.RequiredSkill + 50);
         double chance = recipe.GetSuccessChance(owner, null, DefAlchemy.CraftSystem, false, out bool skills);
         if (!skills || chance <= 0) { return null; }
@@ -102,7 +102,7 @@ public static class FortificationCrafting
         if (q.Tool.UsesRemaining < 1 && q.Tool.BreakOnDepletion) { q.Tool.Delete(); }
         q.Recipe.GetSuccessChance(q.Owner, null, DefAlchemy.CraftSystem, true, out _);
         q.Owner.PlaySound(success ? 0x240 : 0x242);
-        q.Owner.SendMessage(success ? "You crafted one powder of fortifying." : "The mixture failed: half the chitin and one mortar use were spent. Crafted-tool saving applies.");
+        q.Owner.SendMessage(success ? "You crafted one powder of fortification." : "The mixture failed: half the chitin and one mortar use were spent. Crafted-tool saving applies.");
         return true;
     }
 }

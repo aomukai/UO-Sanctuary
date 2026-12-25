@@ -690,7 +690,7 @@ public static class ClassGear
         ClassGearHooks.CanEnhance = item => State(item)?.CraftedEquipment != true;
         ClassGearHooks.NativeDurabilityBonus = item => State(item)?.CraftedEquipment == true ? 0 : null;
         ClassGearHooks.KeepBroken = KeepBroken;
-        ClassGearHooks.WearAllowed = item => !NamedGear.Indestructible(item);
+        ClassGearHooks.WearAllowed = item => !NamedGear.Indestructible(item) && item.Parent is not IClassCompanion;
         ClassGearHooks.LightBonus = player => ClassCombat.Enabled(player) && player.Alive ? Bonus(player, "light") : 0;
         ClassGearHooks.DurabilityChanged = item =>
         {
