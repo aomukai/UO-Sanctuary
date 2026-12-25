@@ -2,6 +2,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text.Json;
 using Server;
 using Server.Logging;
@@ -125,6 +126,26 @@ public static class SentryActorChecks
             Require(refused&&body.Prepared.ControllerFault!=null&&body.Prepared.Control.Attempts==0,"Unconnected world target service claimed success");
             body.AdvanceController(body.Prepared.NextFrameUtc.AddMilliseconds(400),true);
             Require(body.Prepared.Control is{Attempts:0,Dispatches:0},"Faulted controller replayed actions");
+            // A displaced healthy actor must still be refused so the conductor
+            // learns the fault instead of acting from the wrong place.
+            var displaced=Create(p,DateTime.UtcNow.AddDays(1));displaced.MoveToWorld(new(p.X+3,p.Y,p.Z),p.Map);
+            bool moved=false;try{displaced.AdvanceController(displaced.Prepared.NextFrameUtc,true);}catch(NotSupportedException e)
+            {moved=e.Message.Contains("moved outside");}
+            Require(moved,"Displaced healthy sentry escaped the saved-location assert");
+            // With the fault retained, aging must run before the position check:
+            // re-asserting the location would rethrow every frame and pin the clock.
+            displaced.SuspendController("Stationary sentry was moved outside its saved location");
+            var pinnedFrame=displaced.Prepared.NextFrameUtc;displaced.AdvanceController(pinnedFrame,true);
+            Require(!displaced.Deleted&&displaced.Prepared.ControllerFault!=null&&displaced.Prepared.NextFrameUtc>pinnedFrame
+                &&displaced.Prepared.Control is{Attempts:0,Dispatches:0},"Suspended displaced sentry replayed or rethrew instead of aging");
+            // A body whose retained state cannot deserialize must be forgotten by
+            // the conductor rather than leaking through every frame.
+            var pinned=Create(p,DateTime.UtcNow.AddDays(1));var preparedField=typeof(AssassinSentryBody).GetField("_prepared",BindingFlags.Instance|BindingFlags.NonPublic);var savedField=typeof(AssassinSentryBody).GetField("_saved",BindingFlags.Instance|BindingFlags.NonPublic);
+            var retainedPrepared=pinned.Prepared;var retainedSaved=(string)savedField.GetValue(pinned);
+            preparedField.SetValue(pinned,null);savedField.SetValue(pinned,"{");
+            AssassinSentryActors.AdvanceAt(pinned,TimedEffects.Now);
+            Require(!AssassinSentryActors.Actors().Contains(pinned),"Unrecoverable conductor body stayed pinned");
+            preparedField.SetValue(pinned,retainedPrepared);savedField.SetValue(pinned,retainedSaved);
             var position=p.Location;var town=Create(p,DateTime.UtcNow.AddDays(1));
             p.MoveToWorld(new(1496,1628,10),Map.Trammel);
             Require(Server.Spells.SpellHelper.IsTown(p.Location,p),"Owner-town fixture");

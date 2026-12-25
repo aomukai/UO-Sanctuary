@@ -122,7 +122,11 @@ public static class AlliedOverlap
     {
         foreach (var follower in owner.AllFollowers ?? [])
         {
-            if (follower is BaseCreature { Deleted: false, Alive: true } pet && pet.GetMaster() == owner
+            // Stationary assassin sentries keep their saved trap location; they
+            // are not regroup followers and never block, so teleport dispersal
+            // must not relocate them.
+            if (follower is BaseCreature { Deleted: false, Alive: true } pet && follower is not AssassinSentryBody
+                && pet.GetMaster() == owner
                 && !MountTravel.Managed(pet) && pet.Map == owner.Map && pet.Location == owner.Location
                 && PersistentMinions.FindPosition(owner, out var point))
             { pet.AIObject?.ResetApproachState(); pet.MoveToWorld(point, owner.Map); }

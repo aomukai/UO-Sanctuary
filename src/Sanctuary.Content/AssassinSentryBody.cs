@@ -233,13 +233,14 @@ public partial class AssassinSentryBody:BaseCreature,ILimitedSummonCorpse
             if(World.FindMobile((Serial)before.Owner) is not PlayerMobile{Alive:true,Deleted:false} owner
                 || !ClassCreation.Profiles.TryGet(owner.Serial,out var profile) || profile.Class!=DiabloClass.Assassin)
             {Delete();return;}
-            if(Map?.MapID!=before.Map || Location!=before.Position)
-            {throw new NotSupportedException("Stationary sentry was moved outside its saved location");}
             if(!allowActions || before.ControllerFault!=null)
             {
                 // No timed expiry is established for this shot-limited sentry.
                 // Offline time advances, but no AI/RNG/shot/action is replayed.
                 // Discard an unfinished windup without refunding its shot.
+                // A suspended body ages here too: re-asserting the saved location
+                // below would rethrow every conductor frame instead of allowing
+                // recovery, pinning the source clock on one displaced actor.
                 long due=(at.Ticks-before.NextFrameUtc.Ticks)/(40*TimeSpan.TicksPerMillisecond)+1;
                 Store(before with
                 {
@@ -251,6 +252,8 @@ public partial class AssassinSentryBody:BaseCreature,ILimitedSummonCorpse
                 });
                 continue;
             }
+            if(Map?.MapID!=before.Map || Location!=before.Position)
+            {throw new NotSupportedException("Stationary sentry was moved outside its saved location");}
             ulong seed=before.Seed;
             uint selected=0;Point2D? cached=before.CachedAim;
             // Keep the source owner-town exit while sharing a facet. Across
@@ -407,7 +410,24 @@ public static class AssassinSentryActors
     internal static void AdvanceAt(AssassinSentryBody body,DateTime at)
     {
         try{body.AdvanceController(at,AssassinTrapRoster.Fighting(body.Prepared.Owner));}
-        catch(Exception e){body.SuspendController(e.Message);Log.Error(e,"Prepared sentry controller suspended: {Serial}",body.Serial);return;}
+        catch(Exception e)
+        {
+            // Log once per fault transition. A state that cannot retain the
+            // fault, or one repeating it while still pinned to this frame, is
+            // disabled from the conductor so a single bad actor cannot spin
+            // the source clock forever.
+            try
+            {
+                if(body.Prepared?.ControllerFault!=e.Message)
+                {
+                    Log.Error(e,"Prepared sentry controller suspended: {Serial}",body.Serial);
+                    body.SuspendController(e.Message);
+                }
+                else if(body.Prepared is{} pinned&&pinned.NextFrameUtc<=at){Forget(body);}
+            }
+            catch{Forget(body);}
+            return;
+        }
         body.PresentFrame(at);
     }
     internal static void Tick(DateTime at)
