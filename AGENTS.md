@@ -14,3 +14,7 @@
 ## NPC dialogue portraits
 
 When adding an NPC who speaks in the dialogue gump, generate a new portrait for that character. Their eyes should meet the player's gaze, even when their head is turned. Reuse the artwork when the same character returns later in their story. Give newly added trainers their own paintings too. See the [portrait asset guide](art/player-ui/npc-portrait-prompts.md) for paths and assignments.
+
+## Frozen engine forks
+
+`upstream/ModernUO` and `upstream/ClassicUO` are frozen Sanctuary forks (frozen 2026-12-26). The checked-in state of each submodule's `sanctuary-local` branch is the version the game runs; do not pull, merge or rebase upstream updates into them. Treat github.com/modernuo/ModernUO and github.com/ClassicUO/ClassicUO as archaeological reference only. Their commits — and the gitlinks `main` records — exist only in this checkout; no remote hosts them yet.
