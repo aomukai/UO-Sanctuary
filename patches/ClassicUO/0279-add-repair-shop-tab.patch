@@ -1,0 +1,235 @@
+diff --git a/src/ClassicUO.Client/Game/AvatarDialogueClient.cs b/src/ClassicUO.Client/Game/AvatarDialogueClient.cs
+index 3f718bdc8..36f3c8796 100644
+--- a/src/ClassicUO.Client/Game/AvatarDialogueClient.cs
++++ b/src/ClassicUO.Client/Game/AvatarDialogueClient.cs
+@@ -62,6 +62,22 @@ internal static class AvatarDialogueClient
+         NetClient.Socket.Send(writer.BufferWritten);
+     }
+ 
++    internal static void CommitRepair(uint serial, uint[] items)
++    {
++        int length = PortraitProtocol.RepairCommitBaseLength + items.Length * sizeof(uint);
++        using var writer = new StackDataWriter(length);
++        writer.WriteUInt8(0xBF);
++        writer.WriteUInt16BE((ushort)length);
++        writer.WriteUInt16BE(PortraitProtocol.SubCommand);
++        writer.WriteUInt8(PortraitProtocol.Version);
++        writer.WriteUInt8(PortraitProtocol.RepairCommit);
++        writer.WriteUInt32BE(serial);
++        writer.WriteUInt8((byte)items.Length);
++        foreach (uint item in items)
++            writer.WriteUInt32BE(item);
++        NetClient.Socket.Send(writer.BufferWritten);
++    }
++
+     internal static void Receive(World world, ref StackDataReader reader)
+     {
+         if (!world.InGame || world.Player == null || reader.Remaining < 2
+@@ -79,7 +95,7 @@ internal static class AvatarDialogueClient
+             uint vendor = reader.ReadUInt32BE();
+             var tab = (VendorShopTabs)reader.ReadUInt8();
+             var tabs = (VendorShopTabs)reader.ReadUInt8();
+-            if (world.Mobiles.Get(vendor) != null && (tab is VendorShopTabs.Buy or VendorShopTabs.Sell)
++            if (world.Mobiles.Get(vendor) != null && (tab is VendorShopTabs.Buy or VendorShopTabs.Sell or VendorShopTabs.Repair)
+                 && (tabs & tab) != 0 && ReadText(ref reader, out string title) && reader.Remaining == 0)
+             {
+                 var shop = UIManager.GetGump<ShopGump>();
+@@ -87,7 +103,28 @@ internal static class AvatarDialogueClient
+                 int x = shop is { IsTabbed: true } ? shop.X : Math.Max(0, (bounds.Width - ShopGump.TradeWidth) / 2);
+                 int y = shop is { IsTabbed: true } ? shop.Y : Math.Max(0, (bounds.Height - ShopGump.TradeHeight) / 2);
+                 shop?.Dispose();
+-                UIManager.Add(new ShopGump(world, vendor, tab == VendorShopTabs.Buy, x, y, tabs: tabs, title: title));
++                UIManager.Add(new ShopGump(world, vendor, tab == VendorShopTabs.Buy, x, y, tabs: tabs, title: title,
++                    isRepairGump: tab == VendorShopTabs.Repair));
++            }
++            return;
++        }
++        if (kind == PortraitProtocol.RepairList && reader.Remaining >= 5)
++        {
++            uint vendor = reader.ReadUInt32BE();
++            byte entries = reader.ReadUInt8();
++            if (world.Mobiles.Get(vendor) == null || reader.Remaining < entries * 16
++                || UIManager.GetGump<ShopGump>(vendor) is not { IsRepairGump: true } gump)
++                return;
++            for (int i = 0; i < entries; i++)
++            {
++                uint serial = reader.ReadUInt32BE();
++                ushort graphic = reader.ReadUInt16BE();
++                ushort hue = reader.ReadUInt16BE();
++                ushort amount = reader.ReadUInt16BE();
++                uint fee = reader.ReadUInt32BE();
++                if (!ReadText(ref reader, out string label))
++                    return;
++                gump.AddItem(serial, graphic, hue, amount, fee, label, false);
+             }
+             return;
+         }
+diff --git a/src/ClassicUO.Client/Game/UI/Gumps/ShopGump.cs b/src/ClassicUO.Client/Game/UI/Gumps/ShopGump.cs
+index 222b80555..3c5bda26a 100644
+--- a/src/ClassicUO.Client/Game/UI/Gumps/ShopGump.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/ShopGump.cs
+@@ -67,7 +67,7 @@ namespace ClassicUO.Game.UI.Gumps
+         public const int TradeWidth = 596, TradeHeight = 404;
+ 
+         public ShopGump(World world, uint serial, bool isBuyGump, int x, int y, bool identify = false,
+-            VendorShopTabs tabs = VendorShopTabs.None, string title = null) : base(world, serial, 0)
++            VendorShopTabs tabs = VendorShopTabs.None, string title = null, bool isRepairGump = false) : base(world, serial, 0)
+         {
+             int height = identify ? Math.Clamp(Client.Game.ClientBounds.Height - 275, 115, 270)
+                 : ProfileManager.CurrentProfile.VendorGumpHeight;
+@@ -79,6 +79,7 @@ namespace ClassicUO.Game.UI.Gumps
+             CanMove = true;
+             CanCloseWithRightClick = true;
+             IsBuyGump = isBuyGump;
++            IsRepairGump = isRepairGump;
+ 
+             _transactionItems = new Dictionary<uint, TransactionItem>();
+             _shopItems = new Dictionary<uint, ShopItem>();
+@@ -93,30 +94,36 @@ namespace ClassicUO.Game.UI.Gumps
+                 Add(new Label(title, true, 0x481, 470, font: 1) { X = 26, Y = 24 });
+                 Add(new SanctuarySheetButton(514, 20, 58, "Close", Dispose));
+ 
++                bool sellTab = !IsBuyGump && !IsRepairGump;
+                 Add(new SanctuarySheetButton(26, 65, 85, "Buy",
+                     () => AvatarDialogueClient.RequestShopTab(LocalSerial, VendorShopTabs.Buy), primary: IsBuyGump)
+                 { AcceptMouseInput = !IsBuyGump && (tabs & VendorShopTabs.Buy) != 0 });
+                 Add(new SanctuarySheetButton(117, 65, 85, "Sell",
+-                    () => AvatarDialogueClient.RequestShopTab(LocalSerial, VendorShopTabs.Sell), primary: !IsBuyGump)
+-                { AcceptMouseInput = IsBuyGump && (tabs & VendorShopTabs.Sell) != 0 });
++                    () => AvatarDialogueClient.RequestShopTab(LocalSerial, VendorShopTabs.Sell), primary: sellTab)
++                { AcceptMouseInput = !sellTab && (tabs & VendorShopTabs.Sell) != 0 });
++                Add(new SanctuarySheetButton(208, 65, 85, "Repair",
++                    () => AvatarDialogueClient.RequestShopTab(LocalSerial, VendorShopTabs.Repair), primary: IsRepairGump)
++                { AcceptMouseInput = !IsRepairGump && (tabs & VendorShopTabs.Repair) != 0 });
+ 
+                 Add(new Label("Selected items", true, 0x481, font: 1) { X = 335, Y = 71 });
+                 Add(new Line(27, 99, 541, 1, 0xFF557B98) { AcceptMouseInput = false });
+                 Add(new Line(307, 100, 1, 249, 0xFF557B98) { AcceptMouseInput = false });
+ 
+                 _shopScrollArea = Add(new ScrollArea(27, 106, 268, 238, true));
+-                _emptyTradeList = Add(new Label(IsBuyGump ? "This merchant is out of stock." :
++                _emptyTradeList = Add(new Label(IsRepairGump ? "Nothing in your pack needs repair." :
++                    IsBuyGump ? "This merchant is out of stock." :
+                     "This merchant won’t buy anything in your pack.", true, 0x481, 255, font: 1)
+                     { X = 31, Y = 126 });
+ 
+                 _transactionScrollArea = Add(new ScrollArea(326, 106, 242, 202, true));
+                 _transactionDataBox = _transactionScrollArea.Add(new DataBox(0, 0, 1, 1) { WantUpdateSize = true });
+ 
+-                Add(new Label(IsBuyGump ? "Cost" : "Payment", true, 0x481, font: 1) { X = 335, Y = 324 });
++                Add(new Label(IsBuyGump || IsRepairGump ? "Cost" : "Payment", true, 0x481, font: 1) { X = 335, Y = 324 });
+                 _totalLabel = Add(new Label("0", true, 0x481, font: 1) { X = 414, Y = 324 });
+                 Add(new Label("Gold", true, 0x481, font: 1) { X = 31, Y = 366 });
+                 _playerGoldLabel = Add(new Label(World.Player.Gold.ToString(), true, 0x481, font: 1) { X = 94, Y = 366 });
+-                Add(new SanctuarySheetButton(335, 356, 128, IsBuyGump ? "Buy selected" : "Sell selected",
++                Add(new SanctuarySheetButton(335, 356, 128,
++                    IsRepairGump ? "Repair selected" : IsBuyGump ? "Buy selected" : "Sell selected",
+                     () => OnButtonClick((int)Buttons.Accept), primary: true));
+                 Add(new SanctuarySheetButton(471, 356, 93, "Clear", () => OnButtonClick((int)Buttons.Clear)));
+                 return;
+@@ -388,6 +395,7 @@ namespace ClassicUO.Game.UI.Gumps
+         }
+ 
+         public bool IsBuyGump { get; }
++        public bool IsRepairGump { get; }
+         public bool IsTabbed { get; }
+ 
+         //public void SetIfNameIsFromCliloc(Item it, bool fromcliloc)
+@@ -522,7 +530,7 @@ namespace ClassicUO.Game.UI.Gumps
+ 
+                 foreach (TransactionItem t in _transactionItems.Values)
+                 {
+-                    sum += t.Amount * t.Price;
++                    sum += IsRepairGump ? t.Price : t.Amount * t.Price;
+                 }
+ 
+                 _totalLabel.Text = sum.ToString();
+@@ -574,7 +582,7 @@ namespace ClassicUO.Game.UI.Gumps
+                 return;
+             }
+ 
+-            int total = Keyboard.Shift ? shopItem.Amount : 1;
++            int total = IsRepairGump ? 1 : Keyboard.Shift ? shopItem.Amount : 1;
+ 
+             if (
+                 _transactionItems.TryGetValue(
+@@ -593,7 +601,8 @@ namespace ClassicUO.Game.UI.Gumps
+                     shopItem.Hue,
+                     total,
+                     shopItem.Price,
+-                    shopItem.ShopItemName
++                    shopItem.ShopItemName,
++                    IsRepairGump
+                 );
+ 
+                 transactionItem.OnIncreaseButtomClicked += TransactionItem_OnIncreaseButtomClicked;
+@@ -682,7 +691,11 @@ namespace ClassicUO.Game.UI.Gumps
+                         .Select(t => new Tuple<uint, ushort>(t.Key, (ushort)t.Value.Amount))
+                         .ToArray();
+ 
+-                    if (IsBuyGump)
++                    if (IsRepairGump)
++                    {
++                        AvatarDialogueClient.CommitRepair(LocalSerial, _transactionItems.Keys.ToArray());
++                    }
++                    else if (IsBuyGump)
+                     {
+                         NetClient.Socket.Send_BuyRequest(LocalSerial, items);
+                     }
+@@ -986,6 +999,7 @@ namespace ClassicUO.Game.UI.Gumps
+         private class TransactionItem : Control
+         {
+             private readonly Label _amountLabel;
++            private readonly bool _repair;
+ 
+             public TransactionItem(
+                 uint serial,
+@@ -993,9 +1007,11 @@ namespace ClassicUO.Game.UI.Gumps
+                 ushort hue,
+                 int amount,
+                 uint price,
+-                string realname
++                string realname,
++                bool repair
+             )
+             {
++                _repair = repair;
+                 LocalSerial = serial;
+                 Graphic = graphic;
+                 Hue = hue;
+@@ -1044,9 +1060,11 @@ namespace ClassicUO.Game.UI.Gumps
+                         X = 190,
+                         Y = 5,
+                         ButtonAction = ButtonAction.Activate,
+-                        ContainsByBounds = true
++                        ContainsByBounds = true,
++                        IsVisible = !_repair,
++                        AcceptMouseInput = !_repair
+                     }
+-                ); // Plus
++                ); // Plus (repair restores one item per entry, so the quantity add is hidden)
+ 
+                 int status = 0;
+                 const int increm = 45;
+diff --git a/src/ClassicUO.Client/Network/PacketHandlers.cs b/src/ClassicUO.Client/Network/PacketHandlers.cs
+index ecc776a7e..1529da8e7 100644
+--- a/src/ClassicUO.Client/Network/PacketHandlers.cs
++++ b/src/ClassicUO.Client/Network/PacketHandlers.cs
+@@ -2692,7 +2692,7 @@ namespace ClassicUO.Network
+ 
+             ShopGump gump = UIManager.GetGump<ShopGump>(vendor) ?? UIManager.GetGump<ShopGump>();
+ 
+-            if (gump != null && (gump.LocalSerial != vendor || !gump.IsBuyGump))
++            if (gump != null && (gump.LocalSerial != vendor || !gump.IsBuyGump || gump.IsRepairGump))
+             {
+                 gump.Dispose();
+                 gump = null;
+@@ -3362,7 +3362,7 @@ namespace ClassicUO.Network
+ 
+             ShopGump gump = UIManager.GetGump<ShopGump>(vendor);
+             bool identify = AvatarDialogueClient.TakeIdentifyShop(world.Player, vendor);
+-            if (identify || gump is not { IsTabbed: true, IsBuyGump: false })
++            if (identify || gump is not { IsTabbed: true, IsBuyGump: false, IsRepairGump: false })
+             {
+                 gump?.Dispose();
+                 gump = new ShopGump(world, vendor, false, 100, 0, identify: identify);

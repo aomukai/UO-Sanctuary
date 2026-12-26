@@ -1,7 +1,9 @@
 using System;
+using System.Buffers.Binary;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Text;
 using System.Text.Json;
 using Server;
 using Server.Accounting;
@@ -23,6 +25,7 @@ public static class RepairUiChecks
     private static Longsword _sword;
     private static HealWand _wand;
     private static int _capacity;
+    private static int _tabFee, _tabGold;
     public static void Configure()
     {
         Register("setup", Setup);
@@ -96,6 +99,71 @@ public static class RepairUiChecks
             Require(_wand.Charges == _capacity && _wand.HitPoints == 20 && _wand.MaxHitPoints == 20
                 && _player.Backpack.GetAmount(typeof(Gold)) == gold - fee - EquipmentRepairs.Tier(GearTier.Normal).Gold,
                 $"NPC combined repair/fill failed or charged twice: charges={_wand.Charges}/{_capacity}, hits={_wand.HitPoints}/{_wand.MaxHitPoints}, gold={_player.Backpack.GetAmount(typeof(Gold))}");
+        });
+        Register("tab", () =>
+        {
+            foreach (var item in _player.Backpack.Items.ToArray()) { item.Delete(); }
+            _vendor = TownMarkets.Profiles.At("dagger-isle-smith");
+            _sword = ItemOrigins.Create(ItemOrigin.Vendor,
+                () => new Longsword { Resource = CraftResource.Copper, MaxHitPoints = 20, HitPoints = 0 });
+            ClassGear.Profiles.Ensure(_sword);
+            _player.Backpack.DropItem(_sword);
+            _player.Backpack.DropItem(new CopperIngot(20));
+            _player.Backpack.DropItem(new MetalScraps(20));
+            _player.Backpack.DropItem(new Gold(1000));
+            _wand = null;
+            _capacity = 0;
+            Approach(_vendor);
+            Require(ScriptedDialogue.SendVendorShop(_vendor, _player, VendorShopTabs.Repair),
+                "The Dagger Isle smith does not advertise a repair tab");
+            var provisioner = TownMarkets.Profiles.At("dagger-isle-provisioner");
+            Require(provisioner != null, "The provisioner fixture is missing");
+            Approach(provisioner);
+            Require(ScriptedDialogue.SendVendorShop(provisioner, _player, VendorShopTabs.Repair),
+                "The provisioner does not advertise a repair tab");
+            Approach(_vendor);
+            System.Collections.Generic.List<(Item Item, int Fee)> lines = EquipmentRepairs.RepairLines(_player, _vendor);
+            Require(lines.Count == 1 && lines[0].Item == _sword && lines[0].Fee > 0,
+                "The repair list does not hold exactly the damaged sword");
+            _tabFee = lines[0].Fee;
+            _tabGold = _player.Backpack.GetAmount(typeof(Gold));
+            byte[] packet = EquipmentRepairs.RepairListBytes(_player, _vendor);
+            int at = 0;
+            Require(packet[at] == 0xBF, "Repair list is not an extended command"); at += 1;
+            Require(BinaryPrimitives.ReadUInt16BigEndian(packet.AsSpan(at)) == packet.Length,
+                "Repair list declares the wrong length"); at += 2;
+            Require(BinaryPrimitives.ReadUInt16BigEndian(packet.AsSpan(at)) == PortraitProtocol.SubCommand,
+                "Repair list carries the wrong subcommand"); at += 2;
+            Require(packet[at] == PortraitProtocol.Version, "Repair list carries the wrong version"); at += 1;
+            Require(packet[at] == PortraitProtocol.RepairList, "Repair list carries the wrong kind"); at += 1;
+            Require(BinaryPrimitives.ReadUInt32BigEndian(packet.AsSpan(at)) == _vendor.Serial.Value,
+                "Repair list names the wrong vendor"); at += 4;
+            Require(packet[at] == 1, "Repair list entry count is wrong"); at += 1;
+            Require(BinaryPrimitives.ReadUInt32BigEndian(packet.AsSpan(at)) == _sword.Serial.Value,
+                "Repair entry serial is wrong"); at += 4;
+            Require(BinaryPrimitives.ReadUInt16BigEndian(packet.AsSpan(at)) == _sword.ItemID,
+                "Repair entry graphic is wrong"); at += 2;
+            Require(BinaryPrimitives.ReadUInt16BigEndian(packet.AsSpan(at)) == (ushort)_sword.Hue,
+                "Repair entry hue is wrong"); at += 2;
+            Require(BinaryPrimitives.ReadUInt16BigEndian(packet.AsSpan(at)) == 1,
+                "Repair entry amount is wrong"); at += 2;
+            Require(BinaryPrimitives.ReadUInt32BigEndian(packet.AsSpan(at)) == (uint)_tabFee,
+                "Repair entry fee is wrong"); at += 4;
+            int nameLength = BinaryPrimitives.ReadUInt16BigEndian(packet.AsSpan(at)); at += 2;
+            Require(at + nameLength == packet.Length
+                && Encoding.UTF8.GetString(packet, at, nameLength) == EquipmentRepairs.ItemName(_sword),
+                "Repair entry name is wrong");
+            File.WriteAllText(Environment.GetEnvironmentVariable("SANCTUARY_TEST_TAB_STATE"), JsonSerializer.Serialize(new
+            {
+                vendor = _vendor.Serial.Value, item = _sword.Serial.Value, graphic = _sword.ItemID, hue = _sword.Hue,
+                amount = 1, fee = _tabFee, name = EquipmentRepairs.ItemName(_sword), count = 1
+            }));
+        });
+        Register("tab-final", () =>
+        {
+            Require(_sword.HitPoints == 20 && _sword.MaxHitPoints == 20
+                && _player.Backpack.GetAmount(typeof(Gold)) == _tabGold - _tabFee,
+                $"Repair tab commit failed: hits={_sword.HitPoints}/{_sword.MaxHitPoints}, gold={_player.Backpack.GetAmount(typeof(Gold))}, expected={_tabGold - _tabFee}");
         });
     }
     private static ContextMenuEntry Service()

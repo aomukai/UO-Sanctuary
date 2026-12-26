@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using Server;
 using Server.Collections;
 using Server.ContextMenus;
@@ -267,6 +269,82 @@ public static class EquipmentRepairs
         ClassGear.Changed(player);
         result = new(saved, request.RestoreCharges);
         return true;
+    }
+    internal const int MaxRepairEntries = 250;
+    internal static string ItemName(Item item) => item.Name ?? ClassGear.Base(item)?.Name ?? item.GetType().Name;
+    internal static List<(Item Item, int Fee)> RepairLines(PlayerMobile player, BaseVendor vendor)
+    {
+        var lines = new List<(Item Item, int Fee)>();
+        if (player.Backpack == null) { return lines; }
+        foreach (var item in player.Backpack.Items)
+        {
+            if (Quote(player, item, vendor, durability: true, charges: -1) is { } quote)
+            { lines.Add((item, quote.Gold)); }
+            if (lines.Count >= MaxRepairEntries) { break; }
+        }
+        lines.Sort((left, right) => string.CompareOrdinal(ItemName(left.Item), ItemName(right.Item)));
+        return lines;
+    }
+    internal static byte[] RepairListBytes(PlayerMobile player, BaseVendor vendor)
+    {
+        var lines = RepairLines(player, vendor);
+        var names = new byte[lines.Count][];
+        int length = 12;
+        for (int i = 0; i < lines.Count; i++)
+        {
+            names[i] = Encoding.UTF8.GetBytes(ItemName(lines[i].Item));
+            length += 16 + names[i].Length;
+        }
+        var writer = new SpanWriter(length);
+        writer.Write((byte)0xBF);
+        writer.Write((ushort)length);
+        writer.Write(PortraitProtocol.SubCommand);
+        writer.Write(PortraitProtocol.Version);
+        writer.Write(PortraitProtocol.RepairList);
+        writer.Write(vendor.Serial);
+        writer.Write((byte)lines.Count);
+        for (int i = 0; i < lines.Count; i++)
+        {
+            var item = lines[i].Item;
+            writer.Write(item.Serial);
+            writer.Write((ushort)item.ItemID);
+            writer.Write((ushort)item.Hue);
+            writer.Write((ushort)1);
+            writer.Write((uint)lines[i].Fee);
+            writer.Write((ushort)names[i].Length);
+            writer.Write(names[i]);
+        }
+        var packet = writer.Span.ToArray();
+        writer.Dispose();
+        return packet;
+    }
+    internal static void SendRepairList(PlayerMobile player, BaseVendor vendor)
+    {
+        if (!ServiceReady(player, vendor) || player.NetState is not { } connection) { return; }
+        if (!ScriptedDialogue.SendVendorShop(vendor, player, VendorShopTabs.Repair)) { return; }
+        connection.Send(RepairListBytes(player, vendor));
+    }
+    internal static void CommitRepairTab(PlayerMobile player, SpanReader reader)
+    {
+        if (player.Backpack == null) { return; }
+        var vendor = World.FindMobile((Serial)reader.ReadUInt32()) as BaseVendor;
+        byte count = reader.ReadByte();
+        if (vendor == null || reader.Remaining != count * 4 || !ServiceReady(player, vendor)) { return; }
+        for (int i = 0; i < count; i++)
+        {
+            var serial = (Serial)reader.ReadUInt32();
+            var item = World.FindItem(serial);
+            var request = item != null && item.IsChildOf(player.Backpack)
+                ? Quote(player, item, vendor, durability: true, charges: -1) : null;
+            if (request == null)
+            { player.SendMessage("That item or the merchant has changed. Nothing was consumed for it."); continue; }
+            if (!Commit(request, out var result))
+            { player.SendMessage("Nothing was consumed. Check the item, resources or merchant, then try again."); continue; }
+            string amount = result.Charges > 0 ? $" Charges restored: {result.Charges}." : "";
+            player.SendMessage(request.Durability ? $"Work complete. Durability restored.{amount}" : $"Work complete.{amount}");
+            if (result.SavedResources) { player.SendMessage("Your materials and essence were saved."); }
+            if (request.Durability && vendor is LongWinfeng longWinfeng) { longWinfeng.AfterRepair(player); }
+        }
     }
     private static void SetDurability(Item item, int maximum)
     {

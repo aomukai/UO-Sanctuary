@@ -192,8 +192,9 @@ public static class ScriptedDialogue
             return;
         }
         if (state.Mobile is not PlayerMobile player
-            || length is not (PortraitProtocol.ReplyPacketLength or PortraitProtocol.InteractPacketLength
-                or PortraitProtocol.ShopTabPacketLength)
+            || length is not (PortraitProtocol.ReplyPacketLength or PortraitProtocol.InteractPacketLength)
+                && (length < PortraitProtocol.ShopTabPacketLength
+                    || (length - PortraitProtocol.ShopTabPacketLength) % sizeof(uint) != 0)
             || reader.ReadByte() != PortraitProtocol.Version)
             return;
 
@@ -203,7 +204,7 @@ public static class ScriptedDialogue
             return;
         }
 
-        if (length == PortraitProtocol.ShopTabPacketLength)
+        if (length >= PortraitProtocol.ShopTabPacketLength)
         {
             byte kind = reader.ReadByte();
             if (kind == StatusEffectProtocol.Snapshot)
@@ -213,8 +214,12 @@ public static class ScriptedDialogue
             else if (kind == PortraitProtocol.VendorShop)
             {
                 var tab = (VendorShopTabs)reader.ReadByte();
-                if (tab is VendorShopTabs.Buy or VendorShopTabs.Sell)
+                if (tab is VendorShopTabs.Buy or VendorShopTabs.Sell or VendorShopTabs.Repair)
                     Interact(state, player, reader, tab);
+            }
+            else if (kind == PortraitProtocol.RepairCommit)
+            {
+                EquipmentRepairs.CommitRepairTab(player, reader);
             }
             return;
         }
@@ -267,11 +272,13 @@ public static class ScriptedDialogue
             || player.Map != npc.Map || !player.CanSee(npc))
             return;
 
-        if (tab != VendorShopTabs.None && (npc is not BaseVendor requestedVendor || (AvailableShopTabs(requestedVendor) & tab) == 0))
+        if (tab != VendorShopTabs.None
+            && (npc is not BaseVendor requestedVendor || (AvailableShopTabs(requestedVendor, player) & tab) == 0))
             return;
 
         if (npc is not (IScriptedSpeaker or NewHavenHealer or Banker or InsuranceClerk or CivicRegistrar
-            or AnimalTrainer or BaseHealer or BaseVendor { IsActiveSeller: true } or BaseVendor { IsActiveBuyer: true }))
+            or AnimalTrainer or BaseHealer or BaseVendor { IsActiveSeller: true } or BaseVendor { IsActiveBuyer: true })
+            && !(tab == VendorShopTabs.Repair && npc is BaseVendor))
         {
             ContextMenuSystem.ContextMenuRequest(state, targetReader);
             return;
@@ -317,7 +324,9 @@ public static class ScriptedDialogue
                     healer.OnDoubleClick(player);
                 break;
             case BaseVendor vendor:
-                if (tab == VendorShopTabs.Sell || tab == VendorShopTabs.None && !vendor.IsActiveSeller)
+                if (tab == VendorShopTabs.Repair)
+                    EquipmentRepairs.SendRepairList(player, vendor);
+                else if (tab == VendorShopTabs.Sell || tab == VendorShopTabs.None && !vendor.IsActiveSeller)
                     vendor.VendorSell(player);
                 else
                     vendor.VendorBuy(player);
@@ -433,7 +442,7 @@ public static class ScriptedDialogue
         player.NetState.Send(writer.Span);
     }
 
-    private static VendorShopTabs AvailableShopTabs(BaseVendor vendor)
+    private static VendorShopTabs AvailableShopTabs(BaseVendor vendor, Mobile customer)
     {
         if (vendor is IScriptedSpeaker or Banker)
             return VendorShopTabs.None;
@@ -443,16 +452,22 @@ public static class ScriptedDialogue
             tabs |= VendorShopTabs.Buy;
         if (vendor.IsActiveBuyer && ContentFeatureFlags.VendorSell)
             tabs |= VendorShopTabs.Sell;
+        if (customer is PlayerMobile player && EquipmentRepairs.ServiceReady(player, vendor))
+            tabs |= VendorShopTabs.Repair;
         return tabs;
     }
 
-    private static bool SendVendorShop(BaseVendor vendor, Mobile customer, bool buying)
+    private static bool SendVendorShop(BaseVendor vendor, Mobile customer, bool buying) =>
+        SendVendorShop(vendor, customer, buying ? VendorShopTabs.Buy : VendorShopTabs.Sell);
+
+    internal static bool SendVendorShop(BaseVendor vendor, Mobile customer, VendorShopTabs tab)
     {
-        if (customer is not PlayerMobile { NetState: { } connection } player || !StatNetwork.SupportsCurrentProtocol(player))
+        if (tab == VendorShopTabs.None
+            || customer is not PlayerMobile { NetState: { } connection } player
+            || !StatNetwork.SupportsCurrentProtocol(player))
             return false;
 
-        var tab = buying ? VendorShopTabs.Buy : VendorShopTabs.Sell;
-        var tabs = AvailableShopTabs(vendor);
+        var tabs = AvailableShopTabs(vendor, customer);
         if ((tabs & tab) == 0)
             return false;
 
