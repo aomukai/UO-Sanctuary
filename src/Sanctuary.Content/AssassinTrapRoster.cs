@@ -33,7 +33,13 @@ internal static class AssassinTrapRoster
 {
     private static readonly Dictionary<uint,AssassinTrapEntry> Entries=new();
     private static long _nextOrder=1;
-    public static void Configure()=>_ = new AssassinTrapProfiles();
+    public static void Configure()
+    {
+        _ = new AssassinTrapProfiles();
+        // A departing owner keeps no shot-limited trap behind; the native logout
+        // event other content already cancels on removes every registered actor.
+        EventSink.Logout+=Purge;
+    }
     internal static AssassinTrapEntry[] For(PlayerMobile owner)
     {Prune();return Entries.Values.Where(x=>x.Owner==owner.Serial.Value).OrderBy(x=>x.Order).ToArray();}
     internal static void Register(PlayerMobile owner,BaseCreature actor,int maximum)
@@ -53,9 +59,23 @@ internal static class AssassinTrapRoster
         Entries.Add(actor.Serial.Value,new(owner.Serial.Value,actor.Serial.Value,_nextOrder++));
     }
     internal static void Forget(BaseCreature actor)=>Entries.Remove(actor.Serial.Value);
+    // A native logout deletes every registered trap of the departing owner,
+    // exactly as owner death already sweeps them. Retirement and entombment
+    // are not used here: the shot-limited actor simply leaves the world.
+    private static void Purge(Mobile player)
+    {
+        if(player is not PlayerMobile owner){return;}
+        foreach(var entry in Entries.Values.ToArray())
+        {
+            if(entry.Owner!=owner.Serial.Value){continue;}
+            Entries.Remove(entry.Actor);
+            World.FindMobile((Serial)entry.Actor)?.Delete();
+        }
+    }
     // Short-lived traps remain at their cast location across facet travel.
     // Socket loss suppresses combat immediately, before native logout moves
-    // the owner to Internal. The actor clock continues while disconnected.
+    // the owner to Internal and deletes the traps. Until then the actor clock
+    // continues while the owner is disconnected.
     internal static bool Fighting(BladeSentinelBody body)=>body.Prepared.Spawn==null
         || Fighting(body.Prepared.Owner);
     internal static bool Fighting(uint ownerSerial)=>World.FindMobile((Serial)ownerSerial) is PlayerMobile{Alive:true,Deleted:false,NetState:{Running:true}} owner

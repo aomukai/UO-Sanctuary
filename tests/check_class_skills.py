@@ -520,6 +520,9 @@ def check(connections_only=False):
                     actor='sentry-actor-check' if boot==0 else 'sentry-actor-reload-check'
                     session.send(actor)
                     assert session.expect(actor+r': (passed|failed)').group(1)=='passed',logpath.read_text()[-6000:]
+                    logout='assassin-trap-logout-check'
+                    session.send(logout)
+                    assert session.expect(logout+r': (passed|failed)').group(1)=='passed',logpath.read_text()[-6000:]
                     sentry='sentry-component-check' if boot==0 else 'sentry-component-reload-check'
                     session.send(sentry)
                     assert session.expect(sentry+r': (passed|failed)').group(1)=='passed',logpath.read_text()[-6000:]
