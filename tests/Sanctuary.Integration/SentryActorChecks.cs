@@ -16,7 +16,7 @@ public static class SentryActorChecks
     private sealed record Body(uint Serial,SentryBodyState State,int Life256);
     private sealed record Saved(uint Owner,int OwnerMap,Point3D OwnerPosition,Body[] Bodies,AssassinTrapEntry[] Roster);
     private static string Manifest=>Path.Join(Core.BaseDirectory,"sentry-actor-fixtures.json");
-    public static void Configure(){Register("sentry-actor-check",Check);Register("sentry-actor-reload-check",Reload);}
+    public static void Configure(){Register("sentry-actor-check",Check);Register("sentry-actor-reload-check",Reload);Register("assassin-trap-logout-check",Logout);}
     private static void Register(string name,Action action)=>ConsoleInputHandler.RegisterCommand(name,"Saved prepared Sentry actor/controller; explicit target/do services, no projectile combat",_=>Core.LoopContext.Post(()=>
     {try{action();Log.Information("{Name}: passed",name);}catch(Exception e){Log.Error(e,"{Name}: failed",name);}}));
     private static void Require(bool ok,string why){if(!ok){throw new InvalidOperationException(why);}}
@@ -181,5 +181,19 @@ public static class SentryActorChecks
             &&roster[^1].Actor==fresh.Serial.Value&&roster[^1].Order>saved.Roster[^1].Order,"Reload cap5 replaced the wrong trap or lost FIFO order");
         Save(p);
         Log.Information("Sentry actor reload: actual world entities retain shot/phase/target/RNG/deadline/facet/stats/injury and FIFO; exactly one continued dispatch via declared fixture service");
+    }
+    private static void Logout()
+    {
+        var p=BladeBodyChecks.Fresh(6200);p.Name="AssassinTrapLogoutFixture";
+        try
+        {
+            // Both trap families share this roster; logout must delete each.
+            var sentry=Create(p,DateTime.UtcNow.AddDays(1));var blade=BladeSentinelSummons.Create(p,new(p.X+8,p.Y,p.Z),DateTime.UtcNow.AddDays(1));
+            Require(AssassinTrapRoster.For(p).Length==2&&!sentry.Deleted&&!blade.Deleted,"Fixture did not register both assassin trap families");
+            EventSink.InvokeLogout(p);
+            Require(AssassinTrapRoster.For(p).Length==0&&sentry.Deleted&&blade.Deleted,"Native logout event retained a registered assassin trap");
+            Log.Information("Assassin trap logout: native logout event deleted both the sentry and blade trap families and emptied the roster");
+        }
+        finally{p.Delete();}
     }
 }
