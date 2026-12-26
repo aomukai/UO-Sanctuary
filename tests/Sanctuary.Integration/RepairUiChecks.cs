@@ -65,7 +65,6 @@ public static class RepairUiChecks
         {
             _vendor = TownMarkets.Profiles.At("Felucca/Britain/Bowyer");
             Approach(_vendor);
-            _player.Skills[SkillName.Fletching].Base = 80; _player.Skills[SkillName.Fletching].Cap = 120;
             _wand = new HealWand(); _capacity = EquipmentRepairs.Capacity(_wand); _wand.Charges = 0;
             _wand.MaxHitPoints = 20; _wand.HitPoints = 5;
             _player.Backpack.DropItem(_wand);

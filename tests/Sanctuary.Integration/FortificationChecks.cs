@@ -186,9 +186,6 @@ public static class FortificationChecks
             if (cost.Amount <= 0) { continue; }
             var resource = cost.Type.CreateInstance<Item>(); resource.Amount = cost.Amount; Put(p, resource);
         }
-        p.Skills[SkillName.Blacksmith].Base = 79;
-        Require(!EquipmentRepairs.Commit(repair, out _, new Roll()), "Wrong skill base accepted the repair");
-        p.Skills[SkillName.Blacksmith].Base = 80;
         var retry = EquipmentRepairs.Quote(p, item, vendor: smith);
         Require(retry != null && retry.Gold == repair.Gold, "Post-fortification re-quote changed");
         Require(EquipmentRepairs.Commit(retry, out _, new Roll()) && item.HitPoints == cap - 4 && item.MaxHitPoints == cap - 4

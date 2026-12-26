@@ -214,8 +214,7 @@ public static class EquipmentRepairs
         if (!ItemReady(player, item) || !ReferenceEquals(player.NetState, request.Connection)
             || !ReferenceEquals(item.Parent, request.Parent) || item.Origin != request.Origin
             || !ReferenceEquals(ClassGear.State(item), request.State) || GearDetails.Read(item) != request.Native
-            || request.Vendor == null || !ServiceReady(player, request.Vendor)
-            || player.Skills[request.Skill].Base != request.SkillValue)
+            || request.Vendor == null || !ServiceReady(player, request.Vendor))
         { return false; }
         NamedAmmunition.Settle(item, TimedEffects.Now);
         if (request.Charge != null && (request.RestoreCharges > 0 || !request.Charge.Ammunition)
