@@ -187,7 +187,9 @@ public static class RepairChecks
         var foreignQuote = EquipmentRepairs.Quote(tailor, foreign, smithVendor);
         Require(foreignQuote != null && foreignQuote.Skill == SkillName.Blacksmith, "Foreign item blocked by public service");
         Fund(tailor, foreignQuote);
-        Require(!EquipmentRepairs.Commit(foreignQuote, out _), "Wrong profession accepted the repair");
+        Require(EquipmentRepairs.Commit(foreignQuote, out _, new Rolls(false, false))
+            && GearDetails.Read(foreign).Durability == GearDetails.Read(foreign).MaximumDurability,
+            "Vendor refused a foreign item from an unskilled player");
         foreign.Delete(); ClearResources(tailor);
         var nativeTool = new SmithHammer(); smith.Backpack.DropItem(nativeTool);
         Repair.Do(smith, DefBlacksmithy.CraftSystem, nativeTool);
@@ -195,11 +197,13 @@ public static class RepairChecks
         Repair.Do(smith, DefBlacksmithy.CraftSystem, new RepairDeed());
         Require(smith.Target == null, "Repair deed bypassed repair resources"); nativeTool.Delete();
         ClearResources(smith);
-        foreach (double skill in new[] { 79d, 120d, 80d })
+        foreach (double skill in new[] { 0d, 79d, 120d })
         {
             smith.Skills[SkillName.Blacksmith].Base = skill; Damage(sword, 0);
             var request = EquipmentRepairs.Quote(smith, sword, smithVendor); Fund(smith, request);
-            Require(EquipmentRepairs.Commit(request, out _, new Rolls(false, false)) == (skill == 80d), "Skill gate accepted the wrong base");
+            Require(EquipmentRepairs.Commit(request, out _, new Rolls(false, false))
+                && GearDetails.Read(sword).Durability == GearDetails.Read(sword).MaximumDurability,
+                "Skill base gated the repair: " + skill);
             ClearResources(smith);
         }
         foreach (var tier in Enum.GetValues<GearTier>())
