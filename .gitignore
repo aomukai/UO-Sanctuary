@@ -19,3 +19,7 @@ HANDOFF.md
 /art/world/diablo-ritual/uo-bloody-pentagram.png
 tools/**/bin/
 tools/**/obj/
+
+# Agent working material (Control Room sessions, handoff notes) — not Sanctuary source.
+.control-room/
+handoffs/
