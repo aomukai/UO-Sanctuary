@@ -33,7 +33,7 @@ public enum StoryDiscoveries : ulong
 [Flags]
 public enum VendorShopTabs : byte
 {
-    None = 0, Buy = 1, Sell = 2
+    None = 0, Buy = 1, Sell = 2, Repair = 4
 }
 
 public enum NpcPortrait : ushort
@@ -229,7 +229,7 @@ public static class PortraitProtocol
     public const byte Version = 1;
     public const byte AvatarFace = 0, Conversation = 1, Closed = 2, InteractionEnabled = 3, StoryState = 4, IdentifyShop = 5;
     public const byte BritainDiscoveries = 6, VendorShop = 7, WorldDiscoveries = 8, ExtendedConversation = 9;
-    public const byte MerydwenJournal = 17, JournalOrder = 18;
+    public const byte MerydwenJournal = 17, JournalOrder = 18, RepairList = 19, RepairCommit = 20;
     public const byte Leave = 255;
     public const int FaceCount = 8, MaxReplies = 4;
     public const byte WolfgangPortrait = 20;
@@ -243,7 +243,7 @@ public static class PortraitProtocol
     public const int TrainerPortraitSheets = 14;
     public const int ReplyPacketLength = 11;
     public const int InteractPacketLength = 10;
-    public const int ShopTabPacketLength = 12;
+    public const int ShopTabPacketLength = 12, RepairCommitBaseLength = 12;
     public const int NpcInteractionRange = 5;
     public const int MaxTextBytes = 512;
     private const int ExtendedCreation = 0xA0, ClassCount = 8;
