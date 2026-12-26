@@ -23,9 +23,10 @@ public static class RepairUiChecks
     private static PlayerMobile _player;
     private static BaseVendor _vendor;
     private static Longsword _sword;
+    private static PlateChest _worn;
     private static HealWand _wand;
     private static int _capacity;
-    private static int _tabFee, _tabGold;
+    private static int _tabFees, _tabGold;
     public static void Configure()
     {
         Register("setup", Setup);
@@ -103,11 +104,21 @@ public static class RepairUiChecks
         Register("tab", () =>
         {
             foreach (var item in _player.Backpack.Items.ToArray()) { item.Delete(); }
+            foreach (var worn in _player.Items.ToArray())
+            {
+                if (worn.Layer is not (Layer.Backpack or Layer.Bank or Layer.Hair or Layer.FacialHair or Layer.Mount))
+                { worn.Delete(); }
+            }
             _vendor = TownMarkets.Profiles.At("dagger-isle-smith");
             _sword = ItemOrigins.Create(ItemOrigin.Vendor,
                 () => new Longsword { Resource = CraftResource.Copper, MaxHitPoints = 20, HitPoints = 0 });
             ClassGear.Profiles.Ensure(_sword);
             _player.Backpack.DropItem(_sword);
+            _worn = ItemOrigins.Create(ItemOrigin.Vendor,
+                () => new PlateChest { Resource = CraftResource.Copper, MaxHitPoints = 30, HitPoints = 0 });
+            ClassGear.Profiles.Ensure(_worn);
+            _player.AddToBackpack(_worn);
+            Require(_player.EquipItem(_worn), "The worn armour would not equip");
             _player.Backpack.DropItem(new CopperIngot(20));
             _player.Backpack.DropItem(new MetalScraps(20));
             _player.Backpack.DropItem(new Gold(1000));
@@ -123,9 +134,11 @@ public static class RepairUiChecks
                 "The provisioner does not advertise a repair tab");
             Approach(_vendor);
             System.Collections.Generic.List<(Item Item, int Fee)> lines = EquipmentRepairs.RepairLines(_player, _vendor);
-            Require(lines.Count == 1 && lines[0].Item == _sword && lines[0].Fee > 0,
-                "The repair list does not hold exactly the damaged sword");
-            _tabFee = lines[0].Fee;
+            Require(lines.Count == 2
+                && lines.Any(line => line.Item == _sword && line.Fee > 0)
+                && lines.Any(line => line.Item == _worn && line.Fee > 0),
+                "The repair list does not hold the damaged sword and the worn armour");
+            _tabFees = lines.Sum(line => line.Fee);
             _tabGold = _player.Backpack.GetAmount(typeof(Gold));
             byte[] packet = EquipmentRepairs.RepairListBytes(_player, _vendor);
             int at = 0;
@@ -138,32 +151,41 @@ public static class RepairUiChecks
             Require(packet[at] == PortraitProtocol.RepairList, "Repair list carries the wrong kind"); at += 1;
             Require(BinaryPrimitives.ReadUInt32BigEndian(packet.AsSpan(at)) == _vendor.Serial.Value,
                 "Repair list names the wrong vendor"); at += 4;
-            Require(packet[at] == 1, "Repair list entry count is wrong"); at += 1;
-            Require(BinaryPrimitives.ReadUInt32BigEndian(packet.AsSpan(at)) == _sword.Serial.Value,
-                "Repair entry serial is wrong"); at += 4;
-            Require(BinaryPrimitives.ReadUInt16BigEndian(packet.AsSpan(at)) == _sword.ItemID,
-                "Repair entry graphic is wrong"); at += 2;
-            Require(BinaryPrimitives.ReadUInt16BigEndian(packet.AsSpan(at)) == (ushort)_sword.Hue,
-                "Repair entry hue is wrong"); at += 2;
-            Require(BinaryPrimitives.ReadUInt16BigEndian(packet.AsSpan(at)) == 1,
-                "Repair entry amount is wrong"); at += 2;
-            Require(BinaryPrimitives.ReadUInt32BigEndian(packet.AsSpan(at)) == (uint)_tabFee,
-                "Repair entry fee is wrong"); at += 4;
-            int nameLength = BinaryPrimitives.ReadUInt16BigEndian(packet.AsSpan(at)); at += 2;
-            Require(at + nameLength == packet.Length
-                && Encoding.UTF8.GetString(packet, at, nameLength) == EquipmentRepairs.ItemName(_sword),
-                "Repair entry name is wrong");
+            Require(packet[at] == lines.Count, "Repair list entry count is wrong"); at += 1;
+            for (int i = 0; i < lines.Count; i++)
+            {
+                Item entry = lines[i].Item;
+                Require(BinaryPrimitives.ReadUInt32BigEndian(packet.AsSpan(at)) == entry.Serial.Value,
+                    "Repair entry serial is wrong"); at += 4;
+                Require(BinaryPrimitives.ReadUInt16BigEndian(packet.AsSpan(at)) == entry.ItemID,
+                    "Repair entry graphic is wrong"); at += 2;
+                Require(BinaryPrimitives.ReadUInt16BigEndian(packet.AsSpan(at)) == (ushort)entry.Hue,
+                    "Repair entry hue is wrong"); at += 2;
+                Require(BinaryPrimitives.ReadUInt16BigEndian(packet.AsSpan(at)) == 1,
+                    "Repair entry amount is wrong"); at += 2;
+                Require(BinaryPrimitives.ReadUInt32BigEndian(packet.AsSpan(at)) == (uint)lines[i].Fee,
+                    "Repair entry fee is wrong"); at += 4;
+                int nameLength = BinaryPrimitives.ReadUInt16BigEndian(packet.AsSpan(at)); at += 2;
+                Require(Encoding.UTF8.GetString(packet, at, nameLength) == EquipmentRepairs.ItemName(entry),
+                    "Repair entry name is wrong"); at += nameLength;
+            }
+            Require(at == packet.Length, "Repair list has trailing bytes");
             File.WriteAllText(Environment.GetEnvironmentVariable("SANCTUARY_TEST_TAB_STATE"), JsonSerializer.Serialize(new
             {
-                vendor = _vendor.Serial.Value, item = _sword.Serial.Value, graphic = _sword.ItemID, hue = _sword.Hue,
-                amount = 1, fee = _tabFee, name = EquipmentRepairs.ItemName(_sword), count = 1
+                vendor = _vendor.Serial.Value, count = lines.Count,
+                entries = lines.Select(line => new
+                {
+                    item = line.Item.Serial.Value, graphic = line.Item.ItemID, hue = line.Item.Hue,
+                    amount = 1, fee = line.Fee, name = EquipmentRepairs.ItemName(line.Item)
+                }).ToArray()
             }));
         });
         Register("tab-final", () =>
         {
             Require(_sword.HitPoints == 20 && _sword.MaxHitPoints == 20
-                && _player.Backpack.GetAmount(typeof(Gold)) == _tabGold - _tabFee,
-                $"Repair tab commit failed: hits={_sword.HitPoints}/{_sword.MaxHitPoints}, gold={_player.Backpack.GetAmount(typeof(Gold))}, expected={_tabGold - _tabFee}");
+                && _worn.HitPoints == _worn.MaxHitPoints && _worn.HitPoints > 0
+                && _player.Backpack.GetAmount(typeof(Gold)) == _tabGold - _tabFees,
+                $"Repair tab commit failed: sword={_sword.HitPoints}/{_sword.MaxHitPoints}, worn={_worn.HitPoints}/{_worn.MaxHitPoints}, gold={_player.Backpack.GetAmount(typeof(Gold))}, expected={_tabGold - _tabFees}");
         });
     }
     private static ContextMenuEntry Service()

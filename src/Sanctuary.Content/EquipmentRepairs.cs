@@ -104,9 +104,12 @@ public static class EquipmentRepairs
     public static bool ServiceReady(PlayerMobile player, BaseVendor vendor) => Ready(player)
         && vendor is { Deleted: false, Alive: true, IsActiveVendor: true }
         && player.Map == vendor.Map && player.InRange(vendor, PortraitProtocol.NpcInteractionRange) && vendor.CheckVendorAccess(player);
+    // Repairable gear is cargo the player carries: in the backpack or worn on the player's own layers.
+    private static bool Carried(PlayerMobile player, Item item) => item.IsChildOf(player.Backpack)
+        || item.Parent == player && item.Layer is not (Layer.Backpack or Layer.Bank or Layer.Hair or Layer.FacialHair or Layer.Mount);
     private static bool ItemReady(PlayerMobile player, Item item) => Ready(player)
         && item is { Deleted: false, Movable: true, Amount: 1, IsLockedDown: false, IsSecure: false }
-        && item.IsChildOf(player.Backpack) && item.IsAccessibleTo(player) && item.VerifyMove(player)
+        && Carried(player, item) && item.IsAccessibleTo(player) && item.VerifyMove(player)
         && (item.BlessedFor == null || item.BlessedFor == player)
         && (ClassGear.Converted(item) || item is BaseWand) && !ClassGear.CosmeticClothing(item)
         && ClassGear.State(item) is not { Identified: false };
@@ -276,14 +279,20 @@ public static class EquipmentRepairs
     {
         var lines = new List<(Item Item, int Fee)>();
         if (player.Backpack == null) { return lines; }
-        foreach (var item in player.Backpack.Items)
-        {
-            if (Quote(player, item, vendor, durability: true, charges: -1) is { } quote)
-            { lines.Add((item, quote.Gold)); }
-            if (lines.Count >= MaxRepairEntries) { break; }
-        }
+        AddRepairLines(lines, player.Backpack.Items, player, vendor);
+        AddRepairLines(lines, player.Items, player, vendor);
         lines.Sort((left, right) => string.CompareOrdinal(ItemName(left.Item), ItemName(right.Item)));
         return lines;
+    }
+    private static void AddRepairLines(List<(Item Item, int Fee)> lines, List<Item> items, PlayerMobile player, BaseVendor vendor)
+    {
+        foreach (var item in items)
+        {
+            if (lines.Count >= MaxRepairEntries) { return; }
+            if (!Carried(player, item)) { continue; }
+            if (Quote(player, item, vendor, durability: true, charges: -1) is { } quote)
+            { lines.Add((item, quote.Gold)); }
+        }
     }
     internal static byte[] RepairListBytes(PlayerMobile player, BaseVendor vendor)
     {
@@ -334,7 +343,7 @@ public static class EquipmentRepairs
         {
             var serial = (Serial)reader.ReadUInt32();
             var item = World.FindItem(serial);
-            var request = item != null && item.IsChildOf(player.Backpack)
+            var request = item != null && Carried(player, item)
                 ? Quote(player, item, vendor, durability: true, charges: -1) : null;
             if (request == null)
             { player.SendMessage("That item or the merchant has changed. Nothing was consumed for it."); continue; }
