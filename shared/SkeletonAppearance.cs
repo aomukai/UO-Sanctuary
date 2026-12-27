@@ -29,7 +29,7 @@ public enum SkeletonAppearance : byte
     FireMageHat, FireMageStaff, FireMageRobe,
     LightningMageHat, LightningMageStaff, LightningMageRobe,
     BloodIncubus,
-    Grizzly, GrizzlyLeather, GrizzlyMetal
+    Grizzly, GrizzlyLeather, GrizzlyMetal, ArmouredValkyrie
 }
 
 public static class SummonBodyAppearance

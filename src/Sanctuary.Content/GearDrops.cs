@@ -118,7 +118,7 @@ public static class GearDrops
         }
     }
     public static int MagicFind(PlayerMobile player) => Math.Max(0,
-        checked(ClassGear.Bonus(player, "mag%") + ClassGear.Material(player, "magic-find") + MapSurveys.MagicFind(player)));
+        checked(ClassGear.Bonus(player, "mag%") + ClassGear.Material(player, "magic-find") + ValkyrieKit.ActiveBonus(player,"magic-find") + MapSurveys.MagicFind(player)));
     internal static DropBase Base(string code) => _bases.GetValueOrDefault(code);
     private static bool CanGenerate(DropBase basis) => basis is { Variants.Length: > 0 };
 

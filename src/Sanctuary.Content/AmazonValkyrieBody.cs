@@ -17,7 +17,8 @@ internal sealed record ValkyrieBodyState(uint Owner,ValkyrieBirth Birth,MonsterD
     [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]ValkyrieGroundMotionState GroundMotion=null,
     [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]string EquipmentContactProfile=null,
     [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]ValkyrieInitialization Initialization=null,
-    [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]bool LearnedCast=false)
+    [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]bool LearnedCast=false,
+    [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] ValkyrieKit Kit=null)
 {public string Profile{get;init;}="prepared-valkyrie-body-v1";}
 
 // Saved supplied-birth backend with optional numeric equipment recipients.
@@ -76,14 +77,14 @@ public partial class AmazonValkyrieBody:SkeletonGuardian,ISourceLifeMaximum,INec
     }
     public override MonsterProfile CombatProfile=>Prepared==null?new(1,400,0,0,0,0,1000,400,0,0,0,0,0)
         :new(Numbers.Level,(Numbers.Life256+255)/256,EquipmentNumbers is{} attack?checked(attack.Read(19)+5*attack.Read(2)):Numbers.Attack+Passive("tohit"),
-            EquipmentNumbers is{} defense?checked(defense.Read(31)+defense.Read(2)/4):Numbers.Defense,0,0,1000,400,0,0,0,0,0);
+            PlateDefense(EquipmentNumbers is{} defense?checked(defense.Read(31)+defense.Read(2)/4):Numbers.Defense),0,0,1000,400,0,0,0,0,0);
     public override(int Min,int Max)SkillWeaponDamage=>(0,0);
     public override int GetResistance(ResistanceType type)
     {
         // Native seeds/mods own the combined value. Validate the original
         // frame before reading that cache,including during typed mitigation.
         if(_saved!=null&&_saved!="{}"){_=EquipmentNumbers?.Read(36);}
-        return base.GetResistance(type);
+        return PlateResistance(type,base.GetResistance(type));
     }
     public AmazonValkyrieBody(){Name="Valkyrie";Body=0x191;Hue=0x481;CantWalk=true;ControlSlots=0;AIObject?.AITimer.Stop();SetStr(0);SetDex(0);SetInt(0);SetHits(400);SetDamage(0,0);}
     internal void PresentSummon(PlayerMobile owner)
@@ -95,8 +96,15 @@ public partial class AmazonValkyrieBody:SkeletonGuardian,ISourceLifeMaximum,INec
     private void StartAura(TimeSpan delay)
     {
         _auraTimer.Cancel();
+        int ticks=0;
         Timer.StartTimer(delay,TimeSpan.FromMilliseconds(250),()=>
         {
+            if(Alive && !Deleted && Kit?.Metal==Server.Items.CraftResource.Verite && ++ticks%20==0
+                && ControlMaster is PlayerMobile { Alive:true } owner && Map!=Map.Internal && Map==owner.Map && InRange(owner,18))
+            {
+                SkillHealth.Heal(this,Kit.Bonus("life-per-five")*256);
+                NecromancerEffects.AddMana(owner,Kit.Bonus("mana-per-five")*256);
+            }
             if(Alive && !Deleted){AmazonUtilityEffects.Valkyrie.Refresh(this,TimedEffects.Now,DateTime.MaxValue);}
         },out _auraTimer);
     }
@@ -123,6 +131,10 @@ public partial class AmazonValkyrieBody:SkeletonGuardian,ISourceLifeMaximum,INec
             if(state?.Birth==null||!((Serial)state.Owner).IsMobile||state.Profile!="prepared-valkyrie-body-v1"||!Enum.IsDefined(state.Difficulty)
                 ||state.NextRecoveryUtc.Kind!=DateTimeKind.Utc||state.NextRecoveryUtc>DateTime.MaxValue.AddMilliseconds(-40))
             {throw new InvalidDataException("Invalid Valkyrie body state");}
+            if(state.Kit is {} kit && (!state.LearnedCast || kit.Points is <1 or >TalentCatalog.MaxRank
+                || kit.Metal is <Server.Items.CraftResource.DullCopper or >Server.Items.CraftResource.Valorite
+                || kit.Rolls is not { Length:6 } || kit.Rolls.Any(r=>r?.Code==null || r.Value is <1 or >10)))
+            {throw new InvalidDataException("Invalid Valkyrie plate and lance");}
             _=ValkyrieBirthNumbers.Calculate(state.Birth,state.Difficulty);
             if(state.Equipment is{} equipment)
             {

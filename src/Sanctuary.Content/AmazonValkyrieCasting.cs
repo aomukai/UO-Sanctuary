@@ -56,7 +56,7 @@ internal static class AmazonValkyrieCasting
                 ||candidate.Map!=map&&!MinionSafeAreas.Parked(candidate)){return false;}
             ValkyrieEquipmentContact.RequireRegistration(candidate);
             if(!NecromancerEffects.Pay(owner,cost)){return false;}paid=true;
-            candidate.RestorePrepared(candidate.Prepared with{LearnedCast=true});
+            candidate.EquipChampion(owner);
             committed=true;created=candidate;
             foreach(var previous in For(owner).Where(b=>b!=candidate).OrderBy(BattleCommand.PetOrder).ThenBy(b=>b.Serial.Value).ToArray()){previous.Delete();}
             candidate.PresentSummon(owner);

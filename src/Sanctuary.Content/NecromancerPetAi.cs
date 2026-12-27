@@ -11,7 +11,7 @@ internal enum NecromancerPetAiKind
     Percentage,CommonMove,Town,Idle,PetMove,Wander,Attack,Velocity,Approach,Skill,Reposition,RunTarget
 }
 internal readonly record struct NecromancerPetAiRequest(NecromancerPetAiKind Kind,int A=0,int B=0,int C=0,int D=0);
-internal sealed record NecromancerPetAiContext(NecromancerPetAiState State,int Velocity,int Run,int SkillMode,int Skill,int RangeBonus=0,int AggroBonus=0);
+internal sealed record NecromancerPetAiContext(NecromancerPetAiState State,int Velocity,int Run,int SkillMode,int Skill,int RangeBonus=0,int AggroBonus=0,int? MeleeRange=null);
 internal sealed record NecromancerPetAiServices(Action<NecromancerPetAiRequest> Request,Func<int> Owner,
     Func<int,int> LookupPlayer,Func<int,int> Distance,Func<int,NecromancerPetAiTarget> OwnerTarget,
     Func<bool,int,NecromancerPetAiTarget> Primary,Func<int,bool> PetIgnore,Func<int,bool> MissileBarrier,
@@ -88,7 +88,7 @@ internal static class NecromancerPetAi
         if(candidate!=0&&s.PetIgnore(candidate)){candidate=0;}
         var primary=Target(s.Primary(ranged,ranged?0:24));
         int target=primary.Id;
-        if(target==0||primary.Distance>(ranged?15:responsiveMelee?14:6)+c.RangeBonus+c.AggroBonus)
+        if(target==0||primary.Distance>(ranged?15:c.MeleeRange??(responsiveMelee?14:6))+c.RangeBonus+c.AggroBonus)
         {
             target=0;
             if(candidate!=0&&(!ranged||!s.MissileBarrier(candidate))&&Distance(candidate)<(ranged?20:36)+c.RangeBonus)

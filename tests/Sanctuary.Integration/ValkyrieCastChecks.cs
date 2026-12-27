@@ -103,13 +103,100 @@ public static class ValkyrieCastChecks
         }
         finally{region.Unregister();}
     }
+    private static void Appearance(AmazonValkyrieBody b)
+    {
+        Require(b.Kit!=null && b.Female && b.Body==0x191 && b.HairItemID==Hair.Long && b.HairHue==0x45E
+            && b.CosmeticAppearance==SkeletonAppearance.ArmouredValkyrie && SummonBodyAppearance.For(0x191,b.CosmeticAppearance)==0 && MobileNameColours.ClickThroughSummon(b),"Human click-through Valkyrie");
+        foreach(var layer in new[]{Layer.InnerTorso,Layer.Arms,Layer.InnerLegs,Layer.Neck,Layer.Gloves,Layer.Helm,Layer.OneHanded})
+            Require(b.FindItemOnLayer(layer) is { Movable:false } item && item.Hue==CraftResources.GetHue(b.Kit.Metal),"Missing matched plate or lance "+layer);
+    }
+    private static void Metals(PlayerMobile p,AmazonValkyrieBody b)
+    {
+        var original=b.Prepared;
+        b.RestorePrepared(original with{Kit=null});
+        int gold=CreatureGold.GoldFind(p),magic=GearDrops.MagicFind(p);
+        int physical=b.PhysicalResistance,fire=b.FireResistance;
+        int speed=ValkyrieGroundMotion.Speed(b,0,true).Velocity;
+        var random=new Random(42);
+        var kits=Enumerable.Range(0,128).Select(_=>ValkyrieKit.Roll(20,random)).DistinctBy(k=>k.Metal).ToArray();
+        Require(kits.Length==8,"Coloured metals");
+        foreach(var kit in kits)
+        {
+            b.RestorePrepared(original with{Kit=kit});
+            Require(b.PhysicalResistance==physical+50+kit.Bonus("resistance-physical")
+                && b.FireResistance==fire+kit.Bonus("resistance-fire"),"Stone Skin and metal resistance");
+            Require(ValkyrieGroundMotion.Speed(b,0,true).Velocity>speed,"Extra Fast run velocity");
+            Require(CreatureGold.GoldFind(p)==gold+kit.Bonus("gold-find") && GearDrops.MagicFind(p)==magic+kit.Bonus("magic-find"),"Owner find bonuses");
+            if(kit.Metal==CraftResource.Gold)
+            {
+                Require(CreatureGold.GoldFind(p)>gold && GearDrops.MagicFind(p)>magic,"Gold plate");
+                continue;
+            }
+            if(kit.Metal==CraftResource.Verite)
+            {
+                Require(kit.Bonus("life-per-five")==5 && kit.Bonus("mana-per-five")==1,"Verite recovery");
+                continue;
+            }
+            var hit=kit.Enhance(new(Physical:25600));
+            Require(hit.Physical+hit.Fire+hit.Lightning+hit.Cold+hit.Poison*hit.PoisonFrames>25600,"Metal weapon bonus");
+        }
+        b.RestorePrepared(original with{Kit=null});
+        Require(CreatureGold.GoldFind(p)==gold && GearDrops.MagicFind(p)==magic,"Retained find bonuses");
+        b.RestorePrepared(original);
+    }
+    private static void Champion(PlayerMobile p)
+    {
+        foreach(int points in new[]{1,5,10,15,20})
+        {
+            ClassSkillChecks.Train(p,"amazon.valkyrie",points);
+            var b=Cast(p);
+            Appearance(b);
+            Require(b.Kit.Points==points && b.ExtraSpeed==(points>=5?100:0),"Captured Valkyrie trait rank");
+            Require(b.Strike(0)==(points>=10?CombatAbility.Jab:CombatAbility.BasicAttack)
+                && (b.Strike(3)==CombatAbility.Impale)==(points>=15),"Valkyrie spear thresholds");
+            if(points!=20)continue;
+            Metals(p,b);
+            var target=new ValkyrieContactChecks.Recipient{Frozen=false};
+            try
+            {
+                target.SetHits(65000);
+                target.MoveToWorld(new(b.X+9,b.Y,b.Z),b.Map);
+                target.AIObject.AITimer.Stop();
+                b.Frozen=false;
+                var start=b.Location;
+                int life=SkillHealth.Balance256(target);
+                for(int i=0;i<180 && b.Ground.State.Controller.Attempts<4;i++)
+                {
+                    var before=b.Ground.State.Controller;
+                    if(before.Attempts==0 && before.ActionAt==before.Frame+1)
+                    {
+                        // Force a miss on the first thrust. The remaining sequence must still release.
+                        int index=1;ulong seed=SourceRandom.InitLow(index);
+                        while(index<10000)
+                        {
+                            ulong next=seed;
+                            if(SourceRandom.Roll(ref next)%100==99)break;
+                            seed=SourceRandom.InitLow(++index);
+                        }
+                        NpcEquipmentRandom.Set(b,seed);
+                    }
+                    IronGolemWorld.Advance(b,before.NextUtc,true);
+                }
+                var state=b.Ground.State.Controller;
+                Require(state.Fault==null && b.Location!=start && state.Attempts==4 && state.Hits<4 && SkillHealth.Balance256(target)<life
+                    && ImpaleSlow.Effect(target)?.Rank==b.BirthStats.Rank,"Valkyrie pursuit, Jab or Impale failed "+Json(state));
+                Require(b.CombatProfile.Defense==2*(b.EquipmentNumbers.Read(31)+b.EquipmentNumbers.Read(2)/4),"Stone Skin defense");
+            }
+            finally{target.Delete();}
+        }
+    }
     private static void Check(bool reload)
     {
         Require(NpcWorldAllocation.Capture()==NpcWorldAllocationChecks.CheckedContinuation,"World allocation before learned Valkyrie");PlayerMobile p;Point3D point;AmazonValkyrieBody b;int generation=0;
         if(reload)
         {
             var saved=JsonSerializer.Deserialize<Saved>(File.ReadAllText(Manifest));generation=saved.Generation+1;Require(generation<=2,"Learned Valkyrie reload count");p=World.FindMobile((Serial)saved.Owner)as PlayerMobile;b=World.FindMobile((Serial)saved.Body.Body)as AmazonValkyrieBody;point=saved.Point;
-            SavedBody(b,saved.Body);
+            SavedBody(b,saved.Body);Appearance(b);
             Require(NecromancerEffects.ManaBalance256(p)==saved.Mana,"Paid owner mana changed:expected="+saved.Mana+",actual="+NecromancerEffects.ManaBalance256(p));
             Require(b.Prepared.LearnedCast&&AmazonValkyrieCasting.For(p).Single()==b,"Paid learned roster changed");
             Require(ClassCombat.For(p).PendingAbility==CombatAbility.None,"Unpaid windup replayed");
@@ -117,7 +204,7 @@ public static class ValkyrieCastChecks
         }
         else
         {
-            var untrained=Owner(false);Require(!ClassCombat.Available(untrained,CombatAbility.Valkyrie),"Untrained Valkyrie available");Drop(untrained);p=Owner();point=p.Location;Transactions(p);Town(p);
+            var untrained=Owner(false);Require(!ClassCombat.Available(untrained,CombatAbility.Valkyrie),"Untrained Valkyrie available");Drop(untrained);p=Owner();point=p.Location;Transactions(p);Town(p);Champion(p);
         }
         b=Cast(p);var target=new ValkyrieContactChecks.Recipient();target.MoveToWorld(new(b.X+1,b.Y,b.Z),b.Map);target.AIObject.AITimer.Stop();
         try
