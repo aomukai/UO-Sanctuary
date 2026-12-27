@@ -485,6 +485,14 @@ public sealed class PetStatsGump : DynamicGump
                 var stats = fighter.CombatProfile;
                 if (fighter is NecromancerMinion { IsMage: true } || stats.MaxDamage > 0)
                     text.Append($" | {DamageText(fighter)}");
+                if (fighter is AssassinShadowBody { Training: > 0 } shadow)
+                {
+                    bool master = shadow.Prepared.Capture.Ability == CombatAbility.ShadowMaster;
+                    if (shadow.Training >= 5) text.Append("<BR>Extra Fast");
+                    if (shadow.Training >= 10) text.Append(master ? " | Iron Skin" : " | Dodge");
+                    if (shadow.Training >= 15) text.Append(master ? " | Natural Resistance" : " | Avoid");
+                    if (shadow.Training >= 20) text.Append(master ? " | Mirrored Blades" : " | Evade");
+                }
                 if (fighter is AmazonValkyrieBody { Kit: {} kit })
                 {
                     text.Append($"<BR>{CraftResources.GetName(kit.Metal)} plate and lance");

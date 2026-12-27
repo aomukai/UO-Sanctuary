@@ -57,7 +57,7 @@ internal static class AssassinShadowCasting
                 ||candidate.Prepared.Capture.Ability!=ability||candidate.Map!=map&&!MinionSafeAreas.Parked(candidate)){return false;}
             _=ShadowEquipmentDefense.Require(candidate,false);_=ShadowEquipmentDefense.Registry(candidate);
             if(!NecromancerEffects.Pay(owner,cost)){return false;}paid=true;
-            candidate.RestorePrepared(candidate.Prepared with{LearnedCast=true});committed=true;created=candidate;
+            candidate.DressShadow(owner);committed=true;created=candidate;
             foreach(var previous in For(owner).Where(b=>b!=candidate).OrderBy(BattleCommand.PetOrder).ThenBy(b=>b.Serial.Value).ToArray()){previous.Delete();}
             FireGround.Delay(owner,ability,at);
             ShadowSummonVisuals.Release(owner,ability);
