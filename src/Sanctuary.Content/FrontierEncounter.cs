@@ -190,8 +190,6 @@ public partial class FrontierEncounter : EncounterCreature
     private bool VesperGraveyardDead => Undead && HomeMap == Map.Trammel
         && Home.X is >= 2742 and <= 2782 && Home.Y is >= 840 and <= 894;
     protected override int RegionalEncounterPlayers => PlayersFive ? 5 : 3;
-    internal override int HomeLeashRadius => VesperSeaCreature ? 12 : BritainCemeteryDead || VesperGraveyardDead ? 7
-        : RestrictedRange ? 10 : base.HomeLeashRadius;
     public override int AcquireOnApproachRange => Math.Min(base.AcquireOnApproachRange, RangePerception);
 
     internal override bool IsEnemyIgnoringLeash(Mobile mobile) => mobile != null

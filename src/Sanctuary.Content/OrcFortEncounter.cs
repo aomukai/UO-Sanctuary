@@ -25,7 +25,6 @@ public partial class OrcFortEncounter : EncounterCreature
 
     internal bool FortDefender => Dungeon.Id is Guard or Shaman;
     protected override int RegionalEncounterPlayers => 3;
-    internal override int HomeLeashRadius => FortDefender ? 20 : 10;
     public override string CorpseName => $"{Name}'s corpse";
     private bool Alerted => AIObject is OrcFortAI { Alerted: true };
     public override bool PlayerRangeSensitive => !Alerted && base.PlayerRangeSensitive;

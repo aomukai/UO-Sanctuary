@@ -66,7 +66,7 @@ public abstract partial class GraveyardUndead : BaseCreature
     });
     public abstract MonsterProfile CombatProfile { get; }
     protected virtual int RaiseKind => 0;
-    internal virtual int HomeLeashRadius => LeashedMeleeAI.HomeRadius;
+    internal virtual int HomeLeashRadius => LeashRange;
     protected virtual bool Caster => false;
     protected virtual bool UsesBuiltInRangedAttack => Caster && !NpcUoCombat.HasLoadout(this);
     protected virtual bool BusyWithSpecial => false;

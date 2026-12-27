@@ -14,6 +14,7 @@ public class LeashedMeleeAI : MeleeAI
     public const int ChaseTimeoutMs = 12000;
     public const int ReorientMs = 3000;
     private long _lastContact, _returnStarted, _homeReached, _reorientUntil;
+    private long _provokedUntil;
     private bool _engaged;
     private Serial _approachTarget;
     private long _approachUntil = Core.TickCount, _scanAfter = Core.TickCount;
@@ -262,7 +263,8 @@ public class LeashedMeleeAI : MeleeAI
         {
             var profile = CreatureProfiles.For(Mobile).Reaction;
             ApproachRolls++;
-            bool aware = profile.AwarenessRange == 0 || Mobile.InRange(target, profile.AwarenessRange.Value - 1);
+            bool aware = profile.AwarenessRange is null or 0 || now < _provokedUntil
+                || Mobile.InRange(target, profile.AwarenessRange.Value - 1);
             if (aware && Utility.RandomDouble() * 100 < profile.ApproachChance)
             {
                 ApproachPhase = MonsterApproachPhase.Pursuing;
@@ -295,6 +297,9 @@ public class LeashedMeleeAI : MeleeAI
         bool accepted = !ReturningHome && base.OnAggressiveAction(aggressor);
         if (accepted && UsesSpecies)
         {
+            // A hit from beyond perception still earns a retaliation window: the species
+            // approach gate may otherwise refuse to pursue a foe it cannot yet see.
+            _provokedUntil = Core.TickCount + ChaseTimeoutMs;
             AITimer.Prod();
         }
         return accepted;
