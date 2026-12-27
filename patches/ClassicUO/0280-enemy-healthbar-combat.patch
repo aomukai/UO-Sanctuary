@@ -1,0 +1,154 @@
+diff --git a/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs b/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs
+index 3c405adb7..e64721ed4 100644
+--- a/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs
++++ b/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs
+@@ -188,7 +188,12 @@ namespace ClassicUO.Game.GameObjects
+ 
+             Vector3 hueVec = ShaderHueTranslator.GetHueVector(0, false, AlphaHue / 255f * NamedOpacity / 255f);
+ 
+-            if (
++            if (SelectedObject.HealthbarObject == this)
++            {
++                // Hovering a bar marks its mob more strongly than the generic hover highlight.
++                overridedHue = Notoriety.GetHue(NotorietyFlag);
++            }
++            else if (
+                 ProfileManager.CurrentProfile.HighlightGameObjects
+                 && ReferenceEquals(SelectedObject.Object, this)
+             )
+@@ -196,10 +201,6 @@ namespace ClassicUO.Game.GameObjects
+                 overridedHue = Constants.HIGHLIGHT_CURRENT_OBJECT_HUE;
+                 hueVec.Y = 1;
+             }
+-            else if (SelectedObject.HealthbarObject == this)
+-            {
+-                overridedHue = Notoriety.GetHue(NotorietyFlag);
+-            }
+             else if (
+                 ProfileManager.CurrentProfile.NoColorObjectsOutOfRange
+                 && Distance > World.ClientViewRange
+@@ -257,10 +258,14 @@ namespace ClassicUO.Game.GameObjects
+             bool isAttack = Serial == World.TargetManager.LastAttack;
+             bool isUnderMouse =
+                 World.TargetManager.IsTargeting && ReferenceEquals(SelectedObject.Object, this);
++            bool isWarHover =
++                World.Player.InWarMode && !World.Player.IsDead
++                && ReferenceEquals(SelectedObject.Object, this)
++                && NotorietyFlag is NotorietyFlag.Gray or NotorietyFlag.Criminal or NotorietyFlag.Enemy or NotorietyFlag.Murderer;
+ 
+             if (Serial != World.Player.Serial)
+             {
+-                if (isAttack || isUnderMouse)
++                if (isAttack || isUnderMouse || isWarHover)
+                 {
+                     overridedHue = Notoriety.GetHue(NotorietyFlag);
+                 }
+diff --git a/src/ClassicUO.Client/Game/Scenes/GameSceneInputHandler.cs b/src/ClassicUO.Client/Game/Scenes/GameSceneInputHandler.cs
+index 279a9d5ba..1896e9fff 100644
+--- a/src/ClassicUO.Client/Game/Scenes/GameSceneInputHandler.cs
++++ b/src/ClassicUO.Client/Game/Scenes/GameSceneInputHandler.cs
+@@ -182,8 +182,8 @@ namespace ClassicUO.Game.Scenes
+                 if (ProfileManager.CurrentProfile.DragSelectHumanoidsOnly && !mobile.IsHuman)
+                     continue;
+ 
+-                // Skip if is Renamable (follower), or non-hostile notoriety
+-                if (ProfileManager.CurrentProfile.DragSelectHostileOnly && (mobile.IsRenamable || mobile.NotorietyFlag is NotorietyFlag.Ally or NotorietyFlag.Innocent or NotorietyFlag.Invulnerable))
++                // Skip followers and friendlies: drag-select only opens enemy bars.
++                if (mobile.IsRenamable || mobile.NotorietyFlag is NotorietyFlag.Ally or NotorietyFlag.Innocent or NotorietyFlag.Invulnerable)
+                     continue;
+ 
+                 Point p = mobile.RealScreenPosition;
+@@ -385,7 +385,7 @@ namespace ClassicUO.Game.Scenes
+             {
+                 SelectedObject.LastLeftDownObject = SelectedObject.Object;
+ 
+-                if (!ClassCombatClient.Enabled && ProfileManager.CurrentProfile.EnableDragSelect && DragSelectModifierActive())
++                if (DragSelectModifierActive())
+                 {
+                     if (CanDragSelectOnObject(SelectedObject.Object as GameObject))
+                     {
+diff --git a/src/ClassicUO.Client/Game/UI/Gumps/HealthBarGump.cs b/src/ClassicUO.Client/Game/UI/Gumps/HealthBarGump.cs
+index 85948f3cb..abbfa4b96 100644
+--- a/src/ClassicUO.Client/Game/UI/Gumps/HealthBarGump.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/HealthBarGump.cs
+@@ -21,6 +21,8 @@ namespace ClassicUO.Game.UI.Gumps
+     internal abstract class BaseHealthBarGump : AnchorableGump
+     {
+         private bool _targetBroke;
++        private uint _clickAttackSerial;
++        private Point _clickAttackStart;
+ 
+         protected BaseHealthBarGump(World world, Entity entity) : this(world, 0, 0)
+         {
+@@ -204,10 +206,35 @@ namespace ClassicUO.Game.UI.Gumps
+                 UIManager.KeyboardFocusControl = null;
+                 UIManager.SystemChat?.SetFocus();
+             }
++            else if (World.Get(LocalSerial) is Mobile mobile && mobile != World.Player && !mobile.IsDead)
++            {
++                // Arm a click-to-attack; a drag that moves the bar cancels it on mouse up.
++                _clickAttackSerial = LocalSerial;
++                _clickAttackStart = Mouse.Position;
++            }
+ 
+             base.OnMouseDown(x, y, button);
+         }
+ 
++        protected override void OnMouseUp(int x, int y, MouseButtonType button)
++        {
++            uint serial = _clickAttackSerial;
++            _clickAttackSerial = 0;
++
++            if (button == MouseButtonType.Left && serial != 0 && !_canChangeName && !World.TargetManager.IsTargeting)
++            {
++                Point drag = Mouse.Position - _clickAttackStart;
++
++                if (Math.Max(Math.Abs(drag.X), Math.Abs(drag.Y)) <= Constants.MIN_GUMP_DRAG_DISTANCE)
++                {
++                    Mouse.LastLeftButtonClickTime = 0;
++                    GameActions.Attack(World, serial);
++                }
++            }
++
++            base.OnMouseUp(x, y, button);
++        }
++
+         protected override bool OnMouseDoubleClick(int x, int y, MouseButtonType button)
+         {
+             if (button != MouseButtonType.Left)
+@@ -388,7 +415,7 @@ namespace ClassicUO.Game.UI.Gumps
+ 
+             if (entity == null || entity.IsDestroyed)
+             {
+-                if (LocalSerial != World.Player && (ProfileManager.CurrentProfile.CloseHealthBarType == 1 || ProfileManager.CurrentProfile.CloseHealthBarType == 2 && World.CorpseManager.Exists(0, LocalSerial | 0x8000_0000)))
++                if (LocalSerial != World.Player && World.CorpseManager.Exists(0, LocalSerial | 0x8000_0000))
+                 {
+                     //### KEEPS PARTY BAR ACTIVE WHEN PARTY MEMBER DIES & MOBILEBAR CLOSE SELECTED ###//
+                     if (!inparty && CheckIfAnchoredElseDispose())
+@@ -468,7 +495,7 @@ namespace ClassicUO.Game.UI.Gumps
+ 
+                 Mobile mobile = entity as Mobile;
+ 
+-                if (!_isDead && entity != World.Player && mobile != null && mobile.IsDead && ProfileManager.CurrentProfile.CloseHealthBarType == 2) // is dead
++                if (!_isDead && entity != World.Player && mobile != null && mobile.IsDead) // is dead
+                 {
+                     if (!inparty && CheckIfAnchoredElseDispose())
+                     {
+@@ -1594,7 +1621,7 @@ namespace ClassicUO.Game.UI.Gumps
+ 
+             if (entity == null || entity.IsDestroyed)
+             {
+-                if (LocalSerial != World.Player && !inparty && (ProfileManager.CurrentProfile.CloseHealthBarType == 1 || ProfileManager.CurrentProfile.CloseHealthBarType == 2 && World.CorpseManager.Exists(0, LocalSerial | 0x8000_0000)))
++                if (LocalSerial != World.Player && !inparty && World.CorpseManager.Exists(0, LocalSerial | 0x8000_0000))
+                 {
+                     if (CheckIfAnchoredElseDispose())
+                     {
+@@ -1676,7 +1703,7 @@ namespace ClassicUO.Game.UI.Gumps
+ 
+                 Mobile mobile = entity as Mobile;
+ 
+-                if (!_isDead && entity != World.Player && mobile != null && mobile.IsDead && !inparty && ProfileManager.CurrentProfile.CloseHealthBarType == 2) // is dead
++                if (!_isDead && entity != World.Player && mobile != null && mobile.IsDead && !inparty) // is dead
+                 {
+                     if (CheckIfAnchoredElseDispose())
+                     {
