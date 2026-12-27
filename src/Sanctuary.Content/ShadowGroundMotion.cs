@@ -69,7 +69,7 @@ internal static class ShadowGroundMotion
         var graph=OriginalNpcEquipment.Graph(body);
         // Source initializer supplies velocitypercent75;converted Assassin
         // run adds100*9/6-100. Converted locomotion bases are213walk/101run.
-        int percent=checked(graph.Read(67)+(run?50:0)+bonus+PaladinVigor.VelocityPercent(body)-GearEffects.MovementSlowTotal(body));
+        int percent=checked(graph.Read(67)+(run?50:0)+bonus+body.ExtraSpeed+PaladinVigor.VelocityPercent(body)-GearEffects.MovementSlowTotal(body));
         return SourceActorMotion.Speed(Animation.Value.WalkVelocity,run?101:213,percent,graph.Read(96));
     }
     private static int Source(AssassinShadowBody body,string name)=>NecromancerSummons.Fields("shadowwarrior").TryGetValue(name,out var value)

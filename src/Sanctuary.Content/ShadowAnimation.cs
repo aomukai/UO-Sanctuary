@@ -77,6 +77,11 @@ internal static class ShadowAnimation
         _=ShadowEquipmentDefense.Require(body);
         if(body.OwnedSkills.Used!=0||ShadowEquipmentDefense.Composite(body)!=13)
         {throw new NotSupportedException("Shadow A1 needs its own Attack and original active dual claws");}
+        if(body.MirrorValues is {} mirror)
+        {
+            var r=OriginalRates(body);
+            return SuppliedMelee(r.Ias,checked(r.Attack+mirror.SpeedPercent),r.Right,r.Left);
+        }
         return Original(body,MeleeRow.Value);
     }
     internal static ShadowAnimationPlan Charge(AssassinShadowBody body)

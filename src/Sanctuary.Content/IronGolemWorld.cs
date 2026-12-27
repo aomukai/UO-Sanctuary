@@ -22,7 +22,8 @@ internal sealed record IronGolemWorldState(int Map,ActorMotionState Motion,DateT
 internal static class IronGolemWorld
 {
     internal const string LegacyFollowFault = "Iron Golem follow needs source AStar path binding";
-    private static bool ResponsiveMelee(SkeletonGuardian body) => body is SkeletonWorldBody or AmazonValkyrieBody { Kit: not null } || NecromancerGolems.Member(body);
+    private static bool UsesValkyriePursuit(SkeletonGuardian body) => body is AmazonValkyrieBody { Kit:not null } or AssassinShadowBody { Training:>0 };
+    private static bool ResponsiveMelee(SkeletonGuardian body) => body is SkeletonWorldBody || UsesValkyriePursuit(body) || NecromancerGolems.Member(body);
     private static NecromancerGroundWorld Ground(SkeletonGuardian body)=>body is INecromancerGroundActor actor?actor.WorldGround:MageWorld.For(body)?.World;
     internal static IronGolemWorldState Controller(SkeletonGuardian body)=>body is IronGolemBody iron?iron.Prepared?.Controller:Ground(body)?.State?.Controller;
     private static uint Owner(SkeletonGuardian body)=>body is IronGolemBody iron?iron.Prepared.Recipe.Owner:Ground(body)?.State.Owner??throw new NotSupportedException("Unbound Necromancer ground owner");
@@ -186,7 +187,7 @@ internal static class IronGolemWorld
                 case NecromancerPetAiKind.Wander:Path(body,ref s,Wander(body,ownerCell,r.B),false);break;
                 case NecromancerPetAiKind.Velocity:Velocity(ref s,r.A,r.B,r.C);break;
                 case NecromancerPetAiKind.Approach:
-                    var chase=World.FindMobile((Serial)(uint)r.A);if(chase!=null){Velocity(ref s,13,0,0);Path(body,ref s,PetOwnerRoutes.Cell(chase),body is AmazonValkyrieBody { Kit: not null });}break;
+                    var chase=World.FindMobile((Serial)(uint)r.A);if(chase!=null){Velocity(ref s,13,0,0);Path(body,ref s,PetOwnerRoutes.Cell(chase),UsesValkyriePursuit(body));}break;
                 case NecromancerPetAiKind.RunTarget:
                     if(body is not INecromancerGroundBrain){throw new NotSupportedException("Unbound species run-to-target request");}
                     var runTarget=World.FindMobile((Serial)(uint)r.A);if(runTarget!=null){Path(body,ref s,PetOwnerRoutes.Cell(runTarget),true);}break;
@@ -213,9 +214,9 @@ internal static class IronGolemWorld
                         if(body is not INecromancerGroundEquipmentContact equipped)
                         {throw new NotSupportedException("Original equipped ground actor needs its full item-event/contact binding;unarmed or legacy Iron fallback is forbidden");}
                         var plan=equipped.GroundAttack();speed=plan.Speed;clock=(plan.Action,plan.End);
-                        if (body is AmazonValkyrieBody { Kit: not null } valkyrie)
+                        if (body is AmazonValkyrieBody { Kit:not null } valkyrie)
                             clock=ValkyrieGroundCombat.BeginStrike(valkyrie,s.Attempts,clock);
-                        else body.Animate(4,5,1,true,false,0);
+                        else body.Animate(UsesValkyriePursuit(body)?9:4,5,1,true,false,0);
                     }
                     else if(body is IUnarmedGroundPet unarmed)
                     {
@@ -273,18 +274,22 @@ internal static class IronGolemWorld
             :NecromancerPetTargets.Bind(body,owner,()=>s.Target,target=>Eligible(body,owner,target),target=>Full(body,s,target),target=>Melee(body,s,target,0),Request,()=>Limited(body,100),Common,Move);
         if(body is AssassinShadowBody{Prepared.Capture.Ability:CombatAbility.ShadowMaster})
         {queries=queries with{Act=OriginalAction,Retreat=OriginalRetreat,Cell=()=>Cell(s),CurrentTarget=()=>s.Target,InMelee=t=>Melee(body,s,t,0)};}
-        if(body is INecromancerGroundBrain own){own.GroundThink(owner,s.Frame,at,queries);}
+        // Use the same pursuit as the Valkyrie. In reach, give the original
+        // Shadow skill selector one decision in three alongside basic strikes.
+        bool chooseSkill=body is AssassinShadowBody { Training:>0 } ninja
+            && s.Attempts>0 && queries.Primary(false,24).Combat && NpcEquipmentRandom.Limited(ninja,3)==0;
+        if(body is INecromancerGroundBrain own && (!UsesValkyriePursuit(body)||chooseSkill)){own.GroundThink(owner,s.Frame,at,queries);}
         else
         {
-            bool valkyrie = body is AmazonValkyrieBody { Kit: not null };
-            int aggroBonus = valkyrie || NecromancerGolems.Member(body) ? PetCombatRanges.GolemAggroBonusSourceCells : 0;
-            var memory=NecromancerPetAi.Think(new(s.Ai,NecromancerSummons.Source(body.SourceMonsterId,"Velocity"),NecromancerSummons.Source(body.SourceMonsterId,"Run"),MageWorld.For(body)!=null?4:0,MageWorld.For(body)!=null?338:0,PetCombatRanges.BonusSourceCells,aggroBonus,MeleeRange:valkyrie?6:null),queries,
+            bool champion = UsesValkyriePursuit(body);
+            int aggroBonus = champion || NecromancerGolems.Member(body) ? PetCombatRanges.GolemAggroBonusSourceCells : 0;
+            var memory=NecromancerPetAi.Think(new(s.Ai,NecromancerSummons.Source(body.SourceMonsterId,"Velocity"),NecromancerSummons.Source(body.SourceMonsterId,"Run"),MageWorld.For(body)!=null?4:0,MageWorld.For(body)!=null?338:0,PetCombatRanges.BonusSourceCells,aggroBonus,MeleeRange:champion?6:null),queries,
                 responsiveMelee: ResponsiveMelee(body));
             s=s with{Ai=memory};
         }
-        if(body is AmazonValkyrieBody { Kit: not null } && s.Mode==1 && s.NextThink>s.Frame+4)
+        if(UsesValkyriePursuit(body) && (body is not AssassinShadowBody actor || ShadowActions.State(actor)==null) && s.Mode==1 && s.NextThink>s.Frame+4)
             s=s with{NextThink=s.Frame+4};
-        if(s.NextThink==0&&s.Mode is not(2 or 4 or 8)&&!(s.Mode==15&&body is AmazonValkyrieBody { Kit: not null })){s=s with{NextThink=s.Frame+(ResponsiveMelee(body)?4:15)};}return s;
+        if(s.NextThink==0&&s.Mode is not(2 or 4 or 8)&&!(s.Mode==15&&UsesValkyriePursuit(body))){s=s with{NextThink=s.Frame+(ResponsiveMelee(body)?4:15)};}return s;
     }
     internal static void Advance(SkeletonGuardian body,DateTime at,bool actions)
     {
@@ -322,7 +327,7 @@ internal static class IronGolemWorld
                 if (PetGroundWorld.Point(body, Cell(s), out var position) && body.Location != position)
                 {
                     var previous = body.Location;
-                    if (body is AmazonValkyrieBody { Kit: not null })
+                    if (UsesValkyriePursuit(body))
                         body.Direction = body.GetDirectionTo(position) | (s.Mode == 15 ? Direction.Running : 0);
                     body.MoveToWorld(position, body.Map);
                     if (body is BloodGolemWorldBody bloodGolem)
@@ -344,7 +349,7 @@ internal static class IronGolemWorld
                     }
                 }
                 if(body.Deleted||!body.Alive){return;}
-                int nextStrike=body is AmazonValkyrieBody { Kit: not null } fighter
+                int nextStrike=body is AmazonValkyrieBody { Kit:not null } fighter
                     ? ValkyrieGroundCombat.FollowUp(fighter,s) : 0;
                 s=s with{ActionAt=nextStrike,Attempts=checked(s.Attempts+1),Hits=checked(s.Hits+(hit?1:0))};
                 if(!ReferenceEquals(Controller(body),prior)){s=Park(s);}

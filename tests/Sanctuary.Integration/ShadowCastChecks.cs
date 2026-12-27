@@ -121,13 +121,52 @@ public static class ShadowCastChecks
         }
         finally{region.Unregister();}
     }
+    private static void Costume(AssassinShadowBody b)
+    {
+        foreach(int id in new[]{0x278F,0x2793,0x2791,0x2797})
+            Require(b.Items.Any(i=>i.ItemID==id && !i.Movable && i.Hue==0x455),"Missing black ninja clothing");
+        Require(b.Items.Count(i=>!i.Movable && i.ItemID is 0x27A4 or 0x27AD or 0x27AE or 0x27AB or 0x27AF)==1,"Ninja weapon");
+        Require(b.Training==20 && b.ExtraSpeed==100,"Shadow training");
+    }
+
+    private static void Pursuit(PlayerMobile p)
+    {
+        var b=Cast(p);
+        Costume(b);
+        bool master=Ability==CombatAbility.ShadowMaster;
+        var saved=b.Prepared;
+        int fire=0;
+        foreach(int points in new[]{1,5,10,15,20})
+        {
+            b.RestorePrepared(saved with{Training=points});
+            if(points==1) fire=b.FireResistance;
+            Require((b.FireResistance>fire)==(master && points>=15) && (b.MirrorValues!=null)==(master && points>=20),"Master resistance or mirror threshold");
+            Require((b.ExtraSpeed>0)==(points>=5) && (b.IronSkinBonus>0)==(master && points>=10),"Training threshold");
+            for(int i=0;i<3;i++) Require((b.AvoidanceBonus(338+i)>0)==(!master && points>=10+i*5),"Dodge/Avoid/Evade threshold");
+        }
+        var t=new ValkyrieContactChecks.Recipient{Frozen=false};
+        try
+        {
+            t.SetHits(65000);t.MoveToWorld(new(b.X+9,b.Y,b.Z),b.Map);t.AIObject.AITimer.Stop();
+            b.Frozen=false;
+            var start=b.Location;
+            for(int i=0;i<180 && b.WorldGround.State.Controller.Attempts==0;i++)
+                IronGolemWorld.Advance(b,b.WorldGround.State.Controller.NextUtc,true);
+            var state=b.WorldGround.State.Controller;
+            Require(state.Fault==null && b.Location!=start && state.Attempts==1 && NativeMonsterReturn.Session(t).Packets>=
+                (master?MirroredBladesPrepared.Capture(SkillMechanics.UnsynergizedValues(CombatAbility.MirroredBlades,b.Rank)).TotalAttacks:1),
+                "Shadow pursuit or melee copies failed "+Json(state)+" packets="+NativeMonsterReturn.Session(t).Packets);
+        }
+        finally{t.Delete();}
+    }
+
     private static void Check(bool reload)
     {
         Require(NpcWorldAllocation.Capture()==NpcWorldAllocationChecks.CheckedContinuation,"World allocation before learned Shadow");PlayerMobile p;Point3D point;AssassinShadowBody b;int generation=0;
         if(reload)
         {
             var saved=JsonSerializer.Deserialize<Saved>(File.ReadAllText(Manifest));generation=saved.Generation+1;Require(generation<=2,"Learned Shadow reload count");p=World.FindMobile((Serial)saved.Owner)as PlayerMobile;b=World.FindMobile((Serial)saved.Body.Body)as AssassinShadowBody;point=saved.Point;
-            Ability=b.Prepared.Capture.Ability;SavedBody(b,saved.Body);
+            Ability=b.Prepared.Capture.Ability;SavedBody(b,saved.Body);Costume(b);
             Require(NecromancerEffects.ManaBalance256(p)==saved.Mana,"Paid owner mana changed:expected="+saved.Mana+",actual="+NecromancerEffects.ManaBalance256(p));
             Require(b.Prepared.LearnedCast&&AssassinShadowCasting.For(p).Single()==b,"Paid learned roster changed");
             Require(ClassCombat.For(p).PendingAbility==CombatAbility.None,"Unpaid windup replayed");
@@ -135,7 +174,7 @@ public static class ShadowCastChecks
         }
         else
         {
-            var untrained=Owner(false);Require(!ClassCombat.Available(untrained,Ability),"Untrained Shadow available");Drop(untrained);p=Owner();point=p.Location;foreach(var ability in new[]{CombatAbility.ShadowWarrior,CombatAbility.ShadowMaster}){Ability=ability;Transactions(p);Town(p);}Samples(p);
+            var untrained=Owner(false);Require(!ClassCombat.Available(untrained,Ability),"Untrained Shadow available");Drop(untrained);p=Owner();point=p.Location;foreach(var ability in new[]{CombatAbility.ShadowWarrior,CombatAbility.ShadowMaster}){Ability=ability;Transactions(p);Town(p);Pursuit(p);}Samples(p);
         }
         b=Cast(p);var target=new ValkyrieContactChecks.Recipient();target.MoveToWorld(new(b.X+1,b.Y,b.Z),b.Map);target.AIObject.AITimer.Stop();
         try

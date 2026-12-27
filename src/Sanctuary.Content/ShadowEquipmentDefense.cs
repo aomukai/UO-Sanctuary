@@ -54,7 +54,7 @@ internal static class ShadowEquipmentDefense
         internal override int Mode=>mode;
         internal override bool Moving=>mode is 2 or 15;
         internal override int BlockRate=>0;
-        internal override int Stat(int stat)=>graph.Read(stat);
+        internal override int Stat(int stat)=>graph.Read(stat)+body.AvoidanceBonus(stat);
         internal override IEnumerable<EquipmentStatValue> WeaponBlockStats=>graph.Stats.Where(s=>s.Stat==348);
         internal override bool HandType(int type)=>ShadowLoadout.Originals(body).Where(i=>i.Snapshot.Equipment.Body is 4 or 5&&graph.ActiveItems.Contains(i.Serial.Value))
             .Any(i=>NpcSkillItemTypes.Code(type)is{} code&&NpcItemAffixes.Pool.IsType(i.Snapshot.Metadata.Code,code));

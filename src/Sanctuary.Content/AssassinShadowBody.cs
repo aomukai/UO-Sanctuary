@@ -15,6 +15,7 @@ internal sealed record ShadowBodyState(uint Owner,ShadowOwnerSnapshot Capture,Sh
 {
     public string Profile{get;init;}="parked-shadow-resources-v1";
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]public bool LearnedCast{get;init;}
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]public int Training{get;init;}
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]public string Skills{get;init;}
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]public string DefenseProfile{get;init;}
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]public ShadowGroundState GroundMotion{get;init;}
@@ -53,6 +54,7 @@ public partial class AssassinShadowBody:SkeletonGuardian,ISourceLifeMaximum,IPer
     {
         try
         {
+            if(IsShadowMaster && Training>=20) return MirrorStrike(owner,state,target,at);
             var contact=OriginalNpcMelee.Prepare(this,owner,target,b=>IronGolemWorld.Melee(this,state,target,b),at);
             return(IronGolemContact.Release(this,owner,target,contact,b=>IronGolemWorld.Melee(this,state,target,b),at).Packet.ResultFlags&1)!=0;
         }
@@ -126,7 +128,7 @@ public partial class AssassinShadowBody:SkeletonGuardian,ISourceLifeMaximum,IPer
     public override bool IsDispellable=>false;
     internal override string SourceMonsterId=>State?.Capture.Ability==CombatAbility.ShadowMaster?"shadowmaster":"shadowwarrior";
     internal override int SourceRegeneration256=>State?.Initialization.RegenerationBase??0;
-    internal override int SourceDefensePercent=>EquipmentNumbers?.Read(16)??0;
+    internal override int SourceDefensePercent=>(EquipmentNumbers?.Read(16)??0)+IronSkinBonus;
     public override long SourceLife256=>State==null?376*256:Numbers.MaximumLifeWrite256;
     public int MaximumLife256=>GeneratedNpcLiveResources.Maximum256(this,0)
         ??checked((int)(SourceLife256+ClassResources.Percentage(SourceLife256,BattleOrders.LifePercent(this))));
@@ -151,7 +153,7 @@ public partial class AssassinShadowBody:SkeletonGuardian,ISourceLifeMaximum,IPer
     {
         try
         {
-            if(s?.Capture==null||s.Initialization==null||s.Profile!="parked-shadow-resources-v1"||!((Serial)s.Owner).IsMobile
+            if(s?.Capture==null||s.Training is <0 or >TalentCatalog.MaxRank||s.Training>0&&!s.LearnedCast||s.Initialization==null||s.Profile!="parked-shadow-resources-v1"||!((Serial)s.Owner).IsMobile
                 ||!Enum.IsDefined(s.Difficulty)||s.NextRecoveryUtc.Kind!=DateTimeKind.Utc||s.NextRecoveryUtc>DateTime.MaxValue.AddMilliseconds(-40))
             {throw new InvalidDataException("Invalid Shadow actor birth");}
             s.Capture.Validate();ShadowInitializer.Validate(s.Initialization);ShadowDeathNovas.Validate(s.Death,s);
