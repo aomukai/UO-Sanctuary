@@ -23,6 +23,7 @@ Level 99 is the class cap. Cumulative XP requirements are half the previous curv
 | Left-click or hold ground / enemy | Move or approach and use the left action |
 | Alt + left-click | Force Move straight toward the clicked tile, stopping at obstacles. Change the key in Options → Hotkeys. |
 | Shift + left-click or hold | Use the left action in place |
+| Shift + drag on the ground | Open health bars for every mobile inside the dragged area. Toggle under Options → Gameplay → Area drag. |
 | Right-click or hold | Use the right action |
 | S / F1–F12 | Hover a skill and press a function key to bind it. Animal Taming appears after Nightwind teaches it. Its key opens the targeting cursor. |
 | B / C / T / K | Backpack / character / talents / trade skills |

@@ -1,0 +1,150 @@
+diff --git a/src/ClassicUO.Client/Configuration/Profile.cs b/src/ClassicUO.Client/Configuration/Profile.cs
+index 61731990e..fa00a2bdc 100644
+--- a/src/ClassicUO.Client/Configuration/Profile.cs
++++ b/src/ClassicUO.Client/Configuration/Profile.cs
+@@ -212,7 +212,7 @@ namespace ClassicUO.Configuration
+         public bool DisableTabBtn { get; set; }
+         public bool DisableCtrlQWBtn { get; set; }
+         public bool DisableAutoMove { get; set; }
+-        public bool EnableDragSelect { get; set; }
++        public bool EnableDragSelect { get; set; } = true;
+         public int DragSelectModifierKey { get; set; } // 0 = none, 1 = control, 2 = shift
+         public bool OverrideContainerLocation { get; set; }
+ 
+diff --git a/src/ClassicUO.Client/Game/Scenes/GameSceneInputHandler.cs b/src/ClassicUO.Client/Game/Scenes/GameSceneInputHandler.cs
+index 1896e9fff..ac0324b61 100644
+--- a/src/ClassicUO.Client/Game/Scenes/GameSceneInputHandler.cs
++++ b/src/ClassicUO.Client/Game/Scenes/GameSceneInputHandler.cs
+@@ -28,7 +28,7 @@ namespace ClassicUO.Game.Scenes
+         private uint _followingTarget;
+         private uint _holdMouse2secOverItemTime;
+         private bool _isMouseLeftDown, _forceMoveClick;
+-        private bool _isSelectionActive;
++        private bool _isSelectionActive, _areaDragActive;
+         private Direction _lastBoatDirection;
+         private bool _requestedWarMode;
+         private bool _rightMousePressed,
+@@ -131,6 +131,9 @@ namespace ClassicUO.Game.Scenes
+ 
+         private void DoDragSelect()
+         {
++            bool fromWindowEdge = _areaDragActive;
++            _areaDragActive = false;
++
+             if (_selectionStart.X > Mouse.Position.X)
+             {
+                 _selectionEnd.X = _selectionStart.X;
+@@ -156,7 +159,8 @@ namespace ClassicUO.Game.Scenes
+             _rectangleObj.Width = _selectionEnd.X - Camera.Bounds.X - _rectangleObj.X;
+             _rectangleObj.Height = _selectionEnd.Y - Camera.Bounds.Y - _rectangleObj.Y;
+ 
+-            int finalX = ProfileManager.CurrentProfile.DragSelectStartX;
++            int startX = fromWindowEdge ? Camera.Bounds.Left : ProfileManager.CurrentProfile.DragSelectStartX;
++            int finalX = startX;
+             int finalY = ProfileManager.CurrentProfile.DragSelectStartY;
+ 
+             bool useCHB = ProfileManager.CurrentProfile.CustomBarsToggled;
+@@ -182,8 +186,7 @@ namespace ClassicUO.Game.Scenes
+                 if (ProfileManager.CurrentProfile.DragSelectHumanoidsOnly && !mobile.IsHuman)
+                     continue;
+ 
+-                // Skip followers and friendlies: drag-select only opens enemy bars.
+-                if (mobile.IsRenamable || mobile.NotorietyFlag is NotorietyFlag.Ally or NotorietyFlag.Innocent or NotorietyFlag.Invulnerable)
++                if (ProfileManager.CurrentProfile.DragSelectHostileOnly && (mobile.IsRenamable || mobile.NotorietyFlag is NotorietyFlag.Ally or NotorietyFlag.Innocent or NotorietyFlag.Invulnerable))
+                     continue;
+ 
+                 Point p = mobile.RealScreenPosition;
+@@ -235,7 +238,7 @@ namespace ClassicUO.Game.Scenes
+ 
+                         if (finalX >= Camera.Bounds.Right - 20)
+                         {
+-                            finalX = ProfileManager.CurrentProfile.DragSelectStartX;
++                            finalX = startX;
+                         }
+ 
+                         hbgc.X = finalX;
+@@ -262,7 +265,7 @@ namespace ClassicUO.Game.Scenes
+ 
+                                 if (finalX >= Camera.Bounds.Right - 100)
+                                 {
+-                                    finalX = ProfileManager.CurrentProfile.DragSelectStartX;
++                                    finalX = startX;
+                                 }
+ 
+                                 hbgc.X = finalX;
+@@ -352,6 +355,22 @@ namespace ClassicUO.Game.Scenes
+             if (TryForceMove())
+                 return true;
+ 
++            //  Shift-drag captures the client's area drag before combat ground/attack holds consume it.
++            if (
++                ClassCombatClient.Enabled
++                && ProfileManager.CurrentProfile.EnableDragSelect
++                && Keyboard.Shift
++                && !Keyboard.Ctrl
++                && CanDragSelectOnObject(SelectedObject.Object as GameObject)
++            )
++            {
++                SelectedObject.LastLeftDownObject = SelectedObject.Object;
++                _selectionStart = Mouse.Position;
++                _isSelectionActive = true;
++                _areaDragActive = true;
++                return true;
++            }
++
+             if (DirectInteractionTarget() == null
+                 && (ClassCombatClient.BeginAttackHold(_world) || ClassCombatClient.BeginGroundHold(_world, allowDoor: true)))
+             {
+@@ -385,12 +404,13 @@ namespace ClassicUO.Game.Scenes
+             {
+                 SelectedObject.LastLeftDownObject = SelectedObject.Object;
+ 
+-                if (DragSelectModifierActive())
++                if (ProfileManager.CurrentProfile.EnableDragSelect && DragSelectModifierActive())
+                 {
+                     if (CanDragSelectOnObject(SelectedObject.Object as GameObject))
+                     {
+                         _selectionStart = Mouse.Position;
+                         _isSelectionActive = true;
++                        _areaDragActive = false;
+                     }
+                 }
+                 else
+@@ -457,7 +477,7 @@ namespace ClassicUO.Game.Scenes
+             //  drag-select code comes first to allow selection finish on mouseup outside of viewport
+             if (_selectionStart.X == Mouse.Position.X && _selectionStart.Y == Mouse.Position.Y)
+             {
+-                _isSelectionActive = false;
++                _isSelectionActive = _areaDragActive = false;
+             }
+ 
+             if (_isSelectionActive)
+diff --git a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryOptionsGump.cs b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryOptionsGump.cs
+index 542842cff..ae67a2ef0 100644
+--- a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryOptionsGump.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryOptionsGump.cs
+@@ -27,7 +27,7 @@ internal sealed class SanctuaryOptionsGump : Gump
+     private bool _borderless, _drawRoofs, _highlightObjects, _transparency;
+     private DialogueTypeface _dialogueFont = Settings.GlobalSettings.DialogueFont;
+     private bool _sound, _footsteps, _music, _combatMusic, _loginMusic;
+-    private bool _speech, _backgroundAudio, _autoOpenCorpses, _hideLootedCorpses;
++    private bool _speech, _backgroundAudio, _autoOpenCorpses, _hideLootedCorpses, _areaDrag;
+     private bool _classicMidi = Settings.GlobalSettings.SanctuaryClassicMidi;
+     private readonly ValueSlider _fps, _speechDelay, _worldZoom, _screenScale, _soundsVolume, _speechVolume, _musicVolume, _loginVolume;
+ 
+@@ -78,6 +78,7 @@ internal sealed class SanctuaryOptionsGump : Gump
+         AddToggle("Open nearby corpses", Gameplay, 0, _profile.AutoOpenCorpses, value => _autoOpenCorpses = value);
+         _speechDelay = AddSlider("Overhead text duration", Gameplay, 1, 10, 1000, _profile.SpeechDelay, "%");
+         AddToggle("Hide looted corpses", Gameplay, 2, _profile.HideLootedCorpses, value => _hideLootedCorpses = value);
++        AddToggle("Area drag (Shift + drag)", Gameplay, 3, _profile.EnableDragSelect, value => _areaDrag = value);
+ 
+         AddToggle("Game music", Music, 0, _profile.EnableMusic, value => _music = value);
+         _musicVolume = AddSlider("Music volume", Music, 1, 0, 100, _profile.MusicVolume, "%");
+@@ -298,6 +299,7 @@ internal sealed class SanctuaryOptionsGump : Gump
+ 
+         _profile.AutoOpenCorpses = _autoOpenCorpses;
+         _profile.HideLootedCorpses = _hideLootedCorpses;
++        _profile.EnableDragSelect = _areaDrag;
+         if (_speechDelay.Changed)
+         {
+             _profile.ScaleSpeechDelay = true;
