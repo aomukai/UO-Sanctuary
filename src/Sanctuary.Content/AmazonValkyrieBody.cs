@@ -265,5 +265,10 @@ public partial class AmazonValkyrieBody:SkeletonGuardian,ISourceLifeMaximum,INec
     public override void OnAfterDelete(){IronGolems.Forget(this);NpcEquipmentRandom.Forget(this);base.OnAfterDelete();}
     [AfterDeserialization]private void AfterValkyrieLoad(){AIObject?.AITimer.Stop();_state=JsonSerializer.Deserialize<ValkyrieBodyState>(_saved);Validate(_state);if(_state.Equipment is{} e&&e.Actor!=Serial.Value){throw new InvalidDataException("Saved Valkyrie loadout actor changed");}_numbers=null;_equipmentNumbers=null;if(_state.GroundMotion!=null){Ground.Load();}
         if(Name=="Valkyrie [appearance placeholder]"){Name="Valkyrie";}
+        if (Kit != null) Timer.DelayCall(() =>
+        {
+            if (!Deleted && FindItemOnLayer(Layer.Helm) is { ItemID: 0x1412, Movable: false } helm)
+                helm.ItemID = CircletGraphic;
+        });
         if(_state.LearnedCast&&Alive){StartAura(TimeSpan.FromMilliseconds(250));}}
 }
