@@ -94,7 +94,6 @@ public partial class CovetousEncounter : EncounterCreature
             CantWalk = true;
     }
 
-    internal override int HomeLeashRadius => SpeciesId == Boss ? 15 : 10;
     protected override ResistanceType MeleeElement => SpeciesId switch
     {
         "giant-serpent" or "slime" => ResistanceType.Poison,

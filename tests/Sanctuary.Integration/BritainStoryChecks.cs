@@ -818,8 +818,8 @@ public static class BritainStoryChecks
         try
         {
             Require(summon.SetControlMaster(owner) && dog.SetControlMaster(owner), "Could not set up combat range fixtures");
-            Require(summon.ChaseLeashRange == summon.RangePerception * 2 + 4
-                && dog.ChaseLeashRange == dog.RangePerception * 2
+            Require(summon.ChaseLeashRange == summon.RangePerception * 3 + 4
+                && dog.ChaseLeashRange == dog.RangePerception * 3
                 && ClassCombatHooks.PetCombatRangeBonus(dog) == 0,
                 "The native combat range bonus was not exclusive to summons");
         }

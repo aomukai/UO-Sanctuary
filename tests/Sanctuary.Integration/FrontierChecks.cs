@@ -124,7 +124,7 @@ public static class FrontierChecks
             "Cemetery undead levels or spawns");
         Require(dead.Select(m => m.Home).Distinct().Count() == 14
             && dead.All(m => m.Home.Z == 10 && m.Z == 10 && m.RangeHome == 1
-                && m.RangePerception == 5 && m.HomeLeashRadius == 7)
+                && m.RangePerception == 5 && m.HomeLeashRadius == m.RangePerception * 3)
             && dead.Count(m => Utility.InRange(m.Home, new Point3D(1383, 1494, 10), 6)) <= 2,
             "Cemetery undead clumped near the entrance or spawned above ground");
         var ettins = encounters.Where(m => m.Dungeon.Id == "frontier-ettin").ToArray();
@@ -259,7 +259,7 @@ public static class FrontierChecks
             && burialGround.Max(m => m.Basis.Level) == 18, "Fens burial ground levels or population");
         var fenCreatures = encounters.Where(m => m.Home.Y >= 2200 && m.Dungeon.Id.StartsWith("fens-", StringComparison.Ordinal)).ToArray();
         Require(fenCreatures.Length == 73 && fenCreatures.All(m => m.Basis.Level is >= 15 and <= 25
-            && m.HomeLeashRadius == 10 && map.CanFit(m.Location, 16, false, false))
+            && m.HomeLeashRadius == m.RangePerception * 3 && map.CanFit(m.Location, 16, false, false))
             && fenCreatures.GroupBy(m => m.Home).Count() == 42
             && fenCreatures.Any(m => m.Home == new Point3D(1823, 2389, 0) && m.Basis.Level == 15)
             && fenCreatures.Any(m => m.Home == new Point3D(1971, 2319, 0) && m.Basis.Level == 25),
@@ -315,7 +315,7 @@ public static class FrontierChecks
     {
         var undead = encounters.Where(m => m.Home.X is >= 2742 and <= 2782 && m.Home.Y is >= 840 and <= 894).ToArray();
         Require(undead.Length == 18 && undead.Select(m => m.Home).Distinct().Count() == 18
-            && undead.All(m => m.Home.Z == 0 && m.Z == 0 && m.RangePerception == 5 && m.HomeLeashRadius == 7)
+            && undead.All(m => m.Home.Z == 0 && m.Z == 0 && m.RangePerception == 5 && m.HomeLeashRadius == m.RangePerception * 3)
             && undead.Count(m => m.Grade == EncounterGrade.Unique) <= 1,
             "Vesper graves must have separate ground-level spawns and one shared Unique slot");
         Require(undead.Count(m => m.Basis.Level is >= 12 and <= 16) == 14

@@ -63,9 +63,6 @@ public partial class SolenEncounter : EncounterCreature
     public override Poison PoisonImmune => null;
     public override OppositionGroup OppositionGroup => null;
     public override string CorpseName => $"{Dungeon.Name} corpse";
-    internal override int HomeLeashRadius => Role == SolenRole.Beetle ? base.HomeLeashRadius : Leader ? 14 : 10;
-    public override int ChaseLeashRange => Role == SolenRole.Beetle && !Controlled && !Summoned
-        ? HomeLeashRadius : base.ChaseLeashRange;
     protected override bool BusyWithSpecial => _special.Running;
     protected override int EncounterLevel(int baseLevel) => baseLevel;
 

@@ -52,7 +52,6 @@ public partial class CoveEncounter : EncounterCreature
     internal bool PentagramImp => Dungeon.Id == Imp;
     private bool Undead => Dungeon.Id is Skeleton or Zombie or Mummy or LichLord;
     protected override int RegionalEncounterPlayers => 3;
-    internal override int HomeLeashRadius => Dungeon.Id == LichLord ? 12 : PentagramImp ? 8 : 10;
     public override int AcquireOnApproachRange => Math.Min(base.AcquireOnApproachRange, RangePerception);
     public override bool BleedImmune => Undead;
     public override Poison PoisonImmune => Undead ? Poison.Lethal : null;

@@ -81,14 +81,14 @@ public static class AmplifyDamageChecks
             Require(ClassCombat.IsHostile(bystander, beetle) && MobileNameColours.Classify(owner, beetle) == MobileNameStyle.Hostile,
                 "The cursed beetle did not become a regular hostile creature.");
 
-            Require(beetle.HomeLeashRadius == LeashedMeleeAI.HomeRadius && beetle.ChaseLeashRange == LeashedMeleeAI.HomeRadius,
-                "The beetle still used a shorter leash than a standard monster.");
+            Require(beetle.HomeLeashRadius == beetle.LeashRange && beetle.ChaseLeashRange == beetle.HomeLeashRadius,
+                "The beetle must derive its leash from its own perception, not a shorter fixed radius.");
             beetle.Location = new Point3D(home.X + 12, home.Y, home.Z);
             Require(!ai.UpdateLeash(Core.TickCount) && beetle.Combatant == owner && skeleton.IsEnemy(beetle),
                 "The beetle gave up inside the standard leash.");
             beetle.Location = new Point3D(home.X + beetle.HomeLeashRadius + 1, home.Y, home.Z);
-            Require(ai.UpdateLeash(Core.TickCount) && beetle.Combatant == null,
-                "Crossing the home leash did not end the encounter.");
+            Require(ai.UpdateLeash(Core.TickCount) && ai.ReturningHome && beetle.Combatant == owner,
+                "Crossing the home leash must commit the walk home while keeping the encounter.");
             var origin = owner.Location;
             owner.Location = new Point3D(home.X + beetle.HomeLeashRadius - 4, home.Y, home.Z);
             Require(AmplifyDamageCasts.Apply(owner, beetle, 1) && ai.ReturningHome,

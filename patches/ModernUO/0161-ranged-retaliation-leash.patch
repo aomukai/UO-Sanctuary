@@ -1,0 +1,139 @@
+diff --git a/Projects/UOContent/Mobiles/AI/BaseAI/BaseAI.cs b/Projects/UOContent/Mobiles/AI/BaseAI/BaseAI.cs
+index 78c2ef2b1..d4496d8a8 100644
+--- a/Projects/UOContent/Mobiles/AI/BaseAI/BaseAI.cs
++++ b/Projects/UOContent/Mobiles/AI/BaseAI/BaseAI.cs
+@@ -167,6 +167,19 @@ public virtual bool OnAggressiveAction(Mobile aggressor)
+             Mobile.Combatant = aggressor;
+         }
+ 
++        // Mobile.AggressiveAction pins the first aggressor as Combatant before this policy runs,
++        // so the combatant check above is normally already satisfied. Being harmed is enough to
++        // fight back: a creature that never perceived the attacker (a shot from beyond perception
++        // range) still enters Combat and answers instead of absorbing the hit, and pins the
++        // attacker's leashed pursuit. An attacker it can already perceive leaves the AI's own
++        // acquisition state untouched, so a walk-home keeps the combat state it was given.
++        if (Mobile.Combatant != null &&
++            (Action is ActionType.Wander or ActionType.Guard) &&
++            !Mobile.InRange(aggressor, Mobile.CombatPerception))
++        {
++            Action = ActionType.Combat;
++        }
++
+         return true;
+     }
+ 
+diff --git a/Projects/UOContent/Mobiles/AI/MeleeAI.cs b/Projects/UOContent/Mobiles/AI/MeleeAI.cs
+index 192dc3724..b36416fbf 100644
+--- a/Projects/UOContent/Mobiles/AI/MeleeAI.cs
++++ b/Projects/UOContent/Mobiles/AI/MeleeAI.cs
+@@ -1,9 +1,13 @@
++using System;
+ using System.Runtime.CompilerServices;
+ 
+ namespace Server.Mobiles;
+ 
+ public class MeleeAI : BaseAI
+ {
++    // How long an aggressor counts as a recent threat that keeps a beyond-leash pursuit alive.
++    private static readonly TimeSpan RecentHarmWindow = TimeSpan.FromSeconds(10);
++
+     public MeleeAI(BaseCreature m) : base(m)
+     {
+     }
+@@ -83,6 +87,13 @@ private bool HandleOutOfRangeCombatant(Mobile combatant)
+ 
+         if (!Mobile.InRange(combatant, Mobile.ChaseLeashRange))
+         {
++            if (AdvanceToLeashEdge(combatant))
++            {
++                // Movement toward a beyond-leash aggressor is home-bounded; the unbounded
++                // chase in DoActionCombat must not run this tick.
++                return false;
++            }
++
+             Mobile.Combatant = null;
+         }
+ 
+@@ -96,6 +107,56 @@ private bool HandleOutOfRangeCombatant(Mobile combatant)
+         return true;
+     }
+ 
++    // A target beyond the leash that recently harmed this creature is not forgotten while the
++    // creature has a home anchor: it closes on the attacker inside its territory, or advances
++    // to the territory edge and holds there when the attacker is past it. Without a recent harm
++    // or a home anchor the creature still gives up, so unprovoked kiting keeps working.
++    private bool AdvanceToLeashEdge(Mobile combatant)
++    {
++        if (Mobile.Home == Point3D.Zero || Mobile.HomeMap == null || Mobile.Map != Mobile.HomeMap)
++        {
++            return false;
++        }
++
++        var recentlyHarmed = false;
++        foreach (var aggression in Mobile.Aggressors)
++        {
++            if (aggression.Attacker == combatant && Core.Now - aggression.LastCombatTime < RecentHarmWindow)
++            {
++                recentlyHarmed = true;
++                break;
++            }
++        }
++
++        if (!recentlyHarmed)
++        {
++            return false;
++        }
++
++        Mobile.Direction = Mobile.GetDirectionTo(combatant);
++
++        var leash = Mobile.ChaseLeashRange;
++        if (Utility.InRange(Mobile.Home, combatant.Location, leash))
++        {
++            MoveToPoint(combatant);
++            return true;
++        }
++
++        var dx = combatant.X - Mobile.Home.X;
++        var dy = combatant.Y - Mobile.Home.Y;
++        var distance = Math.Sqrt((double)dx * dx + (double)dy * dy);
++        if (distance < 1.0)
++        {
++            distance = 1.0;
++        }
++
++        var edge = leash - 1;
++        var x = Mobile.Home.X + (int)(dx * edge / distance);
++        var y = Mobile.Home.Y + (int)(dy * edge / distance);
++        MoveToPoint(new Point3D(x, y, Mobile.Home.Z));
++        return true;
++    }
++
+     private bool AttemptMoveToCombatant(Mobile combatant)
+     {
+         if (MoveTo(combatant, Mobile.RangeFight))
+diff --git a/Projects/UOContent/Mobiles/BaseCreature.cs b/Projects/UOContent/Mobiles/BaseCreature.cs
+index d696db51b..3ee53e67c 100644
+--- a/Projects/UOContent/Mobiles/BaseCreature.cs
++++ b/Projects/UOContent/Mobiles/BaseCreature.cs
+@@ -1113,12 +1113,20 @@ public AIType AI
+ 
+         internal int CombatPerception => RangePerception + PetCombatRangeBonus;
+ 
++        /// <summary>
++        /// How far the creature may be drawn from home before it disengages: twice its own
++        /// perception inside a dungeon, three times outdoors. This separates the leash from
++        /// perception, so a creature that notices late still answers what harms it.
++        /// </summary>
++        [CommandProperty(AccessLevel.GameMaster)]
++        public int LeashRange => RangePerception * (Region.IsPartOf<DungeonRegion>() ? 2 : 3) + PetCombatRangeBonus;
++
+         /// <summary>
+         /// How far a chase may stretch before the creature gives up its combatant. Between
+         /// RangePerception and this leash it keeps chasing but may switch to closer targets.
+         /// </summary>
+         [CommandProperty(AccessLevel.GameMaster)]
+-        public virtual int ChaseLeashRange => RangePerception * 2 + PetCombatRangeBonus;
++        public virtual int ChaseLeashRange => LeashRange;
+ 
+         // Herded creatures walk at a fixed standard pace regardless of their own speed
+         // (RunUO's forced 0.3, without its TransformMoveDelay inflation to 0.6).
