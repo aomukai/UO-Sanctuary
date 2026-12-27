@@ -105,6 +105,7 @@ public static class ValkyrieCastChecks
     }
     private static void Appearance(AmazonValkyrieBody b)
     {
+        Require(b.FindItemOnLayer(Layer.Helm)?.ItemID==0x2B6E,"Expected a Valkyrie circlet");
         Require(b.Kit!=null && b.Female && b.Body==0x191 && b.HairItemID==Hair.Long && b.HairHue==0x45E
             && b.CosmeticAppearance==SkeletonAppearance.ArmouredValkyrie && SummonBodyAppearance.For(0x191,b.CosmeticAppearance)==0 && MobileNameColours.ClickThroughSummon(b),"Human click-through Valkyrie");
         foreach(var layer in new[]{Layer.InnerTorso,Layer.Arms,Layer.InnerLegs,Layer.Neck,Layer.Gloves,Layer.Helm,Layer.OneHanded})
@@ -215,6 +216,7 @@ public static class ValkyrieCastChecks
         finally{target.Delete();}
         SkillHealth.SetBalance256(b,b.MaximumLife256-1025);PersistentMinions.Park(b);Ready(p);
         Require(ClassCombat.Perform(p,CombatAbility.Valkyrie,null,new(p.X+3,p.Y,p.Z),Core.TickCount),"Saved unpaid windup");var a=ClassCombat.For(p);a.EffectAt+=FixtureSpace.RetentionMilliseconds;a.NextAction+=FixtureSpace.RetentionMilliseconds;
+        if(!reload) b.FindItemOnLayer(Layer.Helm).ItemID=0x1412; // Simulate a pre-circlet save.
         PersistentMinions.Suspend(p);p.Internalize();NpcWorldAllocationChecks.Checked(NpcWorldAllocation.Capture());File.WriteAllText(Manifest,Json(new Saved(p.Serial.Value,point,Capture(b),NecromancerEffects.ManaBalance256(p),generation)));
         Log.Information("Learned Valkyrie:shared Amazon SC/right/quick admission,exact fractional once-only payment,candidate rollback/forward allocation and learned-only replacement;town presence and original items/resources/wounds/RNG/paid roster through two reloads,unpaid windup not replayed;current executable/search/item-only/sunder/client limits remain");
     }

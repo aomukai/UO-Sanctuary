@@ -45,6 +45,7 @@ internal sealed record ValkyrieKit(int Points, CraftResource Metal, MaterialRoll
 
 public partial class AmazonValkyrieBody
 {
+    private const int CircletGraphic = 0x2B6E;
     internal ValkyrieKit Kit => State?.Kit;
     // The initial mobile packet precedes the paid cast commit. Only legacy saved casts need the old art.
     internal SkeletonAppearance ChampionAppearance => State is { LearnedCast: true, Kit: null }
@@ -86,7 +87,7 @@ public partial class AmazonValkyrieBody
         Wear(0x1411, Layer.InnerLegs);
         Wear(0x1413, Layer.Neck);
         Wear(0x1414, Layer.Gloves);
-        Wear(0x1412, Layer.Helm);
+        Wear(CircletGraphic, Layer.Helm);
         Wear(0x26C0, Layer.OneHanded);
     }
 }
