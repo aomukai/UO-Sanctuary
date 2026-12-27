@@ -18,6 +18,8 @@ Carry the shovel in your backpack and double-click it within eight tiles of `(35
 
 Level 99 is the class cap. Cumulative XP requirements are half the previous curve, rounded up to whole XP. Existing characters keep their earned XP and gain any levels it now qualifies them for when the world loads. Each level grants five spendable stat points and one talent point. The old New Haven starting XP multiplier was removed. [Experience curve](../src/Sanctuary.Content/ExperienceLevels.cs)
 
+The **Points available** notice appears while you have unspent stat or talent points, or a fresh level-up. Drag its frame to move it anywhere; **Stats** and **Talents** open the character sheet or talent screen without dismissing it. Right-click the notice to dismiss it early; it returns when you earn more points or another level.
+
 | Control | Action |
 | --- | --- |
 | Left-click or hold ground / enemy | Move or approach and use the left action |

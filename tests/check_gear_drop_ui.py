@@ -55,7 +55,7 @@ def exercise(window, click, capture):
     subprocess.run(['xdotool', 'mousemove', '--window', window, '110', '110', 'click', '3'], check=True)
     command('identify')
     time.sleep(.7)
-    click(60, 114)
+    click(79, 140)  # Stats button on the movable points notice.
     time.sleep(.7)
     capture('t19-magic-find-status.png')
     # Save desktop for the same geometry-aware panel dismissal used by stat tests.

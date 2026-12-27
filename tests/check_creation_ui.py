@@ -38,7 +38,7 @@ def check(port, combat=False, choose_look=None, in_world=None):
         if combat:
             # Legacy AlwaysRun must never override the explicit Diablo Walk choice.
             preferences = {"always_run": True, "activate_chat_after_enter": False, "activate_chat_additional_buttons": True}
-            if any(os.environ.get(f"SANCTUARY_TEST_{test}_UI") == "1" for test in ("CARPENTRY", "INSCRIPTION", "MEALS", "SURVEYS", "GEM_SOCKETS")):
+            if any(os.environ.get(f"SANCTUARY_TEST_{test}_UI") == "1" for test in ("CARPENTRY", "INSCRIPTION", "MEALS", "SURVEYS", "GEM_SOCKETS", "PROGRESSION")):
                 # These checks click fixed item positions in the backpack.
                 preferences.update(containers_scale=100, container_scale_defaults_updated=True)
             (profile / "profile.json").write_text(json.dumps(preferences))
@@ -211,7 +211,7 @@ def check(port, combat=False, choose_look=None, in_world=None):
                     capture("pets-after-relog.png")
                     command("final")
                     print("Actual client: disconnect/relogin retained guardian identity, health and guard order.", flush=True)
-                if os.environ.get("SANCTUARY_TEST_EQUIPMENT_CRAFTING_UI") == "1" or os.environ.get("SANCTUARY_TEST_PROCESSING_UI") == "1" or os.environ.get("SANCTUARY_TEST_PETS_UI") == "1" or os.environ.get("SANCTUARY_TEST_RESURRECTION_UI") == "1" or os.environ.get("SANCTUARY_TEST_STATS_UI") == "1" or os.environ.get("SANCTUARY_TEST_LOOT_ONLY") == "1" or os.environ.get("SANCTUARY_TEST_TIMING_ONLY") == "1":
+                if os.environ.get("SANCTUARY_TEST_EQUIPMENT_CRAFTING_UI") == "1" or os.environ.get("SANCTUARY_TEST_PROCESSING_UI") == "1" or os.environ.get("SANCTUARY_TEST_PETS_UI") == "1" or os.environ.get("SANCTUARY_TEST_RESURRECTION_UI") == "1" or os.environ.get("SANCTUARY_TEST_STATS_UI") == "1" or os.environ.get("SANCTUARY_TEST_PROGRESSION_UI") == "1" or os.environ.get("SANCTUARY_TEST_LOOT_ONLY") == "1" or os.environ.get("SANCTUARY_TEST_TIMING_ONLY") == "1":
                     return
                 saved = json.loads((profile / "profile.json").read_text())
                 assert saved["diablo_run"] is False, "Walk preference was not saved to the character profile"

@@ -70,12 +70,12 @@ def exercise(window, click, capture):
     command("setup")
     time.sleep(1)
     capture("level-up-notification.png")
-    click(190, 114)  # New Talents notification button.
+    click(188, 140)  # Talents button on the movable points notice.
     command("talents")
     capture("level-up-talents.png")
     subprocess.run(["xdotool", "mousemove", "--window", window, "500", "200", "click", "3"], check=True)
     time.sleep(0.4)
-    click(60, 114)  # The Stats notification brings the character sheet forward.
+    click(79, 140)  # The Stats button on the points notice brings the character sheet forward.
     time.sleep(0.6)
     capture("stats-unspent.png")
     subprocess.run(["xdotool", "mousemove", "--window", window, "610", "41"], check=True)

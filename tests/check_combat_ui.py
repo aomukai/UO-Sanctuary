@@ -186,6 +186,10 @@ def exercise(window, click, capture):
         from check_stats_ui import exercise as stats_exercise
         stats_exercise(window, click, capture)
         return
+    if os.environ.get("SANCTUARY_TEST_PROGRESSION_UI") == "1":
+        from check_progression_notice import exercise as progression_exercise
+        progression_exercise(window, click, capture)
+        return
     if os.environ.get("SANCTUARY_TEST_LOOT_ONLY") == "1":
         click(538, 101)
         from check_loot_ui import exercise as loot_exercise

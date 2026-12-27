@@ -1,0 +1,166 @@
+diff --git a/src/ClassicUO.Client/Game/ClassCombatClient.cs b/src/ClassicUO.Client/Game/ClassCombatClient.cs
+index b6b11e8fd..c91d821e0 100644
+--- a/src/ClassicUO.Client/Game/ClassCombatClient.cs
++++ b/src/ClassicUO.Client/Game/ClassCombatClient.cs
+@@ -252,7 +252,7 @@ internal static partial class ClassCombatClient
+         ClassLootClient.Update();
+         ClassBeltClient.Update();
+         ClassSkillBindingsClient.Update(world);
+-        if (UIManager.GetGump<ProgressionButtonsGump>() == null)
++        if (UIManager.GetGump<ProgressionButtonsGump>() == null && ProgressionButtonsGump.ShouldShow(world))
+         {
+             UIManager.Add(new ProgressionButtonsGump(world));
+         }
+diff --git a/src/ClassicUO.Client/Game/UI/Gumps/ProgressionButtonsGump.cs b/src/ClassicUO.Client/Game/UI/Gumps/ProgressionButtonsGump.cs
+index 462028379..642afdf66 100644
+--- a/src/ClassicUO.Client/Game/UI/Gumps/ProgressionButtonsGump.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/ProgressionButtonsGump.cs
+@@ -1,40 +1,60 @@
+ // SPDX-License-Identifier: BSD-2-Clause
+-using System;
+ using ClassicUO.Game.Managers;
+ using ClassicUO.Game.UI.Controls;
+-using ClassicUO.Input;
+ using Sanctuary;
+ 
+ namespace ClassicUO.Game.UI.Gumps;
+ 
+ internal sealed class ProgressionButtonsGump : Gump
+ {
++    private const int PanelWidth = 252;
++    private const int PanelHeight = 100;
++    private const ushort TextHue = 0x0481;
++
+     private readonly Label _heading;
+-    private readonly PointButton _stats, _talents;
++    private readonly SanctuarySheetButton _stats, _talents;
+     private int _lastStats, _lastTalents;
+     private uint _lastNotice;
++
++    // A right-click dismisses the notice until the character earns points again
++    // or a new level-up banner arrives, so the gump stays closed while it is
++    // recreated from ClassCombatClient.Update.
++    private static bool _dismissed;
++    private static int _dismissedStats, _dismissedTalents;
++    private static uint _dismissedNotice;
++
+     public ProgressionButtonsGump(World world) : base(world, 0, 0)
+     {
++        Width = PanelWidth;
++        Height = PanelHeight;
+         X = 8;
+         Y = 70;
+-        CanMove = CanCloseWithRightClick = false;
+-        Add(new AlphaBlendControl(0.85f) { Width = 252, Height = 68, AcceptMouseInput = false });
+-        Add(_heading = new Label("Points available", true, 0x35) { X = 8, Y = 4, AcceptMouseInput = false });
+-        Add(_stats = new PointButton(8, "Spend attribute points", () => GameActions.OpenStatusBar(world)));
+-        Add(_talents = new PointButton(130, "Spend talent points", () => GameActions.Say("[Class")));
++        CanMove = CanCloseWithRightClick = true;
++        Add(new SanctuaryBackdrop("character-frame", Width, Height) { CanCloseWithRightClick = true });
++        _heading = Add(new Label("Points available", true, TextHue, font: 1) { X = 20, Y = 16, AcceptMouseInput = false });
++        Add(new Line(20, 42, PanelWidth - 40, 1, 0xFF486581) { AcceptMouseInput = false });
++        _stats = Add(new SanctuarySheetButton(20, 58, 103, "Stats", () => GameActions.OpenStatusBar(world)));
++        _talents = Add(new SanctuarySheetButton(129, 58, 103, "Talents", () => GameActions.Say("[Class")));
++        _stats.SetTooltip("Spend attribute points");
++        _talents.SetTooltip("Spend talent points");
+     }
++
+     public override void Update()
+     {
+-        bool ready = ClassCombatClient.Enabled && ClassStatsClient.Ready && World.InGame;
+-        int stats = ready ? ClassStatsClient.Get(StatField.Points) : 0;
+-        int talents = ready ? ClassStatsClient.Get(StatField.TalentPoints) : 0;
+-        bool leveled = ready && ClassStatsClient.LevelUpUntil != 0
+-            && unchecked((int)(ClassStatsClient.LevelUpUntil - Time.Ticks)) > 0;
+-        IsVisible = ready && (stats > 0 || talents > 0 || leveled);
+-        _heading.Text = leveled ? $"LEVEL {ClassStatsClient.Get(StatField.Level)}!" : "Points available";
+-        _stats.SetPoints("Stats", stats);
+-        _talents.SetPoints("Talents", talents);
+-        if (IsVisible && (stats > _lastStats || talents > _lastTalents || ClassStatsClient.LevelUpUntil != _lastNotice))
++        if (!ShouldShow(World))
++        {
++            Dispose();
++            return;
++        }
++
++        int stats = Points(StatField.Points);
++        int talents = Points(StatField.TalentPoints);
++        _heading.Text = Leveled() ? $"LEVEL {ClassStatsClient.Get(StatField.Level)}!" : "Points available";
++        _stats.SetCaption($"Stats +{stats}");
++        _stats.IsVisible = stats > 0;
++        _talents.SetCaption($"Talents +{talents}");
++        _talents.IsVisible = talents > 0;
++        if (stats > _lastStats || talents > _lastTalents || ClassStatsClient.LevelUpUntil != _lastNotice)
+         {
+             BringOnTop();
+         }
+@@ -43,36 +63,45 @@ internal sealed class ProgressionButtonsGump : Gump
+         _lastNotice = ClassStatsClient.LevelUpUntil;
+         base.Update();
+     }
+-    private sealed class PointButton : Control
++
++    protected override void CloseWithRightClick()
+     {
+-        private readonly Label _caption;
+-        private readonly Action _click;
+-        public PointButton(int x, string tooltip, Action click)
++        _dismissed = true;
++        _dismissedStats = Points(StatField.Points);
++        _dismissedTalents = Points(StatField.TalentPoints);
++        _dismissedNotice = ClassStatsClient.LevelUpUntil;
++        base.CloseWithRightClick();
++    }
++
++    public static bool ShouldShow(World world)
++    {
++        if (!ClassCombatClient.Enabled || !ClassStatsClient.Ready || !world.InGame)
+         {
+-            X = x;
+-            Y = 30;
+-            Width = 114;
+-            Height = 30;
+-            WantUpdateSize = false;
+-            AcceptMouseInput = true;
+-            _click = click;
+-            Add(new Line(0, 0, Width, Height, 0xFF494337) { AcceptMouseInput = false });
+-            Add(_caption = new Label("", true, 0x35) { X = 7, Y = 6, AcceptMouseInput = false });
+-            SetTooltip(tooltip);
++            _dismissed = false;
++            return false;
+         }
+-        public void SetPoints(string label, int points)
++
++        int stats = ClassStatsClient.Get(StatField.Points);
++        int talents = ClassStatsClient.Get(StatField.TalentPoints);
++        bool leveled = Leveled();
++        if (stats <= 0 && talents <= 0 && !leveled)
+         {
+-            IsVisible = points > 0;
+-            _caption.Text = $"{label} +{points}";
++            _dismissed = false;
++            return false;
+         }
+-        protected override void OnMouseUp(int x, int y, MouseButtonType button)
++
++        if (_dismissed && (stats > _dismissedStats || talents > _dismissedTalents
++            || ClassStatsClient.LevelUpUntil != _dismissedNotice))
+         {
+-            if (button == MouseButtonType.Left && MouseIsOver)
+-            {
+-                _click();
+-                Mouse.CancelDoubleClick = true;
+-            }
+-            base.OnMouseUp(x, y, button);
++            _dismissed = false;
+         }
++        return !_dismissed;
+     }
++
++    private static int Points(StatField field) =>
++        ClassCombatClient.Enabled && ClassStatsClient.Ready ? ClassStatsClient.Get(field) : 0;
++
++    private static bool Leveled() =>
++        ClassCombatClient.Enabled && ClassStatsClient.Ready && ClassStatsClient.LevelUpUntil != 0
++        && unchecked((int)(ClassStatsClient.LevelUpUntil - Time.Ticks)) > 0;
+ }
