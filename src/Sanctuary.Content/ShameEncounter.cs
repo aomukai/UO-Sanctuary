@@ -167,38 +167,54 @@ public partial class ShameEncounter : EncounterCreature
         creature.Hue = PirateSkin;
         creature.HairItemID = 0x203C;
         creature.HairHue = PirateHair;
-        var shirt = new FancyShirt(PirateShirt);
-        var pants = new LongPants(PirateTrousers);
-        var boots = new Boots(PirateBoots);
-        creature.AddItem(shirt);
-        creature.AddItem(pants);
-        creature.AddItem(boots);
+        // Costume pieces belong to the encounter profile, like its fixed weapons.
+        void Wear(Item item)
+        {
+            item.Movable = false;
+            creature.AddItem(item);
+        }
+
+        Wear(new FancyShirt(PirateShirt));
+        Wear(new LongPants(PirateTrousers));
+        Wear(new Boots(PirateBoots));
         if (LabMage(role) || role is ShameRole.Tidesinger or ShameRole.Stormcaller)
-            creature.AddItem(new Robe(role switch { ShameRole.FanaticExperimenter => 0x21, _ when LabMage(role) => 0x497, _ => 0x59B }));
+            Wear(new Robe(role switch { ShameRole.FanaticExperimenter => 0x21, _ when LabMage(role) => 0x497, _ => 0x59B }));
         else if (role is ShameRole.BoardingCaptain or ShameRole.FleetCaptain)
-            creature.AddItem(new TricorneHat(ghost ? GhostCaptainHat : 0x489));
+            Wear(new TricorneHat(ghost ? GhostCaptainHat : 0x489));
         else
-            creature.AddItem(new Bandana(PirateBandana));
+            Wear(new Bandana(PirateBandana));
         if (role == ShameRole.Corsair)
-            creature.AddItem(new Crossbow { Movable = false });
+            Wear(new Crossbow());
         else if (creature is ShameEncounter && !LabMage(role))
-            creature.AddItem(new Cutlass { Movable = false });
+            Wear(new Cutlass());
     }
 
     [AfterDeserialization]
-    private void RestoreBossCostume()
+    private void RestoreCostume()
     {
         if (Role is >= ShameRole.BoneCaptain and <= ShameRole.FleetCaptain)
             RestoreGhostCostumeAfterLoad(this);
+        else if (Body == 400)
+            Timer.DelayCall(() => FixLegacyClothing(this));
     }
 
     internal static void RestoreGhostCostumeAfterLoad(BaseCreature creature) =>
         Timer.DelayCall(() => RestoreGhostCostume(creature));
 
+    private static void FixLegacyClothing(BaseCreature creature)
+    {
+        if (creature.Deleted)
+            return;
+        foreach (var item in creature.Items)
+            if (item is FancyShirt or LongPants or Boots or Robe or TricorneHat or Bandana)
+                item.Movable = false;
+    }
+
     private static void RestoreGhostCostume(BaseCreature creature)
     {
         if (creature.Deleted)
             return;
+        FixLegacyClothing(creature);
         if (creature.HairHue == ParagonBodyHue)
         {
             creature.Hue = PirateSkin;
