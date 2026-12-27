@@ -39,6 +39,12 @@ Change shortcuts under **Options → Hotkeys**. Running trades defence for speed
 
 The starter belt holds one row. A dose removed by its hotkey frees that position. Multi-row belts hold more doses per column, and manual potion kegs provide storage between fights. The loot window saves its position between logins. Carried weight appears at the lower-right of the hotkey bar and turns red at your carrying limit. The nearby loot grid opens on its own while a lootable body is within five tiles; monster bodies are click-through, and only your own body still answers a click for recovery. Revive, Grim Ward and Find Potion reach a valid body up to eight tiles from the tile you click.
 
+### Amazon Valkyrie
+
+Summon her again after investing points to give her the new abilities. She gains **Extra Fast** at 5 points, a three-thrust **Jab** at 10, **Impale** after Jab at 15, and **Stone Skin** at 20. Her attacks use her summon rank and gain no Amazon skill synergies.
+
+Each cast rolls one metal for her plate and lance. Check pet stats to see the bonuses. Gold gives you magic find and gold find while she’s within 18 tiles. Verite restores her life and your mana at the same range. The other metals give her resistances and extra weapon damage. She keeps the roll across logins.
+
 ## Travel and recovery
 
 At **100.0 Animal Taming**, you can tame a wild polar bear on Dagger Isle, near **(3963, 508)** on Trammel. Double-click your bear to ride it. When you dismount, the same bear stands beside you. It uses the usual active mount slot, stabling, and bonding rules.

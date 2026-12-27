@@ -1,0 +1,26 @@
+diff --git a/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs b/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs
+--- a/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs
++++ b/src/ClassicUO.Client/Game/GameObjects/Views/MobileView.cs
+@@ -821,4 +821,5 @@
+             SkeletonAppearance.FleetCaptain => 2f,
+             SkeletonAppearance.BloodIncubus => 1.5f,
++            SkeletonAppearance.ArmouredValkyrie => 1.2f,
+             _ => 1f
+         };
+@@ -1057,5 +1058,5 @@
+             bool druidForm = entity == null && id == owner.DruidFormBody;
+             bool summonBody = entity == null && SummonBodyAppearance.IsBody(id);
+-            bool scaleEquipment = owner.SkeletonCosmetics is SkeletonAppearance.FleetCaptain or SkeletonAppearance.BloodIncubus;
++            bool scaleEquipment = owner.SkeletonCosmetics is SkeletonAppearance.FleetCaptain or SkeletonAppearance.BloodIncubus or SkeletonAppearance.ArmouredValkyrie;
+             float scale = druidForm ? owner.DruidFormScale
+                 : entity == null || scaleEquipment ? owner.SpecialBodyScale : 1f;
+diff --git a/src/ClassicUO.Client/Network/PacketHandlers.cs b/src/ClassicUO.Client/Network/PacketHandlers.cs
+--- a/src/ClassicUO.Client/Network/PacketHandlers.cs
++++ b/src/ClassicUO.Client/Network/PacketHandlers.cs
+@@ -4187,5 +4187,5 @@
+                     }
+                     else if (appearance != Sanctuary.SkeletonAppearance.SmallCorpse
+-                        && appearance <= Sanctuary.SkeletonAppearance.GrizzlyMetal
++                        && appearance <= Sanctuary.SkeletonAppearance.ArmouredValkyrie
+                         && world.Mobiles.TryGetValue(serial, out var mobile))
+                     {

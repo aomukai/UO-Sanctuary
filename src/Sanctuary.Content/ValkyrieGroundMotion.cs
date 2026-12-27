@@ -82,7 +82,7 @@ internal static class ValkyrieGroundMotion
         if(body.CantWalk){throw new NotSupportedException("Original Valkyrie ground motion is suspended by an external native walk flag");}
         RequireResources(body);
         var state=body.Prepared?.GroundMotion??throw new NotSupportedException("Missing original Valkyrie movement rates");
-        int percent=checked((run?state.RunVelocityPercent:state.WalkVelocityPercent)+bonus+PaladinVigor.VelocityPercent(body)-GearEffects.MovementSlowTotal(body));
+        int percent=checked((run?state.RunVelocityPercent:state.WalkVelocityPercent)+bonus+body.ExtraSpeed+PaladinVigor.VelocityPercent(body)-GearEffects.MovementSlowTotal(body));
         var plan=ValkyrieEquipmentAnimation.Plan(body,run?15:2,0,percent);return(plan.Velocity,plan.Speed);
     }
     private static void RequireResources(AmazonValkyrieBody body)

@@ -336,7 +336,10 @@ public static class EquipmentCrafting
     internal static MaterialRoll[] RollMaterial(Item item, CraftResource resource, Random random)
     {
         if (item is PotionTabard || ClassGear.Slot(item) == GearSlot.Arms) { return []; }
-        bool weapon = item is BaseWeapon;
+        return RollMaterial(item is BaseWeapon, resource, random);
+    }
+    internal static MaterialRoll[] RollMaterial(bool weapon, CraftResource resource, Random random)
+    {
         if (resource == CraftResource.Gold) { return [new(weapon ? "gold-find" : "magic-find", random.Next(1, 3))]; }
         if (resource == CraftResource.Verite) { return [new(weapon ? "mana-per-five" : "life-per-five", 1)]; }
         int choice = resource is CraftResource.Copper or CraftResource.Heartwood ? random.Next(4)

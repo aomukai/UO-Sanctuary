@@ -123,7 +123,7 @@ public partial class SkeletonGuardian : BaseCreature, IPersistentMinion
         NecromancerMinion { Kind: CombatAbility.BloodGolem } => SkeletonAppearance.BloodGolem,
         NecromancerMinion { Kind: CombatAbility.FireGolem } => SkeletonAppearance.FireGolem,
         IronGolemBody => SkeletonAppearance.IronGolem,
-        AmazonValkyrieBody => SkeletonAppearance.Valkyrie,
+        AmazonValkyrieBody valkyrie => valkyrie.ChampionAppearance,
         DruidGrizzlyBody bear => SkeletonAppearanceProtocol.Grizzly(GrizzlyUpgrades.HardRank(bear)),
         NecromancerMinion { IsMage: true } mage => SkeletonAppearanceProtocol.RaisedMage(MagePetBuffs.HardRank(mage), mage.MageElement),
         _ when NecromancerSkeletons.Kind(this) == CombatAbility.RaiseSkeleton =>
@@ -485,6 +485,20 @@ public sealed class PetStatsGump : DynamicGump
                 var stats = fighter.CombatProfile;
                 if (fighter is NecromancerMinion { IsMage: true } || stats.MaxDamage > 0)
                     text.Append($" | {DamageText(fighter)}");
+                if (fighter is AmazonValkyrieBody { Kit: {} kit })
+                {
+                    text.Append($"<BR>{CraftResources.GetName(kit.Metal)} plate and lance");
+                    if (kit.Points >= 5) text.Append(" | Extra Fast");
+                    if (kit.Points >= 10) text.Append($" | Jab {fighter.Rank}");
+                    if (kit.Points >= 15) text.Append($" | Impale {fighter.Rank}");
+                    if (kit.Points >= 20) text.Append(" | Stone Skin");
+                    foreach (var bonus in kit.Rolls.GroupBy(r => r.Code))
+                    {
+                        string label = bonus.Key.Replace('-', ' ');
+                        string unit = bonus.Key.EndsWith("-per-five") ? "" : "%";
+                        text.Append($"<BR>+{bonus.Sum(r => r.Value)}{unit} {label}");
+                    }
+                }
                 if (raised || fighter is NecromancerMinion)
                 {
                     text.Append($"<BR>Attack rating {stats.AttackRating} | Defense {stats.Defense}");
