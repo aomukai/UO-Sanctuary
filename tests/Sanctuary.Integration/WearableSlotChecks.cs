@@ -26,12 +26,12 @@ public static class WearableSlotChecks
             catch (Exception ex) { Log.Error(ex, "{Check}: failed", name); }
         }));
     private static void Require(bool ok, string reason) => CraftingChecks.Require(ok, reason);
-    private static void Set(Item item, string id)
+    private static void Set(Item item, string id, int level = 99)
     {
-        var before = ClassGear.Profiles.Convert(item, 99);
+        var before = ClassGear.Profiles.Convert(item, level);
         var basis = ClassGear.Base(item);
         var source = AffixBalance.Find(id);
-        var roll = AffixBalance.Roll(basis, 99, GearRarity.Magic, new Random(12), ClassGear.Implemented, source);
+        var roll = AffixBalance.Roll(basis, level, GearRarity.Magic, new Random(12), ClassGear.Implemented, source);
         ClassGear.Profiles.Store(item, before with { Roll = roll });
     }
     private static void RequireTooltip(Item item, string expected)
@@ -39,8 +39,38 @@ public static class WearableSlotChecks
         Require(item.PropertyList.Buffer.AsSpan().IndexOf(Encoding.Unicode.GetBytes(expected)) >= 0,
             $"Missing tooltip on {item}: {expected}");
     }
+    private static void RankBoundaries()
+    {
+        (int Level, int Rank)[] boundaries =
+        [
+            (1, 1), (12, 1), (13, 2), (24, 2), (25, 3), (36, 3), (37, 4), (48, 4),
+            (49, 5), (60, 5), (61, 6), (72, 6), (73, 7), (84, 7), (85, 8), (99, 8)
+        ];
+        foreach (var (level, rank) in boundaries)
+        {
+            var ears = new SilverEarrings();
+            var arms = new LeatherArms();
+            try
+            {
+                Set(ears, "Wearable:aura:Might", level);
+                var auraRank = ClassGear.State(ears).Roll.Affixes.SelectMany(a => a.Modifiers)
+                    .Single(m => m.Code == "wearer-aura").Value;
+                Require(auraRank == rank, $"Aura rank at level {level}: expected {rank}, got {auraRank}");
+                Set(arms, "Wearable:charge:Enchant", level);
+                int chargeRank = NamedGear.Charges(arms).Single().Rank;
+                Require(chargeRank == rank, $"Charge rank at level {level}: expected {rank}, got {chargeRank}");
+            }
+            finally
+            {
+                arms.Delete();
+                ears.Delete();
+            }
+        }
+    }
+
     private static void Check()
     {
+        RankBoundaries();
         var p = EquipmentCraftingChecks.Player("Wearable tester", EquipmentCraftingChecks.Row(nameof(LeatherArms)));
         var random = new Random(7611);
         var recipes = JewelleryCrafting.Recipes.Where(r => r.Type == nameof(SilverEarrings)).ToArray();
