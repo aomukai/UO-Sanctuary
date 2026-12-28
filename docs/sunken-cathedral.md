@@ -71,7 +71,13 @@ Survey actual Felucca walkable space first. Pick entire levels or seal off branc
 
 Ice and desert can each be a single floor. Inspect the Chamber of Stars and Malas to learn how void edges render. Prototype one walkable edge with collision and visibility tests. If new terrain is expensive, keep Ice's native floor and defer floating islands. No requirement for four floors per block.
 
-Use regional RGB ambient light in the world render pass, preserving local candle, spell and lava colours. Test standard and alternative lights, custom brightness, Night Sight, readable hazards and neutral UI. Clear the tint on exit, death relocation and reconnect. Keep client changes in Sanctuary's patch workflow. Leave frozen forks untouched during design.
+### Atmospheric lighting and elven Night Sight
+
+Suppress the **permanent elven Night Sight passive** inside every expedition floor and boss arena. Restore it immediately on leaving, including death relocation. Keep normal racial lighting at the surface hub and elsewhere in Felucca. In the server's PlayerMobile light calculation, gate only the racialNightSight contribution on expedition membership. Leave equipment, spells and potions unchanged.
+
+Use colour and contrast to set the mood. A player without Night Sight should be able to follow paths, see stairs and gates, spot ledges and read combat warnings without carrying a light. Check the darkest route with an elf and a human under identical settings and no other light bonuses. Both should see the same ambient lighting inside. Verify the elf regains the passive outside, then test reconnects on both sides of the boundary and an independent Night Sight source inside.
+
+Use regional RGB ambient light in the world render pass, preserving local candle, spell and lava colours. Test standard and alternative lights, custom brightness, Night Sight, readable hazards and neutral UI. Recalculate the tint and personal light on every region change and reconnect. Keep client changes in Sanctuary's patch workflow. Leave frozen forks untouched during design.
 
 ## What changes on entry
 
