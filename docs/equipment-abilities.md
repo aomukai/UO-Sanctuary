@@ -18,7 +18,7 @@ Warmth improves personal mana regeneration. The other effects use the usual frie
 
 ## Arms and belts
 
-A charged suffix starts with 100 uses of Cyclone Armour, Oak Sage, Spirit of Barbs, Enchant, Lower Resist, Confuse or Poison Dagger. Double-click the equipped item to cast. Use the repair service to refill it. Poison Dagger needs a dagger and consumes a charge when the swing starts, including on a miss.
+A charged suffix starts with 100 uses of Cyclone Armour, Oak Sage, Spirit of Barbs, Enchant, Lower Resist, Confuse or Poison Dagger. Double-click the equipped item to cast. Normal vendor repair also restores spell charges, even at full durability. The gold fee scales with the fraction of charges missing across the item. A completely empty item costs one full durability repair to recharge, plus any actual durability work. No Magic Essence is required. Poison Dagger needs a dagger and consumes a charge when the swing starts, including on a miss.
 
 ## Combat triggers
 

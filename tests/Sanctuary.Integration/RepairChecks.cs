@@ -103,8 +103,8 @@ public static class RepairChecks
         int maximum = native.MaximumDurability ?? 0; int hits = native.Durability ?? -1;
         return (int)((long)TradePrices.Quote(item, item.ItemData.Value) * (maximum - hits) / maximum);
     }
-    private static string QuoteJson(RepairRequest request) =>
-        JsonSerializer.Serialize(new { Gold = request.Gold, Costs = request.Costs.Select(c => new { Type = c.Type.Name, c.Amount }) });
+    private static string QuoteJson(RepairRequest request, int goldAdjustment = 0) =>
+        JsonSerializer.Serialize(new { Gold = request.Gold + goldAdjustment, Costs = request.Costs.Select(c => new { Type = c.Type.Name, c.Amount }) });
     internal static void Approach(PlayerMobile player, BaseVendor vendor)
     {
         for (int x = -3; x <= 3; x++)
@@ -118,8 +118,49 @@ public static class RepairChecks
         }
         player.MoveToWorld(vendor.Location, vendor.Map);
     }
+    private static void ChargedWearables(PlayerMobile player)
+    {
+        var vendor = TownMarkets.Profiles.At("Felucca/Britain/Tailor");
+        Approach(player, vendor);
+        foreach (Item item in new Item[] { new LeatherArms(), new BodySash() })
+        {
+            player.Backpack.DropItem(item);
+            WearableSlotChecks.Set(item, "Wearable:charge:Enchant");
+            NamedCharge Pool() => NamedGear.Charges(item).Single();
+            RepairRequest Quote() => EquipmentRepairs.Quote(player, item, vendor);
+            Require(NamedGear.ChangeCharges(item, Pool(), -50), "Spend half");
+            var half = Quote();
+            int price = TradePrices.Quote(item, item.ItemData.Value);
+            Require(half is { RestoreCharges: 50, Costs.Length: 0 } && half.Gold == Math.Max(1, price / 2),
+                "Charge-only repair fee " + item);
+            Fund(player, half);
+            Require(NamedGear.ChangeCharges(item, Pool(), -50), "Spend remainder");
+            string before = Inventory(player);
+            Require(!EquipmentRepairs.Commit(half, out _) && Inventory(player) == before, "Stale recharge");
+            Damage(item, 10);
+            var full = Quote();
+            Require(full is { RestoreCharges: 100, Durability: true, Costs.Length: 0 }
+                && full.Gold == Fee(item) + Math.Max(1, price), "Combined repair price " + item);
+            Fund(player, full);
+            int gold = player.Backpack.GetAmount(typeof(Gold));
+            Require(EquipmentRepairs.Commit(full, out var result) && result.Charges == 100
+                && Pool().Current == 100 && GearDetails.Read(item).Durability == 20
+                && player.Backpack.GetAmount(typeof(Gold)) == gold - full.Gold && Quote() == null
+                && !EquipmentRepairs.Commit(full, out _), "Combined repair payment " + item);
+            item.Delete();
+            ClearResources(player);
+        }
+    }
+
     private static void Check()
     {
+        foreach (var mask in new[] { nameof(DeerMask), nameof(BearMask) })
+        {
+            var row = EquipmentCrafting.Recipes.First(r => r.Type == mask);
+            var stock = TownMarkets.Equipment(row, 99, GearRarity.Normal, new Random(21));
+            Require(ClassGear.State(stock).ClassSkills.Length == 3, "Vendor grants " + mask);
+            stock.Delete();
+        }
         new Static(0xFAF).MoveToWorld(new Point3D(5551, 1150, 0), Map.Trammel);
         new Static(0xFB1).MoveToWorld(new Point3D(5551, 1151, 0), Map.Trammel);
         var smithVendor = TownMarkets.Profiles.At("Felucca/Britain/Smith");
@@ -128,6 +169,21 @@ public static class RepairChecks
         foreach (var skill in new[] { SkillName.Blacksmith, SkillName.Tailoring, SkillName.Fletching, SkillName.Tinkering })
         { var player = Player(skill); players.Add(skill, player); Approach(player, smithVendor); }
 
+        ChargedWearables(players[SkillName.Tailoring]);
+        var steel = NamedGear.Create("unique/135", 99, new Random(317), identified:true);
+        var buyer = players[SkillName.Blacksmith];
+        buyer.Backpack.DropItem(steel);
+        foreach (var pool in NamedGear.Charges(steel).ToArray())
+            Require(NamedGear.ChangeCharges(steel,pool,-pool.Current),"Drain Spellsteel");
+        var refill = EquipmentRepairs.Quote(buyer,steel,smithVendor);
+        Require(refill is { SpellRefills.Length: > 1, Costs.Length: 0 }
+            && refill.Gold == TradePrices.Quote(steel,steel.ItemData.Value),"Full recharge price");
+        Fund(buyer,refill);
+        Require(EquipmentRepairs.Commit(refill,out _) && NamedGear.Charges(steel).All(c => c.Current == c.Capacity),
+            "Normal repair did not recharge every spell");
+        steel.Delete();
+        ClearResources(buyer);
+        Approach(players[SkillName.Tailoring], smithVendor);
         int repaired = 0;
         foreach (var row in EquipmentCrafting.Recipes)
         {
@@ -261,20 +317,20 @@ public static class RepairChecks
         Require(wand.Charges == capacity - 1, "Native charge consumer did not spend charge");
         Damage(wand, 0);
         var combined = EquipmentRepairs.Quote(wood, wand, npcBowyer, charges: -1);
-        Require(combined.RestoreCharges == 1 && combined.Costs.SequenceEqual(new[] { new RepairCost(typeof(MagicEssence), 1) })
-            && combined.Gold == Fee(wand) + EquipmentRepairs.Tier(GearTier.Normal).Gold, "Combined wand work billed wrongly");
+        Require(combined.RestoreCharges == 1 && combined.Costs.Length == 0
+            && combined.Gold == Fee(wand) + Math.Max(1, TradePrices.Quote(wand, wand.ItemData.Value) / capacity), "Combined wand work billed wrongly");
         Fund(wood, combined);
         Require(EquipmentRepairs.Commit(combined, out _, new Rolls(false, false)) && wand.Charges == capacity
             && wand.HitPoints == wand.MaxHitPoints, "Combined wand work failed");
         ClearResources(wood); wand.Charges = Math.Max(0, capacity - 2);
         int maximumBefore = wand.MaxHitPoints;
         var recharge = EquipmentRepairs.Quote(wood, wand, npcBowyer, durability: false, charges: 1);
-        Require(recharge.Costs.SequenceEqual(new[] { new RepairCost(typeof(MagicEssence), 1) }), "Charge-only billed materials");
+        Require(recharge.Costs.Length == 0, "Charge-only billed materials");
         Fund(wood, recharge);
         int essenceBefore = wood.Backpack.GetAmount(typeof(MagicEssence)); int goldBeforeWand = wood.Backpack.GetAmount(typeof(Gold));
         Require(EquipmentRepairs.Commit(recharge, out var savedResult, new Rolls(true, false)) && savedResult.SavedResources
             && wood.Backpack.GetAmount(typeof(MagicEssence)) == essenceBefore
-            && wood.Backpack.GetAmount(typeof(Gold)) == goldBeforeWand - EquipmentRepairs.Tier(GearTier.Normal).Gold
+            && wood.Backpack.GetAmount(typeof(Gold)) == goldBeforeWand - recharge.Gold
             && wand.Charges == capacity - 1 && wand.MaxHitPoints == maximumBefore, "Saved recharge changed resources or durability");
         var insufficientFee = EquipmentRepairs.Quote(wood, wand, vendor: npcBowyer, durability: false, charges: -1);
         foreach (var cost in insufficientFee.Costs)
@@ -313,9 +369,10 @@ public static class RepairChecks
         var throwingQuote = EquipmentRepairs.Quote(wood, throwing, npcBowyer, durability: false, charges: -1);
         Require(throwingQuote is { RestoreCharges: 1 } && throwing.HitPoints == throwing.MaxHitPoints,
             "Could not quote a refill for an undamaged throwing weapon");
+        // The next boot uses the increased tier fee below for throwing refills only.
         File.WriteAllText(Pathname, JsonSerializer.Serialize(new Saved(smith.Serial.Value, sword.Serial.Value, wand.Serial.Value,
             QuoteJson(persisted), capacity, smithVendor.Serial.Value, retained.Serial.Value, 20, throwing.Serial.Value,
-            NamedAmmunition.Remaining(throwing), wood.Serial.Value, QuoteJson(throwingQuote))));
+            NamedAmmunition.Remaining(throwing), wood.Serial.Value, QuoteJson(throwingQuote, goldAdjustment: 10))));
         File.WriteAllText(Path.Join(Core.BaseDirectory, "Data/Sanctuary/Balance/repairs.json"),
             JsonSerializer.Serialize(new[] { EquipmentRepairs.Settings with
             { Tiers = EquipmentRepairs.Settings.Tiers.Select(t => t with { Gold = t.Gold + 10 }).ToArray() } }));

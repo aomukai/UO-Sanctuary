@@ -74,9 +74,10 @@ public sealed class RepairGump : DynamicGump
         if (_request == null)
         {
             bool damaged = native.Durability < native.MaximumDurability && native.MaximumDurability > 0;
-            if (damaged)
+            bool recharge = _pools.Any(pool => !pool.Ammunition && pool.Current < pool.Capacity);
+            if (damaged || recharge)
             {
-                b.AddButton(22, 135, 4005, 4007, 1); b.AddLabel(57, 135, 0x481, "Repair durability");
+                b.AddButton(22, 135, 4005, 4007, 1); b.AddLabel(57, 135, 0x481, recharge ? "Repair and refill spell charges" : "Repair durability");
             }
             if (_pools.Length > 0)
             {
@@ -111,7 +112,7 @@ public sealed class RepairGump : DynamicGump
             {
                 b.AddLabel(22, y, 0x481, $"{cost.Amount} x {ResourceName(cost.Type)}"); y += 26;
             }
-            string restored = ammunition ? "Throwing quantity" : $"{_request.Charge?.Name} charges";
+            string restored = ammunition ? "Throwing quantity" : _request.SpellRefills.Length > 1 ? "Spell charges" : $"{_request.Charge?.Name} charges";
             b.AddLabel(22, 235, 0x481, _request.RestoreCharges > 0
                 ? $"Gold fee: {_request.Gold}. {restored} to restore: {_request.RestoreCharges}."
                 : $"Gold fee: {_request.Gold}.");
@@ -120,7 +121,7 @@ public sealed class RepairGump : DynamicGump
             {
                 b.AddLabel(22, 275, 0x47E, ammunition ? "No durability loss." : "No durability loss or physical material cost.");
             }
-            b.AddLabel(22, 310, 0x47E, $"{bracket.SavingChance}% chance to save all materials and essence.");
+            if (_request.Costs.Length > 0) b.AddLabel(22, 310, 0x47E, $"{bracket.SavingChance}% chance to save materials.");
             b.AddLabel(22, 345, 0x47E, "Resources come from your backpack. No personal tool needed.");
             b.AddLabel(22, 375, 0x47E, "Have the full quoted resources available before confirming.");
             b.AddButton(22, 400, 4005, 4007, 6); b.AddLabel(57, 400, 0x481, "Confirm");
@@ -143,7 +144,7 @@ public sealed class RepairGump : DynamicGump
                 string restored = _request.Charge?.Ammunition == true ? "Throwing quantity" : "Charges";
                 string amount = result.Charges > 0 ? $" {restored} restored: {result.Charges}." : "";
                 _owner.SendMessage(_request.Durability ? $"Work complete. Durability restored.{amount}" : $"Work complete.{amount}");
-                if (result.SavedResources) { _owner.SendMessage("Your materials and essence were saved."); }
+                if (result.SavedResources && _request.Costs.Length > 0) { _owner.SendMessage("Your materials were saved."); }
                 if (_request.Durability && _vendor is LongWinfeng longWinfeng)
                     longWinfeng.AfterRepair(_owner);
             }

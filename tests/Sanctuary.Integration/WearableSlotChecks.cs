@@ -26,7 +26,7 @@ public static class WearableSlotChecks
             catch (Exception ex) { Log.Error(ex, "{Check}: failed", name); }
         }));
     private static void Require(bool ok, string reason) => CraftingChecks.Require(ok, reason);
-    private static void Set(Item item, string id, int level = 99)
+    internal static void Set(Item item, string id, int level = 99)
     {
         var before = ClassGear.Profiles.Convert(item, level);
         var basis = ClassGear.Base(item);
