@@ -29,7 +29,7 @@ public static class AmazonBow
         if(ClassCombat.Existing(owner) is{} session && Handles(session.PendingAbility)
             && (!BowLaunch.WeaponAllowed(owner) || CombatTiming.Equipped(owner)?.Serial!=session.PendingWeapon)){Cancel(owner);}
     }
-    private static bool Aim(PlayerMobile owner,Point3D point)=>owner.Map!=null && owner.Map!=Map.Internal
+    internal static bool Aim(PlayerMobile owner,Point3D point)=>owner.Map!=null && owner.Map!=Map.Internal
         && point.X>=0 && point.Y>=0 && point.X<owner.Map.Width && point.Y<owner.Map.Height
         && (point.X!=owner.X || point.Y!=owner.Y) && owner.InRange(point,CombatProtocol.SightRange)
         && Math.Abs(point.Z-owner.Z)<16 && owner.InLOS(new Point3D(point.X,point.Y,point.Z+12))

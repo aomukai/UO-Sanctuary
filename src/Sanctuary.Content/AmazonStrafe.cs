@@ -56,15 +56,47 @@ public static class AmazonStrafe
         bool ground=selected==Serial.Zero;
         if(!ground && !ClassCombat.IsHostile(owner,World.FindMobile(selected))){return false;}
         var values=SkillMechanics.Values(owner,CombatAbility.Strafe);var candidates=Candidates(owner);
-        var target=ground?Target(owner,(Serial)uint.MaxValue,true):World.FindMobile(selected);
+        if(candidates.Count==0)
+        {
+            // Keep the binding for held input. An unpaid windup has no burst to lock or cycle.
+            if(!SkillCombat.Begin(owner,CombatAbility.Strafe,Serial.Zero,point,now,
+                (p,_,_,aim)=>AmazonBow.Aim(p,aim),requireMana:false,timing:CombatTiming.For(owner,CombatAbility.BasicAttack))){return false;}
+            var pending=ClassCombat.For(owner);
+            pending.PendingLeft=pending.HeldAbility==CombatAbility.Strafe && pending.HeldAttack;
+            return true;
+        }
+        var target=candidates.Find(x=>x.Serial==selected)??candidates.MinBy(x=>x.Serial.Value);
         var timing=Timing(CombatTiming.Weapon(CombatTiming.Equipped(owner)).Family,CombatTiming.WeaponSequenceAdvance(owner));
         if(!SkillCombat.Begin(owner,CombatAbility.Strafe,selected,point,now,(p,_,_,_)=>p.Map!=null && p.Map!=Map.Internal && !SpellHelper.IsTown(p.Location,p),timing:timing)){return false;}
         var session=ClassCombat.For(owner);
         if(!NecromancerEffects.Pay(owner,values.Mana256))
         {session.PendingAbility=CombatAbility.None;return false;}
         session.PendingLeft=session.HeldAbility==CombatAbility.Strafe && session.HeldAttack;
-        session.Strafe=new(CombatTiming.Equipped(owner).Serial,target?.Serial??(Serial)uint.MaxValue,owner.Map,owner.Location,WeaponMissiles.NewCast(),
+        session.Strafe=new(CombatTiming.Equipped(owner).Serial,target.Serial,owner.Map,owner.Location,WeaponMissiles.NewCast(),
             Count(values,candidates.Count,ground),0,0,CombatTiming.WeaponSequenceAdvance(owner),timing.EffectFrame,session.EffectAt,session.NextAction);
+        return true;
+    }
+    internal static bool ReleaseSingle(PlayerMobile owner)
+    {
+        var point=ClassCombat.For(owner).PendingPoint;
+        if(!AmazonBow.Aim(owner,point) || !BowLaunch.WeaponAllowed(owner)){return false;}
+        var weapon=CombatTiming.Equipped(owner);
+        var raw=ClassStats.WeaponBaseDamage(owner);
+        var damage=BowLaunch.FromSource(raw.Min*256,raw.Max*256,0,0,128,ClassStats.PhysicalDamageBonus(owner,weapon),0,
+            ClassGear.Bonus(owner,"dmg-demon%"),ClassGear.Bonus(owner,"dmg-undead%"),
+            NamedCombat.ProjectileCritical(owner,AmazonBow.LaunchRandom),BowLaunch.WeaponElements(owner,weapon)) with
+        {
+            PhysicalSupplement=BowLaunch.PhysicalSupplement(owner,weapon,128),
+            Quiver=QuiverEquipment.Element(owner),
+            SourcePoisonFrames=Venoms.State(owner)!=null
+        };
+        var pierce=PlayerPierceActions.Capture(owner);
+        var ray=new FanRay((point.X-owner.X)*2,(point.Y-owner.Y)*2,0x21,0);
+        if(WeaponMissiles.Launch(owner,CombatAbility.BasicAttack,ray,damage,WeaponMissiles.NewCast(),
+            PlayerPierceActions.Budget(pierce,WeaponMissiles.CurrentPierce(owner),AmazonBow.LaunchRandom),nextDelay:0,
+            missile:BowAmmunition.AmmoType(owner,weapon)==typeof(Bolt)?"bolt":"arrow")<=0){return false;}
+        pierce?.Commit();
+        AmazonBowEffects.Release(owner,CombatAbility.BasicAttack);
         return true;
     }
     internal static bool Resolve(PlayerMobile owner,long now)
