@@ -1,0 +1,120 @@
+diff --git a/src/ClassicUO.Client/Game/ClassCombatClient.cs b/src/ClassicUO.Client/Game/ClassCombatClient.cs
+index c91d821e0..fee3b2791 100644
+--- a/src/ClassicUO.Client/Game/ClassCombatClient.cs
++++ b/src/ClassicUO.Client/Game/ClassCombatClient.cs
+@@ -87,6 +87,23 @@ internal static partial class ClassCombatClient
+         }
+     }
+     private static int _leftRange = 1;
++    private static uint _rangedEngagement;
++
++    // Adjacent attacks and two-tile polearms still disengage on a ground click.
++    private static bool KeepAim(uint target, int range) => target != 0 && range > 2;
++
++    public static void BeginManualMove(World world)
++    {
++        uint selected = _target != 0 ? _target : world.TargetManager.LastAttack;
++        if (!KeepAim(selected, _leftRange))
++        {
++            Stop(world);
++            return;
++        }
++        _rangedEngagement = selected;
++        StopMovement(world);
++    }
++
+     private static byte _animation;
+     private static int _animationCycle;
+     private static uint _animationUntil;
+@@ -133,7 +150,7 @@ internal static partial class ClassCombatClient
+         _pendingDoorClick = null;
+         _groundWasHold = _groundCancelled = false;
+         _attackHeld = _attackGesture = false;
+-        _sequence = _target = 0;
++        _sequence = _target = _rangedEngagement = 0;
+         _lastPath = Time.Ticks - PursuitUpdateMs;
+         _hostiles.Clear(); _allies.Clear(); MovementOnly = false;
+         _selectionFallback = null;
+@@ -289,6 +306,8 @@ internal static partial class ClassCombatClient
+         if (Math.Max(Math.Abs(targetX - playerX), Math.Abs(targetY - playerY)) <= range
+             && Math.Abs(targetZ - playerZ) < 16)
+         {
++            if (KeepAim(_target, range))
++                _rangedEngagement = _target;
+             if (_pursuing)
+             {
+                 world.Player.Pathfinder.StopAutoWalk();
+@@ -296,6 +315,15 @@ internal static partial class ClassCombatClient
+             }
+             return;
+         }
++        // Initial clicks can approach. Leaving range after engagement must
++        // release only the attack, preserving the player's movement route.
++        if (_rangedEngagement == _target)
++        {
++            _target = _rangedEngagement = 0;
++            world.TargetManager.LastAttack = 0;
++            Send(CombatRequest.Stop);
++            return;
++        }
+         if (unchecked((int)(Time.Ticks - _lastPath)) >= PursuitUpdateMs
+             && world.Player.Walker.LastStepRequestTime <= Time.Ticks
+             && (!world.Player.Pathfinder.AutoWalking || targetX != _pathX || targetY != _pathY
+@@ -370,7 +398,7 @@ internal static partial class ClassCombatClient
+     {
+         _rightHeld = _groundHeld = _attackHeld = false;
+         StopMovement(world);
+-        _target = 0;
++        _target = _rangedEngagement = 0;
+         _lastPath = Time.Ticks - PursuitUpdateMs;
+         if ((Left == CombatAbility.Raven || ClassAbilities.NecromancerCurse(Left)) && SpellTarget(Left, target))
+         {
+@@ -403,7 +431,7 @@ internal static partial class ClassCombatClient
+         }
+         _rightHeld = _groundHeld = _attackHeld = false;
+         StopMovement(world);
+-        _target = 0;
++        _target = _rangedEngagement = 0;
+         world.TargetManager.LastAttack = 0;
+         if (cancelPending)
+             Send(CombatRequest.Stop);
+@@ -527,7 +555,7 @@ internal static partial class ClassCombatClient
+         }
+         if (IsGround(obj))
+         {
+-            Stop(world);
++            BeginManualMove(world);
+             if (!Keyboard.Shift && obj is GameObject point)
+             {
+                 WalkToCursor(world, point.X, point.Y, point.Z);
+@@ -624,7 +652,7 @@ internal static partial class ClassCombatClient
+         if (!startsOnDoor && !IsGround(selected))
+             return false;
+ 
+-        Stop(world);
++        BeginManualMove(world);
+         _groundHeld = _groundGesture = true;
+         _groundStartsOnDoor = startsOnDoor;
+         _groundWasHold = _groundCancelled = false;
+@@ -911,7 +939,7 @@ internal static partial class ClassCombatClient
+         }
+         _groundHeld = false;
+         StopMovement(world);
+-        _target = 0;
++        _target = _rangedEngagement = 0;
+         _rightHeld = true;
+         _heldAbility = Right;
+         _heldUnit = !groundAim && obj is Mobile enemy && (Right != CombatAbility.Raven || SpellTarget(Right, enemy)) ? enemy.Serial : 0;
+diff --git a/src/ClassicUO.Client/Game/Scenes/GameSceneInputHandler.cs b/src/ClassicUO.Client/Game/Scenes/GameSceneInputHandler.cs
+index ac0324b61..17b27bef1 100644
+--- a/src/ClassicUO.Client/Game/Scenes/GameSceneInputHandler.cs
++++ b/src/ClassicUO.Client/Game/Scenes/GameSceneInputHandler.cs
+@@ -437,7 +437,7 @@ namespace ClassicUO.Game.Scenes
+             SelectedObject.LastLeftDownObject = null;
+             _world.DelayedObjectClickManager.Clear();
+             StopFollowing();
+-            ClassCombatClient.Stop(_world);
++            ClassCombatClient.BeginManualMove(_world);
+ 
+             if (ClassBeltClient.TryAim(_world, out var x, out var y, out var z, groundFirst: true))
+                 _world.Player.Pathfinder.WalkDirectTo(x, y, z);

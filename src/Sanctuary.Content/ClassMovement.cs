@@ -32,6 +32,10 @@ public static class ClassMovement
         AmazonFend.Cancel(player);
         AmazonMelee.Cancel(player);
         AmazonBow.Cancel(player);
+        // Interrupt the windup without dropping the selected target or resetting recovery.
+        if (session.Target != Serial.Zero && session.PendingAbility == CombatAbility.BasicAttack
+            && CombatTiming.Range(player, session.PendingAbility) > 2)
+            session.PendingAbility = CombatAbility.None;
         BarbarianWhirlwind.ExternalMove(player);
         // Bash/Stun are interruptible. Cancel on the accepted step itself,
         // so returning to the origin before the event cannot revive a paid packet.
