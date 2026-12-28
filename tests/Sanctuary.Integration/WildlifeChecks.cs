@@ -20,6 +20,7 @@ public static class WildlifeChecks
 
     public static void Configure()
     {
+        Register("moving-fire-check", MovementChecks.Ranged);
         Register("grey-check", GreyCombat);
         Register("wildlife-check", Survey);
         Register("wildlife-migration-check", Migration);

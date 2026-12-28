@@ -15,6 +15,41 @@ public static class MovementChecks
         }
     }
 
+    public static void Ranged()
+    {
+        var player = new PlayerMobile { Body = 0x190, Player = true, Str = 100, Dex = 100 };
+        var enemy = new Skeleton { Frozen = true };
+        var bow = new Bow();
+        try
+        {
+            ClassCreation.Profiles.Assign(player, DiabloClass.Amazon);
+            var point = CombatPractice.FindFloor(Map.Felucca, 1382, 1495);
+            player.MoveToWorld(point, Map.Felucca);
+            enemy.MoveToWorld(point, Map.Felucca);
+            enemy.SetHits(500);
+            enemy.Hits = 500;
+            player.Str = player.Dex = 100;
+            ClassGear.Profiles.Convert(bow, 1, GearRarity.Normal, new Random(173));
+            Require(player.EquipItem(bow), "Cannot equip bow");
+            Require(ClassCombat.Begin(player, enemy), "Cannot select skeleton");
+            using var random = new CombatRandom();
+            var session = ClassCombat.For(player);
+            CombatTestActions.Step(player, Core.TickCount);
+            int hp = enemy.Hits;
+            Require(hp < 500, "First shot missed");
+            player.X += 2;
+            ClassMovement.Moved(player, Direction.East | Direction.Running);
+            ClassCombat.UpdateCombat(player, Core.TickCount);
+            Require(session.Target == enemy.Serial && session.PendingAbility == CombatAbility.None, "Lost aim while running");
+            CombatTestActions.Step(player, session.NextAction + 1000);
+            Require(enemy.Hits < hp, "Did not resume after moving");
+            player.X = enemy.X + bow.MaxRange + 1;
+            ClassCombat.UpdateCombat(player, session.NextAction + 1000);
+            Require(session.Target == Serial.Zero, "Chased out of range");
+        }
+        finally { player.Delete(); enemy.Delete(); bow.Delete(); }
+    }
+
     public static void Check()
     {
         var player = new PlayerMobile { Body = 0x190, Name = "MovementCheck", Player = true };

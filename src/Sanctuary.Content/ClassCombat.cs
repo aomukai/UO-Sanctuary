@@ -13,6 +13,7 @@ public static class ClassCombat
 {
     public sealed class Session
     {
+        internal bool RangedEngaged;
         internal Serial WildTarget;
         internal long WildUntil;
         public Serial Target { get; internal set; }
@@ -286,6 +287,7 @@ public static class ClassCombat
         {
             return false;
         }
+        session.RangedEngaged = false;
         session.Target = target.Serial;
         session.Started = session.LastProgress = Core.TickCount;
         session.LastPosition = from.Location;
@@ -457,6 +459,18 @@ public static class ClassCombat
             session.LastProgress = now;
         }
         var range = CombatTiming.Range(from, session.Left);
+        if (range > 2)
+        {
+            if (from.InRange(target, range))
+                session.RangedEngaged = true;
+            else if (session.RangedEngaged)
+            {
+                Stop(from);
+                return;
+            }
+            if (ClassMovement.IsMoving(from, now))
+                return;
+        }
         if (!from.InRange(target, range) || !from.InLOS(target))
         {
             if (now - session.LastProgress >= 8000 || now - session.Started >= 30000)
