@@ -19,7 +19,7 @@ public static class StrafeChecks
     private sealed class Minimum:Random{public override int Next(int max)=>0;public override int Next(int min,int max)=>min;}
     private sealed record Saved(uint Owner,uint Target,uint Bow,uint Ring,uint Ammo,Point3D Origin,WeaponFlight Flight,WeaponFlightLease Lease,int Health,int Mana,int Quantity);
     private static string Manifest=>Path.Join(Core.BaseDirectory,"strafe.json");
-    public static void Configure(){Register("strafe-check",Check);Register("strafe-reload-check",Reload);Register("strafe-input-check",Input);}
+    public static void Configure(){Register("strafe-empty-check",()=>Controlled(EmptyShots));Register("strafe-check",Check);Register("strafe-reload-check",Reload);Register("strafe-input-check",Input);}
     private static void Register(string name,Action action)=>ConsoleInputHandler.RegisterCommand(name,"Strafe resource, rollback, target, flight, input and reload inspection",_=>Core.LoopContext.Post(()=>
     {try{action();Log.Information("{Name}: passed",name);}catch(Exception e){Log.Error(e,"{Name}: failed",name);}}));
     private static void Require(bool value,string why){if(!value){throw new InvalidOperationException(why);}}
@@ -33,7 +33,7 @@ public static class StrafeChecks
     private static void Controlled(Action action)
     {var random=AmazonBow.LaunchRandom;var hit=WeaponMissiles.HitRoll;var damage=WeaponMissiles.DamageRoll;var block=SourceBlocking.BlockRoll;var items=WeaponMissiles.ItemEffects;try{AmazonBow.LaunchRandom=new Minimum();WeaponMissiles.HitRoll=()=>0;WeaponMissiles.DamageRoll=_=>0;SourceBlocking.BlockRoll=_=>99;WeaponMissiles.ItemEffects=new Minimum();action();}finally{AmazonBow.LaunchRandom=random;WeaponMissiles.HitRoll=hit;WeaponMissiles.DamageRoll=damage;SourceBlocking.BlockRoll=block;WeaponMissiles.ItemEffects=items;}}
     private static void Begin(PlayerMobile p,Mobile target=null)
-    {Ready(p);var ammo=BowAmmunition.Stack(p,CombatTiming.Equipped(p));int quantity=ammo.Amount,mana=NecromancerEffects.ManaBalance256(p);Require(ClassCombat.Perform(p,CombatAbility.Strafe,target,target?.Location??MagicArrowChecks.Aim(p),Core.TickCount),"Strafe start");ClassCombat.ReleaseCast(p);Require((ammo.Deleted?0:ammo.Amount)==quantity-1 && NecromancerEffects.ManaBalance256(p)==mana-2816 && Own(p).Length==0,"Once-only start ammunition then mana");}
+    {Ready(p);var ammo=BowAmmunition.Stack(p,CombatTiming.Equipped(p));int quantity=ammo.Amount,mana=NecromancerEffects.ManaBalance256(p);Require(ClassCombat.Perform(p,CombatAbility.Strafe,target,target?.Location??MagicArrowChecks.Aim(p),Core.TickCount),"Strafe start");ClassCombat.ReleaseCast(p);Require((ammo.Deleted?0:ammo.Amount)==quantity && NecromancerEffects.ManaBalance256(p)==mana-2816 && Own(p).Length==0,"Stable ammunition and once-only start mana");}
     private static WeaponFlight Emit(PlayerMobile p)
     {var s=ClassCombat.For(p);long at=s.Strafe.EffectAt;var before=Own(p).Select(x=>x.Id).ToHashSet();Require(!ClassCombat.ResolveAction(p,at-1) && ClassCombat.ResolveAction(p,at) && !ClassCombat.ResolveAction(p,at),"Single scheduled event/no duplicate burst");return Own(p).Single(x=>!before.Contains(x.Id));}
     private static void Finish(PlayerMobile p)
@@ -61,18 +61,58 @@ public static class StrafeChecks
         {int count=0;foreach(var r in doc.RootElement.EnumerateArray()){var family=r[0].GetInt32()==1?AttackFamily.Bow:AttackFamily.Crossbow;int rate=r[1].GetInt32();foreach(int hits in new[]{4,5}){var original=r[hits==5?4:5].EnumerateArray().Select(x=>x.GetInt32()).ToArray();var actual=AmazonStrafe.Schedule(family,rate,hits);int at=0;for(int i=0;i<hits;i++){at+=original[i];Require(actual.Events[i]==at,"Original rollback event differential");}Require(actual.End==original.Take(hits-1).Sum()+original[^1],"Original last cycle differential");}count++;}Require(count==12,"Timing coverage");}
         Log.Information("Strafe:56 source count and24 original rollback schedule comparisons passed;6144 wrapper/432 do/4224 mode source cases have separate boundaries");
     }
+    private static void EmptyShots()
+    {
+        foreach(var type in new[]{typeof(Bow),typeof(HeavyCrossbow)})
+        {
+            var p=Fresh();
+            Train(p,CombatAbility.Strafe);
+            MagicArrowChecks.Bow(p,type);
+            try
+            {
+                foreach(int mana in new[]{0,4097})
+                {
+                    Ready(p);
+                    NecromancerEffects.SetMana256(p,mana);
+                    Require(ClassCombat.Perform(p,CombatAbility.Strafe,null,MagicArrowChecks.Aim(p),Core.TickCount),"Empty shot start");
+                    var session=ClassCombat.For(p);
+                    Require(session.Strafe==null && !AmazonStrafe.Locked(p,Core.TickCount),"Empty burst lock");
+                    Require(!ClassCombat.ResolveAction(p,session.EffectAt-1) && ClassCombat.ResolveAction(p,session.EffectAt)
+                        && !ClassCombat.ResolveAction(p,session.EffectAt),"Single release");
+                    var shot=WeaponMissiles.Snapshot().Flights.Single(x=>x.Owner==p.Serial.Value);
+                    Require(shot.Ability==CombatAbility.BasicAttack && shot.Missile==(type==typeof(Bow)?"arrow":"bolt")
+                        && shot.Vx>0 && shot.Vy==0 && shot.Damage.SkillAttackPercent==0
+                        && NecromancerEffects.ManaBalance256(p)==mana,"Ordinary aimed shot and unchanged mana");
+                    Clean(p);
+                }
+                var target=Enemy(p);
+                try
+                {
+                    Ready(p);
+                    int before=NecromancerEffects.ManaBalance256(p);
+                    Require(ClassCombat.Perform(p,CombatAbility.Strafe,null,MagicArrowChecks.Aim(p),Core.TickCount)
+                        && ClassCombat.For(p).Strafe!=null,"Reacquire nearby enemy");
+                    Finish(p);
+                    Require(Own(p).Length>1 && NecromancerEffects.ManaBalance256(p)==before-2816,"Paid burst");
+                }
+                finally{target.Delete();}
+            }
+            finally{Clean(p);p.Delete();}
+        }
+    }
     private static void ResourcesAndTargets()
     {
         foreach(Type type in new[]{typeof(Bow),typeof(HeavyCrossbow)})
         {
             var p=Fresh();Train(p,CombatAbility.Strafe);MagicArrowChecks.Bow(p,type);var target=Enemy(p);var ammo=type==typeof(Bow)?(Item)new Arrow(1):new Bolt(1);p.AddToBackpack(ammo);Ready(p);
             var values=SkillMechanics.Values(p,CombatAbility.Strafe);Require(values.Mana256==2816 && values.Eval("calc2")==20 && values.Formula("toht")==30,"Rank1 resource/ED/AR goldens");int before=NecromancerEffects.ManaBalance256(p);NecromancerEffects.SetMana256(p,2815);Require(!ClassCombat.Perform(p,CombatAbility.Strafe,target,target.Location,Core.TickCount) && ammo.Amount==1 && NecromancerEffects.ManaBalance256(p)==2815,"Low mana consumed ammunition");NecromancerEffects.SetMana256(p,before);Begin(p,target);
-            Require(ammo.Deleted && !ClassCombatHooks.MovementAllowed(p) && !HitRecovery.Apply(p,p.HitsMax,Core.TickCount),"Last ammunition/start movement/recovery lock");ClassCombat.Stop(p);Require(ClassCombat.For(p).Strafe!=null,"Stop cancelled paid burst");NecromancerEffects.SetMana256(p,0);var first=Emit(p);var second=Emit(p);Require(first.Cast==second.Cast && first.NextDelay==4 && first.Frames==50 && first.Flags==0x21 && first.Damage.SkillAttackPercent==30 && first.Damage.Conversion==null && second.Damage==first.Damage && NecromancerEffects.ManaBalance256(p)==0,"Captured full-source missiles or extra per-shot resources");
+            Require(!ammo.Deleted && ammo.Amount==1 && !ClassCombatHooks.MovementAllowed(p) && !HitRecovery.Apply(p,p.HitsMax,Core.TickCount),"Unlimited ammunition/start movement/recovery lock");ClassCombat.Stop(p);Require(ClassCombat.For(p).Strafe!=null,"Stop cancelled paid burst");NecromancerEffects.SetMana256(p,0);var first=Emit(p);var second=Emit(p);Require(first.Cast==second.Cast && first.NextDelay==4 && first.Frames==50 && first.Flags==0x21 && first.Damage.SkillAttackPercent==30 && first.Damage.Conversion==null && second.Damage==first.Damage && NecromancerEffects.ManaBalance256(p)==0,"Captured full-source missiles or extra per-shot resources");
             Finish(p);Require(ClassCombatHooks.MovementAllowed(p),"Final movement recovery");Clean(p);target.Delete();p.Delete();
         }
         var caster=Fresh();Train(caster,CombatAbility.Strafe,20);MagicArrowChecks.Bow(caster,typeof(Bow));caster.AddToBackpack(new Arrow(20));var targets=Enumerable.Range(0,12).Select(i=>Enemy(caster,5+i%4,i/4-1)).ToArray();Begin(caster,targets[4]);Require(ClassCombat.For(caster).Strafe.Remaining==10 && SkillMechanics.Values(caster,CombatAbility.Strafe).Eval("calc2")==115,"Rank20 cap/ED");var firstTarget=ClassCombat.For(caster).Strafe.Target;Emit(caster);Require(firstTarget==targets[4].Serial && ClassCombat.For(caster).Strafe.Target==AmazonStrafe.Target(caster,firstTarget,true).Serial,"ID target succession");var removed=World.FindMobile(ClassCombat.For(caster).Strafe.Target);removed.Delete();Emit(caster);Finish(caster);Require(Own(caster).Length==10,"Rank20 emitted count");Clean(caster);
         Begin(caster);Require(ClassCombat.For(caster).Strafe.Remaining==7,"Ground minimum source convention");Finish(caster);Require(Own(caster).Length==7,"Ground series count");Clean(caster);foreach(var t in targets)t.Delete();
-        Begin(caster);var empty=ClassCombat.For(caster).Strafe;Require(ClassCombat.ResolveAction(caster,empty.EffectAt) && Own(caster).Length==0 && ClassCombat.For(caster).Strafe.Remaining==7,"Empty do altered source count or emitted a replacement");Finish(caster);Clean(caster);caster.Delete();
+        caster.Delete();
+        EmptyShots();
         var p2=Fresh();Train(p2,CombatAbility.Strafe);var bow=MagicArrowChecks.Bow(p2,typeof(Bow));p2.AddToBackpack(new Arrow(4));var enemy=Enemy(p2);Begin(p2,enemy);int paid=NecromancerEffects.ManaBalance256(p2);p2.AddToBackpack(bow);Require(!ClassCombat.ResolveAction(p2,Core.TickCount+1000) && Own(p2).Length==0 && NecromancerEffects.ManaBalance256(p2)==paid && BowAmmunition.Stack(p2,bow)==null,"Weapon-loss windup refund/replay");Clean(p2);enemy.Delete();p2.Delete();
     }
     private static void NextHit()
@@ -114,7 +154,7 @@ public static class StrafeChecks
         int mana=NecromancerEffects.ManaBalance256(p),health=SkillHealth.Balance256(target);bool started=false,emitted=false;long deadline=Core.TickCount+6000;var hit=WeaponMissiles.HitRoll;var damage=WeaponMissiles.DamageRoll;var block=SourceBlocking.BlockRoll;WeaponMissiles.HitRoll=()=>0;WeaponMissiles.DamageRoll=_=>0;SourceBlocking.BlockRoll=_=>99;
         void FinishInput(){WeaponMissiles.HitRoll=hit;WeaponMissiles.DamageRoll=damage;SourceBlocking.BlockRoll=block;Clean(p);target.Delete();p.Delete();}
         void Wait()
-        {try{Require(Core.TickCount<deadline,"Connected Strafe did not complete");if(!started && ClassCombat.For(p).Strafe!=null){started=true;Require(ammo.Amount==2 && NecromancerEffects.ManaBalance256(p)==mana-2816 && Own(p).Length==0,"Connected start quantity/mana phases");}if(Own(p).Length>0){emitted=true;}if(!started || !emitted || ClassCombat.For(p).Strafe!=null || Own(p).Length>0){Timer.StartTimer(TimeSpan.FromMilliseconds(10),Wait);return;}Require(ammo.Amount==2 && NecromancerEffects.ManaBalance256(p)==mana-2816 && SkillHealth.Balance256(target)<health,"Natural Strafe resources/hit/final recovery");FinishInput();Log.Information("strafe-input-result: passed");}catch(Exception e){FinishInput();Log.Error(e,"strafe-input-result: failed");}}
+        {try{Require(Core.TickCount<deadline,"Connected Strafe did not complete");if(!started && ClassCombat.For(p).Strafe!=null){started=true;Require(ammo.Amount==3 && NecromancerEffects.ManaBalance256(p)==mana-2816 && Own(p).Length==0,"Connected start quantity/mana phases");}if(Own(p).Length>0){emitted=true;}if(!started || !emitted || ClassCombat.For(p).Strafe!=null || Own(p).Length>0){Timer.StartTimer(TimeSpan.FromMilliseconds(10),Wait);return;}Require(ammo.Amount==3 && NecromancerEffects.ManaBalance256(p)==mana-2816 && SkillHealth.Balance256(target)<health,"Natural Strafe resources/hit/final recovery");FinishInput();Log.Information("strafe-input-result: passed");}catch(Exception e){FinishInput();Log.Error(e,"strafe-input-result: failed");}}
         var point=MagicArrowChecks.Aim(p);Timer.StartTimer(TimeSpan.FromMilliseconds(30),()=>{Log.Information("strafe-input: ready ability={Ability} x={X} y={Y} z={Z}",(int)CombatAbility.Strafe,point.X,point.Y,point.Z);Wait();});
     }
 }

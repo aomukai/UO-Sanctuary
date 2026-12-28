@@ -16,8 +16,8 @@ internal static class UoSkillVisuals
             return (AmazonJavelinEffects.Flight(flight), 0);
         }
 
-        bool crossbow = flight.CrossbowVisual || flight.Missile is "multipleshotbolt" or "strafebolt";
-        if (flight.Ability is CombatAbility.Strafe or CombatAbility.MultipleShot)
+        bool crossbow = flight.CrossbowVisual || flight.Missile is "bolt" or "multipleshotbolt" or "strafebolt";
+        if (flight.Ability is CombatAbility.Strafe or CombatAbility.MultipleShot || flight.Ability == CombatAbility.BasicAttack && flight.Missile is "arrow" or "bolt")
         {
             int graphic = crossbow ? SpellEffectGraphics.StrafeBolt : SpellEffectGraphics.StrafeArrow;
             return (graphic + SpellEffectGraphics.ProjectileFacing(flight.Vx, flight.Vy), 0);
