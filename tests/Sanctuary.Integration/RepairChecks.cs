@@ -103,8 +103,8 @@ public static class RepairChecks
         int maximum = native.MaximumDurability ?? 0; int hits = native.Durability ?? -1;
         return (int)((long)TradePrices.Quote(item, item.ItemData.Value) * (maximum - hits) / maximum);
     }
-    private static string QuoteJson(RepairRequest request) =>
-        JsonSerializer.Serialize(new { Gold = request.Gold, Costs = request.Costs.Select(c => new { Type = c.Type.Name, c.Amount }) });
+    private static string QuoteJson(RepairRequest request, int goldAdjustment = 0) =>
+        JsonSerializer.Serialize(new { Gold = request.Gold + goldAdjustment, Costs = request.Costs.Select(c => new { Type = c.Type.Name, c.Amount }) });
     internal static void Approach(PlayerMobile player, BaseVendor vendor)
     {
         for (int x = -3; x <= 3; x++)
@@ -369,9 +369,10 @@ public static class RepairChecks
         var throwingQuote = EquipmentRepairs.Quote(wood, throwing, npcBowyer, durability: false, charges: -1);
         Require(throwingQuote is { RestoreCharges: 1 } && throwing.HitPoints == throwing.MaxHitPoints,
             "Could not quote a refill for an undamaged throwing weapon");
+        // The next boot uses the increased tier fee below for throwing refills only.
         File.WriteAllText(Pathname, JsonSerializer.Serialize(new Saved(smith.Serial.Value, sword.Serial.Value, wand.Serial.Value,
             QuoteJson(persisted), capacity, smithVendor.Serial.Value, retained.Serial.Value, 20, throwing.Serial.Value,
-            NamedAmmunition.Remaining(throwing), wood.Serial.Value, QuoteJson(throwingQuote))));
+            NamedAmmunition.Remaining(throwing), wood.Serial.Value, QuoteJson(throwingQuote, goldAdjustment: 10))));
         File.WriteAllText(Path.Join(Core.BaseDirectory, "Data/Sanctuary/Balance/repairs.json"),
             JsonSerializer.Serialize(new[] { EquipmentRepairs.Settings with
             { Tiers = EquipmentRepairs.Settings.Tiers.Select(t => t with { Gold = t.Gold + 10 }).ToArray() } }));
