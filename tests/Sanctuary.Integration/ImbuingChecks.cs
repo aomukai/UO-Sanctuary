@@ -133,10 +133,25 @@ public static class ImbuingChecks
         var ladle = Put(p, new ImbuingLadle { UsesRemaining = 100 });
         Put(p, new Gold(50000));
         Put(p, new MagicEssence(1000));
+        foreach (var (name,item,stat,skill) in new (string,Item,int,int)[] {
+            ("Kindling",ItemOrigins.Create(ItemOrigin.Crafted, () => new LeatherArms()),198,52),
+            ("Static",ItemOrigins.Create(ItemOrigin.Crafted, () => new LeatherGorget()),201,38) })
+        {
+            Put(p,item);
+            ClassGear.Profiles.Convert(item,35);
+            var recipe = ImbuingRecipes.All.Single(r => r.Name == name);
+            var gem = Put(p,new SocketGem(recipe.Gem,GemQuality.Chipped));
+            var quote = EquipmentEconomy.Quote(p,item,EssenceAction.Imbue,ladle,recipe);
+            Require(EquipmentEconomy.Commit(p,quote,out _,new Roll(99)) && gem.Deleted && p.EquipItem(item),name);
+            PlayerItemProcs.Refresh(p);
+            if (!PlayerItemProcs.Initialized(p)) PlayerItemProcs.InitializeActor(p,SourceRandom.InitLow(29));
+            Require(PlayerItemProcs.Chance(p,stat,(skill<<6)|1)==4,"Crafted trigger " + name);
+            item.Delete();
+        }
         var wrong = Put(p, new SocketGem("Diamond", GemQuality.Perfect));
         int Gold() => p.Backpack.GetAmount(typeof(Gold));
         int Essence() => p.Backpack.GetAmount(typeof(MagicEssence));
-        foreach (var recipe in ImbuingRecipes.All)
+        foreach (var recipe in ImbuingRecipes.All.Where(r => r.Types.Contains("ring")))
         foreach (var grade in Enum.GetValues<GemQuality>())
         {
             var band = TieredImbuing.Jewellery[(int)grade];

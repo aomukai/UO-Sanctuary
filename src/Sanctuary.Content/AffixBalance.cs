@@ -62,6 +62,8 @@ public static class AffixBalance
             }
         }
     }
+    internal static int AbilityRank(int itemLevel) => Math.Min(8, 1 + (itemLevel - 1) / 12);
+
     public static int Level(int itemLevel, int qualityLevel, int magicLevel = 0)
     {
         if (itemLevel is < 1 or > 99 || qualityLevel is < 1 or > 99 || magicLevel < 0)
@@ -218,6 +220,8 @@ public static class AffixBalance
             {
                 var modifier = selected.Modifiers[i];
                 modifiers[i] = new(modifier.Code, modifier.Parameter, modifier.Min, modifier.Max, modifier.Mode,
+                    modifier.Code == "spell-uses" ? modifier.Max :
+                    modifier.Code == "wearer-aura" ? AbilityRank(itemLevel) :
                     modifier.Mode == ModifierMode.Numeric ? random.Next(modifier.Min, modifier.Max + 1) : null);
             }
             chosen.Add(new(selected, modifiers));

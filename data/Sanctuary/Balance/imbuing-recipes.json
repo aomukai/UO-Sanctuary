@@ -1,15 +1,15 @@
 [
   {
-    "name": "Hit Power", "gem": "Sapphire", "bases": "Weapons, gloves, sleeves, rings and amulets",
-    "types": ["weap", "glov", "arms", "ring", "amul"],
+    "name": "Hit Power", "gem": "Sapphire", "bases": "Weapons, gloves, sleeves, rings, earrings and amulets",
+    "types": ["weap", "glov", "arms", "ring", "earrings", "amul"],
     "stats": [
       {"code": "att", "label": "Attack Rating", "ranges": [[41,60],[61,80],[81,100],[101,120],[121,160]]},
       {"code": "dmg-max", "label": "maximum damage", "ranges": [[1,2],[2,3],[3,4],[4,5],[5,6]]}
     ]
   },
   {
-    "name": "Blood", "gem": "Ruby", "bases": "Weapons, gloves, rings and amulets",
-    "types": ["weap", "glov", "ring", "amul"],
+    "name": "Blood", "gem": "Ruby", "bases": "Weapons, gloves, rings, earrings and amulets",
+    "types": ["weap", "glov", "ring", "earrings", "amul"],
     "stats": [
       {"code": "lifesteal", "label": "% life stolen per hit", "ranges": [[1,3],[2,3],[3,4],[4,5],[5,6]]},
       {"code": "hp", "label": "life", "ranges": [[5,10],[8,15],[12,20],[16,25],[20,30]]},
@@ -17,8 +17,8 @@
     ]
   },
   {
-    "name": "Caster", "gem": "Amethyst", "bases": "Staves, wands, orbs, helms, belts, rings and amulets",
-    "types": ["staf","wand","orb","helm","circ","belt","ring","amul"],
+    "name": "Caster", "gem": "Amethyst", "bases": "Staves, wands, orbs, helms, belts, rings, earrings and amulets",
+    "types": ["staf","wand","orb","helm","circ","belt","ring","earrings","amul"],
     "stats": [
       {"code": "mana", "label": "mana", "ranges": [[5,10],[8,15],[12,20],[16,25],[20,30]]},
       {"code": "regen-mana", "label": "% mana regeneration", "ranges": [[4,6],[5,8],[6,10],[8,12],[10,15]]},
@@ -26,11 +26,25 @@
     ]
   },
   {
-    "name": "Safety", "gem": "Emerald", "bases": "Body armour, helms, shields, belts, legs, gorgets, rings and amulets",
-    "types": ["tors","helm","circ","shld","belt","legs","gorget","ring","amul"],
+    "name": "Safety", "gem": "Emerald", "bases": "Body armour, helms, shields, belts, legs, gorgets, rings, earrings and amulets",
+    "types": ["tors","helm","circ","shld","belt","legs","gorget","ring","earrings","amul"],
     "stats": [
       {"code": "red-dmg", "label": "physical damage reduction", "ranges": [[1,1],[1,2],[2,3],[3,4],[4,5]]},
       {"code": "red-mag", "label": "magic damage reduction", "ranges": [[1,1],[1,1],[1,2],[2,3],[3,4]]}
+    ]
+  },
+  {
+    "name": "Kindling", "gem": "Citrine", "bases": "Sleeves, gloves and weapons",
+    "types": ["arms","glov","weap"],
+    "stats": [
+      {"code": "hit-skill", "parameter": "52", "label": "Enchant on striking", "ranges": [[4,1],[5,2],[6,3],[7,4],[8,5]]}
+    ]
+  },
+  {
+    "name": "Static", "gem": "Diamond", "bases": "Gorgets, belts and leggings",
+    "types": ["gorget","belt","legs"],
+    "stats": [
+      {"code": "gethit-skill", "parameter": "38", "label": "Charged Bolt when struck", "ranges": [[4,1],[5,2],[6,3],[7,4],[8,5]]}
     ]
   }
 ]

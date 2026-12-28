@@ -110,10 +110,23 @@ internal static class WearableSlots
         foreach (var row in BalanceCatalog.Read<WearableAffix>("wearable-affixes"))
         {
             var mod = new AffixModifier(row.Code, row.Parameter ?? "", row.Min, row.Max,
-                row.Code == "gethit-skill" ? ModifierMode.Proc : ModifierMode.Numeric);
+                row.Code is "gethit-skill" or "hit-skill" ? ModifierMode.Proc : ModifierMode.Numeric);
             yield return new("Wearable:" + row.Id, row.Name, row.Kind, true, row.Level, 0, row.Level * 3 / 4,
                 row.Code == "mag%" ? 12 : 6, row.Group, "", "", 0, row.Types, [], [mod]);
         }
+        foreach (var aura in EquipmentAuras.Abilities)
+        {
+            int weight = aura is CombatAbility.Might or CombatAbility.Conviction ? 1 : 3;
+            yield return new($"Wearable:aura:{aura}", $"of {ClassAbilities.Label(aura)}", AffixKind.Suffix, true,
+                1, 0, 1, weight, 537, "", "", 0, ["earrings", "gorget"], [],
+                [new("wearer-aura", aura.ToString(), 1, 8, ModifierMode.Numeric)]);
+        }
+        CombatAbility[] spells = [CombatAbility.CycloneArmor, CombatAbility.OakSage, CombatAbility.SpiritOfBarbs,
+            CombatAbility.Enchant, CombatAbility.LowerResist, CombatAbility.Confuse, CombatAbility.PoisonDagger];
+        foreach (var spell in spells)
+            yield return new($"Wearable:charge:{spell}", $"of {ClassAbilities.Label(spell)}", AffixKind.Suffix, true,
+                1, 0, 1, 3, 536, "", "", 0, ["arms", "belt"], [],
+                [new("spell-uses", spell.ToString(), 0, 100, ModifierMode.Numeric)]);
         // Class and tree prefixes share one group. Only blue jewellery can roll a +3 tree.
         string[] classes = ["ama", "sor", "nec", "pal", "bar", "dru", "ass", "war"];
         for (int c = 0; c < classes.Length; c++)

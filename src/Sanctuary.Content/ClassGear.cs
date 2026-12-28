@@ -29,8 +29,9 @@ public static class ClassGear
         foreach (var mod in affix.Modifiers)
         {
             bool wearable = affix.Id.StartsWith("Wearable:", StringComparison.Ordinal)
-                && mod.Code is "return-hit" or "gethit-skill" or "ama" or "sor" or "nec" or "pal" or "bar" or "dru" or "ass" or "war" or "skilltab";
-            if ((!wearable && !_implemented.Contains(mod.Code)) || !OrdinaryAffixProperties.ValidMode(mod))
+                && mod.Code is "return-hit" or "gethit-skill" or "hit-skill" or "wearer-aura" or "spell-uses" or "ama" or "sor" or "nec" or "pal" or "bar" or "dru" or "ass" or "war" or "skilltab";
+            bool recipeProc = affix.Id.StartsWith("Imbuing:", StringComparison.Ordinal) && mod.Mode == ModifierMode.Proc;
+            if ((!wearable && !recipeProc && !_implemented.Contains(mod.Code)) || !OrdinaryAffixProperties.ValidMode(mod))
             {
                 return false;
             }
@@ -585,6 +586,17 @@ public static class ClassGear
                 {
                     if (modifier.Code is "rep-quant" or "stack")
                         continue;
+                    if (modifier.Code == "wearer-aura")
+                    {
+                        list.Add($"Level {modifier.Value} {ClassAbilities.Label(Enum.Parse<CombatAbility>(modifier.Parameter))} when equipped");
+                        continue;
+                    }
+                    if (modifier.Code == "spell-uses")
+                    {
+                        var charge = NamedGear.WearableCharge(affix,roll.ItemLevel);
+                        list.Add($"Level {charge.Rank} {ClassAbilities.Label(charge.Ability)} ({charge.Current}/{charge.Capacity} charges)");
+                        continue;
+                    }
                     var source=new AffixModifier(modifier.Code,modifier.Parameter,modifier.Min,modifier.Max,modifier.Mode);
                     list.Add(NamedGear.PropertyText(OrdinaryAffixProperties.Template(source),
                         OrdinaryAffixProperties.Projection(source,modifier.Value),item.RootParent is PlayerMobile wearer?ClassStats.Level(wearer):1));

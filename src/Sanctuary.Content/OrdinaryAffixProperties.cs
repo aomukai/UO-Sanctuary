@@ -31,8 +31,8 @@ public static class OrdinaryAffixProperties
     }
     internal static bool ValidMode(AffixModifier mod)=>mod.Mode switch
     {
-        ModifierMode.Proc => mod.Code == "gethit-skill" && mod.Min is > 0 and <= 100 && mod.Max is > 0 and <= 63
-            && int.TryParse(mod.Parameter, out int skill) && NamedItemProcs.Supports(201, skill),
+        ModifierMode.Proc => mod.Code is "gethit-skill" or "hit-skill" && mod.Min is > 0 and <= 100 && mod.Max is > 0 and <= 63
+            && int.TryParse(mod.Parameter, out int skill) && NamedItemProcs.Supports(mod.Code == "hit-skill" ? 198 : 201, skill),
         ModifierMode.Numeric=>!mod.Code.EndsWith("/lvl",StringComparison.Ordinal)
             && mod.Code is not("rep-dur" or "rep-quant" or "dmg-fire" or "dmg-ltng" or "dmg-cold" or "dmg-pois") && mod.Min<=mod.Max,
         ModifierMode.DamageRange=>(mod.Code is "dmg-fire" or "dmg-ltng" or "dmg-cold" or "dmg-pois") && mod.Min<=mod.Max,
@@ -60,6 +60,7 @@ public static class OrdinaryAffixProperties
             for(int i=0;i<affix.Modifiers.Length;i++)
             {
                 var mod=affix.Modifiers[i];var definition=affix.Definition.Modifiers[i];
+                if (mod.Code is "spell-uses" or "wearer-aura") continue;
                 yield return(Template(definition),Projection(definition,mod.Value));
             }
         }

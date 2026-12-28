@@ -73,12 +73,12 @@ public static class PaladinConviction
         return true;
     }
     internal static void Pulse(PlayerMobile owner,SkillValues values,DateTime now) => Pulse(owner,owner,values,now);
-    internal static void Pulse(Mobile owner,PlayerMobile hostilityOwner,SkillValues values,DateTime now)
+    internal static void Pulse(Mobile owner,PlayerMobile hostilityOwner,SkillValues values,DateTime now,long providerOrder=0)
     {
         int frames=Math.Max(5,(int)values.Eval("perdelay"));var until=now.AddMilliseconds((frames+1)*40);
         bool starting = ClassSupplierRank(owner) == 0;
         // The supplier's zero-stat state participates in the same skill-level replacement comparison.
-        PaladinAuras.ElementalWeapon(new(owner.Serial.Value,owner.Serial.Value,CombatAbility.Conviction,values.Rank,0,until));
+        PaladinAuras.ElementalWeapon(new(owner.Serial.Value,owner.Serial.Value,CombatAbility.Conviction,values.Rank,0,until,ProviderOwner:providerOrder>0?owner.Serial.Value:0,ProviderOrder:providerOrder));
         if(Effect(owner) is{} own && own.Rank<values.Rank){Remove(owner.Serial.Value);}
         if(SpellHelper.IsTown(owner.Location,owner))
         { PaladinHostileAuraVisuals.ClearSupplier(owner, CombatAbility.Conviction); return; }

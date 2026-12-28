@@ -293,7 +293,8 @@ public sealed class GearProfiles : GenericPersistence
                 var mod = source.Modifiers[i];
                 var rolled = affix.Modifiers[i];
                 if (rolled.Code != mod.Code || rolled.Parameter != mod.Parameter || rolled.Mode != mod.Mode
-                    || rolled.Min != mod.Min || rolled.Max != mod.Max)
+                    || rolled.Min != mod.Min || rolled.Max != mod.Max
+                    || mod.Code == "wearer-aura" && rolled.Value != AffixBalance.AbilityRank(state.Roll.ItemLevel))
                 {
                     throw new InvalidDataException("Saved affix roll escaped its source range.");
                 }

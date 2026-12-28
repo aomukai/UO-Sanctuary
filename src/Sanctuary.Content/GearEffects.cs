@@ -52,7 +52,7 @@ public static class GearEffects
             || !(code == "life-per-five" ? player.CanRegenHits : player.CanRegenMana) || baseline.Ticks <= 0) { return baseline; }
         double perSecond = 1 / baseline.TotalSeconds;
         if (code == "life-per-five") { perSecond += ClassGear.Bonus(player, "replenish-life") * 25.0 / 256; }
-        else { perSecond *= (100 + Math.Max(0, ClassGear.Bonus(player, "mana-regen%") + SorceressCombat.Passive(player, CombatAbility.Warmth) + PaladinAuras.ManaRecoveryPercent(player))) / 100.0; }
+        else { perSecond *= (100 + Math.Max(0, ClassGear.Bonus(player, "mana-regen%") + EquipmentAuras.Warmth(player) + PaladinAuras.ManaRecoveryPercent(player))) / 100.0; }
         perSecond += ClassGear.Material(player, code) / 5.0;
         return TimeSpan.FromTicks(Math.Max(1, (long)(TimeSpan.TicksPerSecond / perSecond)));
     }

@@ -8,7 +8,7 @@ using Server.Items;
 
 namespace Sanctuary;
 
-public sealed record ImbuingStat(string Code, string Label, int[][] Ranges);
+public sealed record ImbuingStat(string Code, string Label, int[][] Ranges, string Parameter = null);
 public sealed record ImbuingRecipe(string Name, string Gem, string Bases, string[] Types, ImbuingStat[] Stats)
 {
     private readonly AffixDefinition[] _grades = new AffixDefinition[5];
@@ -23,13 +23,16 @@ public sealed record ImbuingRecipe(string Name, string Gem, string Bases, string
             var mods = new List<AffixModifier>();
             foreach (var stat in Stats)
             {
-                if (stat.Ranges.Length != _grades.Length || stat.Ranges[grade] is not [int min, int max] || min < 0 || max < min)
+                if (stat.Ranges.Length != _grades.Length || stat.Ranges[grade] is not [int min, int max] || min < 0 || stat.Parameter == null && max < min)
                     throw new InvalidDataException($"Invalid {Name} Imbuing range for {stat.Code}.");
-                if (max > 0) mods.Add(new(stat.Code, "", min, max, ModifierMode.Numeric));
+                if (stat.Parameter != null) mods.Add(new(stat.Code, stat.Parameter, min, max, ModifierMode.Proc));
+                else if (max > 0) mods.Add(new(stat.Code, "", min, max, ModifierMode.Numeric));
             }
             // These IDs and ranges are persisted like ordinary affixes. Allocate a new ID for a revised range.
-            var affix = new AffixDefinition($"Imbuing:{Gem}:v1:{grade}", Name, AffixKind.Prefix, true, 1, 0,
-                grade * 20, 1, 10000, "", "", 0, Types, [], mods.ToArray());
+            bool trigger = mods.Any(m => m.Mode == ModifierMode.Proc);
+            var affix = new AffixDefinition($"Imbuing:{Gem}:v1:{grade}", Name,
+                trigger ? AffixKind.Suffix : AffixKind.Prefix, true, 1, 0,
+                grade * 20, 1, trigger ? 534 : 10000, "", "", 0, Types, [], mods.ToArray());
             if (mods.Count == 0 || !ClassGear.Implemented(affix)) throw new InvalidDataException($"Unsupported {Name} recipe.");
             yield return _grades[grade] = affix;
         }
@@ -38,6 +41,7 @@ public sealed record ImbuingRecipe(string Name, string Gem, string Bases, string
     internal string Preview(GemQuality grade) => string.Join("   ", Stats.Where(s => s.Ranges[(int)grade][1] > 0).Select(s =>
     {
         var range = s.Ranges[(int)grade];
+        if (s.Parameter != null) return $"{range[0]}% chance to cast level {range[1]} {s.Label}";
         var amount = range[0] == range[1] ? range[0].ToString() : $"{range[0]}–{range[1]}";
         return $"+{amount}{(s.Label.StartsWith('%') ? "" : " ")}{s.Label}";
     }));

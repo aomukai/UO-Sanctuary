@@ -16,7 +16,7 @@ public static class RuneSocketChecks
     private static string Manifest => Path.Join(Core.BaseDirectory, "rune-socket-checks.json");
     private sealed record Saved(uint Serial, string State, int Requirement, string Name, ItemOrigin Origin);
     private sealed record SaveData(Saved[] Items, uint Player, int Fhr);
-    public static void Configure() { Register("rune-socket-check", Check); Register("rune-socket-reload-check", Reload); }
+    public static void Configure() { Register("socket-budget-check", Budget); Register("rune-socket-check", Check); Register("rune-socket-reload-check", Reload); }
     private static void Register(string name, Action action) => ConsoleInputHandler.RegisterCommand(name,
         "Permanent rune content, actual stats, requirements, copy and persistence", _ => Core.LoopContext.Post(() =>
         { try { action(); _logger.Information("{Command}: passed", name); } catch (Exception e) { _logger.Error(e, "{Command}: failed", name); } }));
@@ -38,6 +38,21 @@ public static class RuneSocketChecks
         int gold = owner.Backpack.GetAmount(typeof(Gold)); var quote = RuneSockets.Quote(owner, rune, host);
         Require(quote != null && RuneSockets.Commit(quote) && rune.Deleted && !RuneSockets.Commit(quote)
             && owner.Backpack.GetAmount(typeof(Gold)) == gold, "Insertion did not consume rune once without fees");
+    }
+    private static void Budget()
+    {
+        var player = ImbuingChecks.Player(SkillName.Alchemy);
+        var sword = Host(player, typeof(CrescentBlade), 3);
+        var shield = Host(player, typeof(MetalKiteShield), 2);
+        Require(GrindHrodisson.CanPair((BaseWeapon)sword) && GearDetails.SocketLimit(sword) == 3
+            && GearDetails.SocketLimit(shield) == 2, "Paired swords or shield exceed hand budget");
+        var weapon = Host(player, typeof(Halberd), 6);
+        Require(!GrindHrodisson.CanPair((BaseWeapon)weapon), "Six-socket weapon can be paired");
+        foreach (int level in new[] { 30, 40, 50, 60, 70, 90 })
+        {
+            Install(player, Rune(player), weapon);
+            Require(ClassGear.RequiredLevel(weapon) == level, "Wrong socket requirement at " + level);
+        }
     }
     private static void Check()
     {

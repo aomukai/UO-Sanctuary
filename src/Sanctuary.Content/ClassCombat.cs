@@ -682,7 +682,8 @@ public static class ClassCombat
         {session.PendingAbility=CombatAbility.None;session.AttackForm=null;session.HolyShieldStart=null;return false;}
         if (ability == CombatAbility.Teleport) { return Teleportation.Resolve(from, now); }
         if (!Enabled(from) || !from.Alive || !AlliedOverlap.Allowed(from) || from.Frozen || from.Paralyzed || from.Spell != null
-            || !Available(from, ability) || from.Location != session.ActionOrigin || from.Map != session.ActionMap
+            || (!(ability == CombatAbility.PoisonDagger && session.PoisonDaggerAttack is { ItemCast:true }) && !Available(from, ability))
+            || from.Location != session.ActionOrigin || from.Map != session.ActionMap
             || (CombatTiming.Equipped(from)?.Serial ?? Serial.Zero) != session.PendingWeapon)
         {
             session.PendingAbility = CombatAbility.None;

@@ -49,7 +49,7 @@ public sealed class EssenceGump : DynamicGump
     protected override void BuildLayout(ref DynamicGumpBuilder builder)
     {
         builder.AddPage();
-        builder.AddBackground(0, 0, 490, 380, 5054);
+        builder.AddBackground(0, 0, 490, _recipes ? 144 + ImbuingRecipes.All.Length * 59 : 380, 5054);
         builder.AddLabel(22, 16, 0x481, "Imbuing and Salvage");
         builder.AddButton(445, 16, 4017, 4019, 0);
         if (_recipes)
@@ -63,8 +63,9 @@ public sealed class EssenceGump : DynamicGump
                 builder.AddLabel(57, y, 0x481, $"{recipe.Name} · {recipe.Gem} · {recipe.Stats[0].Label.TrimStart('%', ' ')}");
                 builder.AddLabel(57, y + 23, 0x47E, recipe.Bases);
             }
-            builder.AddButton(22, 324, 4017, 4019, 5);
-            builder.AddLabel(57, 324, 0x481, "Back");
+            int back = 88 + ImbuingRecipes.All.Length * 59;
+            builder.AddButton(22, back, 4017, 4019, 5);
+            builder.AddLabel(57, back, 0x481, "Back");
             return;
         }
         var row = EquipmentEconomy.Settings;

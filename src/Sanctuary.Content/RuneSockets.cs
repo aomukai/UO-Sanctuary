@@ -37,7 +37,13 @@ public static class RuneSockets
     internal static long Begin(PlayerMobile owner) => _sessions[owner.Serial] = ++_next;
     internal static bool Current(PlayerMobile owner, long session) => session != 0 && _sessions.GetValueOrDefault(owner.Serial) == session;
     internal static void End(PlayerMobile owner, long session) { if (Current(owner, session)) { _sessions.Remove(owner.Serial); } }
-    public static int RequiredLevel(int filled) => filled == 0 ? 0 : filled is >= 1 and <= 5 ? 20 + 10 * filled : throw new ArgumentOutOfRangeException(nameof(filled));
+    public static int RequiredLevel(int filled) => filled switch
+    {
+        0 => 0,
+        >= 1 and <= 5 => 20 + 10 * filled,
+        6 => 90,
+        _ => throw new ArgumentOutOfRangeException(nameof(filled))
+    };
     public static int Filled(GearState state) => state.Runes.Length + state.Gems.Length;
     internal static bool Accessible(PlayerMobile owner, Item item, bool stack = false) => item is { Deleted: false, Movable: true, Amount: > 0,
         Insured: false, Nontransferable: false, QuestItem: false } && item.IsChildOf(owner.Backpack)

@@ -56,6 +56,8 @@
   {"id": "of-Frost-Nova-2", "name": "of Frost Nova", "kind": "Suffix", "group": 534, "types": ["legs"], "code": "gethit-skill", "min": 8, "max": 5, "level": 55, "parameter": "44"},
   {"id": "of-Charged-Bolt-1", "name": "of Charged Bolt", "kind": "Suffix", "group": 534, "types": ["gorget"], "code": "gethit-skill", "min": 5, "max": 3, "level": 20, "parameter": "38"},
   {"id": "of-Charged-Bolt-2", "name": "of Charged Bolt", "kind": "Suffix", "group": 534, "types": ["gorget"], "code": "gethit-skill", "min": 8, "max": 5, "level": 55, "parameter": "38"},
+  {"id": "of-Enchant-1", "name": "of Enchant", "kind": "Suffix", "group": 534, "types": ["arms"], "code": "hit-skill", "min": 5, "max": 3, "level": 20, "parameter": "52"},
+  {"id": "of-Enchant-2", "name": "of Enchant", "kind": "Suffix", "group": 534, "types": ["arms"], "code": "hit-skill", "min": 8, "max": 5, "level": 55, "parameter": "52"},
   {"id": "Lucky-1", "name": "of Fortune", "kind": "Suffix", "group": 535, "types": ["arms", "legs", "gorget", "earrings"], "code": "mag%", "min": 3, "max": 8, "level": 1},
   {"id": "Lucky-2", "name": "of Fortune", "kind": "Suffix", "group": 535, "types": ["arms", "legs", "gorget", "earrings"], "code": "mag%", "min": 9, "max": 15, "level": 25},
   {"id": "Lucky-3", "name": "of Fortune", "kind": "Suffix", "group": 535, "types": ["arms", "legs", "gorget", "earrings"], "code": "mag%", "min": 16, "max": 22, "level": 55}

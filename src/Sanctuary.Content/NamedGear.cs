@@ -362,8 +362,22 @@ public static class NamedGear
             if (template.Key.StartsWith("p/", StringComparison.Ordinal)) { yield return (template.Property, FindRoll(state, template.Key)); }
         }
     }
+    internal static NamedCharge WearableCharge(RolledAffix affix, int itemLevel)
+    {
+        var mod = affix.Modifiers.Single();
+        return new(affix.Definition.Id, Enum.Parse<CombatAbility>(mod.Parameter),
+            AffixBalance.AbilityRank(itemLevel), mod.Value.Value, mod.Max);
+    }
+
     internal static IEnumerable<NamedCharge> Charges(Item item)
     {
+        if (item is { Deleted: false } && ClassGear.State(item) is { NamedItemId: null, Identified: true } ordinary)
+        {
+            foreach (var affix in ordinary.Roll.Affixes)
+                if (affix.Modifiers is [{ Code: "spell-uses" }])
+                    yield return WearableCharge(affix,ordinary.Roll.ItemLevel);
+            yield break;
+        }
         if (item is not { Deleted: false } || ClassGear.State(item) is not { NamedItemId: not null, Identified: true } state)
             yield break;
 
@@ -383,6 +397,13 @@ public static class NamedGear
             return false;
 
         var state = ClassGear.State(item);
+        if (state.NamedItemId == null)
+        {
+            var affixes = state.Roll.Affixes.Select(a => a.Definition.Id == expected.Key
+                ? a with { Modifiers = [a.Modifiers.Single() with { Value = expected.Current + change }] } : a).ToArray();
+            ClassGear.Profiles.Store(item, state with { Roll = state.Roll with { Affixes = affixes } });
+            return true;
+        }
         ClassGear.Profiles.Store(item, state with
         {
             NamedProperties = state.NamedProperties.Select(roll => roll.Key == expected.Key
