@@ -32,6 +32,7 @@ public sealed class RepairRequest
     public int Charges { get; init; }
     public int Capacity { get; init; }
     internal RepairCharge Charge { get; init; }
+    internal RepairCharge[] SpellRefills { get; init; } = [];
     public int Gold { get; init; }
     public GearTier Tier { get; init; }
     public GearRarity Rarity { get; init; }
@@ -57,7 +58,7 @@ public static class EquipmentRepairs
         if (Settings.Tiers.Length != 3 || Settings.Skills.Length != 4
             || !Settings.Tiers.Select(t => t.Tier).Order().SequenceEqual(Enum.GetValues<GearTier>())
             || !Settings.Skills.Select(s => s.Minimum).SequenceEqual(new double[] { 0, 80, 100, 120 })
-            || Settings.EssencePerCharge is < 1 or > 100 || Settings.NpcSkill is < 0 or > 120)
+            || Settings.NpcSkill is < 0 or > 120)
         { throw new InvalidDataException("Invalid repair settings."); }
         foreach (var tier in Settings.Tiers)
         {
@@ -144,6 +145,7 @@ public static class EquipmentRepairs
             || vendor is null || !ServiceReady(player, vendor)) { return null; }
         var native = GearDetails.Read(item);
         bool damaged = native.MaximumDurability > 0 && native.Durability >= 0 && native.Durability < native.MaximumDurability;
+        bool normalRepair = durability && chargeKey == null && charges is 0 or -1;
         durability &= damaged;
         NamedAmmunition.Settle(item, TimedEffects.Now);
         var pools = ChargePools(item).ToArray();
@@ -153,24 +155,28 @@ public static class EquipmentRepairs
         int capacity = charge?.Capacity ?? 0;
         int current = charge?.Current ?? 0;
         if (charges < -1 || capacity > 60000 || current < 0 || current > capacity) { return null; }
-        int restore = charges == -1 ? capacity - current : charges;
+        var spells = pools.Where(p => !p.Ammunition).ToArray();
+        bool refillAll = normalRepair && spells.Length > 0 && charge is { Ammunition:false };
+        int restore = refillAll || charges == -1 ? capacity - current : charges;
         if (restore > capacity - current || !durability && restore == 0) { return null; }
+        RepairCharge[] refills = refillAll ? spells.Where(p => p.Current < p.Capacity).ToArray() : [];
+        if (refillAll) restore = refills.Sum(p => p.Capacity - p.Current);
         // Vendor durability work costs gold only: a value-proportional fee, truncated to whole pieces.
         int maximum = native.MaximumDurability ?? 0;
         int hits = native.Durability ?? -1;
-        int fee = 0;
-        if (durability)
-        {
-            fee = (int)((long)TradePrices.Quote(item, item.ItemData.Value) * (maximum - hits) / maximum);
-        }
+        bool refilling = restore > 0 && charge.Ammunition;
+        bool recharging = restore > 0 && !refilling;
+        int price = durability || recharging ? TradePrices.Quote(item, item.ItemData.Value) : 0;
+        int fee = durability ? (int)((long)price * (maximum - hits) / maximum) : 0;
+        // All spell pools together cost one full repair when empty.
+        if (recharging)
+            fee += Math.Max(1, (int)((long)price * restore / spells.Sum(p => p.Capacity)));
         // The quote may replace the gear state with its sale offer; capture it afterwards.
         var state = ClassGear.State(item);
         var tier = state?.Tier ?? GearTier.Normal;
         var rarity = state?.Roll.Rarity ?? GearRarity.Normal;
         var band = Tier(tier);
         var costs = new List<RepairCost>();
-        bool refilling = restore > 0 && charge.Ammunition;
-        int essence = refilling ? 0 : restore * Settings.EssencePerCharge;
         if (refilling)
         {
             Type processed = Processed(native);
@@ -186,17 +192,15 @@ public static class EquipmentRepairs
             };
             if (scrap != null) { costs.Add(new(scrap, refillScraps)); }
         }
-        if (essence > 60000) { return null; }
-        if (essence > 0) { costs.Add(new(typeof(MagicEssence), essence)); }
         if (item is BaseWand capture && Profiles.Capacity(item) == null) { Profiles.Capture(capture, capacity); }
-        // Recharge and refill work carries a band service fee on top of its material costs.
-        int serviceFee = restore > 0 ? vendor is LongWinfeng ? band.Gold * LongWinfeng.FeeMultiplier : band.Gold : 0;
+        // Throwing stacks retain their material and service costs.
+        int serviceFee = refilling ? vendor is LongWinfeng ? band.Gold * LongWinfeng.FeeMultiplier : band.Gold : 0;
         return new()
         {
             Owner = player, Item = item, Vendor = vendor, Skill = skill,
             SkillValue = Settings.NpcSkill,
             Durability = durability, RestoreCharges = restore, Charges = current, Capacity = capacity, Charge = charge,
-            Gold = fee + serviceFee,
+            SpellRefills = refills, Gold = fee + serviceFee,
             Native = native, Tier = tier, Rarity = rarity,
             Costs = costs.ToArray(), Parent = item.Parent,
             Origin = item.Origin, State = state, Connection = player.NetState
@@ -259,13 +263,17 @@ public static class EquipmentRepairs
                 NamedAmmunition.Restore(item, request.RestoreCharges);
                 Profiles.Forget(item);
             }
-            else if (item is BaseWand wand)
+            else if (item is BaseWand wand && request.Charge.Key == null)
                 wand.Charges += request.RestoreCharges;
             else
             {
-                var charge = NamedGear.Charges(item).Single(pool => pool.Key == request.Charge.Key);
-                if (!NamedGear.ChangeCharges(item, charge, request.RestoreCharges))
-                    throw new InvalidOperationException("The validated recharge could not be applied.");
+                foreach (var pool in request.SpellRefills.Length == 0 ? new[] { request.Charge } : request.SpellRefills)
+                {
+                    var charge = NamedGear.Charges(item).Single(c => c.Key == pool.Key);
+                    int amount = request.SpellRefills.Length == 0 ? request.RestoreCharges : pool.Capacity - pool.Current;
+                    if (!NamedGear.ChangeCharges(item, charge, amount))
+                        throw new InvalidOperationException("The validated recharge could not be applied.");
+                }
             }
         }
         item.InvalidateProperties();
@@ -351,7 +359,7 @@ public static class EquipmentRepairs
             { player.SendMessage("Nothing was consumed. Check the item, resources or merchant, then try again."); continue; }
             string amount = result.Charges > 0 ? $" Charges restored: {result.Charges}." : "";
             player.SendMessage(request.Durability ? $"Work complete. Durability restored.{amount}" : $"Work complete.{amount}");
-            if (result.SavedResources) { player.SendMessage("Your materials and essence were saved."); }
+            if (result.SavedResources && request.Costs.Length > 0) { player.SendMessage("Your materials were saved."); }
             if (request.Durability && vendor is LongWinfeng longWinfeng) { longWinfeng.AfterRepair(player); }
         }
     }

@@ -9,7 +9,7 @@ namespace Sanctuary;
 
 public sealed record RepairTier(GearTier Tier, int Gold);
 public sealed record RepairSkill(double Minimum, int SavingChance);
-public sealed record RepairSettings(RepairTier[] Tiers, RepairSkill[] Skills, int EssencePerCharge, double NpcSkill);
+public sealed record RepairSettings(RepairTier[] Tiers, RepairSkill[] Skills, double NpcSkill);
 public sealed record RepairPrice(int Hits, int Maximum, GearMaterial Material, CraftResource Resource,
     GearTier Tier, GearRarity Rarity, int Processed, int Essence);
 

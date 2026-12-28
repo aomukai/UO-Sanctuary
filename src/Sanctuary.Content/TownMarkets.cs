@@ -163,6 +163,7 @@ public static partial class TownMarkets
         var roll = AffixBalance.Roll(basis, level, rarity, random, ClassGear.Implemented);
         roll = roll with { RequiredLevel = Math.Max(EquipmentCrafting.EquipFloor(row.Tier), roll.RequiredLevel) };
         var state = new GearState(row.BaseCode, random.Next(basis.MinDefense, basis.MaxDefense + 1), false, roll) { Tier = row.Tier };
+        state = ClassItemGrants.Grant(item, state, random);
         ClassGear.Profiles.Store(item, state);
         item.Name = ClassGear.AppearanceTitle(item, state);
         return item;

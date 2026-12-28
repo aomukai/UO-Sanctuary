@@ -449,7 +449,7 @@ public static class NamedGearChecks
             RepairChecks.Workshop(owner);
             var smithVendor = TownMarkets.Profiles.At("Trammel/Britain/Smith"); RepairChecks.Approach(owner, smithVendor);
             var quote = EquipmentRepairs.Quote(owner, steel, smithVendor, durability: false, charges: 1, chargeKey: teleport.Key);
-            Require(quote is { RestoreCharges: 1 } && quote.Costs.Single().Type == typeof(MagicEssence),
+            Require(quote is { RestoreCharges: 1 } && quote.Costs.Length == 0 && quote.Gold > 0,
                 "Charged Unique did not use the wand recharge cost");
             foreach (var cost in quote.Costs.Append(new RepairCost(typeof(Gold), quote.Gold)))
             {
