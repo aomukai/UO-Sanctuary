@@ -73,8 +73,18 @@ internal static class ValkyrieGroundMotion
         {throw new NotSupportedException("Moving Valkyrie lacks its source mode owner");}
         RequireResources(body);
         Validate(state with{World=body.Ground.State},body.Prepared.Owner);
-        if(body.Map!=Map.Internal&&(controller.Map!=body.Map?.MapID||body.X!=(IronGolemWorld.Cell(controller).X+1)/2||body.Y!=(IronGolemWorld.Cell(controller).Y+1)/2))
-        {throw new NotSupportedException("Valkyrie native pose changed before source controller repair");}
+        // A mob can hit a displaced summon before its next 40 ms ground tick.
+        if (body.Map != Map.Internal)
+        {
+            var repaired = IronGolemWorld.RepairPose(body, controller);
+            if (!ReferenceEquals(repaired, controller))
+            {
+                if (body.Kit == null)
+                    throw new NotSupportedException("Valkyrie native pose changed before source controller repair");
+                body.Ground.Store(repaired);
+                controller = repaired;
+            }
+        }
         return controller.Mode;
     }
     internal static (int Velocity,int Animation) Speed(AmazonValkyrieBody body,int bonus,bool run)

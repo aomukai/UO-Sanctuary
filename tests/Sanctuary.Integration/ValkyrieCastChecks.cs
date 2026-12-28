@@ -187,6 +187,14 @@ public static class ValkyrieCastChecks
                 Require(state.Fault==null && b.Location!=start && state.Attempts==4 && state.Hits<4 && SkillHealth.Balance256(target)<life
                     && ImpaleSlow.Effect(target)?.Rank==b.BirthStats.Rank,"Valkyrie pursuit, Jab or Impale failed "+Json(state));
                 Require(b.CombatProfile.Defense==2*(b.EquipmentNumbers.Read(31)+b.EquipmentNumbers.Read(2)/4),"Stone Skin defense");
+                // Displacement into melee must be visible to the attack on the repair frame.
+                b.MoveToWorld(target.Location,b.Map);
+                IronGolemWorld.Advance(b,state.NextUtc,true);
+                Require(ValkyrieGroundMotion.Mode(b)==4,"Valkyrie did not resume melee after displacement");
+                // An incoming hit may arrive before the next controller tick.
+                b.MoveToWorld(start,b.Map);
+                ClassStats.CheckHit(target,b,0,guaranteed:true);
+                Require(ValkyrieGroundMotion.Mode(b)==1,"Incoming hit retained stale Valkyrie attack");
             }
             finally{target.Delete();}
         }

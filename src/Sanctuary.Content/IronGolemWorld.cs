@@ -291,6 +291,15 @@ internal static class IronGolemWorld
             s=s with{NextThink=s.Frame+4};
         if(s.NextThink==0&&s.Mode is not(2 or 4 or 8)&&!(s.Mode==15&&UsesValkyriePursuit(body))){s=s with{NextThink=s.Frame+(ResponsiveMelee(body)?4:15)};}return s;
     }
+    internal static IronGolemWorldState RepairPose(SkeletonGuardian body, IronGolemWorldState state)
+    {
+        var cell = Cell(state);
+        if (state.Map == body.Map.MapID && body.X == (cell.X+1)/2 && body.Y == (cell.Y+1)/2)
+            return state;
+
+        return Neutral(state with { Map=body.Map.MapID, Motion=DruidRavenMotion.Center(body.X*2,body.Y*2) }, 1);
+    }
+
     internal static void Advance(SkeletonGuardian body,DateTime at,bool actions)
     {
         if(at.Kind!=DateTimeKind.Utc){throw new ArgumentException("Iron Golem world clock must be UTC");}
@@ -304,10 +313,13 @@ internal static class IronGolemWorld
             Skip(body,Controller(body),at);return;
         }
         if(body.Map==Map.Internal){PersistentMinions.Resume(owner);if(body.Map==Map.Internal){return;}}
+        var priorPose = s;
         if(body.Map!=owner.Map)
         {if(!Teleportation.Space(owner.Map,owner.Location,body,true)){return;}s=Neutral(Relocate(body,s,owner.Location,owner.Map),1);}
-        if(s.Map!=body.Map.MapID||body.X!=(Cell(s).X+1)/2||body.Y!=(Cell(s).Y+1)/2)
-        {s=Neutral(s with{Map=body.Map.MapID,Motion=DruidRavenMotion.Center(body.X*2,body.Y*2)},1);}
+        s = RepairPose(body, s);
+        // Attack timing reads the stored controller during the very first repaired frame.
+        if (body is AmazonValkyrieBody && !ReferenceEquals(priorPose, s))
+            Store(body, s);
         while(!body.Deleted&&body.Alive&&s.NextUtc<=at)
         {
             var frameAt=s.NextUtc;s=s with{Frame=checked(s.Frame+1),NextUtc=s.NextUtc.AddMilliseconds(40)};
