@@ -1,0 +1,15 @@
+diff --git a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryCharacterStats.cs b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryCharacterStats.cs
+index e76de00fc..84394fbe1 100644
+--- a/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryCharacterStats.cs
++++ b/src/ClassicUO.Client/Game/UI/Gumps/SanctuaryCharacterStats.cs
+@@ -303,8 +303,8 @@ internal sealed class SanctuaryCharacterStats : Control
+         CombatAbility.MultipleShot => $"Fires at up to {skill.First} different enemies. Each arrow deals 75% of normal physical damage.",
+         CombatAbility.MagicArrow => $"Converts {skill.First}% of the shot's physical damage to magic and adds {Range(skill.Second, skill.Third)} physical damage.",
+         CombatAbility.ColdArrow => $"Chills the target, converts {skill.First}% of physical damage to cold, and adds {Range(skill.Second, skill.Third)} cold damage.",
+-        CombatAbility.Frenzy => "Strikes with both axes. Successful hits build charges that increase movement and attack speed.",
+-        CombatAbility.LeapAttack => "Leaps at an enemy, damages nearby foes on landing, then strikes with his axe.",
++        CombatAbility.Frenzy => "Strikes with both swords. Successful hits build charges that increase movement and attack speed.",
++        CombatAbility.LeapAttack => "Leaps at an enemy, damages nearby foes on landing, then strikes with his sword.",
+         CombatAbility.Stun => $"A weapon strike that can stun an enemy for up to {Seconds(skill.First)}.",
+         CombatAbility.Concentrate => $"An uninterruptible sword strike with +{skill.Second}% attack rating and +{skill.Third}% damage. Grants +{skill.First}% defense during the swing.",
+         CombatAbility.CriticalStrike => $"Each landed arrow has a {skill.First}% chance to deal double physical damage.",
