@@ -421,13 +421,23 @@ public static class ClassCombat
     public static void UpdateCombat(PlayerMobile from, long now)
     {
         if(BarbarianLeap.Locked(from) || BarbarianWhirlwind.Locked(from)){return;}
-        if (!AlliedOverlap.Allowed(from))
+        var session = For(from);
+        if (AlliedOverlap.Blocked(from, selectedAttack: session.Target != Serial.Zero))
         {
-            var overlap = For(from);
-            if(overlap.Charge!=null){ResolveAction(from,now);return;}
-            if (overlap.Target != Serial.Zero || overlap.PendingAbility != CombatAbility.None || overlap.HeldAbility != CombatAbility.None)
-                WarnOverlap(from, overlap, now);
+            if(session.Charge!=null){ResolveAction(from,now);return;}
+            if (session.Target != Serial.Zero || session.PendingAbility != CombatAbility.None || session.HeldAbility != CombatAbility.None)
+                WarnOverlap(from, session, now);
+            // Cancel an interrupted windup, but keep pursuit and the attack cooldown.
+            var selected = session.Target;
+            bool resume = selected != Serial.Zero && from.Alive && World.FindMobile(selected) is { } enemy
+                && IsHostile(from, enemy) && from.InRange(enemy, session.RangedEngaged
+                    ? CombatTiming.Range(from, session.Left) : CombatProtocol.SightRange);
             Stop(from);
+            if (resume)
+            {
+                session.Target = selected;
+                session.Started = session.LastProgress = now;
+            }
             return;
         }
         ResolveAction(from, now);
@@ -435,7 +445,6 @@ public static class ClassCombat
         // a delayed server tick that crosses both the impact and recovery deadline.
         BarbarianConcentrate.Tick(from,now);
         BarbarianBerserk.Tick(from,now);
-        var session = For(from);
         if(session.Flight!=null || session.Talon!=null || session.ClawAttack!=null || session.PairedMelee!=null || session.DoubleThrow!=null || session.Jab!=null || session.Fend!=null || session.Strafe!=null || session.Fury!=null){return;}
         if (session.HeldAbility != CombatAbility.None)
         {

@@ -41,7 +41,9 @@ public static class AlliedOverlap
     public static bool PassThrough(Mobile a, Mobile b) => a?.BlocksFit==true && b?.BlocksFit==true && a != b && a is not BoneBarrierSegment && b is not BoneBarrierSegment
         && a is { Deleted: false, Alive: true }
         && b is { Deleted: false, Alive: true } && !a.IsDeadBondedPet && !b.IsDeadBondedPet && ClassCombat.Friendly(a, b);
-    public static bool Blocked(Mobile actor)
+    public static bool Blocked(Mobile actor) => Blocked(actor, false);
+
+    internal static bool Blocked(Mobile actor, bool selectedAttack)
     {
         if (actor is not { Deleted: false, Alive: true, Map: { } map } || map == Map.Internal || actor.IsDeadBondedPet || !ClassCombat.Friendly(actor, actor)) { return false; }
         foreach (var other in map.GetMobilesInRange<Mobile>(actor.Location, 0))
@@ -49,8 +51,12 @@ public static class AlliedOverlap
             if (!PassThrough(actor, other) || actor.Z + 16 <= other.Z || other.Z + 16 <= actor.Z)
                 continue;
 
-            if (other is BaseCreature mount && MountTravel.Managed(mount)
-                || actor is PlayerMobile player && other is BaseCreature companion && MercenaryCare.IsCompanion(player, companion))
+            if (other is BaseCreature mount && MountTravel.Managed(mount))
+                continue;
+            // A passing ally masks the shot even when the player holds the tile.
+            if (selectedAttack)
+                return true;
+            if (actor is PlayerMobile player && other is BaseCreature companion && MercenaryCare.IsCompanion(player, companion))
                 continue;
             if (other is PlayerMobile owner && actor is BaseCreature pet && MercenaryCare.IsCompanion(owner, pet)
                 || PresenceOf(other).Order < PresenceOf(actor).Order)
