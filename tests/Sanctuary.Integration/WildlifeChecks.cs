@@ -20,6 +20,7 @@ public static class WildlifeChecks
 
     public static void Configure()
     {
+        Register("grey-check", GreyCombat);
         Register("wildlife-check", Survey);
         Register("wildlife-migration-check", Migration);
         Register("jhelom-pens-check", CheckPens);
@@ -32,6 +33,34 @@ public static class WildlifeChecks
                 try { check(); _logger.Information("{Command}: passed", name); }
                 catch (Exception e) { _logger.Error(e, "{Command}: failed", name); }
             }));
+
+    private static void GreyCombat()
+    {
+        var point = CombatPractice.FindFloor(Map.Trammel, 1382, 1495);
+        foreach (var kind in new[] { DiabloClass.Amazon, DiabloClass.Barbarian })
+        foreach (var target in new BaseCreature[] { new Rabbit(), new SolenEncounter("Beetle") })
+        {
+            var player = new PlayerMobile { Player = true, Body = 0x190, Str = 100 };
+            var other = new Rabbit();
+            try
+            {
+                ClassCreation.Profiles.Assign(player, kind);
+                foreach (var mob in new Mobile[] { player, target, other })
+                    mob.MoveToWorld(point, Map.Trammel);
+                var dagger = new Server.Items.Dagger();
+                ClassGear.Profiles.MarkStarter(dagger);
+                player.EquipItem(dagger);
+                using var random = new CombatRandom();
+                var hp = target.Hits;
+                if (ClassCombat.IsHostile(player, target) || !ClassCombat.Begin(player, target))
+                    throw new Exception($"Selection failed for {kind} against {target}");
+                CombatTestActions.Step(player, Core.TickCount);
+                if (target.Hits >= hp || ClassCombat.IsHostile(player, other))
+                    throw new Exception($"Damage or bystander check failed for {kind} against {target} hp={hp}->{target.Hits} other={ClassCombat.IsHostile(player, other)} active={ClassCombat.IsHostile(player,target)} left={ClassCombat.For(player).Left}");
+            }
+            finally { player.Delete(); target.Delete(); other.Delete(); }
+        }
+    }
 
     private static void Survey()
     {
