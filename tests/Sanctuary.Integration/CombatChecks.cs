@@ -78,8 +78,9 @@ public static class CombatChecks
             foreach (var friendly in new Mobile[] { player, other, legacy, vendor, cow, pet })
             {
                 Require(!ClassCombat.IsHostile(player, friendly), "A friendly/neutral/player/pet was classified hostile");
-                Require(!ClassCombat.Begin(player, friendly), "Friendly attack was accepted");
+                Require(ClassCombat.Begin(player, friendly) == (friendly == cow), "Friendly attack was accepted");
             }
+            ClassCombat.Stop(player);
             player.Combatant = enemy;
             player.Warmode = true;
             Require(player.Combatant == null && !player.Warmode, "Legacy player combat leaked into class controls");

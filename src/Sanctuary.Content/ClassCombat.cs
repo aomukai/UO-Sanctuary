@@ -13,6 +13,8 @@ public static class ClassCombat
 {
     public sealed class Session
     {
+        internal Serial WildTarget;
+        internal long WildUntil;
         public Serial Target { get; internal set; }
         public CombatAbility Left { get; set; } = CombatAbility.BasicAttack;
         public CombatAbility Right { get; set; } = CombatAbility.Teeth;
@@ -187,7 +189,18 @@ public static class ClassCombat
         creature is GraveyardUndead undead ? undead.IsEnemyIgnoringLeash(from) : creature.IsEnemy(from);
 
     public static bool IsHostile(PlayerMobile from, Mobile target) =>
-        HostileMonster(from,target) && RainbowFacetProcs.CanHarm(from,target);
+        HostileMonster(from,target) && RainbowFacetProcs.CanHarm(from,target)
+        || target != null && Existing(from) is { } session
+            && (session.Target == target.Serial || session.CastTarget == target.Serial
+                || session.WildTarget == target.Serial && Core.TickCount < session.WildUntil)
+            && WildTargetAllowed(from, target);
+
+    private static bool WildTargetAllowed(PlayerMobile from, Mobile target) =>
+        target is BaseCreature && MobileNameColours.Classify(from, target) == MobileNameStyle.Neutral
+        && CanTargetHostileOrWild(from, target);
+
+    private static bool DirectTarget(PlayerMobile from, Mobile target) =>
+        IsHostile(from, target) || WildTargetAllowed(from, target);
 
     internal static bool HostileMonster(PlayerMobile from, Mobile target) =>
         target is BaseCreature creature && target != from && target.Alive && !target.Deleted
@@ -268,7 +281,7 @@ public static class ClassCombat
 
         var session = For(from);
         Stop(from);
-        if (!Enabled(from) || !from.Alive || !AlliedOverlap.Allowed(from) || !Available(from, session.Left) || !IsHostile(from, target)
+        if (!Enabled(from) || !from.Alive || !AlliedOverlap.Allowed(from) || !Available(from, session.Left) || !DirectTarget(from, target)
             || !from.InRange(target, CombatProtocol.SightRange))
         {
             return false;
@@ -347,7 +360,7 @@ public static class ClassCombat
 
     private static bool CastTargetAllowed(PlayerMobile from, CombatAbility ability, Mobile target) =>
         ClassAbilities.NecromancerCurse(ability) ? CanTargetHostileOrWild(from, target)
-        : IsHostile(from, target)
+        : DirectTarget(from, target)
         || BoneBarrierCasts.Handles(ability)&&BoneBarrierCasts.MobileTarget(from,target)
         || ability is (CombatAbility.Valkyrie or CombatAbility.Raven or CombatAbility.SummonSpiritWolf or CombatAbility.SummonDireWolf or CombatAbility.SummonGrizzly or CombatAbility.OakSage or CombatAbility.HeartOfWolverine or CombatAbility.SpiritOfBarbs or CombatAbility.PoisonCreeper or CombatAbility.CarrionVine or CombatAbility.SolarCreeper) && target is { Deleted: false } && target.Map==from.Map
         || ClassAbilities.AllyTarget(ability) && target is { Alive: true, Deleted: false } && target.Map == from.Map
@@ -465,6 +478,23 @@ public static class ClassCombat
         => Perform(from, ability, target, point, now, false);
 
     private static bool Perform(PlayerMobile from, CombatAbility ability, Mobile target, Point3D point, long now, bool attackInPlace)
+    {
+        // Keep only the chosen animal eligible through windup and missile flight.
+        if (!WildTargetAllowed(from, target) || !from.InRange(target, CombatProtocol.SightRange))
+            return StartAction(from, ability, target, point, now, attackInPlace);
+
+        var session = For(from);
+        var previous = (session.WildTarget, session.WildUntil);
+        session.WildTarget = target.Serial;
+        session.WildUntil = Core.TickCount + 5000;
+        if (StartAction(from, ability, target, point, now, attackInPlace))
+            return true;
+
+        (session.WildTarget, session.WildUntil) = previous;
+        return false;
+    }
+
+    private static bool StartAction(PlayerMobile from, CombatAbility ability, Mobile target, Point3D point, long now, bool attackInPlace)
     {
         if (MountTravel.RefuseCombat(from))
             return false;
@@ -1016,7 +1046,7 @@ public static class ClassCombat
         foreach (var candidate in from.Map.GetMobilesInRange<Mobile>(from.Location, CombatProtocol.SightRange))
         {
             if (allyCount < allies.Length && AlliedOverlap.PassThrough(from, candidate)) { allies[allyCount++] = candidate.Serial.Value; }
-            if (count < hostiles.Length && IsHostile(from, candidate))
+            if (count < hostiles.Length && DirectTarget(from, candidate))
             {
                 hostiles[count++] = candidate.Serial.Value;
             }
