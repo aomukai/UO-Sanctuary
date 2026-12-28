@@ -43,6 +43,20 @@ public static class MovementChecks
             Require(session.Target == enemy.Serial && session.PendingAbility == CombatAbility.None, "Lost aim while running");
             CombatTestActions.Step(player, session.NextAction + 1000);
             Require(enemy.Hits < hp, "Did not resume after moving");
+            var pet = new Dog { Frozen = true };
+            try
+            {
+                Require(pet.SetControlMaster(player), "Cannot assign passing ally");
+                pet.MoveToWorld(player.Location, player.Map);
+                hp = enemy.Hits;
+                long ready = session.NextAction + 1000;
+                CombatTestActions.Step(player, ready);
+                Require(session.Target == enemy.Serial && enemy.Hits == hp, "Passing ally broke aim or allowed a shot");
+                pet.X++;
+                CombatTestActions.Step(player, ready + 100);
+                Require(enemy.Hits < hp, "Bow failed to resume after ally cleared");
+            }
+            finally { pet.Delete(); }
             player.X = enemy.X + bow.MaxRange + 1;
             ClassCombat.UpdateCombat(player, session.NextAction + 1000);
             Require(session.Target == Serial.Zero, "Chased out of range");

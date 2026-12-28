@@ -39,6 +39,7 @@ public static class AlliedOverlapChecks
             Require(combat.NextOverlapNotice <= stepTime, "Passive traversal sent an overlap warning");
             combat.Target = enemy.Serial;
             ClassCombat.UpdateCombat(p, stepTime);
+            Require(combat.Target == enemy.Serial, "Crossing an occupied tile abandoned pursuit");
             Require(combat.NextOverlapNotice == stepTime + 5000, "Interrupted combat did not report the overlap");
             ClassCombat.WarnOverlap(p, combat, stepTime + 1000);
             Require(combat.NextOverlapNotice == stepTime + 5000, "Repeated input spammed the overlap warning");
