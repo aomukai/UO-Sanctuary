@@ -1159,7 +1159,7 @@ public static class NamedGearChecks
         }
     }
 
-    private static ulong SuccessfulProcSeed(params int[] chances)
+    internal static ulong SuccessfulProcSeed(params int[] chances)
     {
         for (int n = 0; n < 10000; n++)
         {

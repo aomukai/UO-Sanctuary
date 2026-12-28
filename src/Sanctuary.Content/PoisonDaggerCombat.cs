@@ -8,7 +8,7 @@ namespace Sanctuary;
 internal static class PoisonDaggerCombat
 {
     internal sealed record Prepared(Serial Target,int Flags,bool BlockAnimation,PreparedWeaponImpact Impact,
-        PlayerWeaponDrain Drain,double ElementRoll,long EffectAt,int ColdFrames=0);
+        PlayerWeaponDrain Drain,double ElementRoll,long EffectAt,int ColdFrames=0,bool ItemCast=false);
     internal static Random Effects=Random.Shared;
     public static void Initialize()=>ClassMapHooks.LocationChanged+=LocationChanged;
     private static void LocationChanged(Mobile mobile)
@@ -57,12 +57,12 @@ internal static class PoisonDaggerCombat
         }
         internal override bool Uninterruptible()=>MonsterUninterruptibles.Active(target);
     }
-    internal static bool Begin(PlayerMobile owner,Serial selected,Point3D point,long now)
+    internal static bool Begin(PlayerMobile owner,Serial selected,Point3D point,long now,SkillValues itemValues=null,Func<bool> spend=null)
     {
         const CombatAbility ability=CombatAbility.PoisonDagger;
-        if(!NecromancerCombat.Available(owner,ability)||!ValidTarget(owner,selected)){return false;}
-        var values=SkillMechanics.Values(owner,ability);
-        if(!NecromancerEffects.CanPay(owner,values.Mana256))
+        if((itemValues==null&&!NecromancerCombat.Available(owner,ability))||!ValidTarget(owner,selected)){return false;}
+        var values=itemValues??SkillMechanics.Values(owner,ability);
+        if(itemValues==null&&!NecromancerEffects.CanPay(owner,values.Mana256))
         {return ClassCombat.Perform(owner,CombatAbility.BasicAttack,World.FindMobile(selected),point,now);}
         var target=(BaseCreature)World.FindMobile(selected);
         if(!SourceBlocking.TryRate(target,out _,out _))
@@ -71,7 +71,10 @@ internal static class PoisonDaggerCombat
         catch(NotSupportedException e){owner.SendMessage(0x22,e.Message);return false;}
         try{PoisonDaggerContact.Require(owner,target);}
         catch(NotSupportedException e){owner.SendMessage(0x22,e.Message);return false;}
-        if(!SkillCombat.Begin(owner,ability,selected,target.Location,now,(p,_,id,_)=>ValidTarget(p,id))){return false;}
+        if(itemValues!=null
+            ? !SkillCombat.BeginPrepared(owner,ability,selected,target.Location,now,(p,_,id,_)=>ValidTarget(p,id),
+                (p,a)=>ShapeRestrictions.Allowed(p,a),CombatTiming.For(owner,ability),requireMana:false)
+            : !SkillCombat.Begin(owner,ability,selected,target.Location,now,(p,_,id,_)=>ValidTarget(p,id))){return false;}
         var session=ClassCombat.For(owner);var services=new Result(owner,target);
         int flags=SourceMeleeResult.Resolve(services,(int)values.Formula("toht"));
         double roll=0;PreparedWeaponImpact impact=default;int coldFrames=0;
@@ -93,8 +96,8 @@ internal static class PoisonDaggerCombat
             }
         }
         var drain=WeaponLeech.Capture(owner);
-        if(!NecromancerEffects.Pay(owner,values.Mana256)){session.PendingAbility=CombatAbility.None;return false;}
-        session.PoisonDaggerAttack=new(selected,flags,services.BlockAnimation,impact,drain,roll,session.EffectAt,coldFrames);
+        if(!(spend?.Invoke()??NecromancerEffects.Pay(owner,values.Mana256))){session.PendingAbility=CombatAbility.None;return false;}
+        session.PoisonDaggerAttack=new(selected,flags,services.BlockAnimation,impact,drain,roll,session.EffectAt,coldFrames,itemValues!=null);
         return true;
     }
     internal static bool Release(PlayerMobile owner,Serial selected,long now)
@@ -102,7 +105,7 @@ internal static class PoisonDaggerCombat
         var session=ClassCombat.For(owner);var prepared=session.PoisonDaggerAttack;
         if(prepared==null||now<prepared.EffectAt){return false;}
         session.PoisonDaggerAttack=null;
-        if(prepared.Target!=selected||!NecromancerCombat.Available(owner,CombatAbility.PoisonDagger)
+        if(prepared.Target!=selected||(!prepared.ItemCast&&!NecromancerCombat.Available(owner,CombatAbility.PoisonDagger))
             ||!ValidTarget(owner,selected)){return false;}
         var target=(BaseCreature)World.FindMobile(selected);
         var point=target.Location;

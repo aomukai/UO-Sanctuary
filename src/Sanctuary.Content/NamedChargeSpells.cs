@@ -223,6 +223,9 @@ internal static class NamedChargeSpells
         if (!Ready(owner, now) || MountTravel.RefuseCombat(owner) || !Equipped(owner, item, charge))
             return false;
 
+        if (charge.Ability == CombatAbility.PoisonDagger)
+            return PoisonDaggerCombat.Begin(owner,selected,point,now,SkillMechanics.Values(owner,charge.Ability,charge.Rank),
+                () => Equipped(owner,item,charge) && NamedGear.ChangeCharges(item,charge,-1));
         if (charge.UsesMana && charge.Ability == CombatAbility.TownPortal)
             return TownPortals.OpenGranted(owner,item);
         if (charge.UsesMana && charge.Ability is CombatAbility.Inferno or CombatAbility.ArcticBlast)
@@ -255,6 +258,7 @@ internal static class NamedChargeSpells
 
     private static bool ValidTarget(PlayerMobile owner, CombatAbility ability, Serial selected, Point3D point, SkillValues values)
     {
+        if (ability == CombatAbility.CycloneArmor) return true;
         if (ability == CombatAbility.SummonDireWolf)
             return DruidDireWolfCasting.Destination(owner,selected,point,false,out _);
         if (ability == CombatAbility.Raven)
@@ -343,6 +347,8 @@ internal static class NamedChargeSpells
             ? NecromancerEffects.Pay(owner,values.Mana256) : NamedGear.ChangeCharges(pending.Item,charge,-1));
         switch (charge.Ability)
         {
+            case CombatAbility.CycloneArmor:
+                return DruidCycloneArmor.Cast(owner, values, Spend);
             case CombatAbility.SummonDireWolf:
                 return DruidDireWolfCasting.Commit(owner,selected,point,TimedEffects.Now,out _,values,Spend);
             case CombatAbility.Raven:

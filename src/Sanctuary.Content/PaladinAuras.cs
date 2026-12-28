@@ -35,7 +35,7 @@ public sealed class PaladinAuraProfiles : GenericPersistence
     }
 }
 
-public static class PaladinAuras
+public static partial class PaladinAuras
 {
     // Approved Sanctuary zero-cost self packet; creator/rank replacement stays unchanged.
     // See tools/reference/fanaticism-mana-approval.json.
@@ -84,7 +84,9 @@ public static class PaladinAuras
         var key=(target.Serial.Value,ability);
         _leases.TryGetValue(key,out var old);
         bool same=old!=null&&SourceSkill(old)==SkillMechanics.For(ability).SourceId;
-        if (same && old.UntilUtc>now && old.Rank>rank) { return false; }
+        if (same && old.UntilUtc>now && (old.Rank>rank || old.Rank==rank
+            && providerOrder==EquipmentAuras.Provider && (old.ProviderOrder!=providerOrder || old.ProviderOwner!=owner.Serial.Value)))
+            return false;
         if(ability==CombatAbility.Thorns&&target is IronGolemBody iron){iron.ReplaceIntrinsicThorns();}
         uint source=same && old.UntilUtc>now && old.Rank==rank ? old.Source : owner.Serial.Value;
         var lease = new PaladinAuraLease(target.Serial.Value,source,ability,rank,value,until,maximumResistance,staminaPercent,velocityPercent,damagePercent,attackPercent,uninterruptChance,
@@ -134,6 +136,12 @@ public static class PaladinAuras
             if (!_equippedSanctuary.TryGetValue(owner.Serial.Value,out var equipped) || values.Rank >= equipped.Rank)
                 PaladinSanctuary.Pulse(owner,values,now);
             if(owner is{Alive:true,Deleted:false}){_emitters[owner.Serial.Value]=new(owner.Serial.Value,ability,now.AddMilliseconds(frames*40));}
+            return;
+        }
+        if (ability is CombatAbility.Conviction or CombatAbility.HolyFreeze
+            && Effect(owner,ability) is { ProviderOrder:EquipmentAuras.Provider } equipment && equipment.Rank > values.Rank)
+        {
+            if (!provided) _emitters[owner.Serial.Value]=new(owner.Serial.Value,ability,now.AddMilliseconds(frames*40));
             return;
         }
         if(ability==CombatAbility.Conviction)
@@ -268,6 +276,7 @@ public static class PaladinAuras
     }
     public static void Clear(Mobile actor)
     {
+        if (actor is PlayerMobile or IClassCompanion) EquipmentAuras.Clear(actor);
         bool suppressed=ManaSuppressed(actor);_emitters.Remove(actor.Serial.Value); _expired.Clear();
         foreach (var key in _leases.Keys) { if (key.Item1==actor.Serial.Value) { _expired.Add(key); } }
         foreach (var key in _expired) { RemoveLease(key); }
@@ -364,10 +373,11 @@ public static class PaladinAuras
             Pulse(owner,emitter.Ability,now); // No offline/lag catch-up burst.
         }
         TickEquipmentAuras(now);
+        EquipmentAuras.Tick(now);
     }
     private static void SelectionChangedOrClear(Mobile actor, CombatAbility ability)
     { bool suppressed=ManaSuppressed(actor);_emitters.Remove(actor.Serial.Value); RemoveLease((actor.Serial.Value,ability));if(ability==CombatAbility.Vigor){PaladinVigor.Refresh(actor);}if(suppressed){actor.CheckStatTimers();} }
-    public static PaladinAuraSave Snapshot() => new(new List<PaladinEmitter>(_emitters.Values).ToArray(),new List<PaladinAuraLease>(_leases.Values).ToArray());
+    public static PaladinAuraSave Snapshot() => new(new List<PaladinEmitter>(_emitters.Values).ToArray(),_leases.Values.Where(l=>l.ProviderOrder!=EquipmentAuras.Provider).ToArray());
     public static void Restore(PaladinAuraSave saved)
     {
         if (saved?.Emitters==null || saved.Leases==null) { throw new InvalidDataException("Missing Paladin auras"); }

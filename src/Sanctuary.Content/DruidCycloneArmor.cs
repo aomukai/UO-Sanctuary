@@ -59,7 +59,7 @@ public static class DruidCycloneArmor
         foreach(var row in rows){Validate(row);if(next.ContainsKey(row.Owner)){throw new InvalidDataException("Duplicate Cyclone Armor owner");}next=next.Add(row.Owner,row);}
         _states=next;
     }
-    internal static bool Cast(PlayerMobile owner,SkillValues values)
+    internal static bool Cast(PlayerMobile owner,SkillValues values,Func<bool> spend=null)
     {
         var definition=SkillMechanics.For(CombatAbility.CycloneArmor);
         if(values.Ability!=CombatAbility.CycloneArmor || definition.Number("srvdofunc")!=18
@@ -71,7 +71,7 @@ public static class DruidCycloneArmor
         if(previous!=null && previous.Rank>values.Rank){return false;}
         int maximum=checked((int)values.Eval("aurastatcalc1"));
         if(maximum<=0 || maximum!=values.Eval("aurastatcalc2")){throw new NotSupportedException("Unsupported Cyclone Armor capacity");}
-        if(!NecromancerEffects.Pay(owner,values.Mana256)){return false;}
+        if(!(spend?.Invoke() ?? NecromancerEffects.Pay(owner,values.Mana256))){return false;}
         var state=new CycloneArmorState(owner.Serial.Value,values.Rank,maximum,maximum,previous?.Rank==values.Rank?previous.DisplayPercent:0);Validate(state);
         _states=_states.SetItem(owner.Serial.Value,state);
         CycloneArmorVisuals.Raise(owner);
