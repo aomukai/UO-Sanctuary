@@ -33,20 +33,48 @@
     "item": "BearMask",
     "characterClass": "Druid",
     "craft": "Tailoring",
-    "talent": "druid.werebear",
-    "talentRank": 1,
-    "tree": 1,
-    "treeRank": 1,
-    "classRank": 1
+    "general": true
   },
   {
     "item": "DeerMask",
-    "characterClass": "Druid",
+    "characterClass": "Barbarian",
     "craft": "Tailoring",
-    "talent": "druid.oaksage",
-    "talentRank": 1,
-    "tree": 2,
-    "treeRank": 1,
-    "classRank": 1
+    "general": true
+  },
+  {
+    "item": "OrderShield",
+    "characterClass": "Paladin",
+    "craft": "Blacksmith",
+    "general": true
+  },
+  {
+    "item": "ChaosShield",
+    "characterClass": "Paladin",
+    "craft": "Blacksmith",
+    "general": true
+  },
+  {
+    "item": "Tekagi",
+    "characterClass": "Assassin",
+    "craft": "Blacksmith",
+    "general": true
+  },
+  {
+    "item": "Kama",
+    "characterClass": "Assassin",
+    "craft": "Blacksmith",
+    "general": true
+  },
+  {
+    "item": "Sai",
+    "characterClass": "Assassin",
+    "craft": "Blacksmith",
+    "general": true
+  },
+  {
+    "item": "Tessen",
+    "characterClass": "Assassin",
+    "craft": "Blacksmith",
+    "general": true
   }
 ]

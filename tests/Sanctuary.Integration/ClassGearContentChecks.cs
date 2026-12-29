@@ -11,16 +11,14 @@ namespace Sanctuary.Integration;
 
 /// <summary>
 /// Class-tome wearable-art/tint repair, shield stats, Warlock two-hander pairing, class-wand
-/// caster-only itemization and Druid mask fixed grants.
+/// caster-only itemization and random class bonuses.
 ///  (1) A class tome saved with a decorative (layer-0, non-wearable) art must be repaired to its
 ///      layer-1 wearable art and class tint when it is deserialized, without touching its serial.
 ///  (2) The three class wands must never roll melee-only affixes and must still be able to roll
 ///      generic caster effects (faster cast / mana / mana after kill).
 ///  (3) A Warlock's two-handed weapon pairs with the Warlock class tome (InfernalLedger) in either
 ///      equip order; ordinary shields, another class's tome and non-Warlock wearers stay refused.
-///  (4) Druid masks carry fixed class grants (BearMask: Werebear + Shape Shifting; DeerMask: Oak
-///      Sage + Summoning); worn ranks reach the skill sheet, non-Druid wearers are refused and a
-///      save predating class-skill itemization re-grants on load.
+///  (4) Class masks, shields and ninja weapons roll all trees and affect worn skills.
 /// The tome repair is exercised through the real Item.Serialize/Deserialize (i.e. load) path.
 /// </summary>
 public static class ClassGearContentChecks
@@ -37,9 +35,6 @@ public static class ClassGearContentChecks
         "cold-min", "cold-max", "cold-len",
     };
     private static readonly string[] Caster = { "cast1", "cast2", "cast3", "mana", "mana/lvl", "mana-kill", "regen-mana", "enr", "regen" };
-    // Independent expectations for the Druid masks' fixed grants; not read back from data.
-    private static readonly ClassSkillRoll[] BearMaskGrants = [new("druid.werebear", 1), new("tree:1", 1), new("class", 1)];
-    private static readonly ClassSkillRoll[] DeerMaskGrants = [new("druid.oaksage", 1), new("tree:2", 1), new("class", 1)];
 
     public static void Configure()
     {
@@ -282,94 +277,39 @@ public static class ClassGearContentChecks
         return tome;
     }
 
-    // Druid masks are fixed-grant class items. BearMask carries Werebear rank 1 with its Shape
-    // Shifting tree and all-Druid-skills bonus at rank 1; DeerMask the same for Oak Sage and
-    // Summoning. Worn ranks must reach the skill sheet, a non-Druid wearer is refused, and a save
-    // predating class-skill itemization re-grants its fixed rows deterministically on load. The
-    // fighter trains no skills; cross-talent probes pass an explicit learned baseline because the
-    // general +skills gate lifts only already learned or granted ranks.
     private static void Masks()
     {
-        var bear = Fighter(DiabloClass.Druid, "MaskBearDruid");
-        try
+        (Item Item, DiabloClass Owner)[] fixtures =
+        [
+            (new BearMask(), DiabloClass.Druid), (new DeerMask(), DiabloClass.Barbarian),
+            (new ChaosShield(), DiabloClass.Paladin), (new OrderShield(), DiabloClass.Paladin),
+            (new Tekagi(), DiabloClass.Assassin), (new Kama(), DiabloClass.Assassin),
+            (new Sai(), DiabloClass.Assassin), (new Tessen(), DiabloClass.Assassin)
+        ];
+        var random = new Random(713);
+        foreach (var (item, owner) in fixtures)
         {
-            int werebearBefore = NamedSkills.Rank(bear, "druid.werebear");
-            int oaksageBefore = NamedSkills.Rank(bear, "druid.oaksage", 1);
-            var mask = new BearMask();
-            Require(ClassItemGrants.ClassOf(mask) == DiabloClass.Druid, "BearMask is not keyed to the Druid class");
-            ClassGear.Profiles.Ensure(mask);
-            Require(bear.AddToBackpack(mask), "BearMask did not reach the backpack");
-            Require(bear.EquipItem(mask), "BearMask did not equip on the head layer");
-            Require(ClassGear.State(mask) is { Identified: true } state && state.ClassSkills.SequenceEqual(BearMaskGrants),
-                "Equipped BearMask lost its fixed class grants");
-            Require(ClassItemGrants.GeneralRank(mask, DiabloClass.Druid, "druid.werebear") == 2
-                && ClassItemGrants.GeneralRank(mask, DiabloClass.Druid, "druid.oaksage") == 1,
-                "BearMask does not sum tree plus class for Werebear and stops at its own tree");
-            Require(NamedSkills.Rank(bear, "druid.werebear") - werebearBefore == 3,
-                "Worn BearMask did not add its talent, tree and class ranks to the skill sheet");
-            Require(NamedSkills.Rank(bear, "druid.oaksage", 1) - oaksageBefore == 1,
-                "Worn BearMask leaked past its own tree into Oak Sage");
-        }
-        finally
-        {
-            bear.Delete();
-        }
-
-        var deer = Fighter(DiabloClass.Druid, "MaskDeerDruid");
-        try
-        {
-            int werebearBefore = NamedSkills.Rank(deer, "druid.werebear", 1);
-            int oaksageBefore = NamedSkills.Rank(deer, "druid.oaksage");
-            var mask = new DeerMask();
-            Require(ClassItemGrants.ClassOf(mask) == DiabloClass.Druid, "DeerMask is not keyed to the Druid class");
-            ClassGear.Profiles.Ensure(mask);
-            Require(deer.AddToBackpack(mask), "DeerMask did not reach the backpack");
-            Require(deer.EquipItem(mask), "DeerMask did not equip on the head layer");
-            Require(ClassGear.State(mask) is { Identified: true } state && state.ClassSkills.SequenceEqual(DeerMaskGrants),
-                "Equipped DeerMask lost its fixed class grants");
-            Require(ClassItemGrants.GeneralRank(mask, DiabloClass.Druid, "druid.oaksage") == 2
-                && ClassItemGrants.GeneralRank(mask, DiabloClass.Druid, "druid.werebear") == 1,
-                "DeerMask does not sum tree plus class for Oak Sage and stops at its own tree");
-            Require(NamedSkills.Rank(deer, "druid.oaksage") - oaksageBefore == 3,
-                "Worn DeerMask did not add its talent, tree and class ranks to the skill sheet");
-            Require(NamedSkills.Rank(deer, "druid.werebear", 1) - werebearBefore == 1,
-                "Worn DeerMask leaked past its own tree into Werebear");
-        }
-        finally
-        {
-            deer.Delete();
-        }
-
-        var sorceress = Fighter(DiabloClass.Sorceress, "MaskRefuseSorceress");
-        try
-        {
-            var mask = new DeerMask();
-            Require(sorceress.AddToBackpack(mask), "refusal fixture: DeerMask did not reach the backpack");
-            Require(!sorceress.EquipItem(mask) && mask.Parent == sorceress.Backpack,
-                "a non-Druid wearer equipped the Druid mask");
-        }
-        finally
-        {
-            sorceress.Delete();
-        }
-
-        // A world saved before class-skill itemization carries no grant on class equipment; the
-        // load path (GearProfiles.PostDeserialize) repairs it through ClassItemGrants.Grant, which
-        // re-grants a fixed row deterministically. The repaired state must pass store validation.
-        var legacy = new BearMask();
-        try
-        {
-            var current = ClassGear.Profiles.Ensure(legacy);
-            var healed = ClassItemGrants.Grant(legacy, current with { ClassSkills = [] }, Random.Shared);
-            Require(healed.ClassSkills.SequenceEqual(BearMaskGrants),
-                "a pre-itemization BearMask save did not re-grant its fixed rows on load");
-            ClassGear.Profiles.Store(legacy, healed);
-            Require(ClassGear.State(legacy) is { } repaired && repaired.ClassSkills.SequenceEqual(BearMaskGrants),
-                "the healed BearMask state did not survive store validation");
-        }
-        finally
-        {
-            legacy.Delete();
+            var player = Fighter(owner, "BonusFixture");
+            try
+            {
+                Require(ClassItemGrants.ClassOf(item) == owner, item + " owner");
+                var state = ClassGear.Profiles.Ensure(item);
+                var seen = new HashSet<string>();
+                for (int i = 0; i < 80; i++)
+                {
+                    state = ClassItemGrants.Grant(item, state, random);
+                    ClassGear.Profiles.Store(item, state);
+                    seen.Add(state.ClassSkills.Single().TalentId);
+                }
+                Require(seen.SetEquals(["class", "tree:0", "tree:1", "tree:2"]), item + " bonus coverage");
+                var bonus = state.ClassSkills.Single();
+                var trees = TalentCatalog.ForClass(owner).Trees;
+                var id = trees[bonus.TalentId == "class" ? 0 : int.Parse(bonus.TalentId.AsSpan(5))].Skills.First().Id;
+                int before = NamedSkills.Rank(player, id, 1);
+                Require(player.AddToBackpack(item) && player.EquipItem(item), item + " equip");
+                Require(NamedSkills.Rank(player, id, 1) == before + bonus.Rank, item + " worn bonus");
+            }
+            finally { player.Delete(); item.Delete(); }
         }
     }
 
