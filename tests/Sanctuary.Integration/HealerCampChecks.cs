@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using Server;
 using Server.Commands;
@@ -110,6 +111,29 @@ public static class HealerCampChecks
         throw new InvalidOperationException("Trammel has no dry, clear site for a healer camp");
     }
 
+    /// <summary>The pool is really drawn from: a run of camps must not share one name or body.</summary>
+    private static void RequireDrawnNames()
+    {
+        var drawn = new HashSet<string>();
+        for (int i = 0; i < HealerCampHealer.Names.Length; i++)
+        {
+            var healer = new HealerCampHealer();
+            try
+            {
+                Require(HealerCampHealer.Names.Contains(healer.Name)
+                        && healer is { Title: "the healer", Female: true } && (int)healer.Body == 0x191,
+                    $"A drawn camp healer is {healer.Name}/{healer.Title}/{healer.Female}/0x{(int)healer.Body:X}");
+                drawn.Add(healer.Name);
+            }
+            finally
+            {
+                healer.Delete();
+            }
+        }
+
+        Require(drawn.Count > 1, "Every camp healer drew the same name from the pool");
+    }
+
     private static void Check()
     {
         var map = Map.Trammel;
@@ -139,8 +163,12 @@ public static class HealerCampChecks
             var healer = FindSole<HealerCampHealer>(center, 8);
             Require(healer is { IsInvulnerable: true, CantWalk: true, HealsYoungPlayers: false, Price: 0 },
                 $"The camp healer is not a fixed, invulnerable, free healer: {healer.IsInvulnerable}/{healer.CantWalk}/{healer.Price}");
-            Require(healer.Name == "Sunniva" && healer.Title == "the healer",
-                $"The camp healer is {healer.Name} {healer.Title}");
+            Require(HealerCampHealer.Names.Contains(healer.Name),
+                $"The camp healer {healer.Name} is not drawn from the healer name pool");
+            Require(healer is { Title: "the healer", Female: true } && (int)healer.Body == 0x191,
+                $"The camp healer is {healer.Title}/{healer.Female}/0x{(int)healer.Body:X}");
+
+            RequireDrawnNames();
 
             var horse = FindSole<HealerCampHorse>(center, 8);
             Require(horse is { IsInvulnerable: true, CantWalk: true, Blessed: true, Tamable: false, FightMode: FightMode.None },
@@ -217,7 +245,7 @@ public static class HealerCampChecks
                 ClassCreation.Profiles.PruneDeleted();
             }
 
-            File.WriteAllText(Manifest, camp.Serial.Value.ToString());
+            File.WriteAllText(Manifest, $"{camp.Serial.Value} {healer.Name}");
         }
         finally
         {
@@ -227,10 +255,15 @@ public static class HealerCampChecks
 
     private static void Reload()
     {
-        var serial = (Serial)uint.Parse(File.ReadAllText(Manifest));
+        var fields = File.ReadAllText(Manifest).Split(' ');
+        var serial = (Serial)uint.Parse(fields[0]);
         var camp = World.FindItem(serial) as HealerCampSite;
         Require(camp != null, "The healer camp did not survive the restart");
         Require(camp.Map == Map.Trammel, $"The reloaded camp is on {camp.Map}");
+
+        var healer = FindSole<HealerCampHealer>(camp.Location, 8);
+        Require(healer.Name == fields[1],
+            $"The restart renamed the camp healer: {fields[1]} became {healer.Name}");
 
         Require(CountItems<HealerCampSite>() == 1, "The restart duplicated or lost the healer camp");
         Require(CountMobiles<HealerCampHealer>() == 1, "The restart duplicated or lost the healer");
