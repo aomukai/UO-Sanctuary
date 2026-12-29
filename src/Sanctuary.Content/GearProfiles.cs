@@ -495,7 +495,9 @@ public sealed class GearProfiles : GenericPersistence
                         RequiredLevel = basis.RequiredLevel } };
             }
             // Worlds saved before class-skill itemization carry no rolled grant on class equipment.
-            if (ClassItemGrants.ClassOf(item) != null && current.ClassSkills.Length == 0)
+            // The two legacy masks carried a fixed talent, tree and class triple.
+            if (ClassItemGrants.ClassOf(item) != null && (current.ClassSkills.Length == 0
+                || item is BearMask or DeerMask && current.ClassSkills.Length == 3))
             {
                 current = ClassItemGrants.Grant(item, current, Random.Shared);
             }

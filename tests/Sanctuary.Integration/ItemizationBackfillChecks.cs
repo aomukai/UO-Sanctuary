@@ -61,6 +61,12 @@ public static class ItemizationBackfillChecks
         var items = (System.Collections.Generic.Dictionary<Serial, GearState>)field!.GetValue(ClassGear.Profiles)!;
         items[wand.Serial] = rolled with { ClassSkills = Array.Empty<ClassSkillRoll>() };
         Require(ClassGear.State(wand).ClassSkills.Length == 0, "Seeded class item still carried a grant");
+        var stag = new DeerMask();
+        p.AddToBackpack(stag);
+        items[stag.Serial] = ClassGear.Profiles.Ensure(stag) with
+        {
+            ClassSkills = [new("druid.oaksage", 1), new("tree:2", 1), new("class", 1)]
+        };
         var rarity = (int)rolled.Roll.Rarity;
         File.WriteAllText(Manifest, JsonSerializer.Serialize(new Saved(p.Serial.Value, wand.Serial.Value, rarity, 0)));
         Log.Information("Class-hook guard: Warlock constructed; unarmed Necromancer {Owner} seeded {Wand} rarity {Rarity}", p.Serial.Value, wand.Serial.Value, rarity);
@@ -73,6 +79,12 @@ public static class ItemizationBackfillChecks
         var wand = World.FindItem((Serial)s.Wand);
         Require(p != null, "Unarmed Necromancer did not survive reload (army-limit timer crashed?)");
         Require(wand != null, "Seeded class wand did not survive reload");
+        var stag = p.Backpack.Items.OfType<DeerMask>().Single();
+        var bonus = ClassGear.State(stag).ClassSkills.Single();
+        Require(ClassItemGrants.ClassOf(stag) == DiabloClass.Barbarian, "Stag migration");
+        var path = Manifest + ".stag";
+        if (s.Generation == 0) { File.WriteAllText(path, bonus.ToString()); }
+        else { Require(File.ReadAllText(path) == bonus.ToString(), "Stag rerolled on reload"); }
         var st = ClassGear.State(wand);
         Require(st.ClassSkills.Length > 0, "Backfill did NOT roll class skills on load");
         int cap = s.Rarity switch { 0 => 3, 1 => 3, 2 => 2, 4 => 5, _ => 5 };

@@ -96,16 +96,20 @@ def _run(folder, log):
             assert s.process.wait(timeout=30) == 0
         finally:
             s.close()
-        # Boot 1: reload the saved world; assert the backfill granted skills.
-        s = Session(folder, log)
-        try:
-            _ready(s, port)
-            s.send("itemization-backfill-reload-check")
-            assert s.expect("itemization-backfill-reload-check: (passed|failed)", timeout=120).group(1) == "passed"
-            s.send("shutdown")
-            assert s.process.wait(timeout=30) == 0
-        finally:
-            s.close()
+        # Reload, save the migrated rolls, then verify they survive another restart.
+        for generation in range(2):
+            s = Session(folder, log)
+            try:
+                _ready(s, port)
+                s.send("itemization-backfill-reload-check")
+                assert s.expect("itemization-backfill-reload-check: (passed|failed)", timeout=120).group(1) == "passed"
+                if generation == 0:
+                    s.send("save")
+                    s.expect("Writing world save snapshot done", timeout=150)
+                s.send("shutdown")
+                assert s.process.wait(timeout=30) == 0
+            finally:
+                s.close()
         text = (folder / "run.log").read_text()
         assert ": failed" not in text and " ERR]" not in text, "failures found in server log"
         for line in text.splitlines():
