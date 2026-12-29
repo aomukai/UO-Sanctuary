@@ -8,7 +8,7 @@
 | See saved combat spots and gaps by level | [Spawn coverage](spawn-coverage.md) |
 | Find town buildings, staff and proposed housing offices | [Town service audit and inventory](town-service-audit.md) |
 | Review proposed post-Diablo dungeons, spawners and regional immunities | [Dungeon placement proposals](post-diablo-dungeon-spawners.md) |
-| Plan the repeatable Felucca endgame, boss variants and block affixes | [The Sunken Cathedral](sunken-cathedral.md) |
+| Plan the twenty-floor endgame, boss variants and block affixes | [The Sunken Cathedral](sunken-cathedral.md) |
 | Find a creature sprite, summon, shapeshift, or boss arena | [Custom assets for monster creation](custom-assets.md) |
 | Pick UO spells or weapon moves for a monster | [NPC ability bank](npc-uo-abilities.md) |
 | Read the nine companions’ stories and endings | [Companion stories](companion-stories.md) |

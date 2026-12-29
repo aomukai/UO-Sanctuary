@@ -4,7 +4,7 @@
 
 Two characters arrive at the Cathedral in Phase VII. One faces Spectral Hit undead and a Neira who raises skeletons to detonate their corpses. The other faces Cursed undead and a Neira who teleports behind bone prisons. Both know the floor plan. They need different tactics even before they reach Leoric.
 
-The goal is a personal, repeatable Hell expedition after the campaign. Keep the campaign intact, including its victories and rewards. Give the three existing boss fights permanent homes in a descent assembled from unused Felucca dungeon levels. Spend design effort on encounters, lighting and population choices. Use existing art, animations, sounds and effects throughout.
+After the campaign, descend through **twenty new floors in five blocks**, each ending in a dedicated boss arena. Keep the original campaign fights, victories and rewards intact. The expedition gets separate copies of the three campaign arenas. The map trials run in CentrED# only.
 
 [Progression](#personal-progression) · [Route](#building-the-descent) · [Rolls](#what-changes-on-entry) · [Affixes](#block-affixes) · [Bosses](#boss-playbook) · [Authoring](#authoring-a-floor) · [Delivery](#first-playable-slice)
 
@@ -14,7 +14,7 @@ One **phase** lasts until the character defeats dungeon Diablo. A **block** is o
 
 1. Finish the campaign. The proposed unlock quest sends the Avatar to restore dormant leyline anchors. Their convergence opens a permanent passage at the ruined cathedral. Quest sites and number of anchors are open.
 2. Enter the Cathedral at Phase I. Inspect the current threats at a safe landing and use the wardrobe before pulling the first pack.
-3. Explore fixed floors. Defeat mandatory guardians to open onward passages. Discovering the next block's gate adds it to the character's travel menu immediately.
+3. Explore the four floors of each block. Defeat mandatory guardians to open onward passages. Discovering the next block's gate adds it to the character's travel menu immediately.
 4. Travel between **any** unlocked entrances, farm a favourite stretch or return home. Death, logout and maintenance preserve phase and discovered gates.
 5. A credited dungeon Diablo victory advances the phase and closes all deeper gates. Return to the surface and begin again at the Cathedral. The quest stays complete.
 6. **Beating Phase X Diablo** grants permanent travel to every block entrance. Keep maximum difficulty, repeatable bosses and a lifetime dungeon kill counter. Further victories never reset travel.
@@ -30,10 +30,11 @@ Cathedral Grounds                      Return to surface
 Cathedral Entrance                     Available
 Catacombs Entrance                     Poison immune · Extra Fast · Here
 Caves Entrance                         Locked
+Demon Crypt Entrance                   Locked
 Hell Entrance                          Locked
 ```
 
-This example uses the four core blocks. Generate rows from the selected route, including any single-floor blocks. Never require revisiting the furthest gate first. Validate destinations on the server, including stale menus, recall and alternate entrances. A previously discovered gate remains usable even if an earlier boss has respawned.
+Generate one entrance row per block in descent order. Never require revisiting the furthest gate first. Validate destinations on the server, including stale menus, recall and alternate entrances. A previously discovered gate remains usable even if an earlier boss has respawned.
 
 ### Difficulty and rewards
 
@@ -58,22 +59,53 @@ Apply Players scaling once. [DungeonPlayerScaling](../src/Sanctuary.Content/Dung
 
 ## Building the descent
 
-Survey actual Felucca walkable space first. Pick entire levels or seal off branches. Floor count follows geography. Connect exits explicitly and audit existing stairs, teleporters, region rules, PvP, travel spells and overworld escapes. The order below is a scouting proposal. Only the four core themes and the Catacombs' poison immunity are settled here.
+### Five blocks, four floors each
 
-| Block | Candidate spaces and light | Population | Proposed immunity | Encounter sites |
+Each row gets four new floors and a separate arena allocation. The order and three returning bosses are settled. The other two blocks get dedicated bosses using UO champion artwork. Their identities, mechanics and arena designs are open. Population and lighting are starting points. Only the Catacombs' poison immunity is settled.
+
+| Floors | Block and tileset | Population and light | Immunity | Finale after floor IV |
 |---|---|---|---|---|
-| Cathedral | Hythloth and Deceit stone halls, indigo or violet | Undead, necromancers | Magic, pending combat review | Optional Neira, then Leoric's throne room |
-| Catacombs | Deceit crypts and enclosed chambers, sickly green | Spiders, serpents, plague creatures | Poison | Mephitis in a webbed chamber |
-| Frozen Expanse (optional inclusion) | Ice Dungeon, cyan over a starry edge | Frost mages, ice fiends, white wyrms | Cold | Existing ice creature as guardian |
-| Caves | Shame, Covetous and Destard, deep red | Elementals and constructs | Lightning | Rikktor in lower Shame, then Lazarus' mausoleum |
-| Shattered Sands (optional inclusion) | Desert ruins on a floating fragment, pale gold and violet | Mummies, animated guardians, sand creatures | Physical | Existing mummy or lich body in a temple |
-| Hell | Fire and volcanic Hythloth interiors, burnt orange | Daemons and cultists | Fire | Semidar, then Diablo's ritual chamber |
+| 1–4 | Cathedral · Church Dungeon | Undead, fallen knights and necromancers in violet light | Magic proposed | **Leoric** in the ruined throne room |
+| 5–8 | Catacombs | Spiders, serpents and plague creatures in sickly green | Poison | Champion candidate · Mephitis |
+| 9–12 | Caves · Cave | Ratmen, elementals and beasts in deep red | Lightning proposed | Champion candidate · Rikktor |
+| 13–16 | Demon Crypt | Cultists, blood knights and lesser demons in amber | Open | **Lazarus** in the mausoleum |
+| 17–20 | Hell | Daemons and balrons in burnt orange | Fire proposed | **Diablo** in the ritual chamber |
 
-Ice and desert can each be a single floor. Inspect the Chamber of Stars and Malas to learn how void edges render. Prototype one walkable edge with collision and visibility tests. If new terrain is expensive, keep Ice's native floor and defer floating islands. No requirement for four floors per block.
+Try ratman warriors, archers, shamans and chieftains in the roles imagined for goatmen. Neira, Barracoon and Semidar could be optional hunts in Cathedral, Caves and Hell respectively.
+
+Keep existing dungeons available for their own stories. **Ice is reserved for a separate story dungeon.** Leave Fire out of the regular Nightmare population plan for now. Its eventual use and the treatment of overworld entrances remain open.
+
+### Facet budget
+
+Target a dedicated black 2048 × 2048 facet. A five-by-five grid of 384 × 384 allocations spans 1920 tiles on each axis. Give each block one row, with floors I–IV followed by arena space. This leaves 128 tiles per axis to distribute between margins and gaps. Reserve black borders inside allocations too. Check the longest view at maximum zoom out and prevent movement, summons and travel spells crossing between areas.
+
+Treat 384 × 384 as a ceiling. Start with a 192 × 192 Cathedral trial and measure traversal time, sight lines, room variety and space for companions before sizing the other floors. Connect stairs explicitly and keep safe landings at each block entrance.
+
+### What the editor trials established
+
+The five supplied PNG sheets are local authoring inputs. Only Church Dungeon has been sampled. Converting its ground diamonds to **44 × 44 pixels** closed the gaps visible at 44 × 22. CentrED# displayed ten imported pieces and three small generated layouts with five-tile corridors. The generator used predefined room connections with seeded dimensions and floor variants. Each layout passed a connectivity check with a three-tile-wide route between opposite rooms.
+
+| Church Maps trial | Centre | Seed | Design question |
+|---|---|---|---|
+| Branching nave | 128, 128 | 37 | Are the side rooms worth exploring? |
+| Cloister loop | 200, 128 | 83 | Does either direction offer a useful choice? |
+| Great hall | 272, 128 | 129 | Can the party regroup around pillars? |
+
+These trials establish editor rendering and static export. Sanctuary still needs a client and server facet test. Catalogue the Church sheet first, including clean floor variants, contextual shadows, wall ends, joins, doors, stairs and multi-tile features. Check which wall pieces include floor art and assign collision separately. Verify artwork permissions before distributing any assets.
+
+### Choosing how floors load
+
+Start with offline generation so Andi can select layouts and refine them in CentrED#. Compare three options before committing to a delivery model.
+
+- **Fixed statics** give each floor a stable layout and hand-placed encounters.
+- **A pool of authored maps** lets a phase select among approved layouts. Budget extra space for each alternative and persist the selected route.
+- **Generation on entry** needs a way to deliver identical geometry to client and server. Decide when a layout may change, how to preserve it through reconnects and how to isolate concurrent expeditions.
+
+Keep the first playable layout fixed while testing combat. Geometry changes must preserve gate destinations, corpse recovery and safe returns independently of population rolls.
 
 ### Atmospheric lighting and elven Night Sight
 
-Suppress the **permanent elven Night Sight passive** inside every expedition floor and boss arena. Restore it immediately on leaving, including death relocation. Keep normal racial lighting at the surface hub and elsewhere in Felucca. In the server's PlayerMobile light calculation, gate only the racialNightSight contribution on expedition membership. Leave equipment, spells and potions unchanged.
+Suppress the **permanent elven Night Sight passive** inside every expedition floor and boss arena. Restore it immediately on leaving, including death relocation. Keep normal racial lighting at the surface hub and outside the expedition. In the server's PlayerMobile light calculation, gate only the racialNightSight contribution on expedition membership. Leave equipment, spells and potions unchanged.
 
 Use colour and contrast to set the mood. A player without Night Sight should be able to follow paths, see stairs and gates, spot ledges and read combat warnings without carrying a light. Check the darkest route with an elf and a human under identical settings and no other light bonuses. Both should see the same ambient lighting inside. Verify the elf regains the passive outside, then test reconnects on both sides of the boundary and an independent Night Sight source inside.
 
@@ -131,7 +163,7 @@ Roll the block affix once. Do not promote every creature to elite grade or grant
 
 ## Boss playbook
 
-Reuse champion bodies, movement, sounds and effects from the local [champion roster](../upstream/ModernUO/Projects/UOContent/Engines/CannedEvil/ChampionSpawnInfo.cs). Author Sanctuary behaviour and rewards separately from UO champion waves. Use natural chambers for new fights. Copy the campaign arena definitions into independent Felucca encounters with their own exits, scaling and defeat handlers. [CampaignArenas](../src/Sanctuary.Content/CampaignArenas.cs) currently routes victories into campaign credit and uses Trammel. Keep that path isolated.
+Reuse champion bodies, movement, sounds and effects from the local [champion roster](../upstream/ModernUO/Projects/UOContent/Engines/CannedEvil/ChampionSpawnInfo.cs). Author Sanctuary behaviour and rewards separately from UO champion waves. Design dedicated arenas for new fights. Copy the campaign arena definitions into independent expedition encounters with their own exits, scaling and defeat handlers. [CampaignArenas](../src/Sanctuary.Content/CampaignArenas.cs) currently routes victories into campaign credit and uses Trammel. Keep that path isolated.
 
 ### Neira as the prototype
 
@@ -155,7 +187,7 @@ Start Leoric, Lazarus and Diablo with their existing mechanics. Add alternative 
 
 ## Authoring a floor
 
-1. Survey the facet, mark floor bounds, height, safe arrival, return route, boss home, leash and spawnable pockets. Record each connection in both directions.
+1. For each layout, mark floor bounds, height, safe arrival, return route, boss home, leash and spawnable pockets. Record each connection in both directions.
 2. Andi uses `./dev mob-creator` to export Markdown plans at Hell, level 70, Players 5. Preserve deliberate offsets, roles, probabilities and placement notes. Group plans by block, set and floor. Reuse a shared plan where sets differ in only one room.
 3. Implement the plans as versioned spawner definitions. Keep block rules, boss kits and phase scaling outside the baked creature stats. Never bake ten duplicate phase populations.
 4. Validate every set covers every floor, mandatory encounters are reachable, weights are positive, affixes are compatible and spawn points cannot aggro the landing. Compare live inspection against the plan.
@@ -170,20 +202,20 @@ Example handoff for one placement:
 
 Store phase, lifetime dungeon kills, mastery and unlocked block IDs **per character**. Persist active visit selections, encounter ownership, reward eligibility and reset state separately. Use stable IDs across content revisions. Reconcile world objects with saved state on load. Commit victory credit and gate changes once per encounter, even across a restart.
 
-A shared Felucca room cannot safely host two different populations at the same coordinates. For the first solo prototype, reserve occupied spaces for one expedition and reject conflicting entries without changing either character's progress. Before party support, decide between separate spaces and an explicit expedition owner with compatible party admission. Define who earns phase credit and what happens on disconnect. Never rescale a live room around a new arrival.
+A shared room cannot safely host two different populations at the same coordinates. For the first solo prototype, reserve occupied spaces for one expedition and reject conflicting entries without changing either character's progress. Before party support, decide between separate spaces and an explicit expedition owner with compatible party admission. Define who earns phase credit and what happens on disconnect. Never rescale a live room around a new arrival.
 
 ## First playable slice
 
 | Stage | Deliverable | Exit test |
 |---|---|---|
-| Survey | Felucca atlas, exits, candidate arenas and lighting samples | Walk both ways through a chosen route. Confirm no escape into unused Felucca. |
+| Map prototype | One new Cathedral floor on an isolated test facet | Walk the route both ways in Sanctuary. Check character scale, collision, sight lines, companion navigation, lighting and void edges. |
 | Encounter prototype | Two linked Cathedral floors, two sets, two Neiras, representative affixes | Force each combination. Check safe entry, internal stairs, retreat, death, cleanup and reward ownership. |
 | Progression prototype | Two gates, copied Leoric arena and isolated simulated finale | Save and reload mid-fight, after unlocking a gate and after victory. Check phases I, VI, VII, X and mastery. Campaign state must remain unchanged. |
-| Content pass | Remaining core blocks, all 13 affixes and actual Diablo finale | Run a complete ascent in difficulty. Verify alternative builds, immunity display, level cap, drops and permanent travel after the tenth victory. |
-| Expansion | Ice, desert, alternate boss kits and extra sets | Add a block without invalidating existing gate IDs or saved characters. |
+| Content pass | All twenty floors and five finales, all 13 affixes and actual Diablo finale | Run a complete ascent in difficulty. Verify alternative builds, immunity display, level cap, drops and permanent travel after the tenth victory. |
+| Expansion | Alternate boss kits, extra sets and optional hunts | Add encounters without invalidating existing gate IDs or saved characters. |
 
 Before release, compare two Phase VII characters with different rolls. Test simultaneous entry, a stale gate after phase advance, rapid zone changes, server restart during corpse recovery and a repeated Diablo death callback. Verify the final build against isolated saves.
 
-**Decisions still open** include the actual floor sequence, floating terrain feasibility, final immunity mapping, boss reset and reroll timers, party credit, reward weights and HP/damage extrapolation. Resolve the route and safe landings before commissioning full spawn plans.
+**Decisions still open** include layout selection and persistence, floor sizes, champion choices, final immunity mapping, boss reset and reroll timers, party credit, reward weights and HP/damage extrapolation. Resolve the route and safe landings before commissioning full spawn plans.
 
 Related reading includes the [worldbuilding guide](worldbuilding.md), [regional Hell proposals](post-diablo-dungeon-spawners.md) and [NPC ability catalogue](npc-uo-abilities.md).
