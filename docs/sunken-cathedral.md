@@ -14,7 +14,7 @@ One **phase** lasts until the character defeats dungeon Diablo. A **block** is o
 
 1. Finish the campaign. The proposed unlock quest sends the Avatar to restore dormant leyline anchors. Their convergence opens a permanent passage at the ruined cathedral. Quest sites and number of anchors are open.
 2. Enter the Cathedral at Phase I. Inspect the current threats at a safe landing and use the wardrobe before pulling the first pack.
-3. Explore fixed floors. Defeat mandatory guardians to open onward passages. Discovering the next block's gate adds it to the character's travel menu immediately.
+3. Explore the four floors of each block. Defeat mandatory guardians to open onward passages. Discovering the next block's gate adds it to the character's travel menu immediately.
 4. Travel between **any** unlocked entrances, farm a favourite stretch or return home. Death, logout and maintenance preserve phase and discovered gates.
 5. A credited dungeon Diablo victory advances the phase and closes all deeper gates. Return to the surface and begin again at the Cathedral. The quest stays complete.
 6. **Beating Phase X Diablo** grants permanent travel to every block entrance. Keep maximum difficulty, repeatable bosses and a lifetime dungeon kill counter. Further victories never reset travel.
@@ -163,7 +163,7 @@ Roll the block affix once. Do not promote every creature to elite grade or grant
 
 ## Boss playbook
 
-Reuse champion bodies, movement, sounds and effects from the local [champion roster](../upstream/ModernUO/Projects/UOContent/Engines/CannedEvil/ChampionSpawnInfo.cs). Author Sanctuary behaviour and rewards separately from UO champion waves. Use natural chambers for new fights. Copy the campaign arena definitions into independent Felucca encounters with their own exits, scaling and defeat handlers. [CampaignArenas](../src/Sanctuary.Content/CampaignArenas.cs) currently routes victories into campaign credit and uses Trammel. Keep that path isolated.
+Reuse champion bodies, movement, sounds and effects from the local [champion roster](../upstream/ModernUO/Projects/UOContent/Engines/CannedEvil/ChampionSpawnInfo.cs). Author Sanctuary behaviour and rewards separately from UO champion waves. Design dedicated arenas for new fights. Copy the campaign arena definitions into independent expedition encounters with their own exits, scaling and defeat handlers. [CampaignArenas](../src/Sanctuary.Content/CampaignArenas.cs) currently routes victories into campaign credit and uses Trammel. Keep that path isolated.
 
 ### Neira as the prototype
 
