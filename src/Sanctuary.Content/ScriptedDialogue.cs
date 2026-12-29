@@ -284,7 +284,7 @@ public static class ScriptedDialogue
             return;
         }
 
-        if ((!player.Alive && npc is not (ArrivalGuard or NewHavenHealer)) || !npc.Alive || Core.TickCount < player.NextActionTime)
+        if ((!player.Alive && npc is not (ArrivalGuard or NewHavenHealer or FjellheimHealer)) || !npc.Alive || Core.TickCount < player.NextActionTime)
             return;
         if (!player.InRange(npc, PortraitProtocol.NpcInteractionRange))
         {
@@ -302,6 +302,9 @@ public static class ScriptedDialogue
                 break;
             case NewHavenHealer healer:
                 MountTravel.ResurrectNearHealer(player, healer);
+                healer.OnDoubleClick(player);
+                break;
+            case FjellheimHealer healer when !player.Alive:
                 healer.OnDoubleClick(player);
                 break;
             case Banker banker:

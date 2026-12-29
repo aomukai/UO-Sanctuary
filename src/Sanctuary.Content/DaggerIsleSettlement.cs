@@ -29,6 +29,7 @@ internal static class DaggerIsleSettlement
             Door(map, new(hallSite.X + hallSite.Width / 2, hallSite.Y + hallSite.Depth - 1, 0));
         Door(map, new(4004, 578, 0), gate: true);
         InstallSheepfold(map);
+        InstallHealer(map);
         Vendor(map, "dagger-isle-smith", MarketRole.Smith, new(3987, 561, 0), () => new Blacksmith());
         Vendor(map, "dagger-isle-tailor", MarketRole.Tailor, new(3993, 561, 0), () => new Tailor());
         Vendor(map, "dagger-isle-provisioner", MarketRole.Provisioner, new(3987, 564, 0), () => new Provisioner());
@@ -149,6 +150,18 @@ internal static class DaggerIsleSettlement
         new Spawner(2, TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(4), 0,
             new Rectangle3D(4003, 580, 0, 3, 3, 16), "Sheep")
         { Name = "Dagger Isle sheepfold" }.MoveToWorld(pen, map);
+    }
+
+    private static void InstallHealer(Map map)
+    {
+        foreach (var healer in World.Mobiles.Values.OfType<FjellheimHealer>())
+        {
+            if (healer.Deleted) continue;
+            if (healer.Map != map || healer.Location != FjellheimHealer.Post)
+                healer.MoveToWorld(FjellheimHealer.Post, map);
+            return;
+        }
+        new FjellheimHealer().MoveToWorld(FjellheimHealer.Post, map);
     }
 
     private static void Door(Map map, Point3D point, bool gate = false)
