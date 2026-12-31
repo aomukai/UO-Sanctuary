@@ -145,6 +145,7 @@ public static class WardrobeTransaction
         BarbarianShout.Clear(player);
         BattleOrders.Clear(player);
         BattleCommand.Clear(player);
+        if (previous.Class == DiabloClass.Assassin) { AssassinTrapRoster.Purge(player); }
         PersistentMinions.ParkClass(player, previous.Class);
         PersistentMinions.Resume(player);
         MercenaryCare.SyncOwner(player);

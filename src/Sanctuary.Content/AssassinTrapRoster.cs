@@ -23,7 +23,7 @@ public sealed class AssassinTrapProfiles:GenericPersistence
         if(reader.ReadInt()!=0){throw new InvalidDataException("Unknown assassin trap roster version");}
         AssassinTrapRoster.Restore(JsonSerializer.Deserialize<AssassinTrapSave>(reader.ReadString()));
     }
-    public override void PostDeserialize()=>AssassinTrapRoster.Prune();
+    public override void PostDeserialize()=>AssassinTrapRoster.ReconcileAfterLoad();
 }
 
 // The assassintrap pet type is one owner list, shared by blade and sentries.
@@ -62,7 +62,7 @@ internal static class AssassinTrapRoster
     // A native logout deletes every registered trap of the departing owner,
     // exactly as owner death already sweeps them. Retirement and entombment
     // are not used here: the shot-limited actor simply leaves the world.
-    private static void Purge(Mobile player)
+    internal static void Purge(Mobile player)
     {
         if(player is not PlayerMobile owner){return;}
         foreach(var entry in Entries.Values.ToArray())
@@ -88,17 +88,34 @@ internal static class AssassinTrapRoster
             {World.FindMobile((Serial)entry.Actor)?.Delete();Entries.Remove(entry.Actor);}
         }
     }
-    internal static void Prune()
+    internal static void ReconcileAfterLoad()
     {
-        foreach(var entry in Entries.Values.ToArray())
+        Prune();
+        foreach (var body in World.Mobiles.Values.OfType<AssassinSentryBody>().ToArray())
         {
-            if(World.FindMobile((Serial)entry.Actor) is not BaseCreature{Alive:true,Deleted:false,Summoned:true} actor
-                || actor.SummonMaster?.Serial.Value!=entry.Owner || World.FindMobile((Serial)entry.Owner) is not PlayerMobile{Deleted:false})
-            {Entries.Remove(entry.Actor);}
+            body.ReconcileAfterLoad(Entries.ContainsKey(body.Serial.Value));
         }
     }
+
+    private static bool Valid(AssassinTrapEntry entry) =>
+        World.FindMobile((Serial)entry.Actor) is BaseCreature { Alive: true, Deleted: false, Summoned: true } actor
+        && actor.SummonMaster?.Serial.Value == entry.Owner
+        && World.FindMobile((Serial)entry.Owner) is PlayerMobile { Deleted: false };
+
+    internal static void Prune()
+    {
+        foreach (var entry in Entries.Values.ToArray())
+        {
+            if (Valid(entry)) { continue; }
+            Entries.Remove(entry.Actor);
+            var actor = World.FindMobile((Serial)entry.Actor);
+            if (actor is AssassinSentryBody or BladeSentinelBody) { actor.Delete(); }
+        }
+    }
+
+    // Never mutate the world from the save worker.
     internal static AssassinTrapSave Snapshot()
-    {Prune();return new(Entries.Values.OrderBy(x=>x.Order).ToArray(),_nextOrder);}
+    {return new(Entries.Values.Where(Valid).OrderBy(x=>x.Order).ToArray(),_nextOrder);}
     internal static void Restore(AssassinTrapSave saved)
     {
         if(saved?.Entries==null || saved.NextOrder<1){throw new InvalidDataException("Missing assassin trap roster");}
