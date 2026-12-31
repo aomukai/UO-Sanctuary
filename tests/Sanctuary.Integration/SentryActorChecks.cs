@@ -192,6 +192,18 @@ public static class SentryActorChecks
             Require(AssassinTrapRoster.For(p).Length==2&&!sentry.Deleted&&!blade.Deleted,"Fixture did not register both assassin trap families");
             EventSink.InvokeLogout(p);
             Require(AssassinTrapRoster.For(p).Length==0&&sentry.Deleted&&blade.Deleted,"Native logout event retained a registered assassin trap");
+            var detached = Create(p, DateTime.UtcNow.AddDays(1));
+            detached.SummonMaster = null;
+            AssassinTrapRoster.Prune();
+            Require(detached.Deleted && AssassinTrapRoster.For(p).Length == 0, "Detached trap survived pruning");
+            var moved = Create(p, DateTime.UtcNow.AddDays(1));
+            var origin = moved.Location;
+            moved.Location = p.Location;
+            Require(moved.Location != origin, "Fixture did not displace the sentry");
+            moved.ReconcileAfterLoad(true);
+            Require(!moved.Deleted && moved.Location == origin, "Sentry did not recover its cast tile");
+            Require(WardrobeTransaction.ChangeClass(p, DiabloClass.Paladin, out _, out _), "Wardrobe swap failed");
+            Require(moved.Deleted && AssassinTrapRoster.For(p).Length == 0, "Wardrobe retained a sentry");
             Log.Information("Assassin trap logout: native logout event deleted both the sentry and blade trap families and emptied the roster");
         }
         finally{p.Delete();}

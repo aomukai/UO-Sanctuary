@@ -377,9 +377,28 @@ public partial class AssassinSentryBody:BaseCreature,ILimitedSummonCorpse
         {
             Name = SkillMechanics.For(_prepared.Creation.Ability).Name;
         }
-        if(SummonMaster?.Serial.Value!=_prepared.Owner || Map?.MapID!=_prepared.Map || Location!=_prepared.Position)
-        {throw new InvalidDataException("Saved sentry owner/position mismatch");}
-        if(_prepared.Corpse==null){AssassinSentryActors.Track(this);}
+    }
+
+    // Check world references only after all mobiles and the trap roster have loaded.
+    internal void ReconcileAfterLoad(bool registered)
+    {
+        if (Deleted) { return; }
+        bool active = _prepared.Corpse == null && _prepared.Retirement == null;
+        if (SummonMaster?.Serial.Value != _prepared.Owner || Map?.MapID != _prepared.Map ||
+            (active && !registered))
+        {
+            Console.WriteLine($"Discarding stale sentry {Serial}: owner {SummonMaster?.Serial.Value}/{_prepared.Owner}, map {Map?.MapID}/{_prepared.Map}, position {Location}/{_prepared.Position}, active {active}, registered {registered}");
+            Delete();
+            return;
+        }
+        // Native displacement can also affect retired bodies outside the roster.
+        // The validated cast tile remains authoritative for stationary traps.
+        if (Location != _prepared.Position)
+        {
+            Console.WriteLine($"Restoring stationary sentry {Serial} from {Location} to {_prepared.Position}, corpse={_prepared.Corpse != null}");
+            Location = _prepared.Position;
+        }
+        if (_prepared.Corpse == null) { AssassinSentryActors.Track(this); }
     }
 }
 
