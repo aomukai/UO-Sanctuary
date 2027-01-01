@@ -386,8 +386,8 @@ public static class GearDropChecks
     {
         var item = Generated(p, DropQuality.Rare, "lsd"); int price = TradePrices.Quote(item); string roll = Json(ClassGear.State(item).Roll);
         var smith = TownMarkets.Profiles.At("Felucca/Britain/Smith"); p.MoveToWorld(smith.Location, smith.Map);
-        int gold = p.Backpack.GetAmount(typeof(Gold));
-        Require(smith.OnSellItems(p, [new SellItemResponse(item, 1)]) && item.Deleted && p.Backpack.GetAmount(typeof(Gold)) == gold + price,
+        int gold = Server.Mobiles.Banker.GetBalance(p);
+        Require(smith.OnSellItems(p, [new SellItemResponse(item, 1)]) && item.Deleted && Server.Mobiles.Banker.GetBalance(p) == gold + price,
             "Unknown drop sale failed or paid identified price");
         var salvage = Generated(p, DropQuality.Rare, "lsd"); var hammer = Put(p, new SmithHammer(20));
         var quote = EquipmentEconomy.Quote(p, salvage, EssenceAction.Salvage, hammer); int uses = hammer.UsesRemaining;

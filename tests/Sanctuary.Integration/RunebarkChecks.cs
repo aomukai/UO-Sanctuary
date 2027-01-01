@@ -153,9 +153,9 @@ public static class RunebarkChecks
                 var bark = ItemOrigins.Create(ItemOrigin.Drop, () => new Runebark(tier, 3)); player.Backpack.DropItem(bark);
                 var info = vendor.GetSellInfo().First(i => i.IsSellable(bark));
                 Require(BaseVendor.GetSellPriceFor(bark, info) == tier * 10 && !info.IsResellable(bark), "Wrong vendor quote");
-                int gold = player.Backpack.GetAmount(typeof(Gold));
+                int gold = Server.Mobiles.Banker.GetBalance(player);
                 Require(vendor.OnSellItems(player, [new SellItemResponse(bark, 2)]) && bark.Amount == 1
-                    && player.Backpack.GetAmount(typeof(Gold)) == gold + tier * 20, "Partial stack sale failed");
+                    && Server.Mobiles.Banker.GetBalance(player) == gold + tier * 20, "Partial stack sale failed");
                 Require(vendor.OnSellItems(player, [new SellItemResponse(bark, 1)]) && bark.Deleted, "Remaining sale failed");
                 Require(!vendor.OnSellItems(player, [new SellItemResponse(bark, 1)]), "Deleted sale replayed");
             }

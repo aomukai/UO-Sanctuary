@@ -128,9 +128,9 @@ public static class GemChecks
         var vendor = new Carpenter(); vendor.MoveToWorld(p.Location, p.Map); vendor.GetBuyInfo();
         foreach (var quality in Enum.GetValues<GemQuality>())
         {
-            var gem = new SocketGem("Diamond", quality, 3); p.Backpack.DropItem(gem); int gold = p.Backpack.GetAmount(typeof(Gold));
+            var gem = new SocketGem("Diamond", quality, 3); p.Backpack.DropItem(gem); int gold = Server.Mobiles.Banker.GetBalance(p);
             Require(vendor.OnSellItems(p, [new SellItemResponse(gem, 2)]) && gem.Amount == 1
-                && p.Backpack.GetAmount(typeof(Gold)) == gold + 2 * SocketGems.Settings.Prices[(int)quality], "Gem sale price wrong");
+                && Server.Mobiles.Banker.GetBalance(p) == gold + 2 * SocketGems.Settings.Prices[(int)quality], "Gem sale price wrong");
             Require(vendor.OnSellItems(p, [new SellItemResponse(gem, 1)]) && gem.Deleted, "Remaining gem sale failed");
         }
         Require(TownMarkets.Profiles.Find(vendor.Serial).Offers.All(o => World.FindItem(o.Item) is not SocketGem), "Sold gem entered stock"); vendor.Delete();

@@ -131,8 +131,8 @@ public static class EquipmentEconomyChecks
         Require(EquipmentEconomy.SellPrice(dagger, 1) == EquipmentEconomy.SellPrice(dagger, 0),
             "A native quote changed the saved equipment offer");
         var shopInfo = vendor.GetSellInfo().First(i => i.IsSellable(dagger));
-        int expected = BaseVendor.GetSellPriceFor(dagger, shopInfo), gold = Count<Gold>();
-        Require(vendor.OnSellItems(_player, [new SellItemResponse(dagger, 1)]) && Count<Gold>() == gold + expected,
+        int expected = BaseVendor.GetSellPriceFor(dagger, shopInfo), gold = Server.Mobiles.Banker.GetBalance(_player);
+        Require(vendor.OnSellItems(_player, [new SellItemResponse(dagger, 1)]) && Server.Mobiles.Banker.GetBalance(_player) == gold + expected,
             "Actual NPC transaction paid a different amount than its quote");
     }
     private static void CheckRestrictions()
