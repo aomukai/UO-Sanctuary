@@ -20,6 +20,7 @@ public static class MarketChecks
     public static void Configure()
     {
         Register("market-check", Check);
+        Register("bank-sale-check", CheckBankSales);
         Register("market-reload-check", Reload);
         Register("public-workstation-art", CheckPublicWorkstations);
     }
@@ -231,22 +232,7 @@ public static class MarketChecks
             Require(!ClassGear.State(item).Identified, "The tooltip identified the item");
             quotes.Add(item); prices.Add(price);
         }
-        var toSell = ItemOrigins.Create(ItemOrigin.Crafted, () => new Dagger());
-        player.Backpack.DropItem(toSell); ClassGear.Profiles.Ensure(toSell);
-        int payout = TradePrices.Quote(toSell); goldBefore = Gold(player);
-        Require(!smith.OnSellItems(player, [new SellItemResponse(toSell, 1), new SellItemResponse(toSell, 1)]) && !toSell.Deleted
-            && Gold(player) == goldBefore, "Duplicate sale paid/consumed items");
-        Require(smith.OnSellItems(player, [new SellItemResponse(toSell, 1)]) && toSell.Deleted && Gold(player) == goldBefore + payout,
-            "Sale payment differed from saved quote");
-        Require(!smith.OnSellItems(player, [new SellItemResponse(toSell, 1)]) && Gold(player) == goldBefore + payout,
-            "Sale replay paid again");
-        Require(!smith.BuyPack.Items.Any(i => i.Serial == toSell.Serial)
-            && !smith.OnBuyItems(player, [new BuyItemResponse(toSell.Serial, 1)]), "Sold gear became buyback stock");
-        var starter = new Dagger { LootType = LootType.Newbied };
-        player.Backpack.DropItem(starter); ClassGear.Profiles.MarkStarter(starter);
-        goldBefore = Gold(player);
-        Require(smith.OnSellItems(player, [new SellItemResponse(starter, 1)]) && Gold(player) == goldBefore + 1 && starter.Deleted,
-            "Newbie starter could not sell for one gold");
+        CheckGearSale(player, smith);
         var legacy = ItemOrigins.Create(ItemOrigin.Vendor, () => new Dagger());
         player.Backpack.DropItem(legacy);
         Require(TradePrices.Quote(legacy) == 1, "Legacy vendor item received a tier reward"); legacy.Delete();
@@ -271,13 +257,7 @@ public static class MarketChecks
         Require(alchemist.GetBuyInfo().Count(i => Display(i) is RestorationPotion) == 8
             && alchemist.GetBuyInfo().All(i => Display(i) is not RestorationPotion { Tier: 5 }), "Restorative stock tiers incorrect");
         Require(TownMarkets.Supplies.All(s => MaterialProcessing.StockAllowed(EquipmentCrafting.Resolve(s.Type))), "Forbidden material supply");
-        // Partial stack sales keep their source slot; a full pack must reject gold delivery atomically.
-        var tailor = Vendor("Britain", MarketRole.Tailor); Approach(player, tailor); Funds(player, 0);
-        var cloth = ItemOrigins.Create(ItemOrigin.Crafted, () => new Cloth(20)); player.Backpack.DropItem(cloth);
-        limit = player.Backpack.MaxItems; player.Backpack.MaxItems = player.Backpack.TotalItems;
-        Require(!tailor.OnSellItems(player, [new SellItemResponse(cloth, 5)]) && cloth.Amount == 20 && Gold(player) == 0,
-            "Full-pack sale consumed inputs without delivering gold");
-        player.Backpack.MaxItems = limit; cloth.Delete();
+        CheckFullPackSale(player);
         Approach(player, smith); Funds(player, 5000);
         File.WriteAllText(Pathname, Json(new Saved(player.Serial.Value, purchased.Serial.Value, asking,
             quotes.Select(i => i.Serial.Value).ToArray(), prices.ToArray(), [Snapshot(smith), Snapshot(other), Snapshot(alchemist)],
@@ -285,6 +265,49 @@ public static class MarketChecks
         File.WriteAllText(Path.Join(Core.BaseDirectory, "Data/Sanctuary/Balance/market-settings.json"),
             Json(new[] { TownMarkets.Settings with { NormalMin = 1000, NormalMax = 1500 } }));
         ClassGear.Profiles.Prune();
+    }
+    private static void CheckBankSales()
+    {
+        var player = Player();
+        new Account("bank-sale-fixture", Guid.NewGuid().ToString("N"))[0] = player;
+        var smith = Vendor("Britain", MarketRole.Smith);
+        Approach(player, smith);
+        Funds(player, 125);
+        CheckGearSale(player, smith);
+        Require(Gold(player) == 125, "Sale changed carried gold");
+        CheckFullPackSale(player);
+    }
+    private static void CheckGearSale(PlayerMobile player, BaseVendor smith)
+    {
+        var toSell = ItemOrigins.Create(ItemOrigin.Crafted, () => new Dagger());
+        player.Backpack.DropItem(toSell); ClassGear.Profiles.Ensure(toSell);
+        int payout = TradePrices.Quote(toSell); int bankBefore = Banker.GetBalance(player);
+        Require(!smith.OnSellItems(player, [new SellItemResponse(toSell, 1), new SellItemResponse(toSell, 1)]) && !toSell.Deleted
+            && Banker.GetBalance(player) == bankBefore, "Duplicate sale paid/consumed items");
+        Require(smith.OnSellItems(player, [new SellItemResponse(toSell, 1)]) && toSell.Deleted && Banker.GetBalance(player) == bankBefore + payout,
+            "Sale payment differed from saved quote");
+        Require(!smith.OnSellItems(player, [new SellItemResponse(toSell, 1)]) && Banker.GetBalance(player) == bankBefore + payout,
+            "Sale replay paid again");
+        Require(!smith.BuyPack.Items.Any(i => i.Serial == toSell.Serial)
+            && !smith.OnBuyItems(player, [new BuyItemResponse(toSell.Serial, 1)]), "Sold gear became buyback stock");
+        var starter = new Dagger { LootType = LootType.Newbied };
+        player.Backpack.DropItem(starter); ClassGear.Profiles.MarkStarter(starter);
+        bankBefore = Banker.GetBalance(player);
+        Require(smith.OnSellItems(player, [new SellItemResponse(starter, 1)]) && Banker.GetBalance(player) == bankBefore + 1 && starter.Deleted,
+            "Newbie starter could not sell for one gold");
+    }
+    private static void CheckFullPackSale(PlayerMobile player)
+    {
+        // Banked proceeds need no free backpack slot.
+        var tailor = Vendor("Britain", MarketRole.Tailor); Approach(player, tailor); Funds(player, 0);
+        var cloth = ItemOrigins.Create(ItemOrigin.Crafted, () => new Cloth(20)); player.Backpack.DropItem(cloth);
+        int limit = player.Backpack.MaxItems; player.Backpack.MaxItems = player.Backpack.TotalItems;
+        int bankBefore = Banker.GetBalance(player);
+        int unitPrice = BaseVendor.GetSellPriceFor(cloth, tailor.GetSellInfo().First(i => i.IsSellable(cloth)));
+        Require(tailor.OnSellItems(player, [new SellItemResponse(cloth, 5)]) && cloth.Amount == 15 && Gold(player) == 0
+            && Banker.GetBalance(player) == bankBefore + 5 * unitPrice,
+            "Full-pack sale failed to bank the exact proceeds");
+        player.Backpack.MaxItems = limit; cloth.Delete();
     }
     private static void Reload()
     {

@@ -130,8 +130,9 @@ public static class GamblingChecks
         var sold = p.Backpack.Items.Single(i => i != bought);
         var merchant = new Jeweler(); merchant.MoveToWorld(p.Location, p.Map);
         int payout = TradePrices.Quote(sold);
+        int bankBefore = Server.Mobiles.Banker.GetBalance(p);
         Require(merchant.OnSellItems(p, [new SellItemResponse(sold, 1)]) && sold.Deleted
-            && p.Backpack.Items.OfType<Gold>().Sum(g => g.Amount) == payout,
+            && Server.Mobiles.Banker.GetBalance(p) == bankBefore + payout,
             "Actual native sale of gambled loot failed or used vendor refund pricing");
         Require(Buy(p, npc, offer, new Roll()) == GambleResult.Purchased, "Cannot buy salvage sample");
         var salvaged = p.Backpack.Items.Single(i => i != bought && i is not Gold);

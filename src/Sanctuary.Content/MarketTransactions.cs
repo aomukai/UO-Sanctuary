@@ -133,27 +133,15 @@ public static partial class TownMarkets
             if (total > int.MaxValue) { return false; }
             consumes.Add((item, request.Amount));
         }
-        var gold = new List<Item>();
-        bool committed = false;
-        try
+        if (!Banker.Deposit(seller, (int)total))
         {
-            long remaining = total;
-            while (remaining > 0)
-            {
-                int amount = (int)Math.Min(60000, remaining); remaining -= amount;
-                gold.Add(new Gold(amount));
-            }
-            var delivery = MarketDelivery.Create(seller, consumes, gold);
-            if (delivery == null) { seller.SendMessage("You cannot carry the sale proceeds. Nothing was sold."); return false; }
-            delivery.Commit(); committed = true;
-            seller.PlaySound(0x32);
-            seller.SendMessage($"Sale complete: {total} gold. Sold goods are not available for buyback.");
-            return true;
+            seller.SendMessage("Your bank cannot receive the proceeds. Nothing was sold.");
+            return false;
         }
-        finally
-        {
-            if (!committed) { foreach (var item in gold) { item.Delete(); } }
-        }
+        foreach (var (item, amount) in consumes) { item.Consume(amount); }
+        seller.PlaySound(0x32);
+        seller.SendMessage($"Sale complete: {total} gold deposited in your bank. Sold goods are not available for buyback.");
+        return true;
     }
 }
 
