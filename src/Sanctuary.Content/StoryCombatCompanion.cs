@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
 using System.Linq;
+using ModernUO.Serialization;
 using Server;
 using Server.Items;
 using Server.Mobiles;
@@ -14,6 +15,25 @@ public abstract class StoryCombatCompanion : UnplacedCompanion
     protected StoryCombatCompanion(Serial serial) : base(serial) { }
     internal bool Recruited => MercenaryCare.States.ContainsKey(Serial);
     public override bool IsInvulnerable => !Recruited;
+
+    [AfterDeserialization]
+    private void RestoreCompanion()
+    {
+        // Saved before the Movable=false dressing fix: a recruited companion is
+        // attackable, and a worn converted piece throws in IronGolemContact.
+        // Delayed so deserialized Items are present.
+        Timer.DelayCall(TimeSpan.Zero, FixLegacyClothing);
+    }
+
+    private void FixLegacyClothing()
+    {
+        if (Deleted)
+            return;
+        foreach (var item in Items)
+            if (item.Movable && item.Layer is not (Layer.Invalid or Layer.Backpack or Layer.Hair or Layer.FacialHair or Layer.Mount)
+                && ClassGear.Converted(item))
+                item.Movable = false;
+    }
     public override bool WandersWhileGuarding => false;
     public override bool CanBeRenamedBy(Mobile from) => false;
 

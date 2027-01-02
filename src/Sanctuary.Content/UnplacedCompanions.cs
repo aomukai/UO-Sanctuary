@@ -41,9 +41,9 @@ public partial class Fujimoto : StoryCombatCompanion
     [Constructible]
     public Fujimoto() : base("Fujimoto", "the ronin", NpcPortrait.Fujimoto)
     {
-        AddItem(new PlateDo { Hue = 0x530 });
-        AddItem(new PlateHaidate());
-        AddItem(new NoDachi());
+        AddItem(new PlateDo { Hue = 0x530, Movable = false });
+        AddItem(new PlateHaidate { Movable = false });
+        AddItem(new NoDachi { Movable = false });
     }
     internal override DiabloClass Class => DiabloClass.Barbarian;
     internal override ushort Portrait => (ushort)NpcPortrait.Fujimoto;
@@ -59,12 +59,12 @@ public partial class RedMoon : StoryCombatCompanion
     [Constructible]
     public RedMoon() : base("Red Moon", "the ninja", NpcPortrait.RedMoon)
     {
-        AddItem(new LeatherNinjaJacket { Hue = 0x455 });
-        AddItem(new LongPants(0x455));
-        AddItem(new Boots(0x455));
+        AddItem(new LeatherNinjaJacket { Hue = 0x455, Movable = false });
+        AddItem(new LongPants(0x455) { Movable = false });
+        AddItem(new Boots(0x455) { Movable = false });
         foreach (var hand in new[] { Layer.OneHanded, Layer.TwoHanded })
         {
-            var claw = new Kama { Layer = hand };
+            var claw = new Kama { Layer = hand, Movable = false };
             ClassGear.Profiles.Convert(claw);
             AddItem(claw);
         }
@@ -83,7 +83,7 @@ public partial class Zevior : StoryCombatCompanion
     public Zevior() : base("Zevior", "the mystic", NpcPortrait.Zevior)
     {
         RangeFight = 6;
-        AddItem(new GargishClothChestType1 { Hue = 0x530 });
+        AddItem(new GargishClothChestType1 { Hue = 0x530, Movable = false });
     }
     internal override DiabloClass Class => DiabloClass.Druid;
     internal override ushort Portrait => (ushort)NpcPortrait.Zevior;
