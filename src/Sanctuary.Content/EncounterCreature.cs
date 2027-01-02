@@ -522,5 +522,20 @@ public partial class EncounterCreature : GraveyardUndead
         if (migratedHits is { } hits)
             Hits = hits;
         EliteAuras.Observe(this);
+        // Saved before the Movable=false dressing fix: a worn converted piece
+        // (typed clothing, armour or weapon) still passes IronGolemContact's
+        // guard as equipment and throws on the first player melee hit.
+        // Delayed so deserialized Items are present, mirroring Shame's reload fix.
+        Timer.DelayCall(TimeSpan.Zero, FixLegacyClothing);
+    }
+
+    private void FixLegacyClothing()
+    {
+        if (Deleted)
+            return;
+        foreach (var item in Items)
+            if (item.Movable && item.Layer is not (Layer.Invalid or Layer.Backpack or Layer.Hair or Layer.FacialHair or Layer.Mount)
+                && ClassGear.Converted(item))
+                item.Movable = false;
     }
 }
