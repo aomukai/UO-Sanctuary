@@ -61,36 +61,36 @@ index 72ad34b8f..d6eff5f65 100644
                  else
                  {
 diff --git a/Projects/UOContent/Engines/Harvest/Core/HarvestSystem.cs b/Projects/UOContent/Engines/Harvest/Core/HarvestSystem.cs
-index 55b69d1a0..1b4ca39dc 100644
+index 55b69d1a0..f56e5eea1 100644
 --- a/Projects/UOContent/Engines/Harvest/Core/HarvestSystem.cs
 +++ b/Projects/UOContent/Engines/Harvest/Core/HarvestSystem.cs
 @@ -144,6 +144,8 @@ public virtual void FinishHarvesting(Mobile from, Item tool, HarvestDefinition d
  
              Type type = null;
  
-+            bool yielded = false;
++            bool packFull = false;
 +
              if (skillBase >= resource.ReqSkill && from.CheckSkill(def.Skill, resource.MinSkill, resource.MaxSkill))
              {
                  type = GetResourceType(from, tool, def, map, loc, resource);
-@@ -199,6 +201,7 @@ public virtual void FinishHarvesting(Mobile from, Item tool, HarvestDefinition d
- 
-                         if (Give(from, item, def.PlaceAtFeetIfFull))
-                         {
-+                            yielded = true;
-                             SendSuccessTo(from, item, resource);
+@@ -203,6 +205,7 @@ public virtual void FinishHarvesting(Mobile from, Item tool, HarvestDefinition d
                          }
                          else
+                         {
++                            packFull = true;
+                             SendPackFullTo(from, item, def, resource);
+                             item.Delete();
+                         }
 @@ -251,6 +254,16 @@ public virtual void FinishHarvesting(Mobile from, Item tool, HarvestDefinition d
              }
  
              OnHarvestFinished(from, tool, def, vein, bank, resource, toHarvest);
 +
-+            // Mining and lumberjacking keep working the node until the bank runs dry:
-+            // a failed swing consumes nothing, and a full pack needs the player, so
-+            // only a yielded harvest with a live tool and resources left restarts.
-+            // StartHarvesting re-checks range, mount, equip and skill gates.
-+            if (yielded && !tool.Deleted && def.ConsumedPerHarvest > 0 && bank.Current >= def.ConsumedPerHarvest
++            // Mining and lumberjacking keep working the node until it runs dry:
++            // a failed swing consumes nothing but does not stop the work, and
++            // StartHarvesting re-checks range, resources, mount and equip gates.
++            // Only a full pack or a dead tool hands control back to the player.
++            if (!packFull && !tool.Deleted && def.ConsumedPerHarvest > 0
 +                && def.Skill is SkillName.Mining or SkillName.Lumberjacking)
 +            {
 +                StartHarvesting(from, tool, toHarvest);
@@ -99,19 +99,49 @@ index 55b69d1a0..1b4ca39dc 100644
  
          public virtual void OnHarvestFinished(
 diff --git a/Projects/UOContent/Engines/Harvest/Lumberjacking.cs b/Projects/UOContent/Engines/Harvest/Lumberjacking.cs
-index cbd56974a..e39e045d6 100644
+index cbd56974a..a033631f2 100644
 --- a/Projects/UOContent/Engines/Harvest/Lumberjacking.cs
 +++ b/Projects/UOContent/Engines/Harvest/Lumberjacking.cs
-@@ -125,7 +125,8 @@ private Lumberjacking()
+@@ -125,8 +125,10 @@ private Lumberjacking()
  
          public override bool BeginHarvesting(Mobile from, Item tool)
          {
 -            // A blade in the backpack can carve. Chopping trees still requires equipping the tool.
-+            // A bladed tool in the backpack — hatchet included, as it is a BaseAxe —
-+            // carves and kindles only; serious tree chopping requires equipping it.
-             if (tool is BaseAxe or BasePoleArm && tool.IsChildOf(from.Backpack))
+-            if (tool is BaseAxe or BasePoleArm && tool.IsChildOf(from.Backpack))
++            // A hatchet chops logs like any other axe, from hands or backpack.
++            // Other bladed tools in the backpack carve and kindle only;
++            // serious tree chopping with them requires equipping the tool.
++            if (tool is not Hatchet && tool is BaseAxe or BasePoleArm && tool.IsChildOf(from.Backpack))
              {
                  if (!CheckTool(from, tool))
+                     return false;
+@@ -137,7 +139,6 @@ public override bool BeginHarvesting(Mobile from, Item tool)
+ 
+             return base.BeginHarvesting(from, tool);
+         }
+-
+         public override bool CheckHarvest(Mobile from, Item tool)
+         {
+             if (!base.CheckHarvest(from, tool))
+@@ -145,7 +146,8 @@ public override bool CheckHarvest(Mobile from, Item tool)
+                 return false;
+             }
+ 
+-            if (tool.Parent != from)
++            // A hatchet works from the backpack; other axes must be equipped.
++            if (tool is not Hatchet && tool.Parent != from)
+             {
+                 from.SendLocalizedMessage(500487); // The axe must be equipped for any serious wood chopping.
+                 return false;
+@@ -161,7 +163,7 @@ public override bool CheckHarvest(Mobile from, Item tool, HarvestDefinition def,
+                 return false;
+             }
+ 
+-            if (tool.Parent != from)
++            if (tool is not Hatchet && tool.Parent != from)
+             {
+                 from.SendLocalizedMessage(500487); // The axe must be equipped for any serious wood chopping.
+                 return false;
 diff --git a/Projects/UOContent/Engines/Harvest/Mining.cs b/Projects/UOContent/Engines/Harvest/Mining.cs
 index dd7f5c747..3c64c3723 100644
 --- a/Projects/UOContent/Engines/Harvest/Mining.cs
