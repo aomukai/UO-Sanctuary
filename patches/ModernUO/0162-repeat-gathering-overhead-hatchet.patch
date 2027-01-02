@@ -1,0 +1,196 @@
+diff --git a/Projects/UOContent/Engines/Harvest/Core/HarvestDefinition.cs b/Projects/UOContent/Engines/Harvest/Core/HarvestDefinition.cs
+index 02a5b6248..bcf18f6f2 100644
+--- a/Projects/UOContent/Engines/Harvest/Core/HarvestDefinition.cs
++++ b/Projects/UOContent/Engines/Harvest/Core/HarvestDefinition.cs
+@@ -88,16 +88,30 @@ public HarvestVein[] Veins
+ 
+         public Dictionary<Map, Dictionary<Point2D, HarvestBank>> Banks { get; } = new();
+ 
+-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+         public void SendMessageTo(Mobile from, TextDefinition message)
+         {
++            // Harvest feedback floats above the harvester in aquamarine, not in the chat log.
+             if (message?.Number > 0)
+             {
+-                from.SendLocalizedMessage(message.Number);
++                if (from.NetState != null)
++                {
++                    from.LocalOverheadMessage(MessageType.Regular, 0x48D, message.Number);
++                }
++                else
++                {
++                    from.SendLocalizedMessage(message.Number);
++                }
+             }
+             else if (!string.IsNullOrWhiteSpace(message))
+             {
+-                from.SendMessage(message);
++                if (from.NetState != null)
++                {
++                    from.LocalOverheadMessage(MessageType.Regular, 0x48D, false, message.String);
++                }
++                else
++                {
++                    from.SendMessage(message.String);
++                }
+             }
+         }
+ 
+diff --git a/Projects/UOContent/Engines/Harvest/Core/HarvestResource.cs b/Projects/UOContent/Engines/Harvest/Core/HarvestResource.cs
+index 72ad34b8f..d6eff5f65 100644
+--- a/Projects/UOContent/Engines/Harvest/Core/HarvestResource.cs
++++ b/Projects/UOContent/Engines/Harvest/Core/HarvestResource.cs
+@@ -29,7 +29,18 @@ public void SendSuccessTo(Mobile m)
+             {
+                 if (SuccessMessage.Number > 0)
+                 {
+-                    m.SendLocalizedMessage(SuccessMessage.Number);
++                    if (m.NetState != null)
++                    {
++                        m.LocalOverheadMessage(MessageType.Regular, 0x48D, SuccessMessage.Number);
++                    }
++                    else
++                    {
++                        m.SendLocalizedMessage(SuccessMessage.Number);
++                    }
++                }
++                else if (m.NetState != null)
++                {
++                    m.LocalOverheadMessage(MessageType.Regular, 0x48D, false, SuccessMessage.String);
+                 }
+                 else
+                 {
+diff --git a/Projects/UOContent/Engines/Harvest/Core/HarvestSystem.cs b/Projects/UOContent/Engines/Harvest/Core/HarvestSystem.cs
+index 55b69d1a0..1b4ca39dc 100644
+--- a/Projects/UOContent/Engines/Harvest/Core/HarvestSystem.cs
++++ b/Projects/UOContent/Engines/Harvest/Core/HarvestSystem.cs
+@@ -144,6 +144,8 @@ public virtual void FinishHarvesting(Mobile from, Item tool, HarvestDefinition d
+ 
+             Type type = null;
+ 
++            bool yielded = false;
++
+             if (skillBase >= resource.ReqSkill && from.CheckSkill(def.Skill, resource.MinSkill, resource.MaxSkill))
+             {
+                 type = GetResourceType(from, tool, def, map, loc, resource);
+@@ -199,6 +201,7 @@ public virtual void FinishHarvesting(Mobile from, Item tool, HarvestDefinition d
+ 
+                         if (Give(from, item, def.PlaceAtFeetIfFull))
+                         {
++                            yielded = true;
+                             SendSuccessTo(from, item, resource);
+                         }
+                         else
+@@ -251,6 +254,16 @@ public virtual void FinishHarvesting(Mobile from, Item tool, HarvestDefinition d
+             }
+ 
+             OnHarvestFinished(from, tool, def, vein, bank, resource, toHarvest);
++
++            // Mining and lumberjacking keep working the node until the bank runs dry:
++            // a failed swing consumes nothing, and a full pack needs the player, so
++            // only a yielded harvest with a live tool and resources left restarts.
++            // StartHarvesting re-checks range, mount, equip and skill gates.
++            if (yielded && !tool.Deleted && def.ConsumedPerHarvest > 0 && bank.Current >= def.ConsumedPerHarvest
++                && def.Skill is SkillName.Mining or SkillName.Lumberjacking)
++            {
++                StartHarvesting(from, tool, toHarvest);
++            }
+         }
+ 
+         public virtual void OnHarvestFinished(
+diff --git a/Projects/UOContent/Engines/Harvest/Lumberjacking.cs b/Projects/UOContent/Engines/Harvest/Lumberjacking.cs
+index cbd56974a..e39e045d6 100644
+--- a/Projects/UOContent/Engines/Harvest/Lumberjacking.cs
++++ b/Projects/UOContent/Engines/Harvest/Lumberjacking.cs
+@@ -125,7 +125,8 @@ private Lumberjacking()
+ 
+         public override bool BeginHarvesting(Mobile from, Item tool)
+         {
+-            // A blade in the backpack can carve. Chopping trees still requires equipping the tool.
++            // A bladed tool in the backpack — hatchet included, as it is a BaseAxe —
++            // carves and kindles only; serious tree chopping requires equipping it.
+             if (tool is BaseAxe or BasePoleArm && tool.IsChildOf(from.Backpack))
+             {
+                 if (!CheckTool(from, tool))
+diff --git a/Projects/UOContent/Engines/Harvest/Mining.cs b/Projects/UOContent/Engines/Harvest/Mining.cs
+index dd7f5c747..3c64c3723 100644
+--- a/Projects/UOContent/Engines/Harvest/Mining.cs
++++ b/Projects/UOContent/Engines/Harvest/Mining.cs
+@@ -316,7 +316,14 @@ public override void SendSuccessTo(Mobile from, Item item, HarvestResource resou
+         {
+             if (item is BaseGranite)
+             {
+-                from.SendLocalizedMessage(1044606); // You carefully extract some workable stone from the ore vein!
++                if (from.NetState != null)
++                {
++                    from.LocalOverheadMessage(MessageType.Regular, 0x48D, 1044606); // You carefully extract some workable stone from the ore vein!
++                }
++                else
++                {
++                    from.SendLocalizedMessage(1044606); // You carefully extract some workable stone from the ore vein!
++                }
+             }
+             else
+             {
+diff --git a/Projects/UOContent/Targets/BladedItemTarget.cs b/Projects/UOContent/Targets/BladedItemTarget.cs
+index c1d7b4c87..bea935336 100644
+--- a/Projects/UOContent/Targets/BladedItemTarget.cs
++++ b/Projects/UOContent/Targets/BladedItemTarget.cs
+@@ -77,7 +77,7 @@ protected override void OnTarget(Mobile from, object targeted)
+                 if (!system.GetHarvestDetails(from, m_Item, targeted, out var tileID, out var map, out var loc, out var isLand)
+                     || !def.Validate(tileID, isLand))
+                 {
+-                    from.SendLocalizedMessage(500494); // You can't use a bladed item on that!
++                    from.LocalOverheadMessage(MessageType.Regular, 0x48D, 500494); // You can't use a bladed item on that!
+                     return;
+                 }
+ 
+@@ -90,25 +90,38 @@ protected override void OnTarget(Mobile from, object targeted)
+ 
+                 if (bank.Current < 5)
+                 {
+-                    from.SendLocalizedMessage(500493); // There's not enough wood here to harvest.
++                    from.LocalOverheadMessage(MessageType.Regular, 0x48D, 500493); // There's not enough wood here to harvest.
++                    return;
+                 }
+-                else
++
++                // One click works the node dry: keep kindling while the bank holds
++                // 5 per bundle and the pack takes it. Report once, overhead.
++                var placed = false;
++
++                while (bank.Current >= 5)
+                 {
+                     bank.Consume(5, from);
+ 
+                     var item = new Kindling();
+ 
+-                    if (from.PlaceInBackpack(item))
++                    if (!from.PlaceInBackpack(item))
+                     {
+-                        from.SendLocalizedMessage(500491); // You put some kindling into your backpack.
+-                        from.SendLocalizedMessage(500492); // An axe would probably get you more wood.
+-                    }
+-                    else
+-                    {
+-                        from.SendLocalizedMessage(500490); // You can't place any kindling into your backpack!
+-
+                         item.Delete();
++                        if (placed)
++                        {
++                            from.LocalOverheadMessage(MessageType.Regular, 0x48D, 500490); // You can't place any kindling into your backpack!
++                        }
++
++                        return;
+                     }
++
++                    placed = true;
++                }
++
++                if (placed)
++                {
++                    from.LocalOverheadMessage(MessageType.Regular, 0x48D, 500491); // You put some kindling into your backpack.
++                    from.LocalOverheadMessage(MessageType.Regular, 0x48D, 500492); // An axe would probably get you more wood.
+                 }
+             }
+         }
